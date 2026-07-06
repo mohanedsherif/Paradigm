@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import databaseRoutes from './routes/database.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import mediaRoutes from './routes/media.routes.js';
 import messageRoutes from './routes/message.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 import { notFound } from './middleware/notFound.middleware.js';
@@ -14,6 +15,7 @@ app.use(express.json({ limit: '50mb' }));
 
 app.use('/api', healthRoutes);
 app.use('/api', messageRoutes);
+app.use('/api', mediaRoutes);
 app.use('/api', databaseRoutes);
 
 if (fs.existsSync(env.frontendDist)) {

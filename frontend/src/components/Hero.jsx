@@ -2,16 +2,19 @@ import { StatusBadge } from './StatusBadge.jsx';
 
 export function Hero({ status, message }) {
   return (
-    <section className="hero">
-      <p className="eyebrow">React + Node.js</p>
-      <h1>Paradigm starter</h1>
-      <p className="lead">
-        This project is arranged as a maintainable software-development foundation with a React frontend and a Node.js backend.
-      </p>
+    <section className="hero-card">
+      <div>
+        <p className="eyebrow">Paradigm KMS</p>
+        <h1>Visual reference library</h1>
+        <p className="lead">
+          Manage event references, production details, media, documents, and team activity from one focused workspace.
+        </p>
+      </div>
 
-      <StatusBadge status={status} />
-
-      {message ? <p className="message">{message}</p> : null}
+      <div className="hero-card__panel">
+        <StatusBadge status={status} />
+        {message ? <p className="message">{message}</p> : null}
+      </div>
     </section>
   );
 }

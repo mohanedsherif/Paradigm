@@ -1,6 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  mediaAssetsSeed,
+  mediaFoldersSeed,
+  mediaSyncJobsSeed,
+  mediaTagsSeed
+} from '../data/mediaWorkspaceSeed.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,7 +21,11 @@ const tableNames = [
   'catering_services',
   'app_settings',
   'notifications',
-  'audit_log'
+  'audit_log',
+  'folders',
+  'assets',
+  'tags',
+  'sync_jobs'
 ];
 
 function defaultDatabase() {
@@ -39,6 +49,10 @@ function defaultDatabase() {
     app_settings: [],
     notifications: [],
     audit_log: [],
+    folders: mediaFoldersSeed,
+    assets: mediaAssetsSeed,
+    tags: mediaTagsSeed,
+    sync_jobs: mediaSyncJobsSeed,
     storage: {},
     _meta: {
       nextIds: Object.fromEntries(tableNames.map((table) => [table, table === 'users' ? 2 : 1]))
@@ -85,6 +99,26 @@ function ensureDatabase() {
   if (!db.users.some((user) => user.username === 'admin')) {
     db.users.unshift(defaultDatabase().users[0]);
     db._meta.nextIds.users = Math.max(db._meta.nextIds.users, 2);
+    changed = true;
+  }
+
+  if (!db._meta.bootstrap) {
+    db._meta.bootstrap = {};
+    changed = true;
+  }
+
+  if (!db._meta.bootstrap.mediaWorkspaceV1) {
+    const hasMediaData = ['folders', 'assets', 'tags', 'sync_jobs'].some((table) => db[table].length > 0);
+
+    if (!hasMediaData) {
+      db.folders = mediaFoldersSeed.map((row) => ({ ...row }));
+      db.assets = mediaAssetsSeed.map((row) => ({ ...row }));
+      db.tags = mediaTagsSeed.map((row) => ({ ...row }));
+      db.sync_jobs = mediaSyncJobsSeed.map((row) => ({ ...row }));
+      changed = true;
+    }
+
+    db._meta.bootstrap.mediaWorkspaceV1 = true;
     changed = true;
   }
 

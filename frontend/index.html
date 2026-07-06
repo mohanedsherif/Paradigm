@@ -16,20 +16,20 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
-  --navy:       #061520;
-  --navy-deep:  #030C13;
-  --navy-mid:   #081A2A;
-  --navy-light: #0D2438;
-  --navy-hover: #0A1F32;
-  --cyan:       #00A8C8;
-  --cyan-light: #00C8E8;
-  --cyan-pale:  #A0DEF0;
-  --cyan-bg:    #04121E;
+  --navy:       #FFFFFF;
+  --navy-deep:  #F0F5F9;
+  --navy-mid:   #F6F9FC;
+  --navy-light: #E5EAEF;
+  --navy-hover: #EDF6FB;
+  --cyan:       #0085DB;
+  --cyan-light: #00A8C8;
+  --cyan-pale:  #DDF3FB;
+  --cyan-bg:    #E5F3FB;
   --white:      #FFFFFF;
-  --off-white:  #E8F6FA;
-  --gray-1:     #7AAFC8;
-  --gray-2:     #4A7A95;
-  --gray-3:     #234A63;
+  --off-white:  #111C2D;
+  --gray-1:     #5A6A85;
+  --gray-2:     #707A82;
+  --gray-3:     #A4B0BE;
   --red:        #E05050;
   --green:      #30B870;
   --sidebar-w:  248px;
@@ -38,7 +38,7 @@
 body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(--off-white); min-height:100vh; display:flex; overflow-x:hidden; }
 
 /* SIDEBAR */
-.sidebar { width:var(--sidebar-w); min-width:var(--sidebar-w); background:var(--navy); border-right:1px solid var(--navy-light); height:100vh; position:sticky; top:0; display:flex; flex-direction:column; overflow-y:auto; }
+.sidebar { width:var(--sidebar-w); min-width:var(--sidebar-w); background:var(--navy); border-right:1px solid var(--navy-light); height:100vh; position:sticky; top:0; display:flex; flex-direction:column; overflow-y:auto; box-shadow:0 9px 17.5px rgba(0,0,0,0.05); }
 .sidebar-logo { padding:20px 18px 14px; border-bottom:1px solid var(--navy-light); }
 .sidebar-logo img { width:148px; display:block; margin-bottom:2px; }
 .sidebar-logo .sub { font-size:9px; color:var(--gray-2); letter-spacing:2px; text-transform:uppercase; margin-top:6px; }
@@ -53,8 +53,34 @@ body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(
 .notif-badge { background:#e84040; color:#fff; font-size:9px; font-weight:700; padding:1px 5px; border-radius:8px; margin-left:auto; min-width:14px; text-align:center; line-height:14px; }
 .sidebar-divider { height:1px; background:var(--navy-light); margin:6px 18px; }
 
+/* Keep the left navigation in the original dark Paradigm color */
+.sidebar {
+  background:#061520;
+  border-right:1px solid #0D2438;
+}
+.sidebar-logo { border-bottom:1px solid #0D2438; }
+.sidebar-logo .sub,
+.sidebar-section-label,
+.conn-status { color:#4A7A95; }
+.sidebar .nav-item { color:#7AAFC8; }
+.sidebar .nav-item:hover { background:#0A1F32; color:#E8F6FA; }
+.sidebar .nav-item.active {
+  background:#04121E;
+  color:#00C8E8;
+  border-left-color:#00A8C8;
+}
+.sidebar .nav-item .count {
+  background:#081A2A;
+  color:#4A7A95;
+}
+.sidebar .nav-item.active .count {
+  background:rgba(0,168,200,0.15);
+  color:#00A8C8;
+}
+.sidebar-divider { background:#0D2438; }
+
 /* CONNECTION STATUS */
-.conn-status { margin:10px 18px; display:flex; align-items:center; gap:7px; font-size:11px; color:var(--gray-2); }
+.conn-status { margin:10px 18px; display:flex; align-items:center; gap:7px; font-size:11px; color:#4A7A95; }
 .conn-dot { width:7px; height:7px; border-radius:50%; background:var(--gray-3); transition:background 0.3s; flex-shrink:0; }
 .conn-dot.connected { background:var(--green); box-shadow:0 0 6px rgba(48,184,112,0.5); }
 .conn-dot.error { background:var(--red); box-shadow:0 0 6px rgba(224,80,80,0.5); }
@@ -65,7 +91,7 @@ body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(
 .main { flex:1; display:flex; flex-direction:column; min-height:100vh; overflow-x:hidden; }
 
 /* STICKY HEADER */
-.sticky-header { position:sticky; top:0; z-index:100; background:var(--navy); box-shadow:0 2px 12px rgba(0,0,0,0.25); }
+.sticky-header { position:sticky; top:0; z-index:100; background:var(--navy); box-shadow:0 9px 17.5px rgba(0,0,0,0.05); }
 
 /* TOPBAR */
 .topbar { border-bottom:1px solid var(--navy-light); padding:12px 20px; display:flex; align-items:center; gap:12px; overflow:hidden; }
@@ -77,7 +103,7 @@ body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(
 .search-bar input { background:none; border:none; outline:none; color:var(--off-white); font-family:'DM Sans',sans-serif; font-size:13px; width:100%; }
 .search-bar input::placeholder { color:var(--gray-2); }
 .btn { padding:8px 16px; border-radius:6px; font-family:'DM Sans',sans-serif; font-size:12px; font-weight:500; cursor:pointer; transition:all 0.15s; border:none; letter-spacing:0.5px; }
-.btn-cyan { background:var(--cyan); color:var(--navy-deep); font-weight:600; }
+.btn-cyan { background:var(--cyan); color:#ffffff; font-weight:600; }
 .btn-cyan:hover { background:var(--cyan-light); }
 .btn-ghost { background:transparent; color:var(--gray-1); border:1px solid var(--navy-light); }
 .btn-ghost:hover { border-color:var(--cyan); color:var(--off-white); }
@@ -842,9 +868,19 @@ body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(
 
 /* ── LOGIN SCREEN ── */
 .login-overlay {
+  --login-navy: #061520;
+  --login-navy-deep: #030C13;
+  --login-navy-mid: #081A2A;
+  --login-navy-light: #0D2438;
+  --login-cyan: #00A8C8;
+  --login-cyan-light: #00C8E8;
+  --login-off-white: #E8F6FA;
+  --login-gray-1: #7AAFC8;
+  --login-gray-2: #4A7A95;
+  --login-gray-3: #234A63;
   position: fixed;
   inset: 0;
-  background: var(--navy-deep);
+  background: var(--login-navy-deep);
   z-index: 9999;
   display: flex;
   align-items: center;
@@ -852,8 +888,8 @@ body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(
   flex-direction: column;
 }
 .login-box {
-  background: var(--navy);
-  border: 1px solid var(--navy-light);
+  background: var(--login-navy);
+  border: 1px solid var(--login-navy-light);
   border-radius: 16px;
   padding: 40px 36px;
   width: 100%;
@@ -876,7 +912,7 @@ body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(
   font-size: 13px;
   letter-spacing: 3px;
   text-transform: uppercase;
-  color: var(--gray-2);
+  color: var(--login-gray-2);
   margin-bottom: 28px;
 }
 .login-form {
@@ -886,24 +922,24 @@ body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(
 }
 .login-input {
   width: 100%;
-  background: var(--navy-mid);
-  border: 1px solid var(--navy-light);
+  background: var(--login-navy-mid);
+  border: 1px solid var(--login-navy-light);
   border-radius: 8px;
   padding: 12px 16px;
-  color: var(--off-white);
+  color: var(--login-off-white);
   font-family: 'DM Sans', sans-serif;
   font-size: 14px;
   outline: none;
   transition: border-color 0.2s;
   text-align: left;
 }
-.login-input:focus { border-color: var(--cyan); }
-.login-input::placeholder { color: var(--gray-2); }
+.login-input:focus { border-color: var(--login-cyan); }
+.login-input::placeholder { color: var(--login-gray-2); }
 .login-btn {
   width: 100%;
   padding: 12px;
-  background: var(--cyan);
-  color: var(--navy-deep);
+  background: var(--login-cyan);
+  color: var(--login-navy-deep);
   border: none;
   border-radius: 8px;
   font-family: 'Barlow Condensed', sans-serif;
@@ -915,7 +951,7 @@ body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(
   transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   margin-top: 4px;
 }
-.login-btn:hover { background: var(--cyan-light); transform: translateY(-1px); }
+.login-btn:hover { background: var(--login-cyan-light); transform: translateY(-1px); }
 .login-btn:active { transform: scale(0.97); }
 .login-error {
   font-size: 12px;
@@ -926,7 +962,7 @@ body { font-family:'DM Sans',sans-serif; background:var(--navy-deep); color:var(
 }
 .login-footer {
   font-size: 10px;
-  color: var(--gray-3);
+  color: var(--login-gray-3);
   letter-spacing: 1.5px;
   text-transform: uppercase;
   margin-top: 28px;
@@ -1551,6 +1587,14 @@ input[type="password"]::-ms-clear { display: none !important; }
 }
 .nav-item:hover .cat-plus-btn { opacity: 1; }
 .cat-plus-btn:hover { background: rgba(0,168,200,0.2); border-color: var(--cyan); transform: scale(1.15); }
+body.role-readonly .cat-plus-btn,
+body.role-readonly #addReferenceBtn,
+body.role-readonly #secAddBtn,
+body.role-readonly #mnav-filter,
+body.role-readonly #mobileFab,
+body.role-no-bulk #bulkModeBtn {
+  display: none !important;
+}
 
 .qu-dropzone {
   border: 2px dashed var(--navy-light);
@@ -1663,11 +1707,11 @@ input[type="password"]::-ms-clear { display: none !important; }
       <input type="text" class="login-input" id="loginUser" placeholder="Username" autocomplete="username" onkeydown="if(event.key==='Enter')doLogin()">
       <div style="position:relative">
         <input type="password" class="login-input" id="loginPass" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()" style="padding-right:44px">
-        <button type="button" onclick="togglePassVis('loginPass',this)" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--gray-2);font-size:16px;padding:4px;transition:color 0.2s" title="Show password"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button type="button" onclick="togglePassVis('loginPass',this)" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--login-gray-2);font-size:16px;padding:4px;transition:color 0.2s" title="Show password"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
       <div class="login-error" id="loginError"></div>
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--gray-1);margin:8px 0 4px;user-select:none">
-        <input type="checkbox" id="rememberMe" style="accent-color:var(--cyan);width:15px;height:15px;cursor:pointer"> Remember me
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--login-gray-1);margin:8px 0 4px;user-select:none">
+        <input type="checkbox" id="rememberMe" style="accent-color:var(--login-cyan);width:15px;height:15px;cursor:pointer"> Remember me
       </label>
       <button class="login-btn" onclick="doLogin()">Login</button>
     </div>
@@ -1766,7 +1810,7 @@ input[type="password"]::-ms-clear { display: none !important; }
         <span>🔍</span>
         <input type="text" id="searchInput" placeholder="Search by name, venue, tags..." oninput="doSearch(this.value)">
       </div>
-      <button class="btn btn-ghost" onclick="openModal()">+ Add Reference</button>
+      <button class="btn btn-ghost" id="addReferenceBtn" onclick="openModal()">+ Add Reference</button>
       <button class="btn btn-ghost" id="bulkModeBtn" onclick="toggleBulkMode()" style="font-size:12px" title="Select multiple records">☑ Select</button>
       <button class="btn btn-cyan" onclick="loadRecords()">↻ Refresh</button>
     </div>
@@ -2066,9 +2110,7 @@ input[type="password"]::-ms-clear { display: none !important; }
           </div>
             <select class="form-select" id="nu-role" style="flex:1;min-width:120px">
               <option value="account_manager">Account Manager</option>
-              <option value="top_management">Top Management</option>
-              <option value="studio">Studio</option>
-              <option value="design_team">Design Team</option>
+              <option value="viewer">Viewer</option>
               <option value="admin">Admin</option>
             </select>
           </div>
@@ -2165,7 +2207,7 @@ input[type="password"]::-ms-clear { display: none !important; }
       <div class="mobile-nav-label">Menu</div>
     </div>
   </div>
-  <div class="mobile-fab" onclick="openModal()">＋</div>
+  <div class="mobile-fab" id="mobileFab" onclick="openModal()">＋</div>
 </nav>
 
 <!-- MOBILE DRAWER -->
@@ -2421,8 +2463,108 @@ input[type="password"]::-ms-clear { display: none !important; }
 
 let records = [];
 let currentUser = 'Unknown';
-let currentRole = 'account_manager';
+let currentRole = 'viewer';
 let currentUsername = '';
+
+const ROLE_LABELS = {
+  admin: 'Admin',
+  account_manager: 'Account Manager',
+  viewer: 'Viewer'
+};
+
+const LEGACY_ROLE_MAP = {
+  top_management: 'viewer',
+  studio: 'viewer',
+  design_team: 'viewer'
+};
+
+function normalizeRole(role) {
+  return ROLE_LABELS[role] ? role : (LEGACY_ROLE_MAP[role] || 'viewer');
+}
+
+function roleLabel(role) {
+  return ROLE_LABELS[normalizeRole(role)] || ROLE_LABELS.viewer;
+}
+
+function isAdmin() {
+  return normalizeRole(currentRole) === 'admin';
+}
+
+function isAccountManager() {
+  return normalizeRole(currentRole) === 'account_manager';
+}
+
+function canCreateRecords() {
+  return isAdmin() || isAccountManager();
+}
+
+function canManageUsers() {
+  return isAdmin();
+}
+
+function canManageSharedResources() {
+  return isAdmin();
+}
+
+function canBulkEditRecords() {
+  return isAdmin();
+}
+
+function canReorderRecords() {
+  return isAdmin();
+}
+
+function canEditRecord(record) {
+  if (isAdmin()) return true;
+  return isAccountManager();
+}
+
+function canDeleteRecord(record) {
+  return canEditRecord(record);
+}
+
+function requirePermission(allowed, message) {
+  if (allowed) return true;
+  showToast(message || 'You do not have permission for this action.', true);
+  return false;
+}
+
+function applyRoleUI() {
+  currentRole = normalizeRole(currentRole);
+  document.body.classList.toggle('role-readonly', !canCreateRecords());
+  document.body.classList.toggle('role-no-bulk', !canBulkEditRecords());
+
+  const show = (id, visible, display = 'flex') => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = visible ? display : 'none';
+  };
+
+  show('adminNavBtn', canManageUsers());
+  show('deletedNavBtn', isAdmin());
+  show('notifNavBtn', true);
+  show('addReferenceBtn', canCreateRecords(), '');
+  show('bulkModeBtn', canBulkEditRecords(), '');
+  show('mnav-filter', canCreateRecords());
+  show('mobileFab', canCreateRecords(), '');
+
+  if (!canBulkEditRecords() && typeof bulkMode !== 'undefined' && bulkMode) {
+    bulkMode = false;
+    bulkSelected.clear();
+    const bulkBar = document.getElementById('bulkBar');
+    const bulkBtn = document.getElementById('bulkModeBtn');
+    const gallery = document.getElementById('gallery');
+    if (gallery) gallery.classList.remove('bulk-mode');
+    if (bulkBar) {
+      bulkBar.classList.remove('show');
+      bulkBar.style.display = 'none';
+    }
+    if (bulkBtn) {
+      bulkBtn.textContent = '☑ Select';
+      bulkBtn.style.borderColor = '';
+      bulkBtn.style.color = '';
+    }
+  }
+}
 
 
 class LocalQuery {
@@ -2699,6 +2841,7 @@ async function loadRecords() {
 
 // ── DRAG REORDER ──
 async function swapRecordOrder(fromId, toId) {
+  if (!requirePermission(canReorderRecords(), 'Only admins can reorder records.')) return;
   const fromRec = records.find(r => r.id === fromId);
   const toRec = records.find(r => r.id === toId);
   if (!fromRec || !toRec) return;
@@ -2782,7 +2925,11 @@ function render() {
   const secCountEl = document.getElementById('secCount');
   if (secCountEl) secCountEl.textContent = filtered.length + ' record' + (filtered.length!==1?'s':'');
   const secAddBtn = document.getElementById('secAddBtn');
-  if (secAddBtn) secAddBtn.style.display = (activeCat !== 'all') ? '' : 'none';
+  if (secAddBtn) {
+    secAddBtn.textContent = '+ Add';
+    secAddBtn.onclick = () => openQuickUpload(activeCat !== 'all' ? activeCat : '');
+    secAddBtn.style.display = (activeCat !== 'all' && canCreateRecords()) ? '' : 'none';
+  }
   const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
   setEl('s-total', records.length);
   setEl('s-pub', records.filter(r=>r.status==='published').length);
@@ -2830,7 +2977,7 @@ function render() {
             <div><strong style="color:var(--off-white);font-size:13px">Share with Clients</strong><br><span style="font-size:11px;color:var(--gray-2)">Copy links and send references instantly</span></div>
           </div>
         </div>
-        <button class="btn btn-cyan" onclick="openModal()" style="font-size:13px;padding:10px 24px;margin-top:8px">+ Add Your First Reference</button>
+        ${canCreateRecords()?'<button class="btn btn-cyan" onclick="openModal()" style="font-size:13px;padding:10px 24px;margin-top:8px">+ Add Your First Reference</button>':''}
       </div>`;
       updateClearBtn();
       return;
@@ -2844,7 +2991,7 @@ function render() {
       emptyMsg = `<div class="empty-state">
         <div class="big-icon">${catIcon}</div>
         <h3>No ${catName} Yet</h3>
-        <br><button class="btn btn-cyan" onclick="openQuickUpload('${activeCat}')" style="font-size:13px">+ Add ${catName}</button>
+        <br>${canCreateRecords()?`<button class="btn btn-cyan" onclick="openQuickUpload('${activeCat}')" style="font-size:13px">+ Add ${catName}</button>`:''}
       </div>`;
     } else if (searchQ) {
       emptyMsg = `<div class="empty-state">
@@ -2876,11 +3023,16 @@ function render() {
     const imgHtml = r.photo
       ? `<img class="card-img" src="${r.photo}" alt="${r.name}" loading="lazy" decoding="async" onload="this.parentElement.classList.add('loaded')" onerror="this.parentElement.classList.add('loaded');this.outerHTML='<div class=card-placeholder><div class=ph-icon>${CAT_ICONS[r.category]||"📸"}</div><div class=ph-text>No photo</div></div>'">`
       : `<div class="card-placeholder"><div class="ph-icon">${CAT_ICONS[r.category]||'📸'}</div><div class="ph-text">No photo yet</div></div>`;
+    const editable = canEditRecord(r);
+    const deletable = canDeleteRecord(r);
+    const statusAttrs = editable
+      ? `onclick="event.stopPropagation();quickToggleStatus(${r.id})" title="Click to toggle status"`
+      : 'title="Status"';
 
-    return `<div class="ref-card${bulkSelected.has(r.id)?' selected':''}" data-id="${r.id}" draggable="true" style="animation-delay:${i*0.035}s">
+    return `<div class="ref-card${bulkSelected.has(r.id)?' selected':''}" data-id="${r.id}" draggable="${canReorderRecords()?'true':'false'}" style="animation-delay:${i*0.035}s">
       <div class="card-img-wrap">${imgHtml}
         <div class="card-cat-badge">${CAT_LABELS[r.category]||r.category}</div>
-        <div class="card-status status-${r.status}" onclick="event.stopPropagation();quickToggleStatus(${r.id})" title="Click to toggle status">${r.status==='published'?'✓ Published':'◌ Draft'}</div>
+        <div class="card-status status-${r.status}" ${statusAttrs}>${r.status==='published'?'✓ Published':'◌ Draft'}</div>
         <div class="bulk-check${bulkSelected.has(r.id)?' checked':''}" onclick="event.stopPropagation();toggleBulkSelect(${r.id})">✓</div>
       </div>
       <div class="card-body">
@@ -2895,9 +3047,9 @@ function render() {
         <div class="card-footer">
           <div class="card-actions">
             ${r.drive?`<button class="action-btn" onclick="window.open('${r.drive}')" title="Open Drive Folder"><span>📁</span><small>Drive</small></button>`:''}
-            <button class="action-btn" onclick="editRecord(${r.id})" title="Edit Reference"><span>✏️</span><small>Edit</small></button>
+            ${editable?`<button class="action-btn" onclick="editRecord(${r.id})" title="Edit Reference"><span>✏️</span><small>Edit</small></button>`:''}
             ${r.photo?`<button class="action-btn" onclick="event.stopPropagation();handleCardDownload('${r.photo}','${(r.name||'photo').replace(/'/g,'').replace(/"/g,'')}')" title="Download Photo"><span>↓</span><small>Save</small></button>`:''}
-            ${(currentRole==='admin'||r.uploaded_by===currentUser||!r.uploaded_by)?'<button class="action-btn del" onclick="event.stopPropagation();deleteRecord('+r.id+')" title="Delete Reference"><span>🗑</span><small>Del</small></button>':''}
+            ${deletable?'<button class="action-btn del" onclick="event.stopPropagation();deleteRecord('+r.id+')" title="Delete Reference"><span>🗑</span><small>Del</small></button>':''}
           </div>
         </div>
       </div>
@@ -2921,7 +3073,7 @@ function render() {
       });
       // Drag & drop reorder
       c.addEventListener('dragstart', function(e) {
-        if (bulkMode) { e.preventDefault(); return; }
+        if (bulkMode || !canReorderRecords()) { e.preventDefault(); return; }
         this.classList.add('dragging');
         e.dataTransfer.setData('text/plain', this.dataset.id);
         e.dataTransfer.effectAllowed = 'move';
@@ -2932,6 +3084,7 @@ function render() {
       c.addEventListener('drop', async function(e) {
         e.preventDefault();
         this.classList.remove('drag-over');
+        if (!canReorderRecords()) return;
         const fromId = parseInt(e.dataTransfer.getData('text/plain'));
         const toId = parseInt(this.dataset.id);
         if (fromId === toId) return;
@@ -2997,6 +3150,7 @@ document.head.appendChild(rippleStyle);
 let auditLogs = [];
 
 async function openAdmin() {
+  if (!requirePermission(canManageUsers(), 'Only admins can open the Admin Dashboard.')) return;
   document.getElementById('adminWelcome').textContent = 'Logged in as: ' + currentUser;
   document.getElementById('adminPanel').classList.add('open');
   await loadLogs();
@@ -3007,6 +3161,7 @@ function closeAdmin() {
 }
 
 function switchTab(tab, el) {
+  if (tab === 'users' && !requirePermission(canManageUsers(), 'Only admins can manage users.')) return;
   document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('tab-overview').style.display = tab === 'overview' ? 'block' : 'none';
@@ -3161,19 +3316,21 @@ function updateUserDisplay(name, role) {
   const displayRole = document.getElementById('userDisplayRole');
   if (avatar) avatar.textContent = (name || currentUsername || "?").charAt(0).toUpperCase();
   if (displayName) displayName.textContent = name;
-  if (displayRole) displayRole.textContent = {admin:'Administrator',account_manager:'Account Manager',top_management:'Top Management',studio:'Studio',design_team:'Design Team'}[role]||role;
+  if (displayRole) displayRole.textContent = roleLabel(role);
 }
 
 // ── USER MANAGEMENT ──
 let allUsers = [];
 
 function openAddUser() {
+  if (!requirePermission(canManageUsers(), 'Only admins can add users.')) return;
   document.getElementById('addUserForm').style.display = 'block';
   document.getElementById('userFormError').textContent = '';
   ['nu-name','nu-user','nu-pass'].forEach(id => document.getElementById(id).value = '');
 }
 
 async function loadUsers() {
+  if (!requirePermission(canManageUsers(), 'Only admins can manage users.')) return;
   try {
     const { data, error } = await db.from('users').select('*').order('created_at', { ascending: true });
     if (error) throw error;
@@ -3190,7 +3347,7 @@ function renderUsers() {
   tbody.innerHTML = allUsers.map(u => `
     <tr>
       <td style="font-family:'DM Mono',monospace;color:var(--cyan);font-size:12px">${u.username}</td>
-      <td><span class="action-badge ${u.role === 'admin' ? 'action-EDIT' : 'action-LOGIN'}">${{admin:'Admin',account_manager:'Account Manager',top_management:'Top Management',studio:'Studio',design_team:'Design Team'}[u.role]||u.role}</span></td>
+      <td><span class="action-badge ${normalizeRole(u.role) === 'admin' ? 'action-EDIT' : 'action-LOGIN'}">${roleLabel(u.role)}</span></td>
       <td style="color:var(--gray-2);font-size:11px;font-family:'DM Mono',monospace">${new Date(u.created_at).toLocaleDateString('en-GB')}</td>
       <td style='display:flex;gap:5px'>${u.username !== 'admin' ? `<button class="action-btn" onclick="resetPassword(${u.id},'${u.name}')" title="Reset Password">🔑</button><button class="action-btn del" onclick="deleteUser(${u.id},'${u.name}')" title="Delete">🗑</button>` : '–'}</td>
     </tr>
@@ -3198,9 +3355,10 @@ function renderUsers() {
 }
 
 async function createUser() {
+  if (!requirePermission(canManageUsers(), 'Only admins can create users.')) return;
   const username = document.getElementById('nu-user').value.trim().toLowerCase();
   const password = document.getElementById('nu-pass').value.trim();
-  const role = document.getElementById('nu-role').value;
+  const role = normalizeRole(document.getElementById('nu-role').value);
   const name = username;
   const err = document.getElementById('userFormError');
 
@@ -3221,6 +3379,7 @@ async function createUser() {
 }
 
 async function resetPassword(id, name) {
+  if (!requirePermission(canManageUsers(), 'Only admins can reset passwords.')) return;
   const newPass = prompt(`Set new password for "${name}":`)
   if (!newPass) return;
   if (newPass.length < 6) { showToast('⚠ Password must be at least 6 characters', true); return; }
@@ -3236,6 +3395,7 @@ async function resetPassword(id, name) {
 }
 
 async function deleteUser(id, name) {
+  if (!requirePermission(canManageUsers(), 'Only admins can delete users.')) return;
   showConfirm('Delete User?', `"${name}" will no longer be able to log in.`, 'Delete', async () => {
     try {
       const { error } = await db.from('users').delete().eq('id', id);
@@ -3330,7 +3490,14 @@ function openDetail(id) {
   else { driveWrap.style.display = 'none'; }
 
   // Edit button
-  document.getElementById('d-editBtn').onclick = () => { closeDetail(); editRecord(id); };
+  const detailEditBtn = document.getElementById('d-editBtn');
+  if (canEditRecord(r)) {
+    detailEditBtn.style.display = '';
+    detailEditBtn.onclick = () => { closeDetail(); editRecord(id); };
+  } else {
+    detailEditBtn.style.display = 'none';
+    detailEditBtn.onclick = null;
+  }
 
   // History
   const histWrap = document.getElementById('d-history-wrap');
@@ -3412,6 +3579,7 @@ function setSort(s) { sortBy=s; render(); }
 let editingId = null;
 
 function openModal() {
+  if (!requirePermission(canCreateRecords(), 'Viewers cannot add references.')) return;
   editingId = null;
   document.getElementById('modalTitle').textContent = 'Add New Reference';
   document.getElementById('saveDraftBtn').style.display = '';
@@ -3422,6 +3590,7 @@ function openModal() {
 function editRecord(id) {
   const r = records.find(x => x.id === id);
   if (!r) return;
+  if (!requirePermission(canEditRecord(r), 'Viewers cannot edit references.')) return;
   editingId = id;
   document.getElementById('modalTitle').textContent = 'Edit Reference';
   document.getElementById('saveDraftBtn').style.display = 'none';
@@ -3582,6 +3751,7 @@ function clearFieldError(inputEl) {
 }
 
 async function handleFile(e) {
+  if (!requirePermission(canCreateRecords(), 'Viewers cannot upload photos.')) return;
   const file = e.target?.files?.[0] || e;
   if (!file || !file.type) return;
   // Show preview immediately
@@ -3626,6 +3796,12 @@ document.addEventListener('DOMContentLoaded', () => {
 // ── SAVE / UPDATE ──
 async function saveRecord(status) {
   if (saving) return;
+  if (editingId) {
+    const existing = records.find(r => r.id === editingId);
+    if (existing && !requirePermission(canEditRecord(existing), 'Viewers cannot edit references.')) return;
+  } else if (!requirePermission(canCreateRecords(), 'Viewers cannot add references.')) {
+    return;
+  }
   const nameEl = document.getElementById('f-name');
   const catEl = document.getElementById('f-cat');
   const name = nameEl.value.trim();
@@ -3695,6 +3871,7 @@ async function saveRecord(status) {
     } else {
       // INSERT with ownership
       record.created_by = currentUser;
+      record.uploaded_by = currentUser;
       const { error } = await db.from('event_references').insert([record]);
       if (error) throw error;
       logAction('ADD', name, category);
@@ -3750,6 +3927,7 @@ function showSuccess(title, sub) {
 
 // ── DUPLICATE RECORD ──
 async function duplicateRecord(id) {
+  if (!requirePermission(canCreateRecords(), 'Viewers cannot duplicate references.')) return;
   const r = records.find(x => x.id === id);
   if (!r) return;
 
@@ -3765,6 +3943,8 @@ async function duplicateRecord(id) {
     drive:      r.drive,
     photo:      r.photo,
     tags:       r.tags,
+    created_by: currentUser,
+    uploaded_by: currentUser,
   };
 
   try {
@@ -3852,7 +4032,7 @@ function openMobileMenu() {
         <div style="width:32px;height:32px;border-radius:50%;background:var(--cyan-bg);border:1px solid var(--cyan);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--cyan);font-weight:700">${(currentUser||'?').charAt(0).toUpperCase()}</div>
         <div>
           <div style="font-size:13px;font-weight:500;color:var(--off-white)">${currentUser||'–'}</div>
-          <div style="font-size:10px;color:var(--gray-2)">${{admin:'Administrator',account_manager:'Account Manager',top_management:'Top Management',studio:'Studio',design_team:'Design Team'}[currentRole]||currentRole}</div>
+          <div style="font-size:10px;color:var(--gray-2)">${roleLabel(currentRole)}</div>
         </div>
       </div>
     </div>
@@ -3866,9 +4046,9 @@ function openMobileMenu() {
         <div onclick="window.open('https://docs.google.com/spreadsheets/d/1lZzC03dvM9fZfUQwj1ii3eQ3zRI6OBv8Q1kBRE_vVJQ/edit?usp=sharing','_blank')" style="padding:10px 0;font-size:13px;color:var(--gray-1);cursor:pointer;display:flex;align-items:center;gap:8px">🏨 DSS List <span style="margin-left:auto;font-size:10px">↗</span></div>
       </div>
       <div style="padding:12px 18px 4px;border-top:1px solid var(--navy-light);margin-top:4px">
-        ${currentRole==='admin'?`<div onclick="openAdmin();closeDrawer()" style="padding:10px 0;font-size:13px;color:var(--gray-1);cursor:pointer">⚙️ Admin Dashboard</div>`:''}
+        ${canManageUsers()?`<div onclick="openAdmin();closeDrawer()" style="padding:10px 0;font-size:13px;color:var(--gray-1);cursor:pointer">⚙️ Admin Dashboard</div>`:''}
         <div onclick="openNotifications();closeDrawer()" style="padding:10px 0;font-size:13px;color:var(--gray-1);cursor:pointer">🔔 Notifications</div>
-        ${currentRole==='admin'?`<div onclick="openDeletedItems();closeDrawer()" style="padding:10px 0;font-size:13px;color:var(--gray-1);cursor:pointer">🗑 Deleted Items</div>`:''}
+        ${isAdmin()?`<div onclick="openDeletedItems();closeDrawer()" style="padding:10px 0;font-size:13px;color:var(--gray-1);cursor:pointer">🗑 Deleted Items</div>`:''}
         <div onclick="openChangePass();closeDrawer()" style="padding:10px 0;font-size:13px;color:var(--gray-1);cursor:pointer">👤 Profile Settings</div>
         <div onclick="doLogout()" style="padding:10px 0;font-size:13px;color:var(--red);cursor:pointer">↩ Logout</div>
       </div>
@@ -3916,14 +4096,15 @@ const EYE_OFF  = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"
 function togglePassVis(inputId, btn) {
   const input = document.getElementById(inputId);
   if (!input) return;
+  const inLogin = Boolean(input.closest('.login-overlay'));
   if (input.type === 'password') {
     input.type = 'text';
     btn.innerHTML = EYE_OFF;
-    btn.style.color = 'var(--cyan)';
+    btn.style.color = inLogin ? 'var(--login-cyan)' : 'var(--cyan)';
   } else {
     input.type = 'password';
     btn.innerHTML = EYE_OPEN;
-    btn.style.color = 'var(--gray-2)';
+    btn.style.color = inLogin ? 'var(--login-gray-2)' : 'var(--gray-2)';
   }
 }
 
@@ -3986,6 +4167,12 @@ async function showDocuments(type) {
 
   const label = DOC_TYPE_LABELS[type];
   document.getElementById('secTitle').textContent = label;
+  const secAddBtn = document.getElementById('secAddBtn');
+  if (secAddBtn) {
+    secAddBtn.textContent = '+ Add';
+    secAddBtn.onclick = () => openDocModal(type);
+    secAddBtn.style.display = canManageSharedResources() ? '' : 'none';
+  }
 
   const gallery = document.getElementById('gallery');
   gallery.className = 'doc-grid';
@@ -3998,7 +4185,10 @@ async function showDocuments(type) {
   if (!docsRecords.length) {
     const icon = type === 'legal' ? '📄' : '📐';
     const btnLabel = type === 'legal' ? 'Add Legal Document' : 'Add Technical Proposal';
-    gallery.innerHTML = '<div class="empty-state"><div class="big-icon">' + icon + '</div><h3>No ' + label + ' Yet</h3><p><button class="btn btn-cyan" onclick="openDocModal(\x27' + type + '\x27)" style="font-size:13px">+ ' + btnLabel + '</button></p></div>';
+    const addBtn = canManageSharedResources()
+      ? '<p><button class="btn btn-cyan" onclick="openDocModal(\x27' + type + '\x27)" style="font-size:13px">+ ' + btnLabel + '</button></p>'
+      : '<p>No files have been added yet.</p>';
+    gallery.innerHTML = '<div class="empty-state"><div class="big-icon">' + icon + '</div><h3>No ' + label + ' Yet</h3>' + addBtn + '</div>';
     return;
   }
 
@@ -4015,7 +4205,9 @@ async function showDocuments(type) {
     var dlBtn = d.storage_url
       ? '<button class="action-btn" onclick="downloadFile(\x27' + d.storage_url + '\x27,\x27' + safeTitle + '\x27,\x27' + ext + '\x27)" title="Download">&#11123;</button>'
       : '';
-    var delBtn = '<button class="action-btn del" onclick="deleteDocument(' + d.id + ',\x27' + safeTitle + '\x27)" title="Delete">🗑</button>';
+    var delBtn = canManageSharedResources()
+      ? '<button class="action-btn del" onclick="deleteDocument(' + d.id + ',\x27' + safeTitle + '\x27)" title="Delete">🗑</button>'
+      : '';
 
     return '<div class="doc-row">'
       + '<div class="doc-icon ' + iconClass + '">' + icon + '</div>'
@@ -4028,6 +4220,7 @@ async function showDocuments(type) {
 }
 
 function openDocModal(type) {
+  if (!requirePermission(canManageSharedResources(), 'Only admins can upload documents.')) return;
   currentDocType = type || currentDocType;
   document.getElementById('docModalTitle').textContent = currentDocType === 'legal' ? 'Add Legal Document' : 'Add Technical Proposal';
   document.getElementById('doc-title').value = '';
@@ -4053,6 +4246,7 @@ function handleDocFile(input) {
 }
 
 async function uploadDocument() {
+  if (!requirePermission(canManageSharedResources(), 'Only admins can upload documents.')) return;
   const title = document.getElementById('doc-title').value.trim();
   const file = window._docFile;
   if (!title) { showToast('⚠ Title is required', true); return; }
@@ -4102,6 +4296,7 @@ async function uploadDocument() {
 }
 
 async function deleteDocument(id, title) {
+  if (!requirePermission(canManageSharedResources(), 'Only admins can delete documents.')) return;
   showConfirm('Delete Document?', '"' + title + '" will be permanently removed.', 'Delete', async () => {
     try {
       const rec = docsRecords.find(function(d) { return d.id === id; });
@@ -4214,10 +4409,11 @@ const QU_MAX = 10 * 1024 * 1024;
 const QU_WARN = 5 * 1024 * 1024;
 
 function openQuickUpload(cat) {
-  quCategory = cat;
+  if (!requirePermission(canCreateRecords(), 'Viewers cannot upload references.')) return;
+  quCategory = cat || (activeCat !== 'all' ? activeCat : 'fullevent');
   quFiles = [];
   document.getElementById('quTitle').textContent = 'Quick Upload';
-  document.getElementById('quCatLabel').textContent = CAT_LABELS[cat] || cat;
+  document.getElementById('quCatLabel').textContent = CAT_LABELS[quCategory] || quCategory;
   document.getElementById('qu-name').value = '';
   document.getElementById('qu-drive').value = '';
   document.getElementById('qu-notes').value = '';
@@ -4280,6 +4476,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function quAddFiles(fileList) {
+  if (!requirePermission(canCreateRecords(), 'Viewers cannot upload files.')) return;
   const files = [...fileList];
   files.forEach(f => {
     if (!f.type.startsWith('image/') && f.type !== 'application/pdf') return;
@@ -4334,6 +4531,7 @@ function renderQuFileList() {
 }
 
 async function saveQuickUpload() {
+  if (!requirePermission(canCreateRecords(), 'Viewers cannot upload references.')) return;
   const name = document.getElementById('qu-name').value.trim();
   if (!name) { showToast('Reference Name is required', true); document.getElementById('qu-name').focus(); return; }
   if (!quFiles.length) { showToast('Please add at least one file', true); return; }
@@ -4391,6 +4589,7 @@ async function saveQuickUpload() {
         photos: photoUrls.length ? photoUrls : null,
         drive: drive,
         notes: notes,
+        created_by: currentUser,
         uploaded_by: currentUser,
       }]);
     } catch(e) {
@@ -4538,6 +4737,12 @@ function showCatering() {
   document.querySelectorAll('.sidebar .nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('cateringNavBtn').classList.add('active');
   document.getElementById('secTitle').textContent = 'Catering Services';
+  const secAddBtn = document.getElementById('secAddBtn');
+  if (secAddBtn) {
+    secAddBtn.textContent = '+ Add';
+    secAddBtn.onclick = openCateringModal;
+    secAddBtn.style.display = canManageSharedResources() ? '' : 'none';
+  }
 
   const gallery = document.getElementById('gallery');
   gallery.className = 'catering-grid';
@@ -4556,7 +4761,10 @@ function showCatering() {
 
   if (!cateringRecords.length) {
     if (sc) sc.textContent = '0 services';
-    gallery.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="big-icon">🍽</div><h3>No Catering Services Yet</h3><p>Be the first to add a catering service.<br><br><button class="btn btn-cyan" onclick="openCateringModal()" style="font-size:13px">+ Add Catering Service</button></p></div>';
+    const addBtn = canManageSharedResources()
+      ? '<br><br><button class="btn btn-cyan" onclick="openCateringModal()" style="font-size:13px">+ Add Catering Service</button>'
+      : '';
+    gallery.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="big-icon">🍽</div><h3>No Catering Services Yet</h3><p>No catering services have been added yet.' + addBtn + '</p></div>';
     return;
   }
 
@@ -4629,8 +4837,8 @@ function renderCateringCards(query) {
       + (tags ? '<div class="catering-tags">' + tags + '</div>' : '')
       + '<div class="catering-footer">'
       + (c.drive ? '<button class="action-btn" onclick="event.stopPropagation();window.open(\'' + (c.drive||'') + '\')" title="Drive">📁</button>' : '')
-      + '<button class="action-btn" onclick="event.stopPropagation();editCatering(' + c.id + ')" title="Edit">✏️</button>'
-      + '<button class="action-btn del" onclick="event.stopPropagation();deleteCatering(' + c.id + ',\'' + safeName + '\')" title="Delete">🗑</button>'
+      + (canManageSharedResources() ? '<button class="action-btn" onclick="event.stopPropagation();editCatering(' + c.id + ')" title="Edit">✏️</button>' : '')
+      + (canManageSharedResources() ? '<button class="action-btn del" onclick="event.stopPropagation();deleteCatering(' + c.id + ',\'' + safeName + '\')" title="Delete">🗑</button>' : '')
       + '</div></div></div>';
   }).join('');
 }
@@ -4651,12 +4859,13 @@ function openCateringDetail(id) {
     ${tags?`<div style="margin-top:12px">${tags}</div>`:''}`;
   document.getElementById('cateringDetailFooter').innerHTML = `
     ${c.drive?`<button class="btn btn-ghost" onclick="window.open('${c.drive}')">📁 Drive</button>`:''}
-    <button class="btn btn-ghost" onclick="closeCateringDetail();editCatering(${c.id})">✏️ Edit</button>`;
+    ${canManageSharedResources()?`<button class="btn btn-ghost" onclick="closeCateringDetail();editCatering(${c.id})">✏️ Edit</button>`:''}`;
   document.getElementById('cateringDetailModal').classList.add('open');
 }
 function closeCateringDetail() { document.getElementById('cateringDetailModal').classList.remove('open'); }
 
 function openCateringModal() {
+  if (!requirePermission(canManageSharedResources(), 'Only admins can add catering services.')) return;
   editingCateringId = null;
   document.getElementById('cateringModalTitle').textContent = 'Add Catering Service';
   ['cat-name','cat-contact','cat-mobile','cat-email','cat-coverage','cat-notes','cat-drive','cat-logo','cat-clients'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
@@ -4667,6 +4876,7 @@ function openCateringModal() {
 }
 
 function editCatering(id) {
+  if (!requirePermission(canManageSharedResources(), 'Only admins can edit catering services.')) return;
   const c = cateringRecords.find(x => x.id === id);
   if (!c) return;
   editingCateringId = id;
@@ -4691,6 +4901,7 @@ function closeCateringModal() { document.getElementById('cateringModal').classLi
 function toggleCatTag(el) { el.classList.toggle('active'); }
 
 async function saveCatering() {
+  if (!requirePermission(canManageSharedResources(), 'Only admins can save catering services.')) return;
   const name = document.getElementById('cat-name').value.trim();
   if (!name) { showToast('⚠ Company name is required', true); return; }
   const tags = [];
@@ -4728,6 +4939,7 @@ async function saveCatering() {
 }
 
 async function deleteCatering(id, name) {
+  if (!requirePermission(canManageSharedResources(), 'Only admins can delete catering services.')) return;
   showConfirm('Delete Catering Service?', '"' + name + '" will be permanently removed.', 'Delete', async () => {
     try {
       const { error } = await db.from('catering_services').delete().eq('id', id);
@@ -4747,12 +4959,11 @@ function checkLogin() {
   const store = localStorage.getItem('pcg_auth') === 'true' ? localStorage : (sessionStorage.getItem('pcg_auth') === 'true' ? sessionStorage : null);
   if (store) {
     currentUser = store.getItem('pcg_user') || 'Unknown';
-    currentRole = store.getItem('pcg_role') || 'account_manager';
+    currentRole = normalizeRole(store.getItem('pcg_role'));
+    store.setItem('pcg_role', currentRole);
   updateUserDisplay(currentUser, currentRole);
   currentUsername = store.getItem('pcg_username') || '';
-    document.getElementById('adminNavBtn').style.display = currentRole === 'admin' ? 'flex' : 'none';
-    document.getElementById('notifNavBtn').style.display = 'flex';
-    document.getElementById('deletedNavBtn').style.display = currentRole === 'admin' ? 'flex' : 'none';
+    applyRoleUI();
     loadNotifCount();
     createNotification('Login', null, null, 'normal');
     document.getElementById('loginOverlay').style.display = 'none';
@@ -4795,17 +5006,15 @@ async function doLogin() {
     const store = document.getElementById('rememberMe').checked ? localStorage : sessionStorage;
     store.setItem('pcg_auth', 'true');
     store.setItem('pcg_user', data.name);
-    store.setItem('pcg_role', data.role);
+    const loginRole = normalizeRole(data.role);
+    store.setItem('pcg_role', loginRole);
     store.setItem('pcg_username', data.username);
     currentUsername = data.username;
-    updateUserDisplay(data.name, data.role);
     currentUser = data.name;
-    currentRole = data.role;
+    currentRole = loginRole;
+    updateUserDisplay(data.name, currentRole);
 
-    // Show admin button only for admin
-    document.getElementById('adminNavBtn').style.display = data.role === 'admin' ? 'flex' : 'none';
-    document.getElementById('notifNavBtn').style.display = 'flex';
-    document.getElementById('deletedNavBtn').style.display = data.role === 'admin' ? 'flex' : 'none';
+    applyRoleUI();
     loadNotifCount();
     createNotification('Login', null, null, 'normal');
 
@@ -4841,6 +5050,7 @@ async function doLogin() {
 
 // ── DATA BACKUP ──
 async function exportFullBackup() {
+  if (!requirePermission(isAdmin(), 'Only admins can export backups.')) return;
   showToast('⏳ Preparing backup...');
   try {
     const [refs, docs, catering, users, logs] = await Promise.all([
@@ -4893,6 +5103,7 @@ async function exportFullBackup() {
 async function quickToggleStatus(id) {
   const r = records.find(x => x.id === id);
   if (!r) return;
+  if (!requirePermission(canEditRecord(r), 'Viewers cannot change reference status.')) return;
   const newStatus = r.status === 'published' ? 'draft' : 'published';
   try {
     const { error } = await db.from('event_references').update({ status: newStatus }).eq('id', id);
@@ -4906,6 +5117,7 @@ async function quickToggleStatus(id) {
   }
 }
 function toggleBulkMode() {
+  if (!requirePermission(canBulkEditRecords(), 'Only admins can use bulk editing.')) return;
   bulkMode = !bulkMode;
   bulkSelected.clear();
   document.getElementById('gallery').classList.toggle('bulk-mode', bulkMode);
@@ -4960,6 +5172,7 @@ function bulkDeselectAll() {
 }
 
 function bulkDownload() {
+  if (!requirePermission(canBulkEditRecords(), 'Only admins can use bulk actions.')) return;
   const ids = [...bulkSelected];
   const withPhotos = ids.map(id => records.find(r=>r.id===id)).filter(r => r && r.photo);
   if (!withPhotos.length) { showToast('⚠ No photos in selected records', true); return; }
@@ -4975,6 +5188,7 @@ function bulkDownload() {
 
 // ── MERGE RECORDS ──
 function bulkMerge() {
+  if (!requirePermission(canBulkEditRecords(), 'Only admins can merge records.')) return;
   const ids = [...bulkSelected];
   if (ids.length < 2) { showToast('⚠ Select at least 2 records to merge', true); return; }
 
@@ -5034,6 +5248,7 @@ function bulkMerge() {
 }
 
 function bulkDelete() {
+  if (!requirePermission(canBulkEditRecords(), 'Only admins can bulk delete records.')) return;
   const count = bulkSelected.size;
   if (!count) return;
   showConfirm('Delete ' + count + ' Reference' + (count>1?'s':'') + '?',
@@ -5734,15 +5949,13 @@ async function navigateToNotif(notifId, recordName, category, action) {
 
   // Handle catering
   if (action.includes('Catering') || category === 'catering') {
-    openAdmin();
-    setTimeout(() => { if (typeof renderCatering === 'function') renderCatering(); }, 300);
+    showCatering();
     return;
   }
 
   // Handle documents
   if (action.includes('Document') || action.includes('Upload') || category === 'documents' || category === 'legal' || category === 'proposals') {
-    openAdmin();
-    setTimeout(() => { if (typeof renderDocuments === 'function') renderDocuments(); }, 300);
+    showDocuments(category === 'legal' ? 'legal' : 'proposal');
     return;
   }
 
@@ -5782,17 +5995,6 @@ async function navigateToNotif(notifId, recordName, category, action) {
     }
   }, 400);
 }
-// ── PERMISSION ENFORCEMENT ──
-function canEditRecord(record) {
-  if (currentRole === 'admin') return true;
-  return record.created_by === currentUser;
-}
-
-function canDeleteRecord(record) {
-  if (currentRole === 'admin') return true;
-  return record.created_by === currentUser;
-}
-
 // ── SOFT DELETE SYSTEM ──
 async function softDeleteRecord(id) {
   const r = records.find(x => x.id === id);
@@ -5814,7 +6016,7 @@ async function softDeleteRecord(id) {
 
 // ── DELETED ITEMS VIEW (ADMIN) ──
 async function openDeletedItems() {
-  if (currentRole !== 'admin') return;
+  if (!requirePermission(isAdmin(), 'Only admins can view deleted items.')) return;
   const { data } = await db.from('event_references').select('*').eq('is_deleted', true).order('deleted_at', { ascending: false });
   const gallery = document.getElementById('gallery');
   document.getElementById('secTitle').textContent = '🗑 Deleted Items';
@@ -5852,6 +6054,7 @@ async function restoreItem(name) {
 }
 
 async function restoreRecord(id) {
+  if (!requirePermission(isAdmin(), 'Only admins can restore deleted records.')) return;
   await db.from('event_references').update({ is_deleted: false, deleted_at: null, deleted_by: null }).eq('id', id);
   showToast('✓ Record restored');
   createNotification('Restored Reference', null, null, 'normal');
@@ -5861,7 +6064,7 @@ async function restoreRecord(id) {
 
 // ── PERMANENT DELETE (ADMIN ONLY) ──
 async function permanentDelete(id, name) {
-  if (currentRole !== 'admin') return;
+  if (!requirePermission(isAdmin(), 'Only admins can permanently delete records.')) return;
   showConfirm('⚠ Permanently delete "' + name + '"?', 'This action cannot be undone. The record will be lost forever.', 'Delete Forever', async () => {
     await db.from('event_references').delete().eq('id', id);
     showToast('✕ Permanently deleted');

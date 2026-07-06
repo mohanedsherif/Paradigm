@@ -4,6 +4,6 @@ export function getAppHealth() {
 
 export function getAppMessage() {
   return {
-    message: 'The React frontend is connected to the Node.js backend.'
+    message: 'Paradigm KMS API is online.'
   };
 }
