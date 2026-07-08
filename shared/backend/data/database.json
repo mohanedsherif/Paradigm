@@ -1,0 +1,1153 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "username": "admin",
+      "email": "admin@paradigm.it",
+      "name": "Admin",
+      "password": "admin123",
+      "role": "super_admin",
+      "department": "it",
+      "disabled": false,
+      "initials": "AD",
+      "assignedClientIds": [],
+      "assignedEventIds": [],
+      "created_at": "2026-07-08T07:47:54.730Z"
+    },
+    {
+      "id": 2,
+      "username": "studio",
+      "email": "studio@paradigm.studio",
+      "name": "Studio User",
+      "password": "studio123",
+      "role": "studio",
+      "department": "studio",
+      "disabled": false,
+      "initials": "SU",
+      "assignedClientIds": [],
+      "assignedEventIds": [],
+      "created_at": "2026-07-08T07:47:54.730Z"
+    },
+    {
+      "id": 3,
+      "username": "studio.admin",
+      "email": "studio.admin@paradigm.studio",
+      "name": "Studio Admin",
+      "password": "studioadmin123",
+      "role": "studio_admin",
+      "department": "studio",
+      "disabled": false,
+      "initials": "SA",
+      "assignedClientIds": [],
+      "assignedEventIds": [],
+      "created_at": "2026-07-08T07:47:54.730Z"
+    },
+    {
+      "id": 4,
+      "username": "manager",
+      "email": "manager@paradigm.management",
+      "name": "Operations Manager",
+      "password": "manager123",
+      "role": "manager",
+      "department": "management",
+      "disabled": false,
+      "initials": "OM",
+      "assignedClientIds": [],
+      "assignedEventIds": [],
+      "created_at": "2026-07-08T07:47:54.730Z"
+    },
+    {
+      "id": 5,
+      "username": "marketing",
+      "email": "marketing@paradigm.marketing",
+      "name": "Marketing User",
+      "password": "marketing123",
+      "role": "marketing",
+      "department": "marketing",
+      "disabled": false,
+      "initials": "MU",
+      "assignedClientIds": [],
+      "assignedEventIds": [],
+      "created_at": "2026-07-08T07:47:54.730Z"
+    },
+    {
+      "id": 6,
+      "username": "account.manager",
+      "email": "account.manager@paradigm.accounts",
+      "name": "Account Manager",
+      "password": "account123",
+      "role": "account_manager",
+      "department": "account_management",
+      "disabled": false,
+      "initials": "AM",
+      "assignedClientIds": [
+        "client-001"
+      ],
+      "assignedEventIds": [
+        "event-001"
+      ],
+      "created_at": "2026-07-08T07:47:54.730Z"
+    },
+    {
+      "id": 7,
+      "username": "account.admin",
+      "email": "account.admin@paradigm.accounts",
+      "name": "Account Manager Admin",
+      "password": "accountadmin123",
+      "role": "account_manager_admin",
+      "department": "account_management",
+      "disabled": false,
+      "initials": "AA",
+      "assignedClientIds": [],
+      "assignedEventIds": [],
+      "created_at": "2026-07-08T07:47:54.730Z"
+    }
+  ],
+  "sessions": [
+    {
+      "id": 1,
+      "created_at": "2026-07-08T09:02:57.160Z",
+      "token": "3a58bcee16cce3aaa4e67278aeddfbb9d01b6a4735b952cf62e4c71c706da76f",
+      "userId": 1,
+      "createdAt": "2026-07-08T09:02:57.159Z",
+      "lastSeenAt": "2026-07-08T09:02:57.159Z"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-08T09:04:16.518Z",
+      "token": "fc0a9f053f71c415173613ed8d0c4e38b6d7d2577f13736651a63e0483c342c9",
+      "userId": 3,
+      "createdAt": "2026-07-08T09:04:16.518Z",
+      "lastSeenAt": "2026-07-08T09:04:16.518Z"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-08T09:07:48.633Z",
+      "token": "2ce21c63cb42ef69b83033394abe6b634b78fb017e89957fdceee64571d58142",
+      "userId": 3,
+      "createdAt": "2026-07-08T09:07:48.631Z",
+      "lastSeenAt": "2026-07-08T09:07:48.633Z"
+    }
+  ],
+  "departments": [
+    {
+      "id": "dept-studio",
+      "name": "Studio",
+      "key": "studio",
+      "lead": "Studio Admin",
+      "status": "active"
+    },
+    {
+      "id": "dept-marketing",
+      "name": "Marketing",
+      "key": "marketing",
+      "lead": "Marketing Lead",
+      "status": "active"
+    },
+    {
+      "id": "dept-account",
+      "name": "Account Management",
+      "key": "account_management",
+      "lead": "Account Manager Admin",
+      "status": "active"
+    },
+    {
+      "id": "dept-it",
+      "name": "IT",
+      "key": "it",
+      "lead": "Super Admin",
+      "status": "active"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-001",
+      "title": "Prepare Desert Ceremony PR set",
+      "department": "studio",
+      "assigneeRole": "studio",
+      "assigneeUserId": 2,
+      "status": "in_progress",
+      "priority": "high",
+      "dueDate": "2026-07-15"
+    },
+    {
+      "id": "task-002",
+      "title": "Assign winter campaign metadata pass",
+      "department": "studio",
+      "assigneeRole": "studio_admin",
+      "assigneeUserId": 3,
+      "status": "open",
+      "priority": "medium",
+      "dueDate": "2026-07-12"
+    },
+    {
+      "id": "task-003",
+      "title": "Review photographer uploads",
+      "department": "account_management",
+      "assigneeRole": "account_manager",
+      "assigneeUserId": 6,
+      "status": "open",
+      "priority": "high",
+      "dueDate": "2026-07-10"
+    },
+    {
+      "id": "task-004",
+      "title": "Publish approved marketing assets",
+      "department": "marketing",
+      "assigneeRole": "marketing",
+      "assigneeUserId": 5,
+      "status": "open",
+      "priority": "medium",
+      "dueDate": "2026-07-18"
+    }
+  ],
+  "comments": [],
+  "requests": [
+    {
+      "id": "req-001",
+      "title": "Need final desert ceremony selects",
+      "type": "studio_request",
+      "department": "account_management",
+      "requestedByUserId": 6,
+      "status": "pending",
+      "detail": "Account manager requested final selects from studio."
+    }
+  ],
+  "studies": [
+    {
+      "id": "study-001",
+      "title": "Desert Ceremony Proposal",
+      "clientId": "client-001",
+      "eventId": "event-001",
+      "status": "review",
+      "ownerUserId": 6
+    }
+  ],
+  "clients": [
+    {
+      "id": "client-001",
+      "name": "Aster Events",
+      "accountManagerUserId": 6,
+      "status": "active"
+    },
+    {
+      "id": "client-002",
+      "name": "Harbor Group",
+      "accountManagerUserId": 7,
+      "status": "active"
+    }
+  ],
+  "events": [
+    {
+      "id": "event-001",
+      "clientId": "client-001",
+      "name": "Desert Ceremony",
+      "date": "2026-05-14",
+      "accountManagerUserId": 6
+    },
+    {
+      "id": "event-002",
+      "clientId": "client-002",
+      "name": "Harbor Launch",
+      "date": "2026-03-09",
+      "accountManagerUserId": 7
+    }
+  ],
+  "photo_update_requests": [
+    {
+      "id": "photo-update-001",
+      "assetId": "asset-002",
+      "eventId": "event-001",
+      "requestedByUserId": 6,
+      "status": "pending",
+      "reason": "Client requested a portrait replacement."
+    }
+  ],
+  "approval_history": [],
+  "event_references": [],
+  "record_history": [],
+  "documents": [],
+  "catering_services": [],
+  "app_settings": [],
+  "notifications": [],
+  "audit_log": [
+    {
+      "id": 1,
+      "created_at": "2026-07-08T09:02:52.063Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:02:52.062Z"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-08T09:02:52.084Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:02:52.083Z"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-08T09:02:52.120Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:02:52.119Z"
+    },
+    {
+      "id": 4,
+      "created_at": "2026-07-08T09:02:52.125Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:02:52.125Z"
+    },
+    {
+      "id": 5,
+      "created_at": "2026-07-08T09:02:52.165Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:02:52.164Z"
+    },
+    {
+      "id": 6,
+      "created_at": "2026-07-08T09:02:52.171Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:02:52.171Z"
+    },
+    {
+      "id": 7,
+      "created_at": "2026-07-08T09:02:55.698Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:02:55.698Z"
+    },
+    {
+      "id": 8,
+      "created_at": "2026-07-08T09:02:55.705Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:02:55.705Z"
+    },
+    {
+      "id": 9,
+      "created_at": "2026-07-08T09:02:57.160Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-08T09:02:57.160Z"
+    },
+    {
+      "id": 10,
+      "created_at": "2026-07-08T09:04:16.519Z",
+      "actorUserId": 3,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-08T09:04:16.519Z"
+    },
+    {
+      "id": 11,
+      "created_at": "2026-07-08T09:07:19.609Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:07:19.608Z"
+    },
+    {
+      "id": 12,
+      "created_at": "2026-07-08T09:07:19.614Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:07:19.614Z"
+    },
+    {
+      "id": 13,
+      "created_at": "2026-07-08T09:07:20.047Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:07:20.047Z"
+    },
+    {
+      "id": 14,
+      "created_at": "2026-07-08T09:07:20.048Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-08T09:07:20.048Z"
+    },
+    {
+      "id": 15,
+      "created_at": "2026-07-08T09:07:48.634Z",
+      "actorUserId": 3,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-08T09:07:48.634Z"
+    },
+    {
+      "id": 16,
+      "created_at": "2026-07-08T09:20:32.581Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:20:32.581Z"
+    },
+    {
+      "id": 17,
+      "created_at": "2026-07-08T09:20:32.590Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:20:32.590Z"
+    },
+    {
+      "id": 18,
+      "created_at": "2026-07-08T09:21:53.364Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:21:53.364Z"
+    },
+    {
+      "id": 19,
+      "created_at": "2026-07-08T09:23:05.778Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:23:05.778Z"
+    },
+    {
+      "id": 20,
+      "created_at": "2026-07-08T09:23:05.784Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:23:05.784Z"
+    },
+    {
+      "id": 21,
+      "created_at": "2026-07-08T09:23:14.819Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:23:14.818Z"
+    },
+    {
+      "id": 22,
+      "created_at": "2026-07-08T09:23:14.825Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:23:14.824Z"
+    },
+    {
+      "id": 23,
+      "created_at": "2026-07-08T09:23:15.475Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:23:15.475Z"
+    },
+    {
+      "id": 24,
+      "created_at": "2026-07-08T09:23:15.478Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:23:15.478Z"
+    },
+    {
+      "id": 25,
+      "created_at": "2026-07-08T09:23:22.824Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:23:22.823Z"
+    },
+    {
+      "id": 26,
+      "created_at": "2026-07-08T09:23:22.831Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:23:22.829Z"
+    },
+    {
+      "id": 27,
+      "created_at": "2026-07-08T09:24:32.210Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:24:32.209Z"
+    },
+    {
+      "id": 28,
+      "created_at": "2026-07-08T09:24:32.216Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:24:32.216Z"
+    },
+    {
+      "id": 29,
+      "created_at": "2026-07-08T09:25:38.225Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:25:38.225Z"
+    },
+    {
+      "id": 30,
+      "created_at": "2026-07-08T09:25:38.229Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:25:38.229Z"
+    },
+    {
+      "id": 31,
+      "created_at": "2026-07-08T09:25:42.036Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:25:42.036Z"
+    },
+    {
+      "id": 32,
+      "created_at": "2026-07-08T09:25:42.040Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:25:42.040Z"
+    },
+    {
+      "id": 33,
+      "created_at": "2026-07-08T09:25:45.234Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:25:45.234Z"
+    },
+    {
+      "id": 34,
+      "created_at": "2026-07-08T09:25:45.237Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:25:45.237Z"
+    },
+    {
+      "id": 35,
+      "created_at": "2026-07-08T09:25:46.790Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:25:46.790Z"
+    },
+    {
+      "id": 36,
+      "created_at": "2026-07-08T09:25:46.795Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:25:46.795Z"
+    }
+  ],
+  "folders": [
+    {
+      "id": "all",
+      "parentId": null,
+      "name": "All Media",
+      "kind": "root"
+    },
+    {
+      "id": "photographers",
+      "parentId": "all",
+      "name": "Photographers",
+      "kind": "section"
+    },
+    {
+      "id": "studio-north",
+      "parentId": "photographers",
+      "name": "Studio North",
+      "kind": "photographer"
+    },
+    {
+      "id": "studio-north-2026",
+      "parentId": "studio-north",
+      "name": "2026",
+      "kind": "year"
+    },
+    {
+      "id": "desert-ceremony",
+      "parentId": "studio-north-2026",
+      "name": "Desert Ceremony",
+      "kind": "event"
+    },
+    {
+      "id": "desert-selected",
+      "parentId": "desert-ceremony",
+      "name": "Selected",
+      "kind": "stage"
+    },
+    {
+      "id": "desert-final",
+      "parentId": "desert-ceremony",
+      "name": "Final",
+      "kind": "stage"
+    },
+    {
+      "id": "studio-lens",
+      "parentId": "photographers",
+      "name": "Lens Atelier",
+      "kind": "photographer"
+    },
+    {
+      "id": "studio-lens-2026",
+      "parentId": "studio-lens",
+      "name": "2026",
+      "kind": "year"
+    },
+    {
+      "id": "harbor-launch",
+      "parentId": "studio-lens-2026",
+      "name": "Harbor Launch",
+      "kind": "event"
+    },
+    {
+      "id": "harbor-edited",
+      "parentId": "harbor-launch",
+      "name": "Edited",
+      "kind": "stage"
+    },
+    {
+      "id": "projects",
+      "parentId": "all",
+      "name": "Projects",
+      "kind": "section"
+    },
+    {
+      "id": "winter-campaign",
+      "parentId": "projects",
+      "name": "Winter Campaign",
+      "kind": "project"
+    },
+    {
+      "id": "winter-moodboard",
+      "parentId": "winter-campaign",
+      "name": "Moodboard",
+      "kind": "stage"
+    },
+    {
+      "id": "winter-final-assets",
+      "parentId": "winter-campaign",
+      "name": "Final Assets",
+      "kind": "stage"
+    }
+  ],
+  "assets": [
+    {
+      "id": "asset-001",
+      "folderId": "desert-final",
+      "name": "ceremony-sunset-wide.jpg",
+      "title": "Sunset Ceremony Wide",
+      "category": "Ceremony",
+      "project": "Desert Ceremony",
+      "photographer": "Studio North",
+      "shootDate": "2026-05-14",
+      "status": "Ready",
+      "featured": true,
+      "sizeLabel": "8.4 MB",
+      "orientation": "Landscape",
+      "description": "Wide-angle hero frame showing the floral aisle, couple, and seated guests during sunset.",
+      "accent": "linear-gradient(135deg, #c96a2b 0%, #f7c98d 52%, #81462e 100%)"
+    },
+    {
+      "id": "asset-002",
+      "folderId": "desert-selected",
+      "name": "bridal-portrait-arch.jpg",
+      "title": "Bridal Portrait At Arch",
+      "category": "Portrait",
+      "project": "Desert Ceremony",
+      "photographer": "Studio North",
+      "shootDate": "2026-05-14",
+      "status": "Needs Tags",
+      "featured": false,
+      "sizeLabel": "6.1 MB",
+      "orientation": "Portrait",
+      "description": "Bride framed under the floral arch with soft backlight and desert tones.",
+      "accent": "linear-gradient(135deg, #6e4b5f 0%, #cfa2b5 48%, #f4d1b8 100%)"
+    },
+    {
+      "id": "asset-003",
+      "folderId": "harbor-edited",
+      "name": "launch-stage-detail.jpg",
+      "title": "Launch Stage Detail",
+      "category": "Stage Setup",
+      "project": "Harbor Launch",
+      "photographer": "Lens Atelier",
+      "shootDate": "2026-03-09",
+      "status": "Ready",
+      "featured": true,
+      "sizeLabel": "5.8 MB",
+      "orientation": "Landscape",
+      "description": "Stage detail featuring branded screens, podium lighting, and front-row tables.",
+      "accent": "linear-gradient(135deg, #0a4d68 0%, #31a7c4 50%, #f0d49e 100%)"
+    },
+    {
+      "id": "asset-004",
+      "folderId": "winter-moodboard",
+      "name": "winter-texture-board.png",
+      "title": "Winter Texture Board",
+      "category": "Moodboard",
+      "project": "Winter Campaign",
+      "photographer": "Internal Team",
+      "shootDate": "2026-01-27",
+      "status": "Review",
+      "featured": false,
+      "sizeLabel": "2.7 MB",
+      "orientation": "Square",
+      "description": "Reference collage for styling, color cues, knit textures, and prop direction.",
+      "accent": "linear-gradient(135deg, #20465a 0%, #6fb8cf 42%, #eff4f7 100%)"
+    },
+    {
+      "id": "asset-005",
+      "folderId": "winter-final-assets",
+      "name": "hero-coat-closeup.jpg",
+      "title": "Hero Coat Closeup",
+      "category": "Product",
+      "project": "Winter Campaign",
+      "photographer": "Internal Team",
+      "shootDate": "2026-02-10",
+      "status": "Ready",
+      "featured": true,
+      "sizeLabel": "4.2 MB",
+      "orientation": "Portrait",
+      "description": "Close crop of the hero coat with visible fabric grain and soft editorial lighting.",
+      "accent": "linear-gradient(135deg, #1a2531 0%, #677789 48%, #d8c7ba 100%)"
+    },
+    {
+      "id": "asset-006",
+      "folderId": "desert-final",
+      "name": "guest-table-overhead.jpg",
+      "title": "Guest Table Overhead",
+      "category": "Tablescape",
+      "project": "Desert Ceremony",
+      "photographer": "Studio North",
+      "shootDate": "2026-05-14",
+      "status": "Ready",
+      "featured": false,
+      "sizeLabel": "7.2 MB",
+      "orientation": "Landscape",
+      "description": "Top-down arrangement shot showing menus, florals, candles, and neutral linens.",
+      "accent": "linear-gradient(135deg, #7e5636 0%, #d2ac83 50%, #f7e8d6 100%)"
+    }
+  ],
+  "tags": [
+    {
+      "id": "tag-001",
+      "assetId": "asset-001",
+      "label": "sunset"
+    },
+    {
+      "id": "tag-002",
+      "assetId": "asset-001",
+      "label": "ceremony"
+    },
+    {
+      "id": "tag-003",
+      "assetId": "asset-001",
+      "label": "flowers"
+    },
+    {
+      "id": "tag-004",
+      "assetId": "asset-001",
+      "label": "wide shot"
+    },
+    {
+      "id": "tag-005",
+      "assetId": "asset-002",
+      "label": "portrait"
+    },
+    {
+      "id": "tag-006",
+      "assetId": "asset-002",
+      "label": "bride"
+    },
+    {
+      "id": "tag-007",
+      "assetId": "asset-002",
+      "label": "arch"
+    },
+    {
+      "id": "tag-008",
+      "assetId": "asset-002",
+      "label": "backlight"
+    },
+    {
+      "id": "tag-009",
+      "assetId": "asset-003",
+      "label": "stage"
+    },
+    {
+      "id": "tag-010",
+      "assetId": "asset-003",
+      "label": "branding"
+    },
+    {
+      "id": "tag-011",
+      "assetId": "asset-003",
+      "label": "lighting"
+    },
+    {
+      "id": "tag-012",
+      "assetId": "asset-003",
+      "label": "event setup"
+    },
+    {
+      "id": "tag-013",
+      "assetId": "asset-004",
+      "label": "moodboard"
+    },
+    {
+      "id": "tag-014",
+      "assetId": "asset-004",
+      "label": "textures"
+    },
+    {
+      "id": "tag-015",
+      "assetId": "asset-004",
+      "label": "winter"
+    },
+    {
+      "id": "tag-016",
+      "assetId": "asset-004",
+      "label": "styling"
+    },
+    {
+      "id": "tag-017",
+      "assetId": "asset-005",
+      "label": "fashion"
+    },
+    {
+      "id": "tag-018",
+      "assetId": "asset-005",
+      "label": "coat"
+    },
+    {
+      "id": "tag-019",
+      "assetId": "asset-005",
+      "label": "product"
+    },
+    {
+      "id": "tag-020",
+      "assetId": "asset-005",
+      "label": "editorial"
+    },
+    {
+      "id": "tag-021",
+      "assetId": "asset-006",
+      "label": "tablescape"
+    },
+    {
+      "id": "tag-022",
+      "assetId": "asset-006",
+      "label": "decor"
+    },
+    {
+      "id": "tag-023",
+      "assetId": "asset-006",
+      "label": "florals"
+    },
+    {
+      "id": "tag-024",
+      "assetId": "asset-006",
+      "label": "overhead"
+    }
+  ],
+  "sync_jobs": [
+    {
+      "id": "sync-001",
+      "source": "OneDrive",
+      "status": "completed",
+      "tone": "blue",
+      "title": "45 final selects uploaded",
+      "detail": "Studio North delivered the final desert ceremony set to OneDrive.",
+      "processedCount": 45,
+      "startedAt": "2026-05-14T16:20:00.000Z",
+      "completedAt": "2026-05-14T16:41:00.000Z"
+    },
+    {
+      "id": "sync-002",
+      "source": "Metadata Review",
+      "status": "pending",
+      "tone": "amber",
+      "title": "8 assets waiting for tags",
+      "detail": "Review the Harbor Launch edits and finish project-level metadata.",
+      "processedCount": 8,
+      "startedAt": "2026-06-01T09:00:00.000Z",
+      "completedAt": null
+    },
+    {
+      "id": "sync-003",
+      "source": "Publishing",
+      "status": "completed",
+      "tone": "green",
+      "title": "Winter Campaign marked ready",
+      "detail": "Featured assets were approved for gallery publishing.",
+      "processedCount": 12,
+      "startedAt": "2026-02-12T11:10:00.000Z",
+      "completedAt": "2026-02-12T11:32:00.000Z"
+    }
+  ],
+  "storage": {},
+  "_meta": {
+    "nextIds": {
+      "users": 8,
+      "sessions": 4,
+      "departments": 1,
+      "tasks": 1,
+      "comments": 1,
+      "requests": 1,
+      "studies": 1,
+      "clients": 1,
+      "events": 1,
+      "photo_update_requests": 1,
+      "approval_history": 1,
+      "event_references": 1,
+      "record_history": 1,
+      "documents": 1,
+      "catering_services": 1,
+      "app_settings": 1,
+      "notifications": 1,
+      "audit_log": 37,
+      "folders": 1,
+      "assets": 1,
+      "tags": 1,
+      "sync_jobs": 1,
+      "studio_task_versions": 1,
+      "studio_media_files": 1,
+      "studio_activity_logs": 1
+    },
+    "bootstrap": {
+      "mediaWorkspaceV1": true
+    }
+  },
+  "studio_task_versions": [],
+  "studio_media_files": [],
+  "studio_activity_logs": []
+}

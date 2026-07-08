@@ -1,0 +1,106 @@
+import { useState } from 'react';
+
+export function LoginPage({
+  email,
+  password,
+  error,
+  isSubmitting,
+  onEmailChange,
+  onPasswordChange,
+  onSubmit
+}) {
+  const [showPassword, setShowPassword] = useState(false);
+
+  return (
+    <main className="auth-shell">
+      <section className="auth-hero">
+        <p className="eyebrow">Paradigm Access</p>
+        <h1>Executive media operations, in one focused workspace.</h1>
+        <p className="lead">
+          Give every department its own protected portal for media, tasks, approvals, requests, and administration.
+        </p>
+
+        <div className="auth-hero__cards">
+          <article>
+            <strong>Operational clarity</strong>
+            <p>Track what is ready, what needs review, and what deserves featured placement at a glance.</p>
+          </article>
+          <article>
+            <strong>Team rhythm</strong>
+            <p>Built for internal teams managing live events, campaign references, and final delivery handoff.</p>
+          </article>
+        </div>
+
+      </section>
+
+      <section className="auth-panel" aria-label="Sign in form">
+        <div className="auth-panel__intro">
+          <p className="eyebrow">Welcome Back</p>
+          <h2>Employee Sign In</h2>
+          <p className="subtle-copy">Use one of the seeded role accounts to continue into the matching portal.</p>
+        </div>
+
+        <form className="stack-form" onSubmit={onSubmit}>
+          <label className="field">
+            <span>Email</span>
+            <input
+              autoComplete="email"
+              type="email"
+              value={email}
+              onChange={(event) => onEmailChange(event.target.value)}
+              placeholder="admin@paradigm.it"
+              required
+            />
+          </label>
+
+          <label className="field">
+            <span>Password</span>
+            <div className="password-field">
+              <input
+                autoComplete="current-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(event) => onPasswordChange(event.target.value)}
+                placeholder="admin123"
+                required
+              />
+              <button
+                className="password-toggle"
+                type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((current) => !current)}
+              >
+                {showPassword ? (
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M3 3l18 18" />
+                    <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                    <path d="M9.9 5.2A9.3 9.3 0 0 1 12 5c5.4 0 8.8 5 9.7 6.5a1 1 0 0 1 0 1A19 19 0 0 1 19 16" />
+                    <path d="M6.5 6.8A18 18 0 0 0 2.3 11.5a1 1 0 0 0 0 1C3.2 14 6.6 19 12 19a9.5 9.5 0 0 0 4.1-.9" />
+                  </svg>
+                ) : (
+                  <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M2.3 11.5a1 1 0 0 0 0 1C3.2 14 6.6 19 12 19s8.8-5 9.7-6.5a1 1 0 0 0 0-1C20.8 10 17.4 5 12 5s-8.8 5-9.7 6.5Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </label>
+
+          {error ? <p className="message message--warning">{error}</p> : null}
+
+          <button className="primary-button primary-button--full" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Signing in...' : 'Sign in'}
+          </button>
+        </form>
+
+        <div className="auth-credentials">
+          <span>Seed logins</span>
+          <strong>admin@paradigm.it / admin123</strong>
+          <strong>studio.admin@paradigm.studio / studioadmin123</strong>
+        </div>
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,168 @@
+const TOKEN_KEY = 'paradigm.authToken';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+
+export function getAuthToken() {
+  return window.localStorage.getItem(TOKEN_KEY) || '';
+}
+
+export function setAuthToken(token) {
+  if (token) {
+    window.localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    window.localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+async function requestJson(pathname, options = {}) {
+  const token = getAuthToken();
+  const headers = {
+    ...(options.headers || {})
+  };
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${pathname}`, { ...options, headers });
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      setAuthToken('');
+
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.assign('/login');
+      }
+    }
+
+    let errorMessage = `Request failed: ${response.status}`;
+
+    try {
+      const errorPayload = await response.json();
+      errorMessage = errorPayload.error || errorMessage;
+    } catch (_error) {
+      // Ignore invalid error payloads and fall back to the status code.
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  return response.json();
+}
+
+export function login(email, password) {
+  return requestJson('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  });
+}
+
+export function getCurrentUser() {
+  return requestJson('/api/auth/me');
+}
+
+export function logout() {
+  return requestJson('/api/auth/logout', {
+    method: 'POST'
+  });
+}
+
+export function getPortalDashboard(portal) {
+  return requestJson(`/api/${portal}/dashboard`);
+}
+
+export function getPortalResource(pathname) {
+  return requestJson(`/api/${pathname}`);
+}
+
+export function postPortalResource(pathname, payload = {}) {
+  return requestJson(`/api/${pathname}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function patchPortalResource(pathname, payload = {}) {
+  return requestJson(`/api/${pathname}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function deletePortalResource(pathname) {
+  return requestJson(`/api/${pathname}`, {
+    method: 'DELETE'
+  });
+}
+
+export function getHealth() {
+  return requestJson('/api/health');
+}
+
+export function getMessage() {
+  return requestJson('/api/message');
+}
+
+export function getMediaWorkspace() {
+  return requestJson('/api/media/workspace');
+}
+
+export function getOneDriveAuthorizeUrl() {
+  return requestJson('/api/integrations/onedrive/authorize-url');
+}
+
+export function disconnectOneDrive() {
+  return requestJson('/api/integrations/onedrive', {
+    method: 'DELETE'
+  });
+}
+
+export function createFolder(payload) {
+  return requestJson('/api/media/folders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateFolder(folderId, payload) {
+  return requestJson(`/api/media/folders/${encodeURIComponent(folderId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function createAsset(payload) {
+  return requestJson('/api/media/assets', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateAsset(assetId, payload) {
+  return requestJson(`/api/media/assets/${encodeURIComponent(assetId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function updateAssetTags(assetId, tags) {
+  return requestJson(`/api/media/assets/${encodeURIComponent(assetId)}/tags`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tags })
+  });
+}
+
+export function createSyncJob(payload) {
+  return requestJson('/api/media/sync-jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
