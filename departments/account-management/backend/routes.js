@@ -11,7 +11,8 @@ import {
   listAdminUsers,
   listAssignedClients,
   listAssignedEvents,
-  listMedia
+  listAssignedMedia,
+  listAssignedStudies
 } from '../../../shared/backend/services/portalData.service.js';
 import { listRows } from '../../../shared/backend/services/localDatabase.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
@@ -26,12 +27,12 @@ router.get('/account-manager/events', requireAnyRole(['account_manager', 'accoun
   data(res, listAssignedEvents(req.user));
 }));
 
-router.get('/account-manager/events/:id/media', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('media.view_assigned'), asyncHandler((_req, res) => {
-  data(res, listMedia());
+router.get('/account-manager/events/:id/media', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('media.view_assigned'), asyncHandler((req, res) => {
+  data(res, listAssignedMedia(req.user, { eventId: req.params.id }));
 }));
 
-router.get('/account-manager/studies', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('studies.view'), asyncHandler((_req, res) => {
-  data(res, listRows('studies').data);
+router.get('/account-manager/studies', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('studies.view'), asyncHandler((req, res) => {
+  data(res, listAssignedStudies(req.user));
 }));
 
 router.post('/account-manager/studies/:id/comments', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('studies.comment'), asyncHandler((req, res) => {

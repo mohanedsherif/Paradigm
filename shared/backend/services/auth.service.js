@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { deleteRows, insertRows, listRows } from './localDatabase.service.js';
 import { toSafeUser } from '../config/permissions.js';
 import { writeAuditLog } from './audit.service.js';
+import { verifyPassword } from './password.service.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -57,7 +58,7 @@ export function getBearerToken(req) {
 export function login(identifier, password) {
   const user = findUserByIdentifier(identifier);
 
-  if (!user || user.password !== password) {
+  if (!user || !verifyPassword(password, user.password)) {
     writeAuditLog({
       action: 'auth.login_failed',
       resource: 'auth',

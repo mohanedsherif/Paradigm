@@ -7,6 +7,7 @@ import {
   mediaSyncJobsSeed,
   mediaTagsSeed
 } from '../data/mediaWorkspaceSeed.js';
+import { hashPassword, isPasswordHashed } from './password.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -60,7 +61,7 @@ function defaultDatabase() {
         username: 'admin',
         email: seedEmails.admin,
         name: 'Admin',
-        password: 'admin123',
+        password: hashPassword('admin123'),
         role: 'super_admin',
         department: 'it',
         disabled: false,
@@ -74,7 +75,7 @@ function defaultDatabase() {
         username: 'studio',
         email: seedEmails.studio,
         name: 'Studio User',
-        password: 'studio123',
+        password: hashPassword('studio123'),
         role: 'studio',
         department: 'studio',
         disabled: false,
@@ -88,7 +89,7 @@ function defaultDatabase() {
         username: 'studio.admin',
         email: seedEmails['studio.admin'],
         name: 'Studio Admin',
-        password: 'studioadmin123',
+        password: hashPassword('studioadmin123'),
         role: 'studio_admin',
         department: 'studio',
         disabled: false,
@@ -102,7 +103,7 @@ function defaultDatabase() {
         username: 'manager',
         email: seedEmails.manager,
         name: 'Operations Manager',
-        password: 'manager123',
+        password: hashPassword('manager123'),
         role: 'manager',
         department: 'management',
         disabled: false,
@@ -116,7 +117,7 @@ function defaultDatabase() {
         username: 'marketing',
         email: seedEmails.marketing,
         name: 'Marketing User',
-        password: 'marketing123',
+        password: hashPassword('marketing123'),
         role: 'marketing',
         department: 'marketing',
         disabled: false,
@@ -130,7 +131,7 @@ function defaultDatabase() {
         username: 'account.manager',
         email: seedEmails['account.manager'],
         name: 'Account Manager',
-        password: 'account123',
+        password: hashPassword('account123'),
         role: 'account_manager',
         department: 'account_management',
         disabled: false,
@@ -144,7 +145,7 @@ function defaultDatabase() {
         username: 'account.admin',
         email: seedEmails['account.admin'],
         name: 'Account Manager Admin',
-        password: 'accountadmin123',
+        password: hashPassword('accountadmin123'),
         role: 'account_manager_admin',
         department: 'account_management',
         disabled: false,
@@ -262,16 +263,22 @@ function ensureDatabase() {
   const defaultUsersByUsername = new Map(defaults.users.map((user) => [user.username, user]));
 
   db.users = db.users.map((user) => {
+    const { passwordHash, ...rest } = user;
     const fallback = defaultUsersByUsername.get(user.username);
+    const normalizedPassword = isPasswordHashed(rest.password)
+      ? rest.password
+      : hashPassword(rest.password || passwordHash || fallback?.password || 'changeme123');
+
     const normalized = {
-      ...user,
-      email: legacyEmailMap[String(user.email || '').toLowerCase()] || user.email || fallback?.email || `${user.username}@paradigm.local`,
-      role: user.role === 'admin' ? 'super_admin' : user.role,
-      disabled: Boolean(user.disabled),
-      department: user.department || fallback?.department || 'studio',
-      initials: user.initials || fallback?.initials || String(user.name || user.username).slice(0, 2).toUpperCase(),
-      assignedClientIds: Array.isArray(user.assignedClientIds) ? user.assignedClientIds : fallback?.assignedClientIds || [],
-      assignedEventIds: Array.isArray(user.assignedEventIds) ? user.assignedEventIds : fallback?.assignedEventIds || []
+      ...rest,
+      email: legacyEmailMap[String(rest.email || '').toLowerCase()] || rest.email || fallback?.email || `${rest.username}@paradigm.local`,
+      password: normalizedPassword,
+      role: rest.role === 'admin' ? 'super_admin' : rest.role,
+      disabled: Boolean(rest.disabled),
+      department: rest.department || fallback?.department || 'studio',
+      initials: rest.initials || fallback?.initials || String(rest.name || rest.username).slice(0, 2).toUpperCase(),
+      assignedClientIds: Array.isArray(rest.assignedClientIds) ? rest.assignedClientIds : fallback?.assignedClientIds || [],
+      assignedEventIds: Array.isArray(rest.assignedEventIds) ? rest.assignedEventIds : fallback?.assignedEventIds || []
     };
 
     if (JSON.stringify(normalized) !== JSON.stringify(user)) changed = true;

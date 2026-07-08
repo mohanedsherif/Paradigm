@@ -30,6 +30,17 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+function toNumber(value, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function getElapsedSeconds(startedAt, endedAt = nowIso()) {
+  if (!startedAt) return 0;
+  const diff = Math.floor((new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 1000);
+  return Math.max(diff, 0);
+}
+
 function getUserLabel(userId) {
   const user = listRows('users', { filters: [{ column: 'id', value: userId }], single: true }).data;
   return user?.name || user?.email || (userId ? `User ${userId}` : 'Unassigned');
@@ -39,6 +50,18 @@ function getStudioTask(taskId) {
   const task = listRows('tasks', { filters: [{ column: 'id', value: taskId }], single: true }).data;
   if (!task || task.department !== 'studio') throw createError('Studio task not found.', 404);
   return task;
+}
+
+function canAccessStudioTask(task, actor) {
+  if (!task || !actor) return false;
+  if (['super_admin', 'manager', 'studio_admin'].includes(actor.role)) return true;
+  return Number(task.assignedTo || task.assigneeUserId) === Number(actor.id) || task.assigneeRole === actor.role;
+}
+
+function assertStudioTaskAccess(task, actor) {
+  if (!canAccessStudioTask(task, actor)) {
+    throw createError('You do not have permission to access this studio task.', 403);
+  }
 }
 
 function normalizeTaskPayload(payload, actor, current = {}) {
@@ -60,8 +83,13 @@ function normalizeTaskPayload(payload, actor, current = {}) {
     currentVersionId: payload.currentVersionId ?? current.currentVersionId ?? null,
     finalVersionId: payload.finalVersionId ?? current.finalVersionId ?? null,
     notes: String(payload.notes ?? current.notes ?? '').trim(),
+    brief: String(payload.brief ?? current.brief ?? '').trim(),
     requiredOutputType: payload.requiredOutputType || current.requiredOutputType || 'photos',
     referenceFiles: Array.isArray(payload.referenceFiles) ? payload.referenceFiles : current.referenceFiles || [],
+    startedAt: payload.startedAt ?? current.startedAt ?? null,
+    completedAt: payload.completedAt ?? current.completedAt ?? null,
+    timerStartedAt: payload.timerStartedAt ?? current.timerStartedAt ?? null,
+    trackedSeconds: toNumber(payload.trackedSeconds ?? current.trackedSeconds ?? 0),
     department: 'studio',
     assigneeRole: 'studio',
     assigneeUserId: Number(payload.assignedTo ?? current.assignedTo ?? payload.assigneeUserId ?? current.assigneeUserId ?? 0) || null,
@@ -85,6 +113,7 @@ function enrichTask(task) {
     || versions.at(-1)
     || null;
   const finalVersion = versions.find((version) => String(version.id) === String(task.finalVersionId)) || null;
+  const trackedSeconds = toNumber(task.trackedSeconds || 0) + getElapsedSeconds(task.timerStartedAt);
 
   return {
     ...task,
@@ -96,6 +125,8 @@ function enrichTask(task) {
     versions,
     mediaFiles,
     activityLogs: logs,
+    trackedSeconds,
+    isTimerRunning: Boolean(task.timerStartedAt),
     latestUpdate: task.updatedAt || task.updated_at || task.createdAt || task.created_at
   };
 }
@@ -131,6 +162,10 @@ export function createStudioAdminTask(payload, actor) {
   const timestamp = nowIso();
   const task = insertRows('tasks', {
     ...normalizeTaskPayload({ ...payload, status: 'assigned', progressPercentage: 0 }, actor),
+    trackedSeconds: 0,
+    timerStartedAt: null,
+    startedAt: null,
+    completedAt: null,
     createdAt: timestamp,
     updatedAt: timestamp
   }).data[0];
@@ -158,6 +193,7 @@ export function reassignStudioAdminTask(taskId, payload, actor) {
     assignedTo: nextAssignedTo,
     assigneeUserId: nextAssignedTo,
     reassignmentReason: payload.reason || '',
+    timerStartedAt: null,
     updatedAt: nowIso()
   }).data[0];
 
@@ -169,6 +205,65 @@ export function reassignStudioAdminTask(taskId, payload, actor) {
   );
 
   return enrichTask(task);
+}
+
+export function listStudioTasksForEmployee(actor) {
+  return listRows('tasks').data
+    .filter((task) => task.department === 'studio' && canAccessStudioTask(task, actor))
+    .map(enrichTask)
+    .sort((a, b) => String(a.deadline || '9999-12-31').localeCompare(String(b.deadline || '9999-12-31')));
+}
+
+export function updateStudioTaskWorkflow(taskId, payload, actor) {
+  const current = getStudioTask(taskId);
+  assertStudioTaskAccess(current, actor);
+
+  const nextStatus = payload.status || current.status;
+  if (!TASK_STATUSES.has(nextStatus)) throw createError('Invalid task status.');
+
+  const timestamp = nowIso();
+  const patch = { updatedAt: timestamp };
+  let action = 'Task updated';
+  let description = `Task "${current.title}" was updated.`;
+
+  if (nextStatus === 'in_progress') {
+    patch.status = 'in_progress';
+    patch.startedAt = current.startedAt || timestamp;
+    patch.timerStartedAt = current.timerStartedAt || timestamp;
+    patch.progressPercentage = Math.max(toNumber(current.progressPercentage || 0), 15);
+    action = current.timerStartedAt ? 'Task resumed' : 'Task started';
+    description = `${current.title} is now in progress.`;
+  } else if (nextStatus === 'ready_for_review') {
+    patch.status = 'ready_for_review';
+    patch.timerStartedAt = null;
+    patch.trackedSeconds = toNumber(current.trackedSeconds || 0) + getElapsedSeconds(current.timerStartedAt, timestamp);
+    patch.progressPercentage = Math.max(toNumber(current.progressPercentage || 0), 85);
+    description = `${current.title} was submitted for review.`;
+    action = 'Task submitted';
+  } else if (nextStatus === 'completed') {
+    patch.status = 'completed';
+    patch.timerStartedAt = null;
+    patch.completedAt = timestamp;
+    patch.trackedSeconds = toNumber(current.trackedSeconds || 0) + getElapsedSeconds(current.timerStartedAt, timestamp);
+    patch.progressPercentage = 100;
+    description = `${current.title} was marked complete.`;
+    action = 'Task completed';
+  } else if (nextStatus === 'assigned') {
+    patch.status = 'assigned';
+    patch.timerStartedAt = null;
+    patch.trackedSeconds = toNumber(current.trackedSeconds || 0) + getElapsedSeconds(current.timerStartedAt, timestamp);
+    description = `${current.title} was paused and moved back to assigned.`;
+    action = 'Task paused';
+  } else {
+    patch.status = nextStatus;
+    if (payload.progressPercentage !== undefined) {
+      patch.progressPercentage = toNumber(payload.progressPercentage, toNumber(current.progressPercentage || 0));
+    }
+  }
+
+  const updated = updateRows('tasks', [{ column: 'id', value: taskId }], patch).data[0];
+  createStudioActivityLog(updated.id, actor, action, description);
+  return enrichTask(updated);
 }
 
 export function createStudioTaskVersion(taskId, payload, actor) {

@@ -37,7 +37,7 @@ export function LoginPage({
         <div className="auth-panel__intro">
           <p className="eyebrow">Welcome Back</p>
           <h2>Employee Sign In</h2>
-          <p className="subtle-copy">Use one of the seeded role accounts to continue into the matching portal.</p>
+          <p className="subtle-copy">Use your assigned employee account to continue into the matching portal.</p>
         </div>
 
         <form className="stack-form" onSubmit={onSubmit}>
@@ -48,7 +48,7 @@ export function LoginPage({
               type="email"
               value={email}
               onChange={(event) => onEmailChange(event.target.value)}
-              placeholder="admin@paradigm.it"
+              placeholder="name@paradigm.example"
               required
             />
           </label>
@@ -61,7 +61,7 @@ export function LoginPage({
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(event) => onPasswordChange(event.target.value)}
-                placeholder="admin123"
+                placeholder="Enter your password"
                 required
               />
               <button
@@ -94,12 +94,6 @@ export function LoginPage({
             {isSubmitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
-
-        <div className="auth-credentials">
-          <span>Seed logins</span>
-          <strong>admin@paradigm.it / admin123</strong>
-          <strong>studio.admin@paradigm.studio / studioadmin123</strong>
-        </div>
       </section>
     </main>
   );

@@ -40,7 +40,7 @@ export function requireAuth(req, _res, next) {
 
 export function requireAnyRole(allowedRoles = []) {
   return (req, _res, next) => {
-    if (allowedRoles.includes(req.user?.role)) {
+    if (req.user?.role === 'super_admin' || allowedRoles.includes(req.user?.role)) {
       next();
       return;
     }

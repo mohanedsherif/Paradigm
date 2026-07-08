@@ -16,6 +16,14 @@ function formatDate(value) {
   return new Date(value).toLocaleDateString();
 }
 
+function formatDuration(totalSeconds) {
+  const safeSeconds = Math.max(Number(totalSeconds || 0), 0);
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
 function readFiles(files) {
   return Promise.all(Array.from(files || []).map((file) => new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -115,6 +123,7 @@ function AssignTaskPage({ employees, refresh }) {
     title: '',
     eventName: '',
     clientName: '',
+    brief: '',
     description: '',
     assignedTo: employees[0]?.id || '',
     priority: 'medium',
@@ -142,6 +151,7 @@ function AssignTaskPage({ employees, refresh }) {
         title: '',
         eventName: '',
         clientName: '',
+        brief: '',
         description: '',
         assignedTo: employees[0]?.id || '',
         priority: 'medium',
@@ -173,6 +183,10 @@ function AssignTaskPage({ employees, refresh }) {
         <label>
           <span>Client/company name</span>
           <input required value={form.clientName} onChange={(event) => setForm({ ...form, clientName: event.target.value })} />
+        </label>
+        <label>
+          <span>Quick brief</span>
+          <input value={form.brief} onChange={(event) => setForm({ ...form, brief: event.target.value })} placeholder="Hero shortlist for social reel delivery" />
         </label>
         <label>
           <span>Assign to employee</span>
@@ -222,6 +236,12 @@ function TeamTasksPage({ tasks, employees, refresh }) {
   const [filters, setFilters] = useState({ status: '', assignedTo: '', priority: '', clientName: '', eventName: '' });
   const [selectedTask, setSelectedTask] = useState(null);
   const rows = filterTasks(tasks, filters);
+  const summaryCards = [
+    ['Assigned', rows.filter((task) => ['assigned', 'pending'].includes(task.status)).length],
+    ['In Progress', rows.filter((task) => task.status === 'in_progress').length],
+    ['Review Queue', rows.filter((task) => task.status === 'ready_for_review').length],
+    ['Tracked Hours', formatDuration(rows.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0))]
+  ];
 
   async function requestUpdate(task) {
     await patchPortalResource(`studio-admin/tasks/${task.id}`, {
@@ -234,6 +254,14 @@ function TeamTasksPage({ tasks, employees, refresh }) {
   return (
     <div className="studio-workspace">
       <StudioFilters filters={filters} onChange={setFilters} tasks={tasks} employees={employees} />
+      <div className="portal-card-grid studio-employee-summary">
+        {summaryCards.map(([label, value]) => (
+          <article key={label} className="portal-card">
+            <span>{label}</span>
+            <strong>{value}</strong>
+          </article>
+        ))}
+      </div>
       <div className="portal-table-wrap">
         <table className="portal-table studio-table">
           <thead>
@@ -244,6 +272,7 @@ function TeamTasksPage({ tasks, employees, refresh }) {
               <th>Assigned</th>
               <th>Status</th>
               <th>Progress</th>
+              <th>Tracked</th>
               <th>Priority</th>
               <th>Deadline</th>
               <th>Version</th>
@@ -260,6 +289,7 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                 <td>{task.assignedEmployee}</td>
                 <td><StudioStatusBadge value={task.status} /></td>
                 <td>{task.progressPercentage || 0}%</td>
+                <td>{formatDuration(task.trackedSeconds || 0)}</td>
                 <td>{formatLabel(task.priority)}</td>
                 <td>{formatDate(task.deadline)}</td>
                 <td>{task.currentVersionLabel}</td>
@@ -316,6 +346,10 @@ function TaskDetail({ task, employees, refresh, onClose }) {
           <input value={form.title || ''} onChange={(event) => setForm({ ...form, title: event.target.value })} />
         </label>
         <label>
+          <span>Brief</span>
+          <input value={form.brief || ''} onChange={(event) => setForm({ ...form, brief: event.target.value })} />
+        </label>
+        <label>
           <span>Assigned employee</span>
           <select value={form.assignedTo || ''} onChange={(event) => setForm({ ...form, assignedTo: event.target.value })}>
             {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
@@ -331,6 +365,18 @@ function TaskDetail({ task, employees, refresh, onClose }) {
           <span>Progress</span>
           <input type="number" min="0" max="100" value={form.progressPercentage || 0} onChange={(event) => setForm({ ...form, progressPercentage: event.target.value })} />
         </label>
+      </div>
+      <div className="studio-task-detail-grid">
+        <div className="portal-card">
+          <span>Tracked Time</span>
+          <strong>{formatDuration(task.trackedSeconds || 0)}</strong>
+          <p>{task.isTimerRunning ? 'Timer currently running' : 'Timer not running'}</p>
+        </div>
+        <div className="portal-card">
+          <span>Started</span>
+          <strong>{task.startedAt ? formatDate(task.startedAt) : 'Not started'}</strong>
+          <p>{task.completedAt ? `Completed ${formatDate(task.completedAt)}` : 'Still active'}</p>
+        </div>
       </div>
       <button className="primary-button" type="button" onClick={saveTask}>Save task</button>
       <div className="studio-version-list">

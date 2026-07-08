@@ -62,6 +62,7 @@ export function getDashboardPath(user) {
 
 export function canAccessPortal(user, config) {
   if (!user || !config) return false;
+  if (user.role === 'super_admin') return true;
 
   const allowedDepartments = config.allowedDepartments || (config.departmentKey ? [config.departmentKey] : []);
   const allowedRoles = config.allowedRoles || (config.role ? [config.role] : []);

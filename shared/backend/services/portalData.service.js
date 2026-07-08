@@ -2,6 +2,7 @@ import { deleteRows, insertRows, listRows, updateRows, upsertRow } from './local
 import { getMediaWorkspace } from './mediaWorkspace.service.js';
 import { writeAuditLog } from './audit.service.js';
 import { getManagedRoles, getRolePermissions, roles, toSafeUser } from '../config/permissions.js';
+import { hashPassword } from './password.service.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -40,6 +41,45 @@ function buildDepartmentEmail(name, department) {
   return localPart ? `${localPart}@${domain}` : '';
 }
 
+function normalizeComparableText(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function getFolderIndex() {
+  return new Map(listRows('folders').data.map((folder) => [folder.id, folder]));
+}
+
+function getFolderAncestryIds(folderId, folderIndex) {
+  const ids = [];
+  let currentId = folderId;
+
+  while (currentId) {
+    ids.push(currentId);
+    const currentFolder = folderIndex.get(currentId);
+    currentId = currentFolder?.parentId || null;
+  }
+
+  return ids;
+}
+
+function isMarketingAsset(asset, folderIndex = getFolderIndex()) {
+  const ancestryIds = getFolderAncestryIds(asset.folderId, folderIndex);
+  return ancestryIds.includes('projects') || normalizeComparableText(asset.project).includes('campaign');
+}
+
+function isStudioAsset(asset, folderIndex = getFolderIndex()) {
+  const ancestryIds = getFolderAncestryIds(asset.folderId, folderIndex);
+  return ancestryIds.includes('photographers');
+}
+
+function isTaskAssignedToUser(task, user) {
+  return task.assigneeUserId === user.id || task.assigneeRole === user.role;
+}
+
 function getAssignedTasks(user) {
   return listRows('tasks').data.filter((task) => (
     task.assigneeUserId === user.id || task.assigneeRole === user.role
@@ -55,8 +95,7 @@ function taskSummary(tasks) {
   };
 }
 
-function mediaSummary() {
-  const workspace = getMediaWorkspace();
+function mediaSummary(workspace) {
   return {
     totalAssets: workspace.assets.length,
     ready: workspace.assets.filter((asset) => asset.status === 'Ready').length,
@@ -65,11 +104,80 @@ function mediaSummary() {
   };
 }
 
+function eventMatchesAsset(event, asset) {
+  return normalizeComparableText(event?.name) === normalizeComparableText(asset?.project);
+}
+
+function getTaskForUpdate(taskId, actor, options = {}) {
+  const task = listRows('tasks', { filters: [{ column: 'id', value: taskId }], single: true }).data;
+  if (!task) throw createError('Task not found.', 404);
+
+  if (options.department && task.department !== options.department) {
+    throw createError('Task not found.', 404);
+  }
+
+  if (actor.role === 'super_admin' || actor.role === 'manager') {
+    return task;
+  }
+
+  if (options.requireAssigned && !isTaskAssignedToUser(task, actor)) {
+    throw createError('You do not have permission to update this task.', 403);
+  }
+
+  return task;
+}
+
+function getAssetById(assetId) {
+  const asset = listRows('assets', { filters: [{ column: 'id', value: assetId }], single: true }).data;
+  if (!asset) throw createError('Asset not found.', 404);
+  return asset;
+}
+
+function getScopedMediaWorkspace(user, scope, options = {}) {
+  const folderIndex = getFolderIndex();
+
+  if (!user || user.role === 'super_admin' || user.role === 'manager' || scope === 'all') {
+    return getMediaWorkspace();
+  }
+
+  if (scope === 'studio') {
+    return getMediaWorkspace((asset) => isStudioAsset(asset, folderIndex));
+  }
+
+  if (scope === 'marketing') {
+    return getMediaWorkspace((asset) => isMarketingAsset(asset, folderIndex));
+  }
+
+  if (scope === 'assigned_events') {
+    const assignedEvents = listAssignedEvents(user);
+    const allowedEvents = options.eventId
+      ? assignedEvents.filter((event) => String(event.id) === String(options.eventId))
+      : assignedEvents;
+
+    if (options.eventId && allowedEvents.length === 0) {
+      throw createError('Event not found.', 404);
+    }
+
+    return getMediaWorkspace((asset) => allowedEvents.some((event) => eventMatchesAsset(event, asset)));
+  }
+
+  return getMediaWorkspace();
+}
+
 export function getDashboard(user, portal) {
   const tasks = portal === 'manager'
     ? listRows('tasks').data
     : getAssignedTasks(user);
-  const media = mediaSummary();
+
+  const scopedMedia = portal === 'marketing'
+    ? getScopedMediaWorkspace(user, 'marketing')
+    : portal === 'studio' || portal === 'studio-admin'
+      ? getScopedMediaWorkspace(user, 'studio')
+      : portal === 'account-manager' || portal === 'account-manager-admin'
+        ? getScopedMediaWorkspace(user, 'assigned_events')
+        : getMediaWorkspace();
+
+  const media = mediaSummary(scopedMedia);
   const requests = listRows('requests').data;
   const photoUpdates = listRows('photo_update_requests').data;
 
@@ -119,7 +227,8 @@ export function createTask(payload, actor, defaults = {}) {
   return task;
 }
 
-export function updateTask(taskId, patch, actor) {
+export function updateTask(taskId, patch, actor, options = {}) {
+  getTaskForUpdate(taskId, actor, options);
   const updated = updateRows('tasks', [{ column: 'id', value: taskId }], patch).data[0];
   if (!updated) throw createError('Task not found.', 404);
 
@@ -136,6 +245,37 @@ export function updateTask(taskId, patch, actor) {
 
 export function listMedia() {
   return getMediaWorkspace();
+}
+
+export function listDepartmentMedia(departmentKey) {
+  if (departmentKey === 'studio') return getScopedMediaWorkspace({ role: 'studio' }, 'studio');
+  if (departmentKey === 'marketing') return getScopedMediaWorkspace({ role: 'marketing' }, 'marketing');
+  return getMediaWorkspace();
+}
+
+export function listAssignedMedia(user, options = {}) {
+  return getScopedMediaWorkspace(user, 'assigned_events', options);
+}
+
+export function updateMediaAsset(assetId, patch, actor, options = {}) {
+  const asset = getAssetById(assetId);
+  const folderIndex = getFolderIndex();
+
+  let allowed = actor.role === 'super_admin' || actor.role === 'manager';
+
+  if (!allowed && options.scope === 'studio') {
+    allowed = ['studio', 'studio_admin'].includes(actor.role) && isStudioAsset(asset, folderIndex);
+  }
+
+  if (!allowed && options.scope === 'marketing') {
+    allowed = actor.role === 'marketing' && isMarketingAsset(asset, folderIndex);
+  }
+
+  if (!allowed) {
+    throw createError('You do not have permission to update this asset.', 403);
+  }
+
+  return updateRows('assets', [{ column: 'id', value: assetId }], patch).data[0];
 }
 
 export function createRequest(payload, actor, type = 'studio_request') {
@@ -161,8 +301,22 @@ export function listAssignedEvents(user) {
   return events.filter((event) => user.assignedEventIds?.includes(event.id) || event.accountManagerUserId === user.id);
 }
 
+export function listAssignedStudies(user) {
+  const studies = listRows('studies').data;
+  if (user.role === 'super_admin' || user.role === 'account_manager_admin') return studies;
+
+  const assignedClientIds = new Set(listAssignedClients(user).map((client) => client.id));
+  const assignedEventIds = new Set(listAssignedEvents(user).map((event) => event.id));
+
+  return studies.filter((study) => (
+    study.ownerUserId === user.id
+    || assignedClientIds.has(study.clientId)
+    || assignedEventIds.has(study.eventId)
+  ));
+}
+
 export function addStudyComment(studyId, payload, actor) {
-  const study = listRows('studies', { filters: [{ column: 'id', value: studyId }], single: true }).data;
+  const study = listAssignedStudies(actor).find((entry) => String(entry.id) === String(studyId));
   if (!study) throw createError('Study not found.', 404);
 
   return insertRows('comments', {
@@ -174,6 +328,11 @@ export function addStudyComment(studyId, payload, actor) {
 }
 
 export function createPhotoUpdateRequest(payload, actor) {
+  const assignedEventIds = new Set(listAssignedEvents(actor).map((event) => String(event.id)));
+  if (payload.eventId && !assignedEventIds.has(String(payload.eventId)) && actor.role !== 'account_manager_admin' && actor.role !== 'super_admin') {
+    throw createError('You do not have permission to request updates for this event.', 403);
+  }
+
   return insertRows('photo_update_requests', {
     assetId: payload.assetId || '',
     eventId: payload.eventId || '',
@@ -243,7 +402,7 @@ export function createAdminUser(payload, actor) {
     username,
     email,
     name: payload.name,
-    password: payload.password || 'changeme123',
+    password: hashPassword(payload.password || 'changeme123'),
     role: payload.role || 'studio',
     department,
     disabled: Boolean(payload.disabled),
@@ -285,6 +444,9 @@ export function updateAdminUser(userId, payload, actor) {
     if (users.some((user) => user.id !== Number(userId) && String(user.username || '').toLowerCase() === patch.username)) {
       throw createError('A user with this username already exists.', 409);
     }
+  }
+  if (patch.password) {
+    patch.password = hashPassword(patch.password);
   }
   const updated = updateRows('users', [{ column: 'id', value: Number(userId) }], patch).data[0];
 

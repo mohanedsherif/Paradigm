@@ -77,14 +77,9 @@ The app still runs as separate frontend and backend workspaces, but the actual s
 - Local data is stored in `shared/backend/data/database.json`
 - In production, the backend can also serve the built frontend from `frontend/dist`
 
-## Default Admin
+## Access
 
-```text
-Username: admin
-Password: admin123
-```
-
-Change this password from the Admin area after first login.
+Use a local employee account from your development database to sign in. Rotate any seeded passwords before using the app outside local development.
 
 ## Run It
 

@@ -1,7 +1,13 @@
 import { Router } from 'express';
 import { requireAnyRole, requirePermission } from '../../../shared/backend/middleware/auth.middleware.js';
-import { createRequest, createTask, getDashboard, getTasksForUser, listMedia } from '../../../shared/backend/services/portalData.service.js';
-import { updateRows } from '../../../shared/backend/services/localDatabase.service.js';
+import {
+  createRequest,
+  createTask,
+  getDashboard,
+  getTasksForUser,
+  listDepartmentMedia,
+  updateMediaAsset
+} from '../../../shared/backend/services/portalData.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 
 const router = Router();
@@ -11,7 +17,7 @@ router.get('/marketing/dashboard', requireAnyRole(['marketing']), asyncHandler((
 }));
 
 router.get('/marketing/media', requireAnyRole(['marketing']), requirePermission('media.view_marketing'), asyncHandler((_req, res) => {
-  data(res, listMedia());
+  data(res, listDepartmentMedia('marketing'));
 }));
 
 router.post('/marketing/media/upload', requireAnyRole(['marketing']), requirePermission('media.upload_marketing'), asyncHandler((req, res) => {
@@ -19,7 +25,7 @@ router.post('/marketing/media/upload', requireAnyRole(['marketing']), requirePer
 }));
 
 router.patch('/marketing/media/:id', requireAnyRole(['marketing']), requirePermission('media.edit_marketing'), asyncHandler((req, res) => {
-  data(res, updateRows('assets', [{ column: 'id', value: req.params.id }], req.body).data[0]);
+  data(res, updateMediaAsset(req.params.id, req.body, req.user, { scope: 'marketing' }));
 }));
 
 router.post('/marketing/requests/studio', requireAnyRole(['marketing']), requirePermission('requests.create_studio'), asyncHandler((req, res) => {
@@ -31,7 +37,7 @@ router.get('/marketing/tasks', requireAnyRole(['marketing']), requirePermission(
 }));
 
 router.get('/marketing/published-assets', requireAnyRole(['marketing']), requirePermission('media.publish_marketing'), asyncHandler((_req, res) => {
-  data(res, listMedia().assets.filter((asset) => asset.status === 'Ready'));
+  data(res, listDepartmentMedia('marketing').assets.filter((asset) => asset.status === 'Ready'));
 }));
 
 export default router;

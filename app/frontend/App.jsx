@@ -9,15 +9,12 @@ import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { PortalPage } from '@shared/portals/PortalPage.jsx';
 
-const DEFAULT_EMAIL = 'admin@paradigm.it';
-const DEFAULT_PASSWORD = 'admin123';
-
 function LoginRoute() {
   const { user, loading, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState(DEFAULT_EMAIL);
-  const [password, setPassword] = useState(DEFAULT_PASSWORD);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 

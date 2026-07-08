@@ -20,7 +20,7 @@ export function ProtectedRoute({ allowedRole, allowedRoles, config, children }) 
     return <Navigate to={getDashboardPath(user)} replace />;
   }
 
-  if (roles.length && !roles.includes(user.role)) {
+  if (roles.length && user.role !== 'super_admin' && !roles.includes(user.role)) {
     return <Navigate to={getDashboardPath(user)} replace />;
   }
 

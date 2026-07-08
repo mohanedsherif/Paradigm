@@ -5,7 +5,7 @@
       "username": "admin",
       "email": "admin@paradigm.it",
       "name": "Admin",
-      "password": "admin123",
+      "password": "scrypt$ef2b0e5ab3497f12fbdac06038901759$abb93dbe173f159bea55dcfb9352c9e9c175bbbedb6455126a8755a342f34fb9b9de63501f8ed5981ffdf1adab8ca570d651f2c738093f91658b4d5a3d178483",
       "role": "super_admin",
       "department": "it",
       "disabled": false,
@@ -19,7 +19,7 @@
       "username": "studio",
       "email": "studio@paradigm.studio",
       "name": "Studio User",
-      "password": "studio123",
+      "password": "scrypt$d0171c7237570a733ec2917f3000a8c8$aba31ce5f00297bc1bca94db1c3170f146094e8a501d5f12395e35778425560bc79679846cbd6fd79d139b36da6b3f4c2aa158e9b9fcbf23c6ae987fd31b9bb8",
       "role": "studio",
       "department": "studio",
       "disabled": false,
@@ -33,7 +33,7 @@
       "username": "studio.admin",
       "email": "studio.admin@paradigm.studio",
       "name": "Studio Admin",
-      "password": "studioadmin123",
+      "password": "scrypt$b7f3accde7b6e0ac1fa341046a9592a6$b6002c5d60430d905be82f3cf233a8c9b90c9955fbea249165cd109982528452757f2921ddb7b46abfdc1b4f0b9788a6ad81068498da4825cb1f6440c5d7ffc6",
       "role": "studio_admin",
       "department": "studio",
       "disabled": false,
@@ -47,7 +47,7 @@
       "username": "manager",
       "email": "manager@paradigm.management",
       "name": "Operations Manager",
-      "password": "manager123",
+      "password": "scrypt$f0dc1050ceba0fddfbc715e9cfe0447a$8051745c16ea20b1b7e57d3aaa80cc9021a23d960b72ff73a9aea8c1026d8d638066701ebb270ab30d0d7eb9cdbbafd95d0233dc40a070db440bf7b3202faeb0",
       "role": "manager",
       "department": "management",
       "disabled": false,
@@ -61,7 +61,7 @@
       "username": "marketing",
       "email": "marketing@paradigm.marketing",
       "name": "Marketing User",
-      "password": "marketing123",
+      "password": "scrypt$32d7f9299eaaf51121f07c9f7bd6fcfd$ec5586d247b37be0f785696c2110abc345393957aa8b30b2608f35d948ebd7ce7c89ba8cfea17fd7c3aa519dd79f02c19a80b711eb02a889a3dc6b43e380d736",
       "role": "marketing",
       "department": "marketing",
       "disabled": false,
@@ -75,7 +75,7 @@
       "username": "account.manager",
       "email": "account.manager@paradigm.accounts",
       "name": "Account Manager",
-      "password": "account123",
+      "password": "scrypt$a73e61fd0adc1a452343231f0a2f7f59$6f54ac4ba5263b626063658507fa4c59053844a8bb7e1d4c84a47667b16a779e0c2dff8daddad38a3d28b72aaa6837742eccfbc2b955dc8468a72767e68bbb52",
       "role": "account_manager",
       "department": "account_management",
       "disabled": false,
@@ -93,7 +93,7 @@
       "username": "account.admin",
       "email": "account.admin@paradigm.accounts",
       "name": "Account Manager Admin",
-      "password": "accountadmin123",
+      "password": "scrypt$e14a57d10c2b102959ecbc6adfc8cd11$bfa5358e812c019edbff5b789719095aaeea87638e4012eecb93d075ea94f33492e49a145861acd7a8227f42de176bf85ccaaa8e4150793e42d560684a22dd33",
       "role": "account_manager_admin",
       "department": "account_management",
       "disabled": false,
@@ -101,6 +101,20 @@
       "assignedClientIds": [],
       "assignedEventIds": [],
       "created_at": "2026-07-08T07:47:54.730Z"
+    },
+    {
+      "id": 8,
+      "created_at": "2026-07-08T10:56:26.916Z",
+      "username": "kareamsayed",
+      "email": "kareamsayed@paradigm.studio",
+      "name": "kaream sayed",
+      "password": "scrypt$4c028329f07f58510ed80436baa4dc5c$3997c9acc0257d4434b1e89ce5f4f4803044956ca93883ee95c55af94da5a4b2b6e79961b1687e0219b9ba1b9a500954301c70e81ec485cbb9a863782a27d75b",
+      "role": "studio",
+      "department": "studio",
+      "disabled": false,
+      "initials": "KS",
+      "assignedClientIds": [],
+      "assignedEventIds": []
     }
   ],
   "sessions": [
@@ -765,6 +779,325 @@
         "path": "/api/studio-admin/tasks"
       },
       "occurredAt": "2026-07-08T09:25:46.795Z"
+    },
+    {
+      "id": 37,
+      "created_at": "2026-07-08T09:40:55.590Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:40:55.590Z"
+    },
+    {
+      "id": 38,
+      "created_at": "2026-07-08T09:40:55.607Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:40:55.606Z"
+    },
+    {
+      "id": 39,
+      "created_at": "2026-07-08T09:53:59.921Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:53:59.921Z"
+    },
+    {
+      "id": 40,
+      "created_at": "2026-07-08T09:53:59.942Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T09:53:59.941Z"
+    },
+    {
+      "id": 41,
+      "created_at": "2026-07-08T10:03:01.792Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:03:01.792Z"
+    },
+    {
+      "id": 42,
+      "created_at": "2026-07-08T10:03:01.805Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:03:01.805Z"
+    },
+    {
+      "id": 43,
+      "created_at": "2026-07-08T10:28:33.607Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:28:33.606Z"
+    },
+    {
+      "id": 44,
+      "created_at": "2026-07-08T10:28:33.618Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:28:33.618Z"
+    },
+    {
+      "id": 45,
+      "created_at": "2026-07-08T10:28:34.263Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:28:34.263Z"
+    },
+    {
+      "id": 46,
+      "created_at": "2026-07-08T10:28:34.268Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:28:34.268Z"
+    },
+    {
+      "id": 47,
+      "created_at": "2026-07-08T10:28:42.947Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:28:42.947Z"
+    },
+    {
+      "id": 48,
+      "created_at": "2026-07-08T10:28:42.951Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:28:42.951Z"
+    },
+    {
+      "id": 49,
+      "created_at": "2026-07-08T10:28:51.731Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:28:51.729Z"
+    },
+    {
+      "id": 50,
+      "created_at": "2026-07-08T10:28:51.759Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:28:51.759Z"
+    },
+    {
+      "id": 51,
+      "created_at": "2026-07-08T10:31:23.231Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:31:23.231Z"
+    },
+    {
+      "id": 52,
+      "created_at": "2026-07-08T10:31:23.255Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:31:23.255Z"
+    },
+    {
+      "id": 53,
+      "created_at": "2026-07-08T10:33:13.333Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:33:13.332Z"
+    },
+    {
+      "id": 54,
+      "created_at": "2026-07-08T10:33:13.341Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:33:13.341Z"
+    },
+    {
+      "id": 55,
+      "created_at": "2026-07-08T10:35:09.230Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:35:09.230Z"
+    },
+    {
+      "id": 56,
+      "created_at": "2026-07-08T10:35:09.247Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:35:09.246Z"
+    },
+    {
+      "id": 57,
+      "created_at": "2026-07-08T10:35:34.611Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:35:34.610Z"
+    },
+    {
+      "id": 58,
+      "created_at": "2026-07-08T10:35:34.617Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/tasks",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/tasks"
+      },
+      "occurredAt": "2026-07-08T10:35:34.617Z"
+    },
+    {
+      "id": 59,
+      "created_at": "2026-07-08T10:56:26.918Z",
+      "actorUserId": 1,
+      "action": "users.create",
+      "resource": "users/8",
+      "status": "success",
+      "detail": "Created user kareamsayed@paradigm.studio.",
+      "metadata": {},
+      "occurredAt": "2026-07-08T10:56:26.918Z"
     }
   ],
   "folders": [
@@ -1117,7 +1450,7 @@
   "storage": {},
   "_meta": {
     "nextIds": {
-      "users": 8,
+      "users": 9,
       "sessions": 4,
       "departments": 1,
       "tasks": 1,
@@ -1134,7 +1467,7 @@
       "catering_services": 1,
       "app_settings": 1,
       "notifications": 1,
-      "audit_log": 37,
+      "audit_log": 60,
       "folders": 1,
       "assets": 1,
       "tags": 1,

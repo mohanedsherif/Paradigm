@@ -4,10 +4,10 @@ import {
   createTask,
   getDashboard,
   getTasksForUser,
-  listMedia,
+  listDepartmentMedia,
+  updateMediaAsset,
   updateTask
 } from '../../../shared/backend/services/portalData.service.js';
-import { listRows, updateRows } from '../../../shared/backend/services/localDatabase.service.js';
 import {
   createStudioAdminTask,
   createStudioTaskVersion,
@@ -15,12 +15,14 @@ import {
   getStudioAdminTask,
   getStudioMediaLibrary,
   getStudioProgressOverview,
+  listStudioTasksForEmployee,
   listStudioActivityLogs,
   listStudioAdminTasks,
   listStudioEmployees,
   reassignStudioAdminTask,
   reviewStudioTaskVersion,
-  updateStudioAdminTask
+  updateStudioAdminTask,
+  updateStudioTaskWorkflow
 } from '../../../shared/backend/services/studioAdmin.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 
@@ -31,15 +33,15 @@ router.get('/studio/dashboard', requireAnyRole(['studio', 'studio_admin']), asyn
 }));
 
 router.get('/studio/tasks', requireAnyRole(['studio', 'studio_admin']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
-  data(res, getTasksForUser(req.user));
+  data(res, listStudioTasksForEmployee(req.user));
 }));
 
 router.patch('/studio/tasks/:id/status', requireAnyRole(['studio', 'studio_admin']), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
-  data(res, updateTask(req.params.id, { status: req.body.status || 'in_progress' }, req.user));
+  data(res, updateStudioTaskWorkflow(req.params.id, { status: req.body.status || 'in_progress', progressPercentage: req.body.progressPercentage }, req.user));
 }));
 
 router.get('/studio/media', requireAnyRole(['studio', 'studio_admin']), requirePermission('media.view_studio'), asyncHandler((_req, res) => {
-  data(res, listMedia());
+  data(res, listDepartmentMedia('studio'));
 }));
 
 router.post('/studio/media/upload', requireAnyRole(['studio', 'studio_admin']), requirePermission('media.upload'), asyncHandler((req, res) => {
@@ -47,15 +49,15 @@ router.post('/studio/media/upload', requireAnyRole(['studio', 'studio_admin']), 
 }));
 
 router.patch('/studio/media/:id', requireAnyRole(['studio', 'studio_admin']), requirePermission('media.edit'), asyncHandler((req, res) => {
-  data(res, updateRows('assets', [{ column: 'id', value: req.params.id }], req.body).data[0]);
+  data(res, updateMediaAsset(req.params.id, req.body, req.user, { scope: 'studio' }));
 }));
 
 router.post('/studio/media/:id/prepare-pr', requireAnyRole(['studio', 'studio_admin']), requirePermission('media.prepare_pr'), asyncHandler((req, res) => {
-  data(res, updateRows('assets', [{ column: 'id', value: req.params.id }], { status: 'Review', prPreparedAt: new Date().toISOString() }).data[0]);
+  data(res, updateMediaAsset(req.params.id, { status: 'Review', prPreparedAt: new Date().toISOString() }, req.user, { scope: 'studio' }));
 }));
 
 router.post('/studio/media/:id/publish-account-manager', requireAnyRole(['studio', 'studio_admin']), requirePermission('media.publish_to_account_manager'), asyncHandler((req, res) => {
-  data(res, updateRows('assets', [{ column: 'id', value: req.params.id }], { publishedToAccountManagerAt: new Date().toISOString() }).data[0]);
+  data(res, updateMediaAsset(req.params.id, { publishedToAccountManagerAt: new Date().toISOString() }, req.user, { scope: 'studio' }));
 }));
 
 router.get('/studio-admin/dashboard', requireAnyRole(['studio_admin']), asyncHandler((req, res) => {
@@ -114,7 +116,7 @@ router.get('/studio-admin/activity-logs', requireAnyRole(['studio_admin']), requ
 }));
 
 router.post('/studio-admin/media/:id/review-ready', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler((req, res) => {
-  data(res, updateRows('assets', [{ column: 'id', value: req.params.id }], { status: 'Ready', reviewedAt: new Date().toISOString() }).data[0]);
+  data(res, updateMediaAsset(req.params.id, { status: 'Ready', reviewedAt: new Date().toISOString() }, req.user, { scope: 'studio' }));
 }));
 
 export default router;

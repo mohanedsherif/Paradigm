@@ -12,11 +12,13 @@ function countAssets(folders, assets, folderId) {
 }
 
 function buildFolderTree(folders, assets, parentId = null) {
-  return getFolderChildren(folders, parentId).map((folder) => ({
-    ...folder,
-    assetCount: countAssets(folders, assets, folder.id),
-    children: buildFolderTree(folders, assets, folder.id)
-  }));
+  return getFolderChildren(folders, parentId)
+    .map((folder) => ({
+      ...folder,
+      assetCount: countAssets(folders, assets, folder.id),
+      children: buildFolderTree(folders, assets, folder.id)
+    }))
+    .filter((folder) => folder.assetCount > 0 || folder.children.length > 0 || folder.kind === 'root');
 }
 
 function joinAssetTags(assets, tags) {
@@ -34,9 +36,10 @@ function joinAssetTags(assets, tags) {
   }));
 }
 
-export function getMediaWorkspace() {
+export function getMediaWorkspace(assetFilter = null) {
   const folders = listRows('folders').data;
-  const assets = joinAssetTags(listRows('assets').data, listRows('tags').data);
+  const allAssets = joinAssetTags(listRows('assets').data, listRows('tags').data);
+  const assets = typeof assetFilter === 'function' ? allAssets.filter(assetFilter) : allAssets;
   const syncJobs = listRows('sync_jobs', {
     order: { column: 'startedAt', ascending: false }
   }).data;

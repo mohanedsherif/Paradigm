@@ -11,6 +11,7 @@ import { RoleManagementPage } from '@departments/admin/frontend/pages/RoleManage
 import { UserManagementPage } from '@departments/admin/frontend/pages/UserManagementPage.jsx';
 import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
 import { StudioAdminPage } from './StudioAdminPages.jsx';
+import { StudioEmployeeTasksPage } from './StudioEmployeePages.jsx';
 
 function normalizeRows(payload) {
   if (!payload) return [];
@@ -231,6 +232,10 @@ export function PortalPage({ config }) {
 
   if (config.key === 'studioAdmin' && slug !== 'dashboard') {
     return <StudioAdminPage slug={slug} title={title} config={config} />;
+  }
+
+  if (config.key === 'studio' && slug === 'tasks') {
+    return <StudioEmployeeTasksPage title={title} config={config} />;
   }
 
   if (slug === 'dashboard') {
