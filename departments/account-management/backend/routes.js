@@ -35,6 +35,10 @@ router.get('/account-manager/studies', requireAnyRole(['account_manager', 'accou
   data(res, listAssignedStudies(req.user));
 }));
 
+router.get('/account-manager/tasks', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  data(res, getTasksForUser(req.user));
+}));
+
 router.post('/account-manager/studies/:id/comments', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('studies.comment'), asyncHandler((req, res) => {
   data(res, addStudyComment(req.params.id, req.body, req.user), 201);
 }));

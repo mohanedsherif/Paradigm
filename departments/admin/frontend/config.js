@@ -10,6 +10,7 @@ export const adminDepartmentConfigs = {
     nav: [
       ['Dashboard', '/admin/dashboard'],
       ['User Management', '/admin/users'],
+      ['Task Management', '/admin/tasks'],
       ['Role Management', '/admin/roles'],
       ['Permission Management', '/admin/permissions'],
       ['Department Management', '/admin/departments'],
@@ -29,6 +30,7 @@ export const adminDepartmentConfigs = {
     pages: {
       dashboard: 'Admin Dashboard',
       users: 'User Management',
+      tasks: 'Task Management',
       roles: 'Role Management',
       permissions: 'Permission Management',
       departments: 'Department Management',
@@ -50,6 +52,7 @@ export const adminDepartmentConfigs = {
 
 export const adminResourceEndpoints = {
   'admin:users': 'admin/users',
+  'admin:tasks': 'admin/tasks',
   'admin:roles': 'admin/roles',
   'admin:departments': 'admin/departments',
   'admin:security': 'admin/security',
@@ -63,6 +66,7 @@ export const adminResourceEndpoints = {
 
 export const adminPagePermissions = {
   users: 'users.create',
+  tasks: 'tasks.create',
   roles: 'roles.manage',
   permissions: 'permissions.manage',
   departments: 'departments.manage',

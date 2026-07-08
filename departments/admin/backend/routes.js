@@ -2,14 +2,17 @@ import { Router } from 'express';
 import { roles } from '../../../shared/backend/config/permissions.js';
 import { requireAnyRole, requirePermission } from '../../../shared/backend/middleware/auth.middleware.js';
 import {
+  createAdminAssignedTask,
   createAdminUser,
   createManagedRole,
   deleteAdminUser,
   deleteManagedRole,
   getDashboard,
   getRedactedSettings,
+  getTasksForUser,
   listAdminUsers,
   listManagedRoles,
+  updateAdminAssignedTask,
   updateAdminUser,
   updateManagedRole
 } from '../../../shared/backend/services/portalData.service.js';
@@ -29,6 +32,18 @@ router.get('/admin/dashboard', requireAnyRole(['super_admin']), asyncHandler((re
 
 router.get('/admin/users', requireAnyRole(['super_admin']), requirePermission('users.create'), asyncHandler((_req, res) => {
   data(res, listAdminUsers());
+}));
+
+router.get('/admin/tasks', requireAnyRole(['super_admin']), requirePermission('tasks.create'), asyncHandler((req, res) => {
+  data(res, getTasksForUser(req.user, 'all'));
+}));
+
+router.post('/admin/tasks', requireAnyRole(['super_admin']), requirePermission('tasks.create'), asyncHandler((req, res) => {
+  data(res, createAdminAssignedTask(req.body, req.user), 201);
+}));
+
+router.patch('/admin/tasks/:id', requireAnyRole(['super_admin']), requirePermission('tasks.create'), asyncHandler((req, res) => {
+  data(res, updateAdminAssignedTask(req.params.id, req.body, req.user));
 }));
 
 router.post('/admin/users', requireAnyRole(['super_admin']), requirePermission('users.create'), asyncHandler((req, res) => {

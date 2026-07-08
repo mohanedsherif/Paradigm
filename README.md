@@ -133,3 +133,70 @@ npm start
 ```
 
 If `frontend/dist` exists, the backend serves it automatically.
+
+## Deploy To Railway
+
+This repo can run on Railway as a single service:
+
+- Railway builds the frontend with `npm run build`
+- Railway starts the backend with `npm start`
+- The backend serves `frontend/dist` in production
+- Railway should deploy only the main app files, not local `node_modules` or the unrelated `product managment/` tree
+
+### 1. Push the repo to GitHub
+
+Railway works best when this project is in a GitHub repository.
+
+### 2. Create a Railway project
+
+- Open Railway
+- Create a new project
+- Choose `Deploy from GitHub repo`
+- Select this repository
+
+### 3. Railway will use these commands
+
+This repo now includes [railway.json](/Users/mohab/Desktop/dev/paradigm/railway.json:1), so Railway will use:
+
+```bash
+npm install && npm run build
+```
+
+for build, and:
+
+```bash
+npm start
+```
+
+for runtime.
+
+### 4. Add environment variables in Railway
+
+Set these in the Railway service variables panel:
+
+```bash
+HOST=0.0.0.0
+FRONTEND_URL=https://your-app-name.up.railway.app
+PUBLIC_API_URL=https://your-app-name.up.railway.app
+```
+
+If you use OneDrive in production, also add:
+
+```bash
+ONEDRIVE_CLIENT_ID=your-microsoft-app-client-id
+ONEDRIVE_CLIENT_SECRET=your-microsoft-app-client-secret
+ONEDRIVE_TENANT_ID=common
+ONEDRIVE_REDIRECT_URI=https://your-app-name.up.railway.app/api/integrations/onedrive/callback
+```
+
+### 5. Important note about the database
+
+This app currently stores data in:
+
+```text
+shared/backend/data/database.json
+```
+
+That file is local to the container, so on Railway it is not a durable production database. If Railway redeploys or replaces the container, local file changes may be lost.
+
+For real production use, the next step should be moving data to PostgreSQL, MySQL, Supabase, or another managed database.

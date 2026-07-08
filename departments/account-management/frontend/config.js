@@ -9,6 +9,7 @@ export const accountManagementDepartmentConfigs = {
     accent: '#a78bfa',
     nav: [
       ['Dashboard', '/account-manager/dashboard'],
+      ['My Tasks', '/account-manager/tasks'],
       ['My Clients / Events', '/account-manager/clients-events'],
       ['Event Media', '/account-manager/event-media'],
       ['Studies / Proposals', '/account-manager/studies'],
@@ -21,6 +22,7 @@ export const accountManagementDepartmentConfigs = {
     ],
     pages: {
       dashboard: 'Account Manager Dashboard',
+      tasks: 'My Tasks',
       'clients-events': 'My Clients / Events',
       'event-media': 'Event Media',
       studies: 'Studies / Proposals',
@@ -66,6 +68,7 @@ export const accountManagementDepartmentConfigs = {
 };
 
 export const accountManagementResourceEndpoints = {
+  'accountManager:tasks': 'account-manager/tasks',
   'accountManager:clients-events': 'account-manager/events',
   'accountManager:event-media': 'account-manager/events/event-001/media',
   'accountManager:studies': 'account-manager/studies',
@@ -77,6 +80,7 @@ export const accountManagementResourceEndpoints = {
 };
 
 export const accountManagementPagePermissions = {
+  tasks: 'tasks.view_assigned',
   'accountManagerAdmin:assign-task': 'tasks.assign_account_manager',
   'photographer-tasks': 'tasks.assign_photographer',
   'photo-updates': 'photo_updates.request',

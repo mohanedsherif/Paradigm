@@ -204,6 +204,17 @@ export function getTasksForUser(user, scope = 'assigned') {
   return tasks.filter((task) => task.assigneeUserId === user.id || task.assigneeRole === user.role);
 }
 
+function resolveTaskAssignee(userId) {
+  const assignee = listRows('users', {
+    filters: [{ column: 'id', value: Number(userId) }],
+    single: true
+  }).data;
+
+  if (!assignee) throw createError('Selected employee was not found.', 404);
+  if (assignee.disabled) throw createError('Selected employee is disabled and cannot receive tasks.', 409);
+  return assignee;
+}
+
 export function createTask(payload, actor, defaults = {}) {
   const task = insertRows('tasks', {
     title: String(payload.title || defaults.title || 'New task').trim(),
@@ -227,6 +238,19 @@ export function createTask(payload, actor, defaults = {}) {
   return task;
 }
 
+export function createAdminAssignedTask(payload, actor) {
+  const assigneeId = payload.assigneeUserId ?? payload.assignedTo;
+  if (!assigneeId) throw createError('Please choose an employee for this task.');
+
+  const assignee = resolveTaskAssignee(assigneeId);
+  return createTask({
+    ...payload,
+    department: payload.department || assignee.department,
+    assigneeRole: payload.assigneeRole || assignee.role,
+    assigneeUserId: assignee.id
+  }, actor);
+}
+
 export function updateTask(taskId, patch, actor, options = {}) {
   getTaskForUpdate(taskId, actor, options);
   const updated = updateRows('tasks', [{ column: 'id', value: taskId }], patch).data[0];
@@ -241,6 +265,21 @@ export function updateTask(taskId, patch, actor, options = {}) {
   });
 
   return updated;
+}
+
+export function updateAdminAssignedTask(taskId, payload, actor) {
+  const patch = { ...payload };
+  const assigneeId = payload.assigneeUserId ?? payload.assignedTo;
+
+  if (assigneeId !== undefined && assigneeId !== null && String(assigneeId) !== '') {
+    const assignee = resolveTaskAssignee(assigneeId);
+    patch.assigneeUserId = assignee.id;
+    patch.assigneeRole = assignee.role;
+    patch.department = assignee.department;
+  }
+
+  if (patch.assignedTo !== undefined) delete patch.assignedTo;
+  return updateTask(taskId, patch, actor);
 }
 
 export function listMedia() {
