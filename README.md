@@ -142,6 +142,7 @@ This repo can run on Railway as a single service:
 - Railway starts the backend with `npm start`
 - The backend serves `frontend/dist` in production
 - Railway should deploy only the main app files, not local `node_modules` or the unrelated `product managment/` tree
+- The repo should use `npm` for Railway deploys, so keep the root `package-lock.json` and do not add a root `pnpm-lock.yaml`
 
 ### 1. Push the repo to GitHub
 
@@ -159,7 +160,7 @@ Railway works best when this project is in a GitHub repository.
 This repo now includes [railway.json](/Users/mohab/Desktop/dev/paradigm/railway.json:1), so Railway will use:
 
 ```bash
-npm install && npm run build
+npm ci && npm run build
 ```
 
 for build, and:
@@ -169,6 +170,20 @@ npm start
 ```
 
 for runtime.
+
+If Railway previously detected `pnpm`, redeploy after this commit so Nixpacks re-evaluates the repo with the root `pnpm-lock.yaml` removed.
+
+### 3.1. Check the Railway watch pattern
+
+If Railway still skips deploys after pushes, open the Railway service settings and make sure the watch path is not limited to only `/backend/**`.
+
+Use either:
+
+```text
+/
+```
+
+or remove the custom watch pattern entirely so frontend and shared file changes also trigger deploys.
 
 ### 4. Add environment variables in Railway
 

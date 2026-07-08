@@ -19,47 +19,47 @@ import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 
 const router = Router();
 
-router.get('/account-manager/dashboard', requireAnyRole(['account_manager', 'account_manager_admin']), asyncHandler((req, res) => {
+router.get('/account-manager/dashboard', requireAnyRole(['account_manager']), asyncHandler((req, res) => {
   data(res, getDashboard(req.user, 'account-manager'));
 }));
 
-router.get('/account-manager/events', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('events.view_assigned'), asyncHandler((req, res) => {
+router.get('/account-manager/events', requireAnyRole(['account_manager']), requirePermission('events.view_assigned'), asyncHandler((req, res) => {
   data(res, listAssignedEvents(req.user));
 }));
 
-router.get('/account-manager/events/:id/media', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('media.view_assigned'), asyncHandler((req, res) => {
+router.get('/account-manager/events/:id/media', requireAnyRole(['account_manager']), requirePermission('media.view_assigned'), asyncHandler((req, res) => {
   data(res, listAssignedMedia(req.user, { eventId: req.params.id }));
 }));
 
-router.get('/account-manager/studies', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('studies.view'), asyncHandler((req, res) => {
+router.get('/account-manager/studies', requireAnyRole(['account_manager']), requirePermission('studies.view'), asyncHandler((req, res) => {
   data(res, listAssignedStudies(req.user));
 }));
 
-router.get('/account-manager/tasks', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+router.get('/account-manager/tasks', requireAnyRole(['account_manager']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
   data(res, getTasksForUser(req.user));
 }));
 
-router.post('/account-manager/studies/:id/comments', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('studies.comment'), asyncHandler((req, res) => {
+router.post('/account-manager/studies/:id/comments', requireAnyRole(['account_manager']), requirePermission('studies.comment'), asyncHandler((req, res) => {
   data(res, addStudyComment(req.params.id, req.body, req.user), 201);
 }));
 
-router.post('/account-manager/studio-requests', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('requests.create_studio'), asyncHandler((req, res) => {
+router.post('/account-manager/studio-requests', requireAnyRole(['account_manager']), requirePermission('requests.create_studio'), asyncHandler((req, res) => {
   data(res, createRequest(req.body, req.user), 201);
 }));
 
-router.post('/account-manager/photographer-upload', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('media.upload_photographer'), asyncHandler((req, res) => {
+router.post('/account-manager/photographer-upload', requireAnyRole(['account_manager']), requirePermission('media.upload_photographer'), asyncHandler((req, res) => {
   data(res, createTask({ title: req.body.title || 'Review photographer upload', department: 'account_management', assigneeRole: 'account_manager' }, req.user), 201);
 }));
 
-router.post('/account-manager/photographer-tasks', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('tasks.assign_photographer'), asyncHandler((req, res) => {
+router.post('/account-manager/photographer-tasks', requireAnyRole(['account_manager']), requirePermission('tasks.assign_photographer'), asyncHandler((req, res) => {
   data(res, createTask(req.body, req.user, { department: 'account_management' }), 201);
 }));
 
-router.post('/account-manager/photo-update-requests', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('photo_updates.request'), asyncHandler((req, res) => {
+router.post('/account-manager/photo-update-requests', requireAnyRole(['account_manager']), requirePermission('photo_updates.request'), asyncHandler((req, res) => {
   data(res, createPhotoUpdateRequest(req.body, req.user), 201);
 }));
 
-router.get('/account-manager/clients', requireAnyRole(['account_manager', 'account_manager_admin']), requirePermission('clients.view_assigned'), asyncHandler((req, res) => {
+router.get('/account-manager/clients', requireAnyRole(['account_manager']), requirePermission('clients.view_assigned'), asyncHandler((req, res) => {
   data(res, listAssignedClients(req.user));
 }));
 

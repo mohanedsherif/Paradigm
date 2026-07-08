@@ -30,6 +30,20 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+function getStartOfDay(date = new Date()) {
+  const clone = new Date(date);
+  clone.setHours(0, 0, 0, 0);
+  return clone;
+}
+
+function getStartOfWeek(date = new Date()) {
+  const clone = getStartOfDay(date);
+  const day = clone.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  clone.setDate(clone.getDate() + diff);
+  return clone;
+}
+
 function toNumber(value, fallback = 0) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -44,6 +58,35 @@ function getElapsedSeconds(startedAt, endedAt = nowIso()) {
 function getUserLabel(userId) {
   const user = listRows('users', { filters: [{ column: 'id', value: userId }], single: true }).data;
   return user?.name || user?.email || (userId ? `User ${userId}` : 'Unassigned');
+}
+
+function isDoneStatus(status) {
+  return ['completed', 'approved'].includes(status);
+}
+
+function isOpenTaskStatus(status) {
+  return ['pending', 'assigned', 'open'].includes(status);
+}
+
+function isOverdueTask(task, today = getStartOfDay()) {
+  if (!task?.deadline || ['completed', 'approved', 'cancelled'].includes(task.status)) return false;
+  return new Date(task.deadline) < today;
+}
+
+function getDeadlineState(task, today = getStartOfDay()) {
+  if (!task?.deadline) return 'no_deadline';
+  const deadlineDate = getStartOfDay(new Date(task.deadline));
+
+  if (task.completedAt) {
+    return new Date(task.completedAt) <= deadlineDate ? 'finished_before_deadline' : 'finished_after_deadline';
+  }
+
+  if (deadlineDate < today) return 'overdue_open';
+  return 'within_deadline';
+}
+
+function toPercent(value) {
+  return Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
 }
 
 function getStudioTask(taskId) {
@@ -268,6 +311,7 @@ export function updateStudioTaskWorkflow(taskId, payload, actor) {
 
 export function createStudioTaskVersion(taskId, payload, actor) {
   const task = getStudioTask(taskId);
+  assertStudioTaskAccess(task, actor);
   const versions = listRows('studio_task_versions').data.filter((version) => String(version.taskId) === String(task.id));
   const versionNumber = versions.length + 1;
   const timestamp = nowIso();
@@ -391,19 +435,214 @@ export function getStudioMediaLibrary() {
 
 export function getStudioProgressOverview() {
   const tasks = listStudioAdminTasks();
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const employees = listStudioEmployees();
+  const logs = listStudioActivityLogs();
+  const today = getStartOfDay();
+  const weekStart = getStartOfWeek(today);
+  const totalTrackedSeconds = tasks.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0);
+  const completedTasks = tasks.filter((task) => isDoneStatus(task.status));
+  const openTasks = tasks.filter((task) => !['completed', 'approved', 'cancelled'].includes(task.status));
+  const deadlineBreakdown = {
+    finishedBeforeDeadline: completedTasks.filter((task) => getDeadlineState(task, today) === 'finished_before_deadline').length,
+    finishedAfterDeadline: completedTasks.filter((task) => getDeadlineState(task, today) === 'finished_after_deadline').length,
+    withoutDeadline: tasks.filter((task) => !task.deadline).length,
+    overdueOpen: openTasks.filter((task) => getDeadlineState(task, today) === 'overdue_open').length
+  };
+  const hoursPerTask = tasks.length ? totalTrackedSeconds / tasks.length : 0;
+  const hoursPerCompletedTask = completedTasks.length
+    ? completedTasks.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0) / completedTasks.length
+    : 0;
+  const recentFinishedTasks = completedTasks
+    .filter((task) => task.completedAt)
+    .sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt)))
+    .slice(0, 8)
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      assignedEmployee: task.assignedEmployee || 'Unassigned',
+      clientName: task.clientName || 'No client',
+      eventName: task.eventName || 'No event',
+      completedAt: task.completedAt,
+      trackedSeconds: task.trackedSeconds || 0,
+      progressPercentage: task.progressPercentage || 0,
+      currentVersionLabel: task.currentVersionLabel,
+      deadlineState: getDeadlineState(task, today)
+    }));
+
+  const deadlineReport = tasks
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      assignedEmployee: task.assignedEmployee || 'Unassigned',
+      status: task.status,
+      deadline: task.deadline,
+      completedAt: task.completedAt || null,
+      trackedSeconds: task.trackedSeconds || 0,
+      progressPercentage: task.progressPercentage || 0,
+      deadlineState: getDeadlineState(task, today)
+    }))
+    .sort((a, b) => {
+      const priority = {
+        finished_after_deadline: 0,
+        overdue_open: 1,
+        no_deadline: 2,
+        within_deadline: 3,
+        finished_before_deadline: 4
+      };
+      return (priority[a.deadlineState] ?? 99) - (priority[b.deadlineState] ?? 99);
+    });
+
+  const taskHoursReport = tasks
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      assignedEmployee: task.assignedEmployee || 'Unassigned',
+      status: task.status,
+      trackedSeconds: task.trackedSeconds || 0,
+      deadline: task.deadline,
+      progressPercentage: task.progressPercentage || 0,
+      deadlineState: getDeadlineState(task, today)
+    }))
+    .sort((a, b) => b.trackedSeconds - a.trackedSeconds);
+
+  const attentionTasks = tasks
+    .filter((task) => (
+      isOverdueTask(task, today)
+      || task.status === 'changes_requested'
+      || task.status === 'ready_for_review'
+      || task.isTimerRunning
+    ))
+    .sort((a, b) => String(b.latestUpdate || '').localeCompare(String(a.latestUpdate || '')))
+    .slice(0, 10)
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      assignedEmployee: task.assignedEmployee || 'Unassigned',
+      status: task.status,
+      deadline: task.deadline,
+      trackedSeconds: task.trackedSeconds || 0,
+      progressPercentage: task.progressPercentage || 0,
+      latestUpdate: task.latestUpdate,
+      reason: isOverdueTask(task, today)
+        ? 'Overdue'
+        : task.status === 'changes_requested'
+          ? 'Needs fixes'
+          : task.status === 'ready_for_review'
+            ? 'Waiting for admin review'
+            : 'Timer currently running'
+    }));
+
+  const employeeStats = employees
+    .filter((employee) => employee.role === 'studio' || tasks.some((task) => Number(task.assignedTo || task.assigneeUserId) === Number(employee.id)))
+    .map((employee) => {
+      const employeeTasks = tasks.filter((task) => Number(task.assignedTo || task.assigneeUserId) === Number(employee.id));
+      const employeeLogs = logs.filter((log) => Number(log.userId) === Number(employee.id));
+      const employeeCompletedTasks = employeeTasks.filter((task) => isDoneStatus(task.status));
+      const employeeOpenTasks = employeeTasks.filter((task) => !['completed', 'approved', 'cancelled'].includes(task.status));
+      const employeeReadyForReview = employeeTasks.filter((task) => task.status === 'ready_for_review');
+      const employeeChangesRequested = employeeTasks.filter((task) => task.status === 'changes_requested');
+      const employeeOverdueTasks = employeeTasks.filter((task) => isOverdueTask(task, today));
+      const employeeDoneBeforeDeadline = employeeCompletedTasks.filter((task) => getDeadlineState(task, today) === 'finished_before_deadline');
+      const employeeDoneAfterDeadline = employeeCompletedTasks.filter((task) => getDeadlineState(task, today) === 'finished_after_deadline');
+      const tasksWithoutDeadline = employeeTasks.filter((task) => !task.deadline);
+      const trackedSeconds = employeeTasks.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0);
+      const averageProgress = employeeTasks.length
+        ? Math.round(employeeTasks.reduce((sum, task) => sum + Number(task.progressPercentage || 0), 0) / employeeTasks.length)
+        : 0;
+      const averageTaskHours = employeeTasks.length ? trackedSeconds / employeeTasks.length : 0;
+      const lastActivityAt = [...employeeTasks.map((task) => task.latestUpdate), ...employeeLogs.map((log) => log.createdAt)]
+        .filter(Boolean)
+        .sort((a, b) => String(b).localeCompare(String(a)))[0] || null;
+      const latestCompletedTask = employeeCompletedTasks
+        .filter((task) => task.completedAt)
+        .sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt)))[0] || null;
+
+      return {
+        id: employee.id,
+        name: employee.name,
+        role: employee.role,
+        totalTasks: employeeTasks.length,
+        openTasks: employeeOpenTasks.length,
+        inProgressTasks: employeeTasks.filter((task) => task.status === 'in_progress').length,
+        readyForReviewTasks: employeeReadyForReview.length,
+        changesRequestedTasks: employeeChangesRequested.length,
+        completedTasks: employeeCompletedTasks.length,
+        overdueTasks: employeeOverdueTasks.length,
+        activeTimers: employeeTasks.filter((task) => task.isTimerRunning).length,
+        trackedSeconds,
+        averageTaskHours,
+        averageProgress: toPercent(averageProgress),
+        completionRate: employeeTasks.length ? toPercent((employeeCompletedTasks.length / employeeTasks.length) * 100) : 0,
+        doneBeforeDeadline: employeeDoneBeforeDeadline.length,
+        doneAfterDeadline: employeeDoneAfterDeadline.length,
+        tasksWithoutDeadline: tasksWithoutDeadline.length,
+        lastActivityAt,
+        latestCompletedTaskTitle: latestCompletedTask?.title || '',
+        latestCompletedAt: latestCompletedTask?.completedAt || null
+      };
+    })
+    .sort((a, b) => (
+      b.completedTasks - a.completedTasks
+      || b.trackedSeconds - a.trackedSeconds
+      || b.openTasks - a.openTasks
+    ));
+
+  const topPerformer = employeeStats[0] || null;
+  const busiestEmployee = [...employeeStats].sort((a, b) => (
+    b.openTasks - a.openTasks
+    || b.trackedSeconds - a.trackedSeconds
+    || b.inProgressTasks - a.inProgressTasks
+  ))[0] || null;
+  const needsAttention = employeeStats
+    .filter((employee) => employee.overdueTasks > 0 || employee.changesRequestedTasks > 0)
+    .sort((a, b) => (
+      b.overdueTasks - a.overdueTasks
+      || b.changesRequestedTasks - a.changesRequestedTasks
+      || b.openTasks - a.openTasks
+    ))[0] || null;
 
   return {
     total: tasks.length,
-    pending: tasks.filter((task) => task.status === 'pending' || task.status === 'assigned').length,
+    pending: tasks.filter((task) => isOpenTaskStatus(task.status)).length,
     inProgress: tasks.filter((task) => task.status === 'in_progress').length,
     readyForReview: tasks.filter((task) => task.status === 'ready_for_review').length,
-    completed: tasks.filter((task) => ['completed', 'approved'].includes(task.status)).length,
-    overdue: tasks.filter((task) => {
-      if (!task.deadline || ['completed', 'cancelled'].includes(task.status)) return false;
-      return new Date(task.deadline) < today;
-    }).length,
+    completed: completedTasks.length,
+    overdue: tasks.filter((task) => isOverdueTask(task, today)).length,
+    totalTrackedSeconds,
+    activeEmployees: employeeStats.filter((employee) => employee.totalTasks > 0).length,
+    doneThisWeek: completedTasks.filter((task) => task.completedAt && new Date(task.completedAt) >= weekStart).length,
+    completionRate: tasks.length ? toPercent((completedTasks.length / tasks.length) * 100) : 0,
+    report: {
+      generatedAt: nowIso(),
+      totalTrackedSeconds,
+      openTasks: openTasks.length,
+      avgHoursPerTask: hoursPerTask,
+      avgHoursPerCompletedTask: hoursPerCompletedTask,
+      deadlineBreakdown,
+      topPerformer: topPerformer ? {
+        name: topPerformer.name,
+        completedTasks: topPerformer.completedTasks,
+        trackedSeconds: topPerformer.trackedSeconds,
+        completionRate: topPerformer.completionRate
+      } : null,
+      busiestEmployee: busiestEmployee ? {
+        name: busiestEmployee.name,
+        openTasks: busiestEmployee.openTasks,
+        trackedSeconds: busiestEmployee.trackedSeconds,
+        averageTaskHours: busiestEmployee.averageTaskHours
+      } : null,
+      needsAttention: needsAttention ? {
+        name: needsAttention.name,
+        overdueTasks: needsAttention.overdueTasks,
+        changesRequestedTasks: needsAttention.changesRequestedTasks,
+        openTasks: needsAttention.openTasks
+      } : null
+    },
+    employeeStats,
+    attentionTasks,
+    recentFinishedTasks,
+    deadlineReport,
+    taskHoursReport,
     tasks
   };
 }

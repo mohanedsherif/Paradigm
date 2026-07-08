@@ -135,12 +135,12 @@
       "lastSeenAt": "2026-07-08T09:04:16.518Z"
     },
     {
-      "id": 3,
-      "created_at": "2026-07-08T09:07:48.633Z",
-      "token": "2ce21c63cb42ef69b83033394abe6b634b78fb017e89957fdceee64571d58142",
+      "id": 5,
+      "created_at": "2026-07-08T12:28:33.288Z",
+      "token": "943e2ec5a026e46cc9754dc8bf7ac166801f2254d56787abaa13a1a36cadb85d",
       "userId": 3,
-      "createdAt": "2026-07-08T09:07:48.631Z",
-      "lastSeenAt": "2026-07-08T09:07:48.633Z"
+      "createdAt": "2026-07-08T12:28:33.287Z",
+      "lastSeenAt": "2026-07-08T12:28:33.287Z"
     }
   ],
   "departments": [
@@ -180,9 +180,15 @@
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 2,
-      "status": "in_progress",
+      "status": "ready_for_review",
       "priority": "high",
-      "dueDate": "2026-07-15"
+      "dueDate": "2026-07-15",
+      "updatedAt": "2026-07-08T12:12:03.949Z",
+      "timerStartedAt": null,
+      "trackedSeconds": 27,
+      "updated_at": "2026-07-08T12:12:03.949Z",
+      "startedAt": "2026-07-08T12:11:36.276Z",
+      "progressPercentage": 85
     },
     {
       "id": "task-002",
@@ -213,6 +219,37 @@
       "status": "open",
       "priority": "medium",
       "dueDate": "2026-07-18"
+    },
+    {
+      "id": 1,
+      "created_at": "2026-07-08T12:09:36.683Z",
+      "title": "test",
+      "description": "s",
+      "eventName": "un",
+      "clientName": "un",
+      "assignedTo": 8,
+      "assignedBy": 3,
+      "priority": "medium",
+      "deadline": "",
+      "status": "changes_requested",
+      "progressPercentage": 85,
+      "currentVersionId": null,
+      "finalVersionId": null,
+      "notes": "s\nUpdate requested by Studio Admin.\nUpdate requested by Studio Admin.",
+      "brief": "",
+      "requiredOutputType": "photos",
+      "referenceFiles": [],
+      "startedAt": "2026-07-08T12:12:16.196Z",
+      "completedAt": null,
+      "timerStartedAt": null,
+      "trackedSeconds": 700,
+      "department": "studio",
+      "assigneeRole": "studio",
+      "assigneeUserId": 8,
+      "dueDate": "",
+      "updatedAt": "2026-07-08T12:53:46.291Z",
+      "createdAt": "2026-07-08T12:09:36.682Z",
+      "updated_at": "2026-07-08T12:53:46.291Z"
     }
   ],
   "comments": [],
@@ -1098,6 +1135,64 @@
       "detail": "Created user kareamsayed@paradigm.studio.",
       "metadata": {},
       "occurredAt": "2026-07-08T10:56:26.918Z"
+    },
+    {
+      "id": 60,
+      "created_at": "2026-07-08T12:10:04.568Z",
+      "actorUserId": 3,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-08T12:10:04.567Z"
+    },
+    {
+      "id": 61,
+      "created_at": "2026-07-08T12:10:53.831Z",
+      "actorUserId": 8,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-08T12:10:53.831Z"
+    },
+    {
+      "id": 62,
+      "created_at": "2026-07-08T12:23:48.173Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "POST /api/studio/tasks/1/versions",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/tasks/1/versions"
+      },
+      "occurredAt": "2026-07-08T12:23:48.172Z"
+    },
+    {
+      "id": 63,
+      "created_at": "2026-07-08T12:28:06.054Z",
+      "actorUserId": 8,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-08T12:28:06.054Z"
+    },
+    {
+      "id": 64,
+      "created_at": "2026-07-08T12:28:33.289Z",
+      "actorUserId": 3,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-08T12:28:33.288Z"
     }
   ],
   "folders": [
@@ -1451,9 +1546,9 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 4,
+      "sessions": 6,
       "departments": 1,
-      "tasks": 1,
+      "tasks": 2,
       "comments": 1,
       "requests": 1,
       "studies": 1,
@@ -1467,14 +1562,14 @@
       "catering_services": 1,
       "app_settings": 1,
       "notifications": 1,
-      "audit_log": 60,
+      "audit_log": 65,
       "folders": 1,
       "assets": 1,
       "tags": 1,
       "sync_jobs": 1,
       "studio_task_versions": 1,
       "studio_media_files": 1,
-      "studio_activity_logs": 1
+      "studio_activity_logs": 9
     },
     "bootstrap": {
       "mediaWorkspaceV1": true
@@ -1482,5 +1577,78 @@
   },
   "studio_task_versions": [],
   "studio_media_files": [],
-  "studio_activity_logs": []
+  "studio_activity_logs": [
+    {
+      "id": 1,
+      "created_at": "2026-07-08T12:09:36.686Z",
+      "taskId": 1,
+      "userId": 3,
+      "action": "Task assigned",
+      "description": "Task assigned to kaream sayed.",
+      "createdAt": "2026-07-08T12:09:36.686Z"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-08T12:11:34.517Z",
+      "taskId": "task-001",
+      "userId": 8,
+      "action": "Task paused",
+      "description": "Prepare Desert Ceremony PR set was paused and moved back to assigned.",
+      "createdAt": "2026-07-08T12:11:34.517Z"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-08T12:11:36.278Z",
+      "taskId": "task-001",
+      "userId": 8,
+      "action": "Task started",
+      "description": "Prepare Desert Ceremony PR set is now in progress.",
+      "createdAt": "2026-07-08T12:11:36.277Z"
+    },
+    {
+      "id": 4,
+      "created_at": "2026-07-08T12:12:03.950Z",
+      "taskId": "task-001",
+      "userId": 8,
+      "action": "Task submitted",
+      "description": "Prepare Desert Ceremony PR set was submitted for review.",
+      "createdAt": "2026-07-08T12:12:03.950Z"
+    },
+    {
+      "id": 5,
+      "created_at": "2026-07-08T12:12:16.197Z",
+      "taskId": 1,
+      "userId": 8,
+      "action": "Task started",
+      "description": "test is now in progress.",
+      "createdAt": "2026-07-08T12:12:16.197Z"
+    },
+    {
+      "id": 6,
+      "created_at": "2026-07-08T12:23:56.758Z",
+      "taskId": 1,
+      "userId": 8,
+      "action": "Task submitted",
+      "description": "test was submitted for review.",
+      "createdAt": "2026-07-08T12:23:56.758Z"
+    },
+    {
+      "id": 7,
+      "created_at": "2026-07-08T12:51:06.442Z",
+      "taskId": 1,
+      "userId": 3,
+      "action": "Task updated",
+      "description": "Task \"test\" was updated.",
+      "createdAt": "2026-07-08T12:51:06.442Z"
+    },
+    {
+      "id": 8,
+      "created_at": "2026-07-08T12:53:46.292Z",
+      "taskId": 1,
+      "userId": 3,
+      "action": "Task updated",
+      "description": "Task \"test\" was updated.",
+      "createdAt": "2026-07-08T12:53:46.292Z"
+    }
+  ]
 }

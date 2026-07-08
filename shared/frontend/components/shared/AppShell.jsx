@@ -7,22 +7,42 @@ import { RoleBadge } from './RoleBadge.jsx';
 function NavIcon({ label }) {
   const lower = label.toLowerCase();
   const icon = lower.includes('dashboard') ? 'grid'
-    : lower.includes('user') ? 'user'
-      : lower.includes('role') || lower.includes('permission') ? 'shield'
-        : lower.includes('security') || lower.includes('password') || lower.includes('2fa') ? 'lock'
-          : lower.includes('integration') || lower.includes('microsoft') || lower.includes('google') ? 'plug'
-            : lower.includes('log') ? 'list'
-              : 'dot';
+    : lower.includes('team') || lower.includes('task') ? 'tasks'
+      : lower.includes('assign') ? 'spark'
+        : lower.includes('reassign') ? 'shuffle'
+          : lower.includes('media') ? 'media'
+            : lower.includes('progress') ? 'chart'
+              : lower.includes('review') ? 'eye'
+                : lower.includes('log') ? 'list'
+                  : lower.includes('upload') ? 'upload'
+                    : lower.includes('metadata') ? 'sliders'
+                      : lower.includes('publish') ? 'send'
+                        : lower.includes('note') ? 'note'
+                          : lower.includes('user') ? 'user'
+                            : lower.includes('role') || lower.includes('permission') ? 'shield'
+                              : lower.includes('security') || lower.includes('password') || lower.includes('2fa') ? 'lock'
+                                : lower.includes('integration') || lower.includes('microsoft') || lower.includes('google') ? 'plug'
+                                  : 'circle';
 
   return (
     <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
       {icon === 'grid' ? <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /> : null}
+      {icon === 'tasks' ? <path d="M9 6h11M9 12h11M9 18h11M4 6l1.5 1.5L7.5 5M4 12l1.5 1.5L7.5 11M4 18l1.5 1.5L7.5 17" /> : null}
+      {icon === 'spark' ? <path d="M12 4l1.6 3.9L17 9.5l-3.4 1.6L12 15l-1.6-3.9L7 9.5l3.4-1.6L12 4ZM19 16l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9ZM6 15l1 2.5L9.5 18 7 19l-1 2.5L5 19l-2.5-1 2.5-.5L6 15Z" /> : null}
+      {icon === 'shuffle' ? <path d="M16 4h4v4M20 4l-6 6M4 7h5l3 3M20 20h-4v-4M20 20l-6-6M4 17h5l3-3" /> : null}
+      {icon === 'media' ? <path d="M4 6h16v12H4zM8 10a1.5 1.5 0 1 0 0 .01ZM20 15l-4.5-4.5L9 17" /> : null}
+      {icon === 'chart' ? <path d="M4 19h16M7 15l3-3 3 2 4-6" /> : null}
+      {icon === 'eye' ? <path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12ZM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" /> : null}
       {icon === 'user' ? <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-7 8a7 7 0 0 1 14 0" /> : null}
       {icon === 'shield' ? <path d="M12 3 5 6v5c0 4.4 2.8 8.4 7 10 4.2-1.6 7-5.6 7-10V6z" /> : null}
       {icon === 'lock' ? <path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" /> : null}
       {icon === 'plug' ? <path d="M8 3v5M16 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4" /> : null}
       {icon === 'list' ? <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /> : null}
-      {icon === 'dot' ? <circle cx="12" cy="12" r="4" /> : null}
+      {icon === 'upload' ? <path d="M12 16V5M8 9l4-4 4 4M5 19h14" /> : null}
+      {icon === 'sliders' ? <path d="M4 6h6M14 6h6M10 6a2 2 0 1 0 0 .01ZM4 12h10M18 12h2M14 12a2 2 0 1 0 0 .01ZM4 18h2M10 18h10M8 18a2 2 0 1 0 0 .01Z" /> : null}
+      {icon === 'send' ? <path d="M4 12 20 4l-4 16-4.5-6L4 12Z" /> : null}
+      {icon === 'note' ? <path d="M7 4h10l3 3v13H7zM14 4v4h4M9 12h6M9 16h6" /> : null}
+      {icon === 'circle' ? <circle cx="12" cy="12" r="4" /> : null}
     </svg>
   );
 }
@@ -51,7 +71,9 @@ export function AppShell({ config }) {
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={() => setCollapsed((current) => !current)}
           >
-            {collapsed ? '>' : '<'}
+            <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
+              {collapsed ? <path d="m9 6 6 6-6 6" /> : <path d="m15 6-6 6 6 6" />}
+            </svg>
           </button>
           <button
             className="portal-mobile-menu-button"
@@ -66,11 +88,17 @@ export function AppShell({ config }) {
           </button>
         </div>
         <div className="portal-menu-panel">
+          <div className="portal-nav-section">
+            <span>Workspace navigation</span>
+            <strong>{config.title}</strong>
+          </div>
           <nav className="portal-nav" aria-label={`${config.title} navigation`}>
             {config.nav.map(([label, path]) => (
-              <NavLink key={path} to={path} onClick={() => setMobileMenuOpen(false)}>
+              <NavLink key={path} to={path} onClick={() => setMobileMenuOpen(false)} title={label}>
                 <span><NavIcon label={label} /></span>
-                <b>{label}</b>
+                <div className="portal-nav-copy">
+                  <b>{label}</b>
+                </div>
               </NavLink>
             ))}
           </nav>

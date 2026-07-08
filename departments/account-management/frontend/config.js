@@ -4,7 +4,7 @@ export const accountManagementDepartmentConfigs = {
     role: 'account_manager',
     departmentKey: 'account_management',
     allowedDepartments: ['account_management'],
-    allowedRoles: ['account_manager', 'account_manager_admin'],
+    allowedRoles: ['account_manager'],
     title: 'Account Manager Portal',
     accent: '#a78bfa',
     nav: [

@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getPortalResource, patchPortalResource } from '../services/api.js';
+import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 
 function formatLabel(value) {
   return String(value || '').replaceAll('_', ' ') || 'None';
+}
+
+function formatStatusLabel(value) {
+  if (value === 'completed') return 'Done';
+  return formatLabel(value);
 }
 
 function formatDate(value) {
@@ -50,7 +55,7 @@ function useStudioTasks() {
 }
 
 function StudioStatusBadge({ value }) {
-  return <span className={`studio-chip studio-chip--${String(value || '').replaceAll('_', '-')}`}>{formatLabel(value)}</span>;
+  return <span className={`studio-chip studio-chip--${String(value || '').replaceAll('_', '-')}`}>{formatStatusLabel(value)}</span>;
 }
 
 function StudioEmployeeSummary({ tasks, now }) {
@@ -139,7 +144,7 @@ function StudioTaskCard({ task, now, onAction, onOpen }) {
           <button type="button" onClick={() => onAction(task.id, 'in_progress')}>Resume fixes</button>
         ) : null}
         {task.status !== 'completed' ? (
-          <button type="button" onClick={() => onAction(task.id, 'completed')}>Mark complete</button>
+          <button type="button" onClick={() => onAction(task.id, 'completed')}>Mark done</button>
         ) : null}
         <button type="button" onClick={() => onOpen(task)}>View details</button>
       </div>
@@ -147,12 +152,77 @@ function StudioTaskCard({ task, now, onAction, onOpen }) {
   );
 }
 
-function StudioTaskDetail({ task, now, onClose }) {
+function createReviewFile() {
+  return {
+    fileName: '',
+    fileUrl: '',
+    fileType: 'design'
+  };
+}
+
+function StudioTaskDetail({ task, now, onClose, onSubmitted }) {
   const elapsed = Number(task.trackedSeconds || 0) + (
     task.isTimerRunning && task.timerStartedAt
       ? Math.max(Math.floor((now - new Date(task.timerStartedAt).getTime()) / 1000), 0)
       : 0
   );
+  const [versionLabel, setVersionLabel] = useState('');
+  const [reviewNotes, setReviewNotes] = useState('');
+  const [files, setFiles] = useState([createReviewFile()]);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [submitMessage, setSubmitMessage] = useState('');
+
+  function updateFile(index, field, value) {
+    setFiles((current) => current.map((file, fileIndex) => (
+      fileIndex === index ? { ...file, [field]: value } : file
+    )));
+  }
+
+  function addFile() {
+    setFiles((current) => [...current, createReviewFile()]);
+  }
+
+  function removeFile(index) {
+    setFiles((current) => current.length === 1 ? [createReviewFile()] : current.filter((_, fileIndex) => fileIndex !== index));
+  }
+
+  async function submitForReview(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setSubmitError('');
+    setSubmitMessage('');
+
+    try {
+      const payloadFiles = files
+        .map((file) => ({
+          fileName: String(file.fileName || '').trim(),
+          fileUrl: String(file.fileUrl || '').trim(),
+          fileType: String(file.fileType || 'design').trim()
+        }))
+        .filter((file) => file.fileName && file.fileUrl);
+
+      if (!payloadFiles.length) {
+        throw new Error('Add at least one media or design link before sending to admin review.');
+      }
+
+      await postPortalResource(`studio/tasks/${task.id}/versions`, {
+        versionLabel: versionLabel.trim() || undefined,
+        notes: reviewNotes.trim(),
+        files: payloadFiles,
+        status: 'ready_for_review'
+      });
+      setSubmitMessage('Design/media sent to admin review successfully.');
+      setVersionLabel('');
+      setReviewNotes('');
+      setFiles([createReviewFile()]);
+      await onSubmitted(task.id);
+    } catch (requestError) {
+      setSubmitError(requestError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <section className="studio-drawer portal-panel">
@@ -167,7 +237,7 @@ function StudioTaskDetail({ task, now, onClose }) {
       <div className="studio-task-detail-grid">
         <div className="portal-card">
           <span>Status</span>
-          <strong>{formatLabel(task.status)}</strong>
+          <strong>{formatStatusLabel(task.status)}</strong>
           <p>{task.currentVersionLabel}</p>
         </div>
         <div className="portal-card">
@@ -178,7 +248,7 @@ function StudioTaskDetail({ task, now, onClose }) {
         <div className="portal-card">
           <span>Deadline</span>
           <strong>{formatDate(task.deadline)}</strong>
-          <p>Completed: {formatDateTime(task.completedAt)}</p>
+          <p>Done: {formatDateTime(task.completedAt)}</p>
         </div>
       </div>
 
@@ -206,14 +276,81 @@ function StudioTaskDetail({ task, now, onClose }) {
             <p>No reference files attached.</p>
           )}
         </div>
+        <div>
+          <strong>Submitted versions</strong>
+          {task.versions?.length ? (
+            <div className="studio-version-list">
+              {task.versions.map((version) => (
+                <article key={version.id} className="studio-version-card">
+                  <strong>{version.versionLabel}</strong>
+                  <span>{formatLabel(version.status)}</span>
+                  <span>{version.notes || 'No notes added.'}</span>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p>No review submissions yet.</p>
+          )}
+        </div>
       </div>
+
+      <form className="studio-mini-form" onSubmit={submitForReview}>
+        <div className="studio-drawer__header">
+          <div>
+            <p className="eyebrow">Send To Admin</p>
+            <h3>Submit design or media for review</h3>
+          </div>
+        </div>
+
+        <div className="studio-form__grid">
+          <label>
+            <span>Version label</span>
+            <input value={versionLabel} onChange={(event) => setVersionLabel(event.target.value)} placeholder="Version 1 / Reel draft / Final album draft" />
+          </label>
+          <label>
+            <span>Review notes</span>
+            <input value={reviewNotes} onChange={(event) => setReviewNotes(event.target.value)} placeholder="Explain what you uploaded for admin review" />
+          </label>
+        </div>
+
+        <div className="studio-review-list">
+          {files.map((file, index) => (
+            <div key={index} className="studio-review-file">
+              <div className="studio-form__grid">
+                <label>
+                  <span>File name</span>
+                  <input value={file.fileName} onChange={(event) => updateFile(index, 'fileName', event.target.value)} placeholder="cover-design.jpg" />
+                </label>
+                <label>
+                  <span>File type</span>
+                  <input value={file.fileType} onChange={(event) => updateFile(index, 'fileType', event.target.value)} placeholder="design, photo, video, pdf" />
+                </label>
+              </div>
+              <label>
+                <span>File URL</span>
+                <input value={file.fileUrl} onChange={(event) => updateFile(index, 'fileUrl', event.target.value)} placeholder="https://..." />
+              </label>
+              <div className="studio-actions">
+                <button type="button" onClick={() => removeFile(index)}>Remove</button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="studio-actions">
+          <button type="button" onClick={addFile}>Add another file</button>
+          <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Sending...' : 'Send to admin review'}</button>
+        </div>
+        {submitMessage ? <p className="studio-feedback studio-feedback--success">{submitMessage}</p> : null}
+        {submitError ? <p className="studio-feedback studio-feedback--error">{submitError}</p> : null}
+      </form>
     </section>
   );
 }
 
 export function StudioEmployeeTasksPage({ title, config }) {
   const { tasks, loading, error, refresh } = useStudioTasks();
-  const [selectedTask, setSelectedTask] = useState(null);
+  const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [busyTaskId, setBusyTaskId] = useState(null);
   const [now, setNow] = useState(Date.now());
 
@@ -226,6 +363,10 @@ export function StudioEmployeeTasksPage({ title, config }) {
     () => tasks.find((task) => task.status === 'in_progress') || null,
     [tasks]
   );
+  const selectedTask = useMemo(
+    () => tasks.find((task) => String(task.id) === String(selectedTaskId)) || null,
+    [selectedTaskId, tasks]
+  );
 
   async function updateTask(taskId, status) {
     setBusyTaskId(taskId);
@@ -235,6 +376,11 @@ export function StudioEmployeeTasksPage({ title, config }) {
     } finally {
       setBusyTaskId(null);
     }
+  }
+
+  async function refreshSelectedTask(taskId) {
+    await refresh();
+    setSelectedTaskId(taskId);
   }
 
   if (loading) return <LoadingState label={`Loading ${title}`} />;
@@ -258,13 +404,13 @@ export function StudioEmployeeTasksPage({ title, config }) {
         ) : (
           tasks.map((task) => (
             <div key={task.id} className={busyTaskId === task.id ? 'studio-task-card-shell studio-task-card-shell--busy' : 'studio-task-card-shell'}>
-              <StudioTaskCard task={task} now={now} onAction={updateTask} onOpen={setSelectedTask} />
+              <StudioTaskCard task={task} now={now} onAction={updateTask} onOpen={(selected) => setSelectedTaskId(selected.id)} />
             </div>
           ))
         )}
       </div>
 
-      {selectedTask ? <StudioTaskDetail task={selectedTask} now={now} onClose={() => setSelectedTask(null)} /> : null}
+      {selectedTask ? <StudioTaskDetail task={selectedTask} now={now} onSubmitted={refreshSelectedTask} onClose={() => setSelectedTaskId(null)} /> : null}
     </section>
   );
 }

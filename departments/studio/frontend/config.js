@@ -4,7 +4,7 @@ export const studioDepartmentConfigs = {
     role: 'studio',
     departmentKey: 'studio',
     allowedDepartments: ['studio'],
-    allowedRoles: ['studio', 'studio_admin'],
+    allowedRoles: ['studio'],
     title: 'Studio Portal',
     accent: '#00e5a3',
     nav: [
@@ -63,7 +63,7 @@ export const studioResourceEndpoints = {
   'studio:tasks': 'studio/tasks',
   'studio:media': 'studio/media',
   'studioAdmin:team-tasks': 'studio-admin/team/tasks',
-  'studioAdmin:media': 'studio/media',
+  'studioAdmin:media': 'studio-admin/media-library',
   'studioAdmin:logs': 'studio-admin/activity-logs'
 };
 
