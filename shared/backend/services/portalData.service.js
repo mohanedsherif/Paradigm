@@ -218,6 +218,7 @@ function resolveTaskAssignee(userId) {
 export function createTask(payload, actor, defaults = {}) {
   const task = insertRows('tasks', {
     title: String(payload.title || defaults.title || 'New task').trim(),
+    description: String(payload.description || '').trim(),
     department: payload.department || defaults.department || actor.department,
     assigneeRole: payload.assigneeRole || defaults.assigneeRole || actor.role,
     assigneeUserId: payload.assigneeUserId || defaults.assigneeUserId || null,

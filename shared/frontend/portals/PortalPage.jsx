@@ -7,8 +7,10 @@ import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { PermissionGate } from '../components/shared/PermissionGate.jsx';
 import { departmentResourceEndpoints, getPagePermission } from '@departments/registry.js';
+import { AdminTaskManagementPage } from '@departments/admin/frontend/pages/AdminTaskManagementPage.jsx';
 import { RoleManagementPage } from '@departments/admin/frontend/pages/RoleManagementPage.jsx';
 import { UserManagementPage } from '@departments/admin/frontend/pages/UserManagementPage.jsx';
+import { AssignedTasksPage } from './AssignedTasksPage.jsx';
 import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
 import { StudioAdminPage } from './StudioAdminPages.jsx';
 import { StudioEmployeeTasksPage } from './StudioEmployeePages.jsx';
@@ -226,6 +228,10 @@ export function PortalPage({ config }) {
     return <UserManagementPage />;
   }
 
+  if (config.key === 'admin' && slug === 'tasks') {
+    return <AdminTaskManagementPage />;
+  }
+
   if (config.key === 'admin' && slug === 'permissions') {
     return <PermissionManagementPage />;
   }
@@ -236,6 +242,14 @@ export function PortalPage({ config }) {
 
   if (config.key === 'studio' && slug === 'tasks') {
     return <StudioEmployeeTasksPage title={title} config={config} />;
+  }
+
+  if (config.key === 'marketing' && slug === 'tasks') {
+    return <AssignedTasksPage title={title} endpoint="marketing/tasks" />;
+  }
+
+  if (config.key === 'accountManager' && slug === 'tasks') {
+    return <AssignedTasksPage title={title} endpoint="account-manager/tasks" />;
   }
 
   if (slug === 'dashboard') {

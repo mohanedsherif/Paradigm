@@ -39,6 +39,7 @@ export const marketingResourceEndpoints = {
 };
 
 export const marketingPagePermissions = {
+  'marketing:tasks': 'tasks.view_assigned',
   'marketing:upload': 'media.upload_marketing',
   'marketing:metadata': 'media.edit_marketing',
   'studio-requests': 'requests.create_studio'

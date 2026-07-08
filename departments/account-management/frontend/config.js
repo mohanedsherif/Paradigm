@@ -80,7 +80,7 @@ export const accountManagementResourceEndpoints = {
 };
 
 export const accountManagementPagePermissions = {
-  tasks: 'tasks.view_assigned',
+  'accountManager:tasks': 'tasks.view_assigned',
   'accountManagerAdmin:assign-task': 'tasks.assign_account_manager',
   'photographer-tasks': 'tasks.assign_photographer',
   'photo-updates': 'photo_updates.request',
