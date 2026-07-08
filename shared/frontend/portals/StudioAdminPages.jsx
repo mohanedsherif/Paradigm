@@ -746,77 +746,185 @@ function StudioMediaLibraryPage() {
   );
 }
 
+const studioBoardColumns = [
+  { key: 'open', label: 'Open' },
+  { key: 'in_progress', label: 'In Progress' },
+  { key: 'review', label: 'Review' },
+  { key: 'changes_requested', label: 'Changes Requested' },
+  { key: 'done', label: 'Done' }
+];
+
+function getTaskBoardLane(task) {
+  const status = String(task?.status || '');
+  if (['completed', 'approved'].includes(status)) return 'done';
+  if (status === 'ready_for_review') return 'review';
+  if (status === 'changes_requested') return 'changes_requested';
+  if (status === 'in_progress') return 'in_progress';
+  return 'open';
+}
+
+function getStatusForBoardLane(lane) {
+  if (lane === 'done') return 'completed';
+  if (lane === 'review') return 'ready_for_review';
+  if (lane === 'changes_requested') return 'changes_requested';
+  if (lane === 'in_progress') return 'in_progress';
+  return 'assigned';
+}
+
+function getInitials(name) {
+  return String(name || 'SU')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('') || 'SU';
+}
+
+function StudioPriorityBadge({ value }) {
+  return <span className={`studio-chip studio-chip--priority-${String(value || '').replaceAll('_', '-')}`}>{formatLabel(value)}</span>;
+}
+
+function StudioProgressRing({ value = 0 }) {
+  const safeValue = Math.max(0, Math.min(100, Number(value) || 0));
+  const radius = 24;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - ((safeValue / 100) * circumference);
+
+  return (
+    <div className="studio-progress-ring" aria-label={`${safeValue}% progress`}>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r={radius} className="studio-progress-ring__track" />
+        <circle
+          cx="32"
+          cy="32"
+          r={radius}
+          className="studio-progress-ring__value"
+          style={{ strokeDasharray: circumference, strokeDashoffset: dashOffset }}
+        />
+      </svg>
+      <strong>{safeValue}%</strong>
+    </div>
+  );
+}
+
+function StudioDashboardEmptyState() {
+  return (
+    <section className="portal-panel studio-dashboard-empty">
+      <p className="eyebrow">Getting started</p>
+      <h3>Start by assigning your first studio task</h3>
+      <p className="studio-muted">Once the team starts working, this dashboard will show workload, progress, deadlines, tracked hours, and what was finished on time.</p>
+    </section>
+  );
+}
+
 function StudioProgressPage({ employees }) {
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState('');
+  const [operationsView, setOperationsView] = useState('board');
+  const [draggingTaskId, setDraggingTaskId] = useState(null);
+
+  const loadOverview = () => getPortalResource('studio-admin/progress')
+    .then((response) => {
+      setOverview(response.data);
+      setError('');
+    })
+    .catch((requestError) => setError(requestError.message));
 
   useEffect(() => {
-    getPortalResource('studio-admin/progress')
-      .then((response) => setOverview(response.data))
-      .catch((requestError) => setError(requestError.message));
+    loadOverview();
   }, []);
+
+  const dashboard = useMemo(() => {
+    const safeOverview = overview || {};
+    const report = safeOverview.report || {};
+    const employeeStats = Array.isArray(safeOverview.employeeStats) ? safeOverview.employeeStats : [];
+    const attentionTasks = Array.isArray(safeOverview.attentionTasks) ? safeOverview.attentionTasks : [];
+    const recentFinishedTasks = Array.isArray(safeOverview.recentFinishedTasks) ? safeOverview.recentFinishedTasks : [];
+    const deadlineReport = Array.isArray(safeOverview.deadlineReport) ? safeOverview.deadlineReport : [];
+    const taskHoursReport = Array.isArray(safeOverview.taskHoursReport) ? safeOverview.taskHoursReport : [];
+    const tasks = Array.isArray(safeOverview.tasks) ? safeOverview.tasks : [];
+    const deadlineBreakdown = report.deadlineBreakdown || {};
+    const board = Object.fromEntries(studioBoardColumns.map((column) => [column.key, []]));
+    const taskById = Object.fromEntries(tasks.map((task) => [String(task.id), task]));
+    const deadlineStateByTask = Object.fromEntries(deadlineReport.map((task) => [String(task.id), task.deadlineState]));
+
+    tasks.forEach((task) => {
+      const lane = getTaskBoardLane(task);
+      board[lane].push(task);
+    });
+
+    return {
+      report,
+      employeeStats,
+      attentionTasks,
+      recentFinishedTasks,
+      deadlineReport,
+      taskHoursReport,
+      tasks,
+      taskById,
+      deadlineStateByTask,
+      deadlineBreakdown,
+      board,
+      kpis: [
+        ['Total Tasks', safeOverview.total ?? tasks.length],
+        ['Active Employees', safeOverview.activeEmployees ?? employeeStats.filter((employee) => employee.totalTasks > 0).length],
+        ['Overdue', safeOverview.overdue ?? deadlineBreakdown.overdueOpen ?? 0],
+        ['Completion Rate', `${safeOverview.completionRate ?? 0}%`]
+      ],
+      optionalKpis: (safeOverview.completed ?? 0) >= 3 ? [
+        ['Avg Hours / Task', formatDuration(report.avgHoursPerTask ?? 0)],
+        ['Avg Hours / Done Task', formatDuration(report.avgHoursPerCompletedTask ?? 0)]
+      ] : []
+    };
+  }, [overview]);
 
   if (error) return <EmptyState title="Unable to load progress" message={error} />;
   if (!overview) return <LoadingState label="Loading studio progress" />;
 
-  const report = overview.report || {};
-  const employeeStats = Array.isArray(overview.employeeStats) ? overview.employeeStats : [];
-  const attentionTasks = Array.isArray(overview.attentionTasks) ? overview.attentionTasks : [];
-  const recentFinishedTasks = Array.isArray(overview.recentFinishedTasks) ? overview.recentFinishedTasks : [];
-  const deadlineReport = Array.isArray(overview.deadlineReport) ? overview.deadlineReport : [];
-  const taskHoursReport = Array.isArray(overview.taskHoursReport) ? overview.taskHoursReport : [];
-  const tasks = Array.isArray(overview.tasks) ? overview.tasks : [];
-  const deadlineBreakdown = report.deadlineBreakdown || {};
+  async function moveTaskToLane(taskId, lane) {
+    const task = dashboard.tasks.find((item) => String(item.id) === String(taskId));
+    if (!task) return;
 
-  const cards = [
-    ['Total tasks', overview.total ?? 0],
-    ['Pending tasks', overview.pending ?? 0],
-    ['In progress tasks', overview.inProgress ?? 0],
-    ['Ready for review', overview.readyForReview ?? 0],
-    ['Done tasks', overview.completed ?? 0],
-    ['Overdue tasks', overview.overdue ?? 0]
-  ];
+    const nextStatus = getStatusForBoardLane(lane);
+    if (task.status === nextStatus || (getTaskBoardLane(task) === lane && lane !== 'open')) return;
 
-  const managementCards = [
-    ['Active employees', overview.activeEmployees ?? 0],
-    ['Tracked time', formatDuration(overview.totalTrackedSeconds ?? 0)],
-    ['Done this week', overview.doneThisWeek ?? 0],
-    ['Completion rate', `${overview.completionRate ?? 0}%`],
-    ['Avg hours per task', formatDuration(report.avgHoursPerTask ?? 0)],
-    ['Avg hours per done task', formatDuration(report.avgHoursPerCompletedTask ?? 0)]
-  ];
+    await patchPortalResource(`studio-admin/tasks/${task.id}`, {
+      status: nextStatus
+    });
+    await loadOverview();
+  }
 
-  const spotlightEmployees = employeeStats.slice(0, 3);
+  if (!dashboard.tasks.length) return <StudioDashboardEmptyState />;
 
   return (
     <div className="studio-workspace">
       <section className="portal-panel studio-progress-hero">
         <div>
-          <p className="eyebrow">Management dashboard</p>
+          <p className="eyebrow">Creative production dashboard</p>
           <h3>Studio team performance</h3>
-          <p className="studio-muted">Track workload, deadline discipline, tracked hours, and employee output from one place.</p>
+          <p className="studio-muted">A lightweight view of who is editing what, what needs review, and which work is slipping past deadline.</p>
         </div>
         <div className="studio-progress-hero__stats">
           <article className="portal-card">
-            <span>Top performer</span>
-            <strong>{report.topPerformer?.name || 'No activity yet'}</strong>
-            <p>{report.topPerformer ? `${report.topPerformer.completedTasks ?? 0} done / ${formatDuration(report.topPerformer.trackedSeconds ?? 0)} tracked` : 'No completed work yet.'}</p>
+            <span>Most active</span>
+            <strong>{dashboard.report.busiestEmployee?.name || dashboard.report.topPerformer?.name || 'No activity yet'}</strong>
+            <p>{dashboard.report.busiestEmployee ? `${dashboard.report.busiestEmployee.openTasks ?? 0} open tasks / ${formatDuration(dashboard.report.busiestEmployee.trackedSeconds ?? 0)} tracked` : 'Team activity will appear here.'}</p>
           </article>
           <article className="portal-card">
-            <span>Most workload</span>
-            <strong>{report.busiestEmployee?.name || 'No workload yet'}</strong>
-            <p>{report.busiestEmployee ? `${report.busiestEmployee.openTasks ?? 0} open tasks / ${formatDuration(report.busiestEmployee.trackedSeconds ?? 0)} tracked` : 'No active assignments yet.'}</p>
+            <span>Done on time</span>
+            <strong>{dashboard.deadlineBreakdown.finishedBeforeDeadline ?? 0}</strong>
+            <p>{dashboard.deadlineBreakdown.finishedAfterDeadline ?? 0} tasks were finished after deadline.</p>
           </article>
           <article className="portal-card">
             <span>Needs attention</span>
-            <strong>{report.needsAttention?.name || 'No blockers'}</strong>
-            <p>{report.needsAttention ? `${report.needsAttention.overdueTasks ?? 0} overdue / ${report.needsAttention.changesRequestedTasks ?? 0} needs fixes` : 'No employee currently blocked.'}</p>
+            <strong>{dashboard.report.needsAttention?.name || 'No blockers'}</strong>
+            <p>{dashboard.report.needsAttention ? `${dashboard.report.needsAttention.changesRequestedTasks ?? 0} needs fixes / ${dashboard.report.needsAttention.overdueTasks ?? 0} overdue` : 'No employee currently blocked.'}</p>
           </article>
         </div>
       </section>
 
       <div className="portal-card-grid studio-progress-cards">
-        {cards.map(([label, value]) => (
+        {dashboard.kpis.map(([label, value]) => (
           <article key={label} className="portal-card">
             <span>{label}</span>
             <strong>{value}</strong>
@@ -824,67 +932,123 @@ function StudioProgressPage({ employees }) {
         ))}
       </div>
 
-      <div className="portal-card-grid studio-progress-cards studio-progress-cards--management">
-        {managementCards.map(([label, value]) => (
-          <article key={label} className="portal-card">
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </article>
-        ))}
-      </div>
+      {dashboard.optionalKpis.length ? (
+        <div className="portal-card-grid studio-progress-cards studio-progress-cards--management">
+          {dashboard.optionalKpis.map(([label, value]) => (
+            <article key={label} className="portal-card">
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </article>
+          ))}
+        </div>
+      ) : null}
 
       <div className="portal-card-grid studio-progress-split">
         <article className="portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Deadline discipline</p>
-              <h3>Finished before vs after deadline</h3>
+              <p className="eyebrow">Team</p>
+              <h3>Small-team workload</h3>
             </div>
           </div>
-          <div className="portal-card-grid studio-progress-cards">
-            <article className="portal-card">
-              <span>Finished before deadline</span>
-              <strong>{deadlineBreakdown.finishedBeforeDeadline ?? 0}</strong>
-            </article>
-            <article className="portal-card">
-              <span>Finished after deadline</span>
-              <strong>{deadlineBreakdown.finishedAfterDeadline ?? 0}</strong>
-            </article>
-            <article className="portal-card">
-              <span>Tasks without deadline</span>
-              <strong>{deadlineBreakdown.withoutDeadline ?? 0}</strong>
-            </article>
-            <article className="portal-card">
-              <span>Open after deadline</span>
-              <strong>{deadlineBreakdown.overdueOpen ?? 0}</strong>
-            </article>
-          </div>
+          {dashboard.employeeStats.length > 8 ? (
+            <div className="portal-table-wrap">
+              <table className="portal-table studio-table">
+                <thead>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Role</th>
+                    <th>Open</th>
+                    <th>Tracked</th>
+                    <th>Progress</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dashboard.employeeStats.map((employee) => (
+                    <tr key={employee.id}>
+                      <td>{employee.name}</td>
+                      <td>{roleLabels[employee.role] || formatLabel(employee.role)}</td>
+                      <td>{employee.openTasks}</td>
+                      <td>{formatDuration(employee.trackedSeconds)}</td>
+                      <td>{employee.averageProgress}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="studio-team-grid">
+              {dashboard.employeeStats.map((employee) => (
+                <article key={employee.id} className="studio-team-card">
+                  <div className="studio-team-card__header">
+                    <div className="studio-team-card__identity">
+                      <div className="avatar studio-team-card__avatar">{getInitials(employee.name)}</div>
+                      <div>
+                        <strong>{employee.name}</strong>
+                        <span>{roleLabels[employee.role] || formatLabel(employee.role)}</span>
+                      </div>
+                    </div>
+                    <StudioProgressRing value={employee.averageProgress} />
+                  </div>
+                  <div className="studio-team-card__meta">
+                    <div>
+                      <span>Open tasks</span>
+                      <strong>{employee.openTasks}</strong>
+                    </div>
+                    <div>
+                      <span>Tracked</span>
+                      <strong>{formatDuration(employee.trackedSeconds)}</strong>
+                    </div>
+                    <div>
+                      <span>Review / fixes</span>
+                      <strong>{employee.readyForReviewTasks + employee.changesRequestedTasks}</strong>
+                    </div>
+                    <div>
+                      <span>Done on time</span>
+                      <strong>{employee.doneBeforeDeadline ?? 0}</strong>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </article>
 
         <article className="portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Team workload</p>
-              <h3>Most active employees</h3>
+              <p className="eyebrow">Deadline tracking</p>
+              <h3>One place for deadline discipline</h3>
             </div>
           </div>
-          <div className="studio-progress-leaderboard">
-            {spotlightEmployees.length ? spotlightEmployees.map((employee, index) => (
-              <article key={employee.id} className="studio-progress-leaderboard__item">
-                <div className="studio-progress-leaderboard__title">
-                  <span>#{index + 1}</span>
-                  <strong>{employee.name}</strong>
+          <div className="portal-card-grid studio-progress-cards">
+            <article className="portal-card">
+              <span>Finished before deadline</span>
+              <strong>{dashboard.deadlineBreakdown.finishedBeforeDeadline ?? 0}</strong>
+            </article>
+            <article className="portal-card">
+              <span>Finished after deadline</span>
+              <strong>{dashboard.deadlineBreakdown.finishedAfterDeadline ?? 0}</strong>
+            </article>
+            <article className="portal-card">
+              <span>Tasks without deadline</span>
+              <strong>{dashboard.deadlineBreakdown.withoutDeadline ?? 0}</strong>
+            </article>
+            <article className="portal-card">
+              <span>Overdue now</span>
+              <strong>{dashboard.deadlineBreakdown.overdueOpen ?? 0}</strong>
+            </article>
+          </div>
+          <div className="studio-progress-deadline-list">
+            {dashboard.deadlineReport.slice(0, 4).map((task) => (
+              <div key={task.id} className="studio-progress-deadline-list__item">
+                <div>
+                  <strong>{task.title}</strong>
+                  <span>{task.assignedEmployee}</span>
                 </div>
-                <div className="studio-progress-leaderboard__meta">
-                  <span>{employee.openTasks} open</span>
-                  <span>{formatDuration(employee.trackedSeconds)} tracked</span>
-                  <span>{employee.averageProgress}% progress</span>
-                </div>
-                <div className="studio-progress-bar">
-                  <span style={{ width: `${employee.averageProgress || 0}%` }} />
-                </div>
-              </article>
-            )) : <EmptyState title="No team workload yet" message="Assign tasks to start measuring employee activity." />}
+                <DeadlineStateBadge value={task.deadlineState} />
+              </div>
+            ))}
           </div>
         </article>
       </div>
@@ -892,68 +1056,107 @@ function StudioProgressPage({ employees }) {
       <section className="portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Employee tracking</p>
-            <h3>Who is working on what and how well</h3>
+            <p className="eyebrow">Operations board</p>
+            <h3>Studio workflow</h3>
+            <span className="studio-muted">Board first, table second. Drag cards between columns to update status.</span>
+          </div>
+          <div className="studio-view-toggle" role="tablist" aria-label="Operations board view">
+            <button type="button" className={operationsView === 'board' ? 'primary-button' : ''} onClick={() => setOperationsView('board')}>Board</button>
+            <button type="button" className={operationsView === 'table' ? 'primary-button' : ''} onClick={() => setOperationsView('table')}>Table</button>
           </div>
         </div>
-        <div className="portal-table-wrap">
-          <table className="portal-table studio-table">
-            <thead>
-              <tr>
-                <th>Employee</th>
-                <th>Role</th>
-                <th>Open</th>
-                <th>In progress</th>
-                <th>Review</th>
-                <th>Fixes</th>
-                <th>Done</th>
-                <th>Overdue</th>
-                <th>Tracked</th>
-                <th>Avg hours/task</th>
-                <th>Progress</th>
-                <th>Before deadline</th>
-                <th>After deadline</th>
-                <th>Last activity</th>
-                <th>Latest finished</th>
-              </tr>
-            </thead>
-            <tbody>
-              {employeeStats.length ? employeeStats.map((employee) => (
-                <tr key={employee.id}>
-                  <td>
-                    <strong>{employee.name}</strong>
-                  </td>
-                  <td>{roleLabels[employee.role] || formatLabel(employee.role)}</td>
-                  <td>{employee.openTasks}</td>
-                  <td>{employee.inProgressTasks}</td>
-                  <td>{employee.readyForReviewTasks}</td>
-                  <td>{employee.changesRequestedTasks}</td>
-                  <td>{employee.completedTasks}</td>
-                  <td>{employee.overdueTasks}</td>
-                  <td>{formatDuration(employee.trackedSeconds)}</td>
-                  <td>{formatDuration(employee.averageTaskHours || 0)}</td>
-                  <td>{employee.averageProgress}%</td>
-                  <td>{employee.doneBeforeDeadline ?? 0}</td>
-                  <td>{employee.doneAfterDeadline ?? 0}</td>
-                  <td>{formatDateTime(employee.lastActivityAt)}</td>
-                  <td>{employee.latestCompletedTaskTitle || 'Nothing finished yet'}</td>
-                </tr>
-              )) : (
+
+        {operationsView === 'board' ? (
+          <div className="studio-kanban">
+            {studioBoardColumns.map((column) => (
+              <section
+                key={column.key}
+                className="studio-kanban__column"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={async (event) => {
+                  event.preventDefault();
+                  const taskId = event.dataTransfer.getData('text/plain') || draggingTaskId;
+                  setDraggingTaskId(null);
+                  if (taskId) await moveTaskToLane(taskId, column.key);
+                }}
+              >
+                <header className="studio-kanban__column-header">
+                  <div>
+                    <span>{column.label}</span>
+                    <strong>{dashboard.board[column.key].length}</strong>
+                  </div>
+                </header>
+                <div className="studio-kanban__cards">
+                  {dashboard.board[column.key].map((task) => (
+                    <article
+                      key={task.id}
+                      className="studio-kanban-card"
+                      draggable
+                      onDragStart={(event) => {
+                        setDraggingTaskId(String(task.id));
+                        event.dataTransfer.setData('text/plain', String(task.id));
+                      }}
+                      onDragEnd={() => setDraggingTaskId(null)}
+                    >
+                      <div className="studio-kanban-card__header">
+                        <strong>{task.title}</strong>
+                        <StudioStatusBadge value={task.status} />
+                      </div>
+                      <div className="studio-kanban-card__meta">
+                        <span>{task.assignedEmployee || 'Unassigned'}</span>
+                        <span>{formatDuration(task.trackedSeconds)}</span>
+                      </div>
+                      <div className="studio-kanban-card__footer">
+                        <StudioPriorityBadge value={task.priority || 'medium'} />
+                        {task.deadline ? <DeadlineStateBadge value={dashboard.deadlineStateByTask[String(task.id)] || 'within_deadline'} /> : null}
+                      </div>
+                      <div className="studio-progress-bar">
+                        <span style={{ width: `${Math.max(0, Math.min(100, Number(task.progressPercentage || 0)))}%` }} />
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="portal-table-wrap">
+            <table className="portal-table studio-table">
+              <thead>
                 <tr>
-                  <td colSpan="15">No employee tracking data yet.</td>
+                  <th>Task</th>
+                  <th>Employee</th>
+                  <th>Status</th>
+                  <th>Priority</th>
+                  <th>Tracked</th>
+                  <th>Deadline</th>
+                  <th>Progress</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {dashboard.tasks.map((task) => (
+                  <tr key={task.id}>
+                    <td><strong>{task.title}</strong></td>
+                    <td>{task.assignedEmployee || 'Unassigned'}</td>
+                    <td><StudioStatusBadge value={task.status} /></td>
+                    <td><StudioPriorityBadge value={task.priority || 'medium'} /></td>
+                    <td>{formatDuration(task.trackedSeconds)}</td>
+                    <td>{formatDate(task.deadline)}</td>
+                    <td>{task.progressPercentage || 0}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <div className="portal-card-grid studio-progress-split">
         <article className="portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Task hours report</p>
-              <h3>Most worked tasks and hours per task</h3>
+              <p className="eyebrow">Task hours</p>
+              <h3>Most worked tasks</h3>
             </div>
           </div>
           <div className="portal-table-wrap">
@@ -964,21 +1167,21 @@ function StudioProgressPage({ employees }) {
                   <th>Employee</th>
                   <th>Status</th>
                   <th>Tracked</th>
-                  <th>Avg effort signal</th>
+                  <th>Workload</th>
                   <th>Progress</th>
-                  <th>Deadline state</th>
+                  <th>Priority</th>
                 </tr>
               </thead>
               <tbody>
-                {taskHoursReport.length ? taskHoursReport.map((task) => (
+                {dashboard.taskHoursReport.length ? dashboard.taskHoursReport.map((task) => (
                   <tr key={task.id}>
                     <td><strong>{task.title}</strong></td>
                     <td>{task.assignedEmployee}</td>
                     <td><StudioStatusBadge value={task.status} /></td>
                     <td>{formatDuration(task.trackedSeconds)}</td>
-                    <td>{task.trackedSeconds > 3600 ? 'Heavy task' : task.trackedSeconds > 900 ? 'Medium task' : 'Light task'}</td>
+                    <td>{task.trackedSeconds > 3600 ? 'Heavy' : task.trackedSeconds > 900 ? 'Medium' : 'Light'}</td>
                     <td>{task.progressPercentage || 0}%</td>
-                    <td><DeadlineStateBadge value={task.deadlineState} /></td>
+                    <td><StudioPriorityBadge value={dashboard.taskById[String(task.id)]?.priority || 'medium'} /></td>
                   </tr>
                 )) : (
                   <tr>
@@ -993,8 +1196,8 @@ function StudioProgressPage({ employees }) {
         <article className="portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Deadline control</p>
-              <h3>Which tasks beat or missed their deadline</h3>
+              <p className="eyebrow">Finished work</p>
+              <h3>Recent completions</h3>
             </div>
           </div>
           <div className="portal-table-wrap">
@@ -1003,27 +1206,23 @@ function StudioProgressPage({ employees }) {
                 <tr>
                   <th>Task</th>
                   <th>Employee</th>
-                  <th>Status</th>
-                  <th>Deadline</th>
                   <th>Finished</th>
                   <th>Tracked</th>
                   <th>Deadline state</th>
                 </tr>
               </thead>
               <tbody>
-                {deadlineReport.length ? deadlineReport.map((task) => (
+                {dashboard.recentFinishedTasks.length ? dashboard.recentFinishedTasks.map((task) => (
                   <tr key={task.id}>
                     <td><strong>{task.title}</strong></td>
                     <td>{task.assignedEmployee}</td>
-                    <td><StudioStatusBadge value={task.status} /></td>
-                    <td>{formatDate(task.deadline)}</td>
                     <td>{formatDateTime(task.completedAt)}</td>
                     <td>{formatDuration(task.trackedSeconds)}</td>
                     <td><DeadlineStateBadge value={task.deadlineState} /></td>
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan="6">No deadline report data yet.</td>
+                    <td colSpan="5">No finished tasks yet.</td>
                   </tr>
                 )}
               </tbody>
@@ -1032,12 +1231,12 @@ function StudioProgressPage({ employees }) {
         </article>
       </div>
 
-      <div className="portal-card-grid studio-progress-split">
-        <article className="portal-panel">
+      {dashboard.attentionTasks.length ? (
+        <section className="portal-panel">
           <div className="studio-drawer__header">
             <div>
               <p className="eyebrow">Attention queue</p>
-              <h3>Tasks that need admin focus</h3>
+              <h3>Only the tasks that need action now</h3>
             </div>
           </div>
           <div className="portal-table-wrap">
@@ -1048,83 +1247,26 @@ function StudioProgressPage({ employees }) {
                   <th>Employee</th>
                   <th>Status</th>
                   <th>Reason</th>
-                  <th>Deadline</th>
                   <th>Tracked</th>
-                  <th>Progress</th>
                   <th>Updated</th>
                 </tr>
               </thead>
               <tbody>
-                {attentionTasks.length ? attentionTasks.map((task) => (
+                {dashboard.attentionTasks.map((task) => (
                   <tr key={task.id}>
                     <td><strong>{task.title}</strong></td>
                     <td>{task.assignedEmployee}</td>
                     <td><StudioStatusBadge value={task.status} /></td>
                     <td>{task.reason}</td>
-                    <td>{formatDate(task.deadline)}</td>
                     <td>{formatDuration(task.trackedSeconds)}</td>
-                    <td>{task.progressPercentage || 0}%</td>
                     <td>{formatDateTime(task.latestUpdate)}</td>
                   </tr>
-                )) : (
-                  <tr>
-                    <td colSpan="8">No tasks need attention right now.</td>
-                  </tr>
-                )}
+                ))}
               </tbody>
             </table>
           </div>
-        </article>
-
-        <article className="portal-panel">
-          <div className="studio-drawer__header">
-            <div>
-              <p className="eyebrow">Finished report</p>
-              <h3>Recently done tasks</h3>
-            </div>
-          </div>
-          <div className="portal-table-wrap">
-            <table className="portal-table studio-table">
-              <thead>
-                <tr>
-                  <th>Task</th>
-                  <th>Employee</th>
-                  <th>Client / event</th>
-                  <th>Finished</th>
-                  <th>Tracked</th>
-                  <th>Version</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentFinishedTasks.length ? recentFinishedTasks.map((task) => (
-                  <tr key={task.id}>
-                    <td><strong>{task.title}</strong></td>
-                    <td>{task.assignedEmployee}</td>
-                    <td>{task.clientName} / {task.eventName}</td>
-                    <td>{formatDateTime(task.completedAt)}</td>
-                    <td>{formatDuration(task.trackedSeconds)}</td>
-                    <td>{task.currentVersionLabel}</td>
-                  </tr>
-                )) : (
-                  <tr>
-                    <td colSpan="6">No finished tasks yet.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </article>
-      </div>
-
-      <section className="portal-panel">
-        <div className="studio-drawer__header">
-          <div>
-            <p className="eyebrow">Operations board</p>
-            <h3>All studio tasks</h3>
-          </div>
-        </div>
-        <TeamTasksPage tasks={tasks} employees={employees} refresh={() => {}} />
-      </section>
+        </section>
+      ) : null}
     </div>
   );
 }

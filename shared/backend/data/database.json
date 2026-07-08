@@ -180,15 +180,28 @@
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 2,
-      "status": "ready_for_review",
+      "status": "in_progress",
       "priority": "high",
       "dueDate": "2026-07-15",
-      "updatedAt": "2026-07-08T12:12:03.949Z",
+      "updatedAt": "2026-07-08T13:56:53.166Z",
       "timerStartedAt": null,
       "trackedSeconds": 27,
-      "updated_at": "2026-07-08T12:12:03.949Z",
+      "updated_at": "2026-07-08T13:56:53.167Z",
       "startedAt": "2026-07-08T12:11:36.276Z",
-      "progressPercentage": 85
+      "progressPercentage": 85,
+      "description": "",
+      "eventName": "",
+      "clientName": "",
+      "assignedTo": 2,
+      "assignedBy": 3,
+      "deadline": "2026-07-15",
+      "currentVersionId": null,
+      "finalVersionId": null,
+      "notes": "",
+      "brief": "",
+      "requiredOutputType": "photos",
+      "referenceFiles": [],
+      "completedAt": null
     },
     {
       "id": "task-002",
@@ -1569,7 +1582,7 @@
       "sync_jobs": 1,
       "studio_task_versions": 1,
       "studio_media_files": 1,
-      "studio_activity_logs": 9
+      "studio_activity_logs": 10
     },
     "bootstrap": {
       "mediaWorkspaceV1": true
@@ -1649,6 +1662,15 @@
       "action": "Task updated",
       "description": "Task \"test\" was updated.",
       "createdAt": "2026-07-08T12:53:46.292Z"
+    },
+    {
+      "id": 9,
+      "created_at": "2026-07-08T13:56:53.168Z",
+      "taskId": "task-001",
+      "userId": 3,
+      "action": "Task updated",
+      "description": "Task \"Prepare Desert Ceremony PR set\" was updated.",
+      "createdAt": "2026-07-08T13:56:53.168Z"
     }
   ]
 }

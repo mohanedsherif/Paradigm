@@ -220,8 +220,48 @@ export function createStudioAdminTask(payload, actor) {
 export function updateStudioAdminTask(taskId, payload, actor) {
   const current = getStudioTask(taskId);
   const patch = normalizeTaskPayload(payload, actor, current);
+  const nextStatus = payload.status || current.status;
+  const timestamp = nowIso();
+  let action = 'Task updated';
+  let description = `Task "${current.title}" was updated.`;
+
+  if (nextStatus === 'completed') {
+    patch.status = 'completed';
+    patch.completedAt = current.completedAt || timestamp;
+    patch.timerStartedAt = null;
+    patch.trackedSeconds = toNumber(current.trackedSeconds || 0) + getElapsedSeconds(current.timerStartedAt, timestamp);
+    patch.progressPercentage = 100;
+    description = `${current.title} was marked complete.`;
+    action = 'Task completed';
+  } else if (nextStatus === 'ready_for_review') {
+    patch.status = 'ready_for_review';
+    patch.timerStartedAt = null;
+    patch.trackedSeconds = toNumber(current.trackedSeconds || 0) + getElapsedSeconds(current.timerStartedAt, timestamp);
+    patch.progressPercentage = Math.max(toNumber(current.progressPercentage || 0), 85);
+    description = `${current.title} was submitted for review.`;
+    action = 'Task submitted';
+  } else if (nextStatus === 'in_progress') {
+    patch.status = 'in_progress';
+    patch.startedAt = current.startedAt || timestamp;
+    patch.completedAt = null;
+    patch.timerStartedAt = current.timerStartedAt || timestamp;
+    patch.progressPercentage = Math.max(toNumber(current.progressPercentage || 0), 15);
+    description = `${current.title} is now in progress.`;
+    action = current.timerStartedAt ? 'Task resumed' : 'Task started';
+  } else if (['assigned', 'pending', 'open', 'changes_requested', 'approved', 'cancelled'].includes(nextStatus)) {
+    if (current.timerStartedAt) {
+      patch.trackedSeconds = toNumber(current.trackedSeconds || 0) + getElapsedSeconds(current.timerStartedAt, timestamp);
+    }
+    patch.timerStartedAt = null;
+
+    if (['assigned', 'pending', 'open', 'changes_requested'].includes(nextStatus)) {
+      patch.completedAt = null;
+    }
+  }
+
+  patch.updatedAt = timestamp;
   const task = updateRows('tasks', [{ column: 'id', value: taskId }], patch).data[0];
-  createStudioActivityLog(task.id, actor, 'Task updated', `Task "${task.title}" was updated.`);
+  createStudioActivityLog(task.id, actor, action, description);
   return enrichTask(task);
 }
 

@@ -693,6 +693,13 @@
   gap: 16px;
 }
 
+.studio-dashboard-empty {
+  display: grid;
+  gap: 10px;
+  padding: 28px;
+  text-align: left;
+}
+
 .studio-progress-hero {
   display: grid;
   gap: 18px;
@@ -765,6 +772,217 @@
   gap: 8px 12px;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+.studio-progress-deadline-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.studio-progress-deadline-list__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgba(2, 6, 23, 0.3);
+}
+
+.studio-progress-deadline-list__item div {
+  display: grid;
+  gap: 4px;
+}
+
+.studio-progress-deadline-list__item span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.studio-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+}
+
+.studio-team-card {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: rgba(2, 6, 23, 0.3);
+}
+
+.studio-team-card__header,
+.studio-team-card__identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.studio-team-card__identity {
+  justify-content: flex-start;
+}
+
+.studio-team-card__identity > div {
+  display: grid;
+  gap: 4px;
+}
+
+.studio-team-card__identity span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.studio-team-card__avatar {
+  flex: 0 0 auto;
+}
+
+.studio-team-card__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.studio-team-card__meta div {
+  display: grid;
+  gap: 3px;
+}
+
+.studio-team-card__meta span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.studio-progress-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+
+.studio-progress-ring svg {
+  width: 64px;
+  height: 64px;
+  transform: rotate(-90deg);
+}
+
+.studio-progress-ring strong {
+  position: absolute;
+  font-size: 0.8rem;
+}
+
+.studio-progress-ring__track,
+.studio-progress-ring__value {
+  fill: none;
+  stroke-width: 6;
+}
+
+.studio-progress-ring__track {
+  stroke: rgba(148, 163, 184, 0.16);
+}
+
+.studio-progress-ring__value {
+  stroke: var(--portal-accent);
+  stroke-linecap: round;
+}
+
+.studio-view-toggle {
+  display: inline-flex;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.34);
+}
+
+.studio-view-toggle button {
+  min-height: 36px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-strong);
+  font: inherit;
+}
+
+.studio-view-toggle .primary-button {
+  background: color-mix(in srgb, var(--portal-accent) 22%, rgba(15, 23, 42, 0.82));
+  color: var(--text);
+}
+
+.studio-kanban {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.studio-kanban__column {
+  display: grid;
+  gap: 12px;
+  min-width: 220px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: rgba(2, 6, 23, 0.24);
+}
+
+.studio-kanban__column-header div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.studio-kanban__column-header span {
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.studio-kanban__cards {
+  display: grid;
+  gap: 12px;
+}
+
+.studio-kanban-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.92);
+  cursor: grab;
+}
+
+.studio-kanban-card:active {
+  cursor: grabbing;
+}
+
+.studio-kanban-card__header,
+.studio-kanban-card__footer,
+.studio-kanban-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.studio-kanban-card__meta {
+  color: var(--muted);
+  font-size: 0.88rem;
 }
 
 .studio-employee-summary {
@@ -879,14 +1097,21 @@
 }
 
 .studio-chip--assigned,
-.studio-chip--ready-for-review,
-.studio-chip--approved {
+.studio-chip--pending,
+.studio-chip--open {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--muted-strong);
+}
+
+.studio-chip--in-progress {
   border-color: rgba(56, 189, 248, 0.28);
   background: rgba(56, 189, 248, 0.11);
   color: #67e8f9;
 }
 
-.studio-chip--in-progress {
+.studio-chip--ready-for-review,
+.studio-chip--approved {
   border-color: rgba(251, 191, 36, 0.28);
   background: rgba(251, 191, 36, 0.1);
   color: #fbbf24;
@@ -924,6 +1149,25 @@
   border-color: rgba(148, 163, 184, 0.22);
   background: rgba(148, 163, 184, 0.08);
   color: var(--muted-strong);
+}
+
+.studio-chip--priority-low {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--muted-strong);
+}
+
+.studio-chip--priority-medium {
+  border-color: rgba(56, 189, 248, 0.28);
+  background: rgba(56, 189, 248, 0.11);
+  color: #67e8f9;
+}
+
+.studio-chip--priority-high,
+.studio-chip--priority-urgent {
+  border-color: rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.1);
+  color: #fbbf24;
 }
 
 .studio-table {
@@ -1102,6 +1346,14 @@
   .studio-progress-hero__stats,
   .studio-progress-split {
     grid-template-columns: 1fr;
+  }
+
+  .studio-team-card__meta {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .studio-kanban {
+    grid-template-columns: repeat(5, minmax(260px, 1fr));
   }
 
   .studio-drawer__header {
