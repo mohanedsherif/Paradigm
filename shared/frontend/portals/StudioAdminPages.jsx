@@ -571,6 +571,13 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
   const isEditMode = mode === 'edit';
   const isReassignMode = mode === 'reassign';
   const isRequestUpdateMode = mode === 'request-update';
+  const detailActions = readOnly ? (
+    <div className="studio-drawer__actions">
+      <button type="button" className="text-button" onClick={() => onRefreshTask(task.id, 'edit')}>Edit</button>
+      <button type="button" className="text-button" onClick={() => onRefreshTask(task.id, 'reassign')}>Reassign</button>
+      <button type="button" className="text-button" onClick={() => onRefreshTask(task.id, 'request-update')}>Request update</button>
+    </div>
+  ) : null;
 
   const summaryCards = (
     <div className="studio-task-detail-grid">
@@ -611,47 +618,50 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
         </div>
         <button type="button" className="text-button" onClick={onClose}>Close</button>
       </div>
+      {detailActions}
       {summaryCards}
       {readOnly ? (
         <>
-          <div className="studio-form__grid">
-            <label>
+          <div className="studio-readonly-grid">
+            <article className="studio-readonly-card">
               <span>Title</span>
-              <input readOnly value={form.title || ''} />
-            </label>
-            <label>
+              <strong>{form.title || 'Untitled task'}</strong>
+            </article>
+            <article className="studio-readonly-card">
               <span>Brief</span>
-              <input readOnly value={form.brief || ''} />
-            </label>
-            <label>
+              <strong>{form.brief || 'No brief added yet.'}</strong>
+            </article>
+            <article className="studio-readonly-card">
               <span>Event</span>
-              <input readOnly value={form.eventName || ''} />
-            </label>
-            <label>
+              <strong>{form.eventName || 'No event'}</strong>
+            </article>
+            <article className="studio-readonly-card">
               <span>Client</span>
-              <input readOnly value={form.clientName || ''} />
-            </label>
-            <label>
+              <strong>{form.clientName || 'Internal'}</strong>
+            </article>
+            <article className="studio-readonly-card">
               <span>Priority</span>
-              <input readOnly value={formatLabel(form.priority)} />
-            </label>
-            <label>
+              <strong>{formatLabel(form.priority)}</strong>
+            </article>
+            <article className="studio-readonly-card">
               <span>Deadline</span>
-              <input readOnly value={formatDate(form.deadline)} />
-            </label>
+              <strong>{formatDate(form.deadline)}</strong>
+            </article>
           </div>
-          <label>
-            <span>Description</span>
-            <textarea readOnly value={form.description || ''} />
-          </label>
-          <label>
-            <span>Notes</span>
-            <textarea readOnly value={form.notes || ''} />
-          </label>
+          <div className="studio-readonly-stack">
+            <article className="studio-readonly-text">
+              <span>Description</span>
+              <p>{form.description || 'No description yet.'}</p>
+            </article>
+            <article className="studio-readonly-text">
+              <span>Notes</span>
+              <p>{form.notes || 'No internal notes yet.'}</p>
+            </article>
+          </div>
         </>
       ) : null}
       {isEditMode ? (
-        <>
+        <div className="studio-form studio-task-edit-form">
           <div className="studio-form__grid">
             <label>
               <span>Title</span>
@@ -704,7 +714,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
             <span>Notes</span>
             <textarea value={form.notes || ''} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
           </label>
-        </>
+        </div>
       ) : null}
       {isEditMode ? <button className="primary-button" type="button" onClick={saveTask}>Save and send again</button> : null}
       {isReassignMode ? (

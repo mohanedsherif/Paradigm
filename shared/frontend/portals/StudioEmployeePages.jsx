@@ -101,19 +101,19 @@ function StudioTaskCard({ task, now, onAction, onOpen }) {
         <div>
           <p className="eyebrow">{task.clientName || 'Studio task'} / {task.eventName || 'General'}</p>
           <h3>{task.title}</h3>
+          {task.brief ? <p className="studio-task-card__brief">{task.brief}</p> : null}
         </div>
         <StudioStatusBadge value={task.status} />
       </div>
 
-      <div className="studio-task-card__meta">
-        <span><strong>Deadline:</strong> {formatDate(task.deadline)}</span>
-        <span><strong>Priority:</strong> {formatLabel(task.priority)}</span>
-        <span><strong>Output:</strong> {formatLabel(task.requiredOutputType)}</span>
-        <span><strong>Timer:</strong> {formatDuration(elapsed)}</span>
+      <div className="studio-task-card__meta studio-task-card__meta--stats">
+        <div><span>Deadline</span><strong>{formatDate(task.deadline)}</strong></div>
+        <div><span>Priority</span><strong>{formatLabel(task.priority)}</strong></div>
+        <div><span>Output</span><strong>{formatLabel(task.requiredOutputType)}</strong></div>
+        <div><span>Timer</span><strong>{formatDuration(elapsed)}</strong></div>
       </div>
 
       {task.description ? <p>{task.description}</p> : null}
-      {task.brief ? <p className="studio-task-card__brief">{task.brief}</p> : null}
 
       <div className="studio-task-card__progress">
         <div>
@@ -128,25 +128,26 @@ function StudioTaskCard({ task, now, onAction, onOpen }) {
       <div className="studio-task-card__alerts">
         {task.isTimerRunning ? <span className="studio-chip studio-chip--in-progress">Timer running</span> : null}
         {overdue ? <span className="studio-chip studio-chip--changes-requested">Overdue</span> : null}
+        {task.currentVersionLabel ? <span className="studio-chip studio-chip--deadline-no-deadline">{task.currentVersionLabel}</span> : null}
       </div>
 
-      <div className="studio-row-actions">
+      <div className="studio-task-card__actions">
         {task.status !== 'in_progress' && !['completed', 'ready_for_review', 'cancelled'].includes(task.status) ? (
           <button type="button" className="primary-button" onClick={() => onAction(task.id, 'in_progress')}>Start task</button>
         ) : null}
         {task.status === 'in_progress' ? (
-          <button type="button" onClick={() => onAction(task.id, 'assigned')}>Pause</button>
+          <button type="button" className="secondary-button" onClick={() => onAction(task.id, 'assigned')}>Pause</button>
         ) : null}
         {['in_progress', 'changes_requested'].includes(task.status) ? (
-          <button type="button" onClick={() => onAction(task.id, 'ready_for_review')}>Submit for review</button>
+          <button type="button" className="secondary-button" onClick={() => onAction(task.id, 'ready_for_review')}>Submit for review</button>
         ) : null}
         {task.status === 'ready_for_review' ? (
-          <button type="button" onClick={() => onAction(task.id, 'in_progress')}>Resume fixes</button>
+          <button type="button" className="secondary-button" onClick={() => onAction(task.id, 'in_progress')}>Resume fixes</button>
         ) : null}
         {task.status !== 'completed' ? (
-          <button type="button" onClick={() => onAction(task.id, 'completed')}>Mark done</button>
+          <button type="button" className="secondary-button" onClick={() => onAction(task.id, 'completed')}>Mark done</button>
         ) : null}
-        <button type="button" onClick={() => onOpen(task)}>View details</button>
+        <button type="button" className="ghost-button" onClick={() => onOpen(task)}>View details</button>
       </div>
     </article>
   );

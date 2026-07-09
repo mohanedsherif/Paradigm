@@ -46,7 +46,7 @@
 
 .studio-plane-layout {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1.35fr) minmax(320px, 0.9fr);
+  grid-template-columns: minmax(0, 280px) minmax(0, 1.3fr) minmax(0, 360px);
   gap: 18px;
   align-items: start;
 }
@@ -54,8 +54,13 @@
 .studio-plane-sidebar,
 .studio-plane-main,
 .studio-plane-detail,
+.studio-plane-properties,
+.studio-drawer,
+.studio-plane-list,
+.studio-mini-form,
 .studio-chat-sidebar,
 .studio-chat-panel {
+  min-width: 0;
   min-height: 100%;
 }
 
@@ -134,6 +139,10 @@
   background: rgba(12, 20, 38, 0.78);
   cursor: pointer;
   transition: border-color 160ms ease, transform 160ms ease, background 160ms ease;
+}
+
+.studio-plane-row > * {
+  min-width: 0;
 }
 
 .studio-plane-row:hover,
@@ -317,11 +326,39 @@
   }
 }
 
+@media (max-width: 1480px) {
+  .studio-plane-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-plane-list__header {
+    display: none;
+  }
+
+  .studio-plane-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 760px) {
   .studio-plane-properties__grid,
   .studio-team-member-card__stats,
-  .studio-plane-row {
+  .studio-plane-row,
+  .studio-form__grid,
+  .studio-readonly-grid,
+  .studio-task-detail-grid,
+  .studio-version-list {
     grid-template-columns: 1fr;
+  }
+
+  .studio-row-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .studio-row-actions button,
+  .studio-row-actions a {
+    width: 100%;
   }
 }
 
@@ -1329,6 +1366,7 @@
 
 .studio-form label,
 .studio-mini-form label,
+.studio-task-edit-form label,
 .studio-toolbar label,
 .studio-review-list label {
   display: grid;
@@ -1337,6 +1375,7 @@
 
 .studio-form span,
 .studio-mini-form span,
+.studio-task-edit-form span,
 .studio-toolbar span,
 .studio-review-list label span {
   color: var(--muted-strong);
@@ -1353,21 +1392,28 @@
 .studio-form textarea,
 .studio-mini-form input,
 .studio-mini-form textarea,
+.studio-task-edit-form input,
+.studio-task-edit-form select,
+.studio-task-edit-form textarea,
 .studio-toolbar input,
 .studio-toolbar select,
 .studio-review-list textarea {
   width: 100%;
   min-height: 42px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(2, 6, 23, 0.46);
+  padding: 11px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(2, 6, 23, 0.66), rgba(15, 23, 42, 0.54));
   color: var(--text);
   outline: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease, background 160ms ease;
 }
 
 .studio-form textarea,
 .studio-mini-form textarea,
+.studio-task-edit-form textarea,
 .studio-review-list textarea {
   min-height: 98px;
   resize: vertical;
@@ -1379,6 +1425,22 @@
   min-height: 38px;
   padding: 8px 10px;
   font-size: 0.94rem;
+}
+
+.studio-form input:focus,
+.studio-form select:focus,
+.studio-form textarea:focus,
+.studio-mini-form input:focus,
+.studio-mini-form select:focus,
+.studio-mini-form textarea:focus,
+.studio-task-edit-form input:focus,
+.studio-task-edit-form select:focus,
+.studio-task-edit-form textarea:focus {
+  border-color: rgba(56, 189, 248, 0.7);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+  background:
+    linear-gradient(180deg, rgba(2, 6, 23, 0.78), rgba(15, 23, 42, 0.62));
+  transform: translateY(-1px);
 }
 
 .studio-form--compact textarea {
@@ -1526,23 +1588,108 @@
   gap: 16px;
 }
 
+.studio-drawer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 0 2px;
+}
+
+.studio-drawer__actions .text-button {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid rgba(84, 146, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.08);
+  color: #9ddcff;
+}
+
+.studio-readonly-grid,
+.studio-readonly-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.studio-readonly-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.studio-readonly-card,
+.studio-readonly-text {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.studio-readonly-card span,
+.studio-readonly-text span {
+  color: #8ca3bf;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.studio-readonly-card strong {
+  color: var(--text);
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.studio-readonly-text p {
+  margin: 0;
+  color: var(--muted-strong);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.studio-row-actions {
+  justify-content: flex-start;
+}
+
+.studio-row-actions button,
+.studio-row-actions a {
+  white-space: nowrap;
+}
+
 .studio-task-card-shell--busy {
   opacity: 0.7;
   pointer-events: none;
 }
 
 .studio-task-card {
+  position: relative;
+  overflow: hidden;
   gap: 16px;
+  padding: 20px;
+  border: 1px solid rgba(84, 146, 255, 0.14);
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(9, 18, 39, 0.94), rgba(7, 14, 30, 0.88));
+}
+
+.studio-task-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, var(--portal-accent), #38bdf8);
+  opacity: 0.7;
 }
 
 .studio-task-card--active {
   border-color: rgba(251, 191, 36, 0.28);
-  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.1), var(--shadow-md);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.1), 0 18px 42px rgba(2, 6, 23, 0.46);
 }
 
 .studio-task-card__header,
 .studio-task-card__meta,
 .studio-task-card__progress,
+.studio-task-card__actions,
 .studio-task-detail-grid {
   display: grid;
   gap: 12px;
@@ -1551,15 +1698,51 @@
 .studio-task-card__header {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
+  gap: 16px;
+}
+
+.studio-task-card__header h3 {
+  margin-top: 4px;
+  font-size: clamp(1.2rem, 1.6vw, 1.5rem);
+  line-height: 1.25;
 }
 
 .studio-task-card__meta {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
-.studio-task-card__meta span,
+.studio-task-card__meta--stats > div {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.studio-task-card__meta--stats span {
+  color: #8ca3bf;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.studio-task-card__meta--stats strong {
+  color: var(--text);
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+.studio-task-card > p {
+  margin: 0;
+  color: var(--muted-strong);
+  line-height: 1.7;
+}
+
 .studio-task-card__brief {
   color: var(--muted);
+  font-size: 0.92rem;
 }
 
 .studio-task-card__progress > div:first-child {
@@ -1587,6 +1770,59 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.studio-task-card__actions {
+  grid-template-columns: repeat(auto-fit, minmax(120px, max-content));
+  align-items: center;
+  justify-content: start;
+  padding-top: 4px;
+}
+
+.studio-task-card__actions .primary-button,
+.studio-task-card__actions .secondary-button,
+.studio-task-card__actions .ghost-button {
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+.studio-task-card__actions .ghost-button {
+  border: 1px solid rgba(84, 146, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted-strong);
+  font-weight: 700;
+}
+
+.studio-task-edit-form {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid rgba(84, 146, 255, 0.14);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(8, 17, 37, 0.9), rgba(8, 15, 32, 0.84));
+}
+
+.studio-task-edit-form .studio-form__grid {
+  gap: 12px;
+}
+
+.studio-task-edit-form .studio-form__grid label:nth-child(5),
+.studio-task-edit-form .studio-form__grid label:nth-child(6),
+.studio-task-edit-form .studio-form__grid label:nth-child(7),
+.studio-task-edit-form .studio-form__grid label:nth-child(8),
+.studio-task-edit-form .studio-form__grid label:nth-child(9) {
+  opacity: 1;
+}
+
+.studio-task-edit-form textarea {
+  min-height: 124px;
+}
+
+.studio-task-edit-form input::placeholder,
+.studio-task-edit-form textarea::placeholder {
+  color: rgba(148, 163, 184, 0.7);
 }
 
 .studio-task-detail-grid {

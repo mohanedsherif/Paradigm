@@ -201,6 +201,14 @@ function Dashboard({ config }) {
   }));
 
   const cardsBySlug = Object.fromEntries(actionCards.map((card) => [card.slug, card]));
+  const adminDashboardTitles = {
+    dashboard: 'Dashboard',
+    users: 'Users',
+    tasks: 'Tasks',
+    roles: 'Roles',
+    permissions: 'Permissions',
+    departments: 'Departments'
+  };
   const studioAdminMagicBentoItems = [
     {
       slug: 'progress',
@@ -257,7 +265,9 @@ function Dashboard({ config }) {
 
   const genericItems = actionCards.slice(0, 6).map((card, index) => ({
     label: ['Insights', 'Overview', 'Teamwork', 'Efficiency', 'Connectivity', 'Protection'][index] || 'Overview',
-    title: card.label.replace(/^Studio\s+/i, '').replace(/^Assign Studio /i, 'Assign '),
+    title: config.key === 'admin'
+      ? (adminDashboardTitles[card.slug] || card.label)
+      : card.label.replace(/^Studio\s+/i, '').replace(/^Assign Studio /i, 'Assign '),
     description: dashboard.cards?.[index]?.note || `Go straight to ${card.label.toLowerCase()} and continue work.`,
     icon: card.slug === 'dashboard' ? 'grid' : card.slug.includes('logs') ? 'list' : 'dot',
     value: card.value,

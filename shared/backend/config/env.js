@@ -54,7 +54,7 @@ function loadEnvFiles() {
 loadEnvFiles();
 
 export const env = {
-  port: Number(process.env.PORT) || 3001,
+  port: Number(process.env.PORT) || 3002,
   host: process.env.HOST || '0.0.0.0',
   frontendDist: path.resolve(__dirname, '../../../frontend/dist'),
   frontendUrl: process.env.FRONTEND_URL || 'https://paradigm-frontend-production.up.railway.app',

@@ -1,1 +1,1 @@
-import '../../app/frontend/main.jsx';
+import '@app/main.jsx';

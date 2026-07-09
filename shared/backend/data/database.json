@@ -149,6 +149,38 @@
       "userId": 1,
       "createdAt": "2026-07-09T11:17:27.329Z",
       "lastSeenAt": "2026-07-09T11:17:27.329Z"
+    },
+    {
+      "id": 8,
+      "created_at": "2026-07-09T13:25:03.610Z",
+      "token": "26e86094e1229dd73b68bde7ec52cb05baf5d2c1cc0992b2df68e400f1fd44ed",
+      "userId": 1,
+      "createdAt": "2026-07-09T13:25:03.609Z",
+      "lastSeenAt": "2026-07-09T13:25:03.609Z"
+    },
+    {
+      "id": 9,
+      "created_at": "2026-07-09T13:30:53.904Z",
+      "token": "c40667e7aed38943b7cee2d2dba43875060173539e43c387540c78f92d668ee4",
+      "userId": 1,
+      "createdAt": "2026-07-09T13:30:53.903Z",
+      "lastSeenAt": "2026-07-09T13:30:53.903Z"
+    },
+    {
+      "id": 13,
+      "created_at": "2026-07-09T13:55:16.596Z",
+      "token": "48080aa402e35d97e3c1790bcf4c80feb21004c4d3d636ab010ee69381b9a543",
+      "userId": 1,
+      "createdAt": "2026-07-09T13:55:16.595Z",
+      "lastSeenAt": "2026-07-09T13:55:16.595Z"
+    },
+    {
+      "id": 14,
+      "created_at": "2026-07-09T13:57:24.436Z",
+      "token": "af65aa5c17afe2fb67652dae7a8f9efebdd8aad2b223718d36131d47ec838729",
+      "userId": 1,
+      "createdAt": "2026-07-09T13:57:24.435Z",
+      "lastSeenAt": "2026-07-09T13:57:24.435Z"
     }
   ],
   "departments": [
@@ -188,15 +220,15 @@
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 2,
-      "status": "in_progress",
+      "status": "completed",
       "priority": "high",
       "dueDate": "2026-07-15",
-      "updatedAt": "2026-07-08T13:56:53.166Z",
+      "updatedAt": "2026-07-09T13:46:07.449Z",
       "timerStartedAt": null,
       "trackedSeconds": 27,
-      "updated_at": "2026-07-08T13:56:53.167Z",
+      "updated_at": "2026-07-09T13:46:07.450Z",
       "startedAt": "2026-07-08T12:11:36.276Z",
-      "progressPercentage": 85,
+      "progressPercentage": 100,
       "description": "",
       "eventName": "",
       "clientName": "",
@@ -209,7 +241,7 @@
       "brief": "",
       "requiredOutputType": "photos",
       "referenceFiles": [],
-      "completedAt": null
+      "completedAt": "2026-07-09T13:46:07.449Z"
     },
     {
       "id": "task-002",
@@ -252,7 +284,7 @@
       "assignedBy": 3,
       "priority": "medium",
       "deadline": "",
-      "status": "in_progress",
+      "status": "changes_requested",
       "progressPercentage": 100,
       "currentVersionId": null,
       "finalVersionId": null,
@@ -262,15 +294,15 @@
       "referenceFiles": [],
       "startedAt": "2026-07-08T12:12:16.196Z",
       "completedAt": null,
-      "timerStartedAt": "2026-07-09T07:05:49.133Z",
-      "trackedSeconds": 700,
+      "timerStartedAt": null,
+      "trackedSeconds": 24692,
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 8,
       "dueDate": "",
-      "updatedAt": "2026-07-09T07:05:49.133Z",
+      "updatedAt": "2026-07-09T13:46:16.954Z",
       "createdAt": "2026-07-08T12:09:36.682Z",
-      "updated_at": "2026-07-09T07:05:49.134Z"
+      "updated_at": "2026-07-09T13:46:16.956Z"
     }
   ],
   "comments": [],
@@ -1639,6 +1671,211 @@
       "detail": "User logged in.",
       "metadata": {},
       "occurredAt": "2026-07-09T11:17:27.330Z"
+    },
+    {
+      "id": 96,
+      "created_at": "2026-07-09T13:25:03.519Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T13:25:03.517Z"
+    },
+    {
+      "id": 97,
+      "created_at": "2026-07-09T13:25:03.611Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:25:03.610Z"
+    },
+    {
+      "id": 98,
+      "created_at": "2026-07-09T13:30:17.627Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T13:30:17.625Z"
+    },
+    {
+      "id": 99,
+      "created_at": "2026-07-09T13:30:53.905Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:30:53.905Z"
+    },
+    {
+      "id": 100,
+      "created_at": "2026-07-09T13:41:29.993Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:41:29.992Z"
+    },
+    {
+      "id": 101,
+      "created_at": "2026-07-09T13:43:34.624Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T13:43:34.623Z"
+    },
+    {
+      "id": 102,
+      "created_at": "2026-07-09T13:43:34.664Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T13:43:34.663Z"
+    },
+    {
+      "id": 103,
+      "created_at": "2026-07-09T13:43:45.382Z",
+      "actorUserId": 3,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:43:45.381Z"
+    },
+    {
+      "id": 104,
+      "created_at": "2026-07-09T13:45:05.322Z",
+      "actorUserId": 1,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:45:05.320Z"
+    },
+    {
+      "id": 105,
+      "created_at": "2026-07-09T13:45:13.728Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for kareamsayed@paradigm.studio.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:45:13.728Z"
+    },
+    {
+      "id": 106,
+      "created_at": "2026-07-09T13:45:17.163Z",
+      "actorUserId": 8,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:45:17.162Z"
+    },
+    {
+      "id": 107,
+      "created_at": "2026-07-09T13:55:07.577Z",
+      "actorUserId": 3,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:55:07.576Z"
+    },
+    {
+      "id": 108,
+      "created_at": "2026-07-09T13:55:10.869Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T13:55:10.867Z"
+    },
+    {
+      "id": 109,
+      "created_at": "2026-07-09T13:55:10.915Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T13:55:10.914Z"
+    },
+    {
+      "id": 110,
+      "created_at": "2026-07-09T13:55:16.597Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:55:16.597Z"
+    },
+    {
+      "id": 111,
+      "created_at": "2026-07-09T13:57:23.122Z",
+      "actorUserId": 8,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:57:23.121Z"
+    },
+    {
+      "id": 112,
+      "created_at": "2026-07-09T13:57:24.437Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:57:24.436Z"
     }
   ],
   "folders": [
@@ -1992,7 +2229,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 8,
+      "sessions": 15,
       "departments": 1,
       "tasks": 2,
       "comments": 1,
@@ -2008,14 +2245,14 @@
       "catering_services": 1,
       "app_settings": 1,
       "notifications": 1,
-      "audit_log": 96,
+      "audit_log": 113,
       "folders": 1,
       "assets": 1,
       "tags": 1,
       "sync_jobs": 1,
       "studio_task_versions": 1,
       "studio_media_files": 1,
-      "studio_activity_logs": 12,
+      "studio_activity_logs": 17,
       "studio_chat_channels": 3,
       "studio_chat_messages": 2
     },
@@ -2124,6 +2361,51 @@
       "action": "Task started",
       "description": "test is now in progress.",
       "createdAt": "2026-07-09T07:05:49.134Z"
+    },
+    {
+      "id": 12,
+      "created_at": "2026-07-09T13:45:42.032Z",
+      "taskId": 1,
+      "userId": 8,
+      "action": "Task paused",
+      "description": "test was paused and moved back to assigned.",
+      "createdAt": "2026-07-09T13:45:42.031Z"
+    },
+    {
+      "id": 13,
+      "created_at": "2026-07-09T13:45:44.822Z",
+      "taskId": 1,
+      "userId": 8,
+      "action": "Task completed",
+      "description": "test was marked complete.",
+      "createdAt": "2026-07-09T13:45:44.821Z"
+    },
+    {
+      "id": 14,
+      "created_at": "2026-07-09T13:46:05.094Z",
+      "taskId": "task-001",
+      "userId": 8,
+      "action": "Task paused",
+      "description": "Prepare Desert Ceremony PR set was paused and moved back to assigned.",
+      "createdAt": "2026-07-09T13:46:05.092Z"
+    },
+    {
+      "id": 15,
+      "created_at": "2026-07-09T13:46:07.451Z",
+      "taskId": "task-001",
+      "userId": 8,
+      "action": "Task completed",
+      "description": "Prepare Desert Ceremony PR set was marked complete.",
+      "createdAt": "2026-07-09T13:46:07.450Z"
+    },
+    {
+      "id": 16,
+      "created_at": "2026-07-09T13:46:16.959Z",
+      "taskId": 1,
+      "userId": 3,
+      "action": "Task updated",
+      "description": "Task \"test\" was updated.",
+      "createdAt": "2026-07-09T13:46:16.958Z"
     }
   ],
   "studio_chat_channels": [
