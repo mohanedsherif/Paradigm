@@ -10,6 +10,7 @@ export const studioDepartmentConfigs = {
     nav: [
       ['Dashboard', '/studio/dashboard'],
       ['My Tasks', '/studio/tasks'],
+      ['Team Chat', '/studio/chat'],
       ['Media Library', '/studio/media'],
       ['Upload Media', '/studio/upload'],
       ['Edit Metadata', '/studio/metadata'],
@@ -20,6 +21,7 @@ export const studioDepartmentConfigs = {
     pages: {
       dashboard: 'Studio Dashboard',
       tasks: 'My Tasks',
+      chat: 'Team Chat',
       media: 'Media Library',
       upload: 'Upload Media',
       metadata: 'Edit Metadata',
@@ -39,8 +41,9 @@ export const studioDepartmentConfigs = {
     nav: [
       ['Dashboard', '/studio-admin/dashboard'],
       ['Studio Team Tasks', '/studio-admin/team-tasks'],
+      ['Team Management', '/studio-admin/team-management'],
+      ['Team Chat', '/studio-admin/team-chat'],
       ['Assign Studio Task', '/studio-admin/assign-task'],
-      ['Reassign Tasks', '/studio-admin/reassign'],
       ['Studio Media Library', '/studio-admin/media'],
       ['Studio Progress', '/studio-admin/progress'],
       ['Review Ready Media', '/studio-admin/review-ready'],
@@ -49,6 +52,8 @@ export const studioDepartmentConfigs = {
     pages: {
       dashboard: 'Studio Admin Dashboard',
       'team-tasks': 'Studio Team Tasks',
+      'team-management': 'Team Management',
+      'team-chat': 'Team Chat',
       'assign-task': 'Assign Studio Task',
       reassign: 'Reassign Tasks',
       media: 'Studio Media Library',
@@ -61,8 +66,11 @@ export const studioDepartmentConfigs = {
 
 export const studioResourceEndpoints = {
   'studio:tasks': 'studio/tasks',
+  'studio:chat': 'studio/chat',
   'studio:media': 'studio/media',
   'studioAdmin:team-tasks': 'studio-admin/team/tasks',
+  'studioAdmin:team-management': 'studio-admin/team',
+  'studioAdmin:team-chat': 'studio-admin/chat',
   'studioAdmin:media': 'studio-admin/media-library',
   'studioAdmin:logs': 'studio-admin/activity-logs'
 };

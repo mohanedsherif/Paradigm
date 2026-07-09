@@ -10,11 +10,14 @@ import {
 } from '../../../shared/backend/services/portalData.service.js';
 import {
   createStudioAdminTask,
+  createStudioChatMessage,
   createStudioTaskVersion,
+  getStudioChatWorkspace,
   getReviewReadyVersions,
   getStudioAdminTask,
   getStudioMediaLibrary,
   getStudioProgressOverview,
+  getStudioTeamOverview,
   listStudioTasksForEmployee,
   listStudioActivityLogs,
   listStudioAdminTasks,
@@ -42,6 +45,14 @@ router.patch('/studio/tasks/:id/status', requireAnyRole(['studio']), requirePerm
 
 router.post('/studio/tasks/:id/versions', requireAnyRole(['studio']), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
   data(res, createStudioTaskVersion(req.params.id, req.body, req.user), 201);
+}));
+
+router.get('/studio/chat', requireAnyRole(['studio']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  data(res, getStudioChatWorkspace(req.user));
+}));
+
+router.post('/studio/chat/messages', requireAnyRole(['studio']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  data(res, createStudioChatMessage(req.body, req.user), 201);
 }));
 
 router.get('/studio/media', requireAnyRole(['studio']), requirePermission('media.view_studio'), asyncHandler((_req, res) => {
@@ -109,6 +120,18 @@ router.get('/studio-admin/media-library', requireAnyRole(['studio_admin']), requ
 
 router.get('/studio-admin/progress', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((_req, res) => {
   data(res, getStudioProgressOverview());
+}));
+
+router.get('/studio-admin/team', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((_req, res) => {
+  data(res, getStudioTeamOverview());
+}));
+
+router.get('/studio-admin/chat', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
+  data(res, getStudioChatWorkspace(req.user));
+}));
+
+router.post('/studio-admin/chat/messages', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
+  data(res, createStudioChatMessage(req.body, req.user), 201);
 }));
 
 router.get('/studio-admin/review-ready', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler((_req, res) => {

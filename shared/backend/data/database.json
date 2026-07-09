@@ -135,12 +135,20 @@
       "lastSeenAt": "2026-07-08T09:04:16.518Z"
     },
     {
-      "id": 5,
-      "created_at": "2026-07-08T12:28:33.288Z",
-      "token": "943e2ec5a026e46cc9754dc8bf7ac166801f2254d56787abaa13a1a36cadb85d",
-      "userId": 3,
-      "createdAt": "2026-07-08T12:28:33.287Z",
-      "lastSeenAt": "2026-07-08T12:28:33.287Z"
+      "id": 6,
+      "created_at": "2026-07-09T11:08:34.162Z",
+      "token": "e3a48f395f0d9e51ac34aaaadcb976271869f8a2583909f38f2a1e48c1d2caed",
+      "userId": 1,
+      "createdAt": "2026-07-09T11:08:34.161Z",
+      "lastSeenAt": "2026-07-09T11:08:34.162Z"
+    },
+    {
+      "id": 7,
+      "created_at": "2026-07-09T11:17:27.330Z",
+      "token": "2303b2c543f2adee0cf254dc4eb5221e8326d21885ce74f03b82fcc98063da4c",
+      "userId": 1,
+      "createdAt": "2026-07-09T11:17:27.329Z",
+      "lastSeenAt": "2026-07-09T11:17:27.329Z"
     }
   ],
   "departments": [
@@ -244,8 +252,8 @@
       "assignedBy": 3,
       "priority": "medium",
       "deadline": "",
-      "status": "changes_requested",
-      "progressPercentage": 85,
+      "status": "in_progress",
+      "progressPercentage": 100,
       "currentVersionId": null,
       "finalVersionId": null,
       "notes": "s\nUpdate requested by Studio Admin.\nUpdate requested by Studio Admin.",
@@ -254,15 +262,15 @@
       "referenceFiles": [],
       "startedAt": "2026-07-08T12:12:16.196Z",
       "completedAt": null,
-      "timerStartedAt": null,
+      "timerStartedAt": "2026-07-09T07:05:49.133Z",
       "trackedSeconds": 700,
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 8,
       "dueDate": "",
-      "updatedAt": "2026-07-08T12:53:46.291Z",
+      "updatedAt": "2026-07-09T07:05:49.133Z",
       "createdAt": "2026-07-08T12:09:36.682Z",
-      "updated_at": "2026-07-08T12:53:46.291Z"
+      "updated_at": "2026-07-09T07:05:49.134Z"
     }
   ],
   "comments": [],
@@ -1206,6 +1214,431 @@
       "detail": "User logged in.",
       "metadata": {},
       "occurredAt": "2026-07-08T12:28:33.288Z"
+    },
+    {
+      "id": 65,
+      "created_at": "2026-07-09T07:36:51.978Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T07:36:51.977Z"
+    },
+    {
+      "id": 66,
+      "created_at": "2026-07-09T07:36:51.982Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T07:36:51.982Z"
+    },
+    {
+      "id": 67,
+      "created_at": "2026-07-09T07:36:52.081Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T07:36:52.081Z"
+    },
+    {
+      "id": 68,
+      "created_at": "2026-07-09T07:36:52.083Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T07:36:52.083Z"
+    },
+    {
+      "id": 69,
+      "created_at": "2026-07-09T10:40:39.075Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/chat",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/chat"
+      },
+      "occurredAt": "2026-07-09T10:40:39.074Z"
+    },
+    {
+      "id": 70,
+      "created_at": "2026-07-09T10:40:39.089Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/chat",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/chat"
+      },
+      "occurredAt": "2026-07-09T10:40:39.088Z"
+    },
+    {
+      "id": 71,
+      "created_at": "2026-07-09T10:40:39.939Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:39.939Z"
+    },
+    {
+      "id": 72,
+      "created_at": "2026-07-09T10:40:39.944Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:39.944Z"
+    },
+    {
+      "id": 73,
+      "created_at": "2026-07-09T10:40:53.197Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:53.197Z"
+    },
+    {
+      "id": 74,
+      "created_at": "2026-07-09T10:40:53.203Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:53.203Z"
+    },
+    {
+      "id": 75,
+      "created_at": "2026-07-09T10:40:54.433Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/chat",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/chat"
+      },
+      "occurredAt": "2026-07-09T10:40:54.432Z"
+    },
+    {
+      "id": 76,
+      "created_at": "2026-07-09T10:40:54.443Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/chat",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/chat"
+      },
+      "occurredAt": "2026-07-09T10:40:54.443Z"
+    },
+    {
+      "id": 77,
+      "created_at": "2026-07-09T10:40:55.826Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:55.826Z"
+    },
+    {
+      "id": 78,
+      "created_at": "2026-07-09T10:40:55.834Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:55.834Z"
+    },
+    {
+      "id": 79,
+      "created_at": "2026-07-09T10:40:57.272Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:57.271Z"
+    },
+    {
+      "id": 80,
+      "created_at": "2026-07-09T10:40:57.289Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:57.288Z"
+    },
+    {
+      "id": 81,
+      "created_at": "2026-07-09T10:40:57.574Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/chat",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/chat"
+      },
+      "occurredAt": "2026-07-09T10:40:57.574Z"
+    },
+    {
+      "id": 82,
+      "created_at": "2026-07-09T10:40:57.579Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/chat",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/chat"
+      },
+      "occurredAt": "2026-07-09T10:40:57.579Z"
+    },
+    {
+      "id": 83,
+      "created_at": "2026-07-09T10:40:59.558Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:59.558Z"
+    },
+    {
+      "id": 84,
+      "created_at": "2026-07-09T10:40:59.565Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:40:59.565Z"
+    },
+    {
+      "id": 85,
+      "created_at": "2026-07-09T10:42:36.988Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/chat",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/chat"
+      },
+      "occurredAt": "2026-07-09T10:42:36.986Z"
+    },
+    {
+      "id": 86,
+      "created_at": "2026-07-09T10:42:36.996Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/chat",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/chat"
+      },
+      "occurredAt": "2026-07-09T10:42:36.996Z"
+    },
+    {
+      "id": 87,
+      "created_at": "2026-07-09T10:42:39.429Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:42:39.429Z"
+    },
+    {
+      "id": 88,
+      "created_at": "2026-07-09T10:42:39.435Z",
+      "actorUserId": 3,
+      "action": "auth.denied",
+      "resource": "GET /api/studio-admin/team",
+      "status": "warning",
+      "detail": "Role studio_admin cannot access this resource.",
+      "metadata": {
+        "role": "studio_admin",
+        "path": "/api/studio-admin/team"
+      },
+      "occurredAt": "2026-07-09T10:42:39.435Z"
+    },
+    {
+      "id": 89,
+      "created_at": "2026-07-09T11:08:34.163Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T11:08:34.163Z"
+    },
+    {
+      "id": 90,
+      "created_at": "2026-07-09T11:10:49.700Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/in",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/in"
+      },
+      "occurredAt": "2026-07-09T11:10:49.684Z"
+    },
+    {
+      "id": 91,
+      "created_at": "2026-07-09T11:10:59.408Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/in",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/in"
+      },
+      "occurredAt": "2026-07-09T11:10:59.407Z"
+    },
+    {
+      "id": 92,
+      "created_at": "2026-07-09T11:11:30.776Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive/authorize-url",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/integrations/onedrive/authorize-url"
+      },
+      "occurredAt": "2026-07-09T11:11:30.775Z"
+    },
+    {
+      "id": 93,
+      "created_at": "2026-07-09T11:12:51.354Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive/authorize-url",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/integrations/onedrive/authorize-url"
+      },
+      "occurredAt": "2026-07-09T11:12:51.351Z"
+    },
+    {
+      "id": 94,
+      "created_at": "2026-07-09T11:17:14.305Z",
+      "actorUserId": 3,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T11:17:14.305Z"
+    },
+    {
+      "id": 95,
+      "created_at": "2026-07-09T11:17:27.331Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T11:17:27.330Z"
     }
   ],
   "folders": [
@@ -1559,7 +1992,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 6,
+      "sessions": 8,
       "departments": 1,
       "tasks": 2,
       "comments": 1,
@@ -1575,14 +2008,16 @@
       "catering_services": 1,
       "app_settings": 1,
       "notifications": 1,
-      "audit_log": 65,
+      "audit_log": 96,
       "folders": 1,
       "assets": 1,
       "tags": 1,
       "sync_jobs": 1,
       "studio_task_versions": 1,
       "studio_media_files": 1,
-      "studio_activity_logs": 10
+      "studio_activity_logs": 12,
+      "studio_chat_channels": 3,
+      "studio_chat_messages": 2
     },
     "bootstrap": {
       "mediaWorkspaceV1": true
@@ -1671,6 +2106,51 @@
       "action": "Task updated",
       "description": "Task \"Prepare Desert Ceremony PR set\" was updated.",
       "createdAt": "2026-07-08T13:56:53.168Z"
+    },
+    {
+      "id": 10,
+      "created_at": "2026-07-09T07:05:36.039Z",
+      "taskId": 1,
+      "userId": 3,
+      "action": "Task completed",
+      "description": "test was marked complete.",
+      "createdAt": "2026-07-09T07:05:36.039Z"
+    },
+    {
+      "id": 11,
+      "created_at": "2026-07-09T07:05:49.135Z",
+      "taskId": 1,
+      "userId": 3,
+      "action": "Task started",
+      "description": "test is now in progress.",
+      "createdAt": "2026-07-09T07:05:49.134Z"
+    }
+  ],
+  "studio_chat_channels": [
+    {
+      "id": 1,
+      "slug": "general",
+      "name": "General",
+      "description": "Studio-wide communication for planning, updates, and handoffs.",
+      "visibility": "team",
+      "createdAt": "2026-07-09T09:40:58.790Z"
+    },
+    {
+      "id": 2,
+      "slug": "handoffs",
+      "name": "Handoffs",
+      "description": "Use this channel for reassignments, review-ready updates, and blockers.",
+      "visibility": "team",
+      "createdAt": "2026-07-09T09:40:58.790Z"
+    }
+  ],
+  "studio_chat_messages": [
+    {
+      "id": 1,
+      "channelId": 1,
+      "authorId": 3,
+      "body": "Welcome to the studio workspace chat. Share blockers, approvals, and quick updates here.",
+      "createdAt": "2026-07-09T09:40:58.790Z"
     }
   ]
 }

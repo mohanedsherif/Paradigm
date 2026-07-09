@@ -1,9 +1,13 @@
 import {
   completeOneDriveAuthorization,
+  createOneDriveUploadSession,
   disconnectOneDrive,
   getOneDriveFailureRedirect,
   getOneDriveAuthorizeUrl,
-  getOneDriveConnection
+  getOneDriveConnection,
+  listOneDriveItems,
+  uploadOneDriveSessionChunk,
+  uploadOneDriveSmallFile
 } from '../services/oneDrive.service.js';
 
 export function getOneDriveStatus(_req, res) {
@@ -31,4 +35,28 @@ export async function getOneDriveCallback(req, res) {
 
 export function deleteOneDriveConnection(_req, res) {
   res.json({ data: disconnectOneDrive() });
+}
+
+export async function getOneDriveFiles(req, res) {
+  const data = await listOneDriveItems({
+    itemId: req.query.itemId,
+    path: req.query.path
+  });
+
+  res.json({ data });
+}
+
+export async function postOneDriveSmallUpload(req, res) {
+  const data = await uploadOneDriveSmallFile(req.body);
+  res.status(201).json({ data });
+}
+
+export async function postOneDriveUploadSession(req, res) {
+  const data = await createOneDriveUploadSession(req.body);
+  res.status(201).json({ data });
+}
+
+export async function putOneDriveUploadSessionChunk(req, res) {
+  const data = await uploadOneDriveSessionChunk(req.body);
+  res.json({ data });
 }

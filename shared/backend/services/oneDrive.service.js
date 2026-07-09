@@ -16,6 +16,12 @@ function getRedirectUri() {
   return env.oneDriveRedirectUri || `${env.publicApiUrl}/api/integrations/onedrive/callback`;
 }
 
+function getGraphUrl(pathname) {
+  const baseUrl = env.graphBaseUrl.endsWith('/') ? env.graphBaseUrl.slice(0, -1) : env.graphBaseUrl;
+  const path = pathname.startsWith('/') ? pathname : `/${pathname}`;
+  return `${baseUrl}${path}`;
+}
+
 function getTokenEndpoint() {
   return `https://login.microsoftonline.com/${encodeURIComponent(env.oneDriveTenantId)}/oauth2/v2.0/token`;
 }
@@ -24,10 +30,14 @@ function getAuthorizeEndpoint() {
   return `https://login.microsoftonline.com/${encodeURIComponent(env.oneDriveTenantId)}/oauth2/v2.0/authorize`;
 }
 
+function getConnectionRecord() {
+  return readJsonSetting(CONNECTION_SETTING_KEY);
+}
+
 function requireOneDriveConfig() {
   if (!env.oneDriveClientId || !env.oneDriveClientSecret) {
     throw createError(
-      'OneDrive is not configured yet. Add ONEDRIVE_CLIENT_ID and ONEDRIVE_CLIENT_SECRET on the backend first.',
+      'OneDrive is not configured yet. Add AZURE_CLIENT_ID and AZURE_CLIENT_SECRET on the backend first.',
       400
     );
   }
@@ -113,12 +123,371 @@ async function requestMicrosoftToken(code) {
   return payload;
 }
 
+async function refreshMicrosoftToken(refreshToken) {
+  const response = await fetch(getTokenEndpoint(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: env.oneDriveClientId,
+      client_secret: env.oneDriveClientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+      redirect_uri: getRedirectUri(),
+      scope: env.oneDriveScopes
+    })
+  });
+
+  const payload = await response.json();
+
+  if (!response.ok) {
+    const details = payload.error_description || payload.error || 'Refresh token exchange failed.';
+    throw createError(`Microsoft token refresh failed: ${details}`, 502);
+  }
+
+  return payload;
+}
+
+function updateStoredConnection(patch) {
+  const current = getConnectionRecord();
+
+  if (!current) {
+    throw createError('OneDrive is not connected yet.', 409);
+  }
+
+  setSetting(CONNECTION_SETTING_KEY, {
+    ...current,
+    ...patch
+  });
+
+  return getConnectionRecord();
+}
+
+function ensureConnection() {
+  requireOneDriveConfig();
+
+  const connection = getConnectionRecord();
+
+  if (!connection?.refreshToken && !connection?.accessToken) {
+    throw createError('OneDrive is not connected yet.', 409);
+  }
+
+  return connection;
+}
+
+function shouldRefreshConnection(connection) {
+  if (!connection?.accessToken) {
+    return true;
+  }
+
+  if (!connection?.expiresAt) {
+    return true;
+  }
+
+  return Date.parse(connection.expiresAt) - Date.now() <= 60 * 1000;
+}
+
+async function getValidAccessToken() {
+  const connection = ensureConnection();
+
+  if (!shouldRefreshConnection(connection)) {
+    return connection.accessToken;
+  }
+
+  if (!connection.refreshToken) {
+    throw createError('OneDrive connection is missing a refresh token. Reconnect the account and try again.', 409);
+  }
+
+  const tokenPayload = await refreshMicrosoftToken(connection.refreshToken);
+
+  updateStoredConnection({
+    accessToken: tokenPayload.access_token,
+    refreshToken: tokenPayload.refresh_token || connection.refreshToken,
+    expiresAt: new Date(Date.now() + Number(tokenPayload.expires_in || 0) * 1000).toISOString(),
+    scope: tokenPayload.scope || connection.scope
+  });
+
+  return tokenPayload.access_token;
+}
+
+async function graphRequest(pathname, options = {}) {
+  const accessToken = await getValidAccessToken();
+  const headers = {
+    Authorization: `Bearer ${accessToken}`,
+    ...(options.headers || {})
+  };
+
+  const response = await fetch(getGraphUrl(pathname), {
+    ...options,
+    headers
+  });
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  const isJson = String(response.headers.get('content-type') || '').includes('application/json');
+  const payload = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message = payload?.error?.message || payload?.error_description || payload || `Graph API returned ${response.status}`;
+    throw createError(`Microsoft Graph request failed: ${message}`, response.status >= 500 ? 502 : response.status);
+  }
+
+  return payload;
+}
+
+function normalizeDrivePath(input = '') {
+  return String(input || '')
+    .trim()
+    .replace(/^\/+/, '')
+    .replace(/\/+/g, '/')
+    .replace(/\/+$/, '');
+}
+
+function encodeDrivePath(input = '') {
+  return normalizeDrivePath(input)
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+}
+
+function buildChildrenEndpoint({ itemId, path }) {
+  if (itemId) {
+    return `/me/drive/items/${encodeURIComponent(itemId)}/children`;
+  }
+
+  const normalizedPath = normalizeDrivePath(path);
+  if (!normalizedPath) {
+    return '/me/drive/root/children';
+  }
+
+  return `/me/drive/root:/${encodeDrivePath(normalizedPath)}:/children`;
+}
+
+function buildUploadContentEndpoint({ parentItemId, parentPath, fileName }) {
+  const encodedName = encodeURIComponent(String(fileName || '').trim());
+  const normalizedPath = normalizeDrivePath(parentPath);
+
+  if (parentItemId) {
+    return `/me/drive/items/${encodeURIComponent(parentItemId)}:/${encodedName}:/content`;
+  }
+
+  if (!normalizedPath) {
+    return `/me/drive/root:/${encodedName}:/content`;
+  }
+
+  return `/me/drive/root:/${encodeDrivePath(`${normalizedPath}/${fileName}`)}:/content`;
+}
+
+function buildUploadSessionEndpoint({ parentItemId, parentPath, fileName }) {
+  const encodedName = encodeURIComponent(String(fileName || '').trim());
+  const normalizedPath = normalizeDrivePath(parentPath);
+
+  if (parentItemId) {
+    return `/me/drive/items/${encodeURIComponent(parentItemId)}:/${encodedName}:/createUploadSession`;
+  }
+
+  if (!normalizedPath) {
+    return `/me/drive/root:/${encodedName}:/createUploadSession`;
+  }
+
+  return `/me/drive/root:/${encodeDrivePath(`${normalizedPath}/${fileName}`)}:/createUploadSession`;
+}
+
+function requireString(value, field) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw createError(`${field} is required.`);
+  }
+
+  return value.trim();
+}
+
+function decodeBase64Content(contentBase64) {
+  try {
+    return Buffer.from(contentBase64, 'base64');
+  } catch (_error) {
+    throw createError('contentBase64 must be valid base64.', 400);
+  }
+}
+
+function toDriveItemSummary(item) {
+  return {
+    id: item.id,
+    name: item.name,
+    size: item.size,
+    webUrl: item.webUrl,
+    createdDateTime: item.createdDateTime,
+    lastModifiedDateTime: item.lastModifiedDateTime,
+    eTag: item.eTag,
+    cTag: item.cTag,
+    parentReference: item.parentReference,
+    folder: item.folder || null,
+    file: item.file || null,
+    image: item.image || null,
+    thumbnails: item.thumbnails || [],
+    fileSystemInfo: item.fileSystemInfo || null
+  };
+}
+
+export async function listOneDriveItems({ itemId = '', path = '' } = {}) {
+  const payload = await graphRequest(buildChildrenEndpoint({ itemId, path }));
+
+  return {
+    location: {
+      itemId: itemId || null,
+      path: normalizeDrivePath(path) || '/'
+    },
+    items: Array.isArray(payload?.value) ? payload.value.map(toDriveItemSummary) : []
+  };
+}
+
+export async function uploadOneDriveSmallFile({
+  fileName,
+  contentBase64,
+  contentType = 'application/octet-stream',
+  parentPath = '',
+  parentItemId = ''
+}) {
+  const resolvedFileName = requireString(fileName, 'fileName');
+  const resolvedContentBase64 = requireString(contentBase64, 'contentBase64');
+  const body = decodeBase64Content(resolvedContentBase64);
+  const maxDirectUploadBytes = 250 * 1024 * 1024;
+
+  if (body.byteLength > maxDirectUploadBytes) {
+    throw createError('Direct upload supports files up to 250 MB. Use an upload session for larger files.', 400);
+  }
+
+  const payload = await graphRequest(
+    buildUploadContentEndpoint({ parentItemId, parentPath, fileName: resolvedFileName }),
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType || 'application/octet-stream' },
+      body
+    }
+  );
+
+  createSyncJob({
+    source: 'OneDrive',
+    status: 'completed',
+    tone: 'blue',
+    title: 'OneDrive upload completed',
+    detail: `${resolvedFileName} was uploaded to OneDrive.`,
+    startedAt: new Date().toISOString(),
+    completedAt: new Date().toISOString(),
+    processedCount: 1
+  });
+
+  return {
+    item: toDriveItemSummary(payload)
+  };
+}
+
+export async function createOneDriveUploadSession({
+  fileName,
+  parentPath = '',
+  parentItemId = '',
+  conflictBehavior = 'replace'
+}) {
+  const resolvedFileName = requireString(fileName, 'fileName');
+  const payload = await graphRequest(
+    buildUploadSessionEndpoint({ parentItemId, parentPath, fileName: resolvedFileName }),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        item: {
+          '@microsoft.graph.conflictBehavior': conflictBehavior,
+          name: resolvedFileName
+        }
+      })
+    }
+  );
+
+  return {
+    uploadUrl: payload.uploadUrl,
+    expirationDateTime: payload.expirationDateTime,
+    nextExpectedRanges: payload.nextExpectedRanges || []
+  };
+}
+
+export async function uploadOneDriveSessionChunk({
+  uploadUrl,
+  contentBase64,
+  start,
+  end,
+  total
+}) {
+  const resolvedUploadUrl = requireString(uploadUrl, 'uploadUrl');
+  const resolvedContentBase64 = requireString(contentBase64, 'contentBase64');
+  const chunk = decodeBase64Content(resolvedContentBase64);
+  const numericStart = Number(start);
+  const numericEnd = Number(end);
+  const numericTotal = Number(total);
+
+  if (![numericStart, numericEnd, numericTotal].every((value) => Number.isInteger(value) && value >= 0)) {
+    throw createError('start, end, and total must be non-negative integers.');
+  }
+
+  if (numericEnd < numericStart) {
+    throw createError('end must be greater than or equal to start.');
+  }
+
+  if (numericEnd >= numericTotal) {
+    throw createError('end must be less than total.');
+  }
+
+  if (chunk.byteLength !== (numericEnd - numericStart + 1)) {
+    throw createError('Chunk size does not match the provided byte range.');
+  }
+
+  const response = await fetch(resolvedUploadUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Length': String(chunk.byteLength),
+      'Content-Range': `bytes ${numericStart}-${numericEnd}/${numericTotal}`
+    },
+    body: chunk
+  });
+
+  const isJson = String(response.headers.get('content-type') || '').includes('application/json');
+  const payload = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message = payload?.error?.message || payload || `Upload session returned ${response.status}`;
+    throw createError(`Microsoft upload session failed: ${message}`, response.status >= 500 ? 502 : response.status);
+  }
+
+  if (response.status === 202) {
+    return {
+      completed: false,
+      nextExpectedRanges: payload.nextExpectedRanges || []
+    };
+  }
+
+  createSyncJob({
+    source: 'OneDrive',
+    status: 'completed',
+    tone: 'blue',
+    title: 'OneDrive large upload completed',
+    detail: payload?.name ? `${payload.name} finished uploading to OneDrive.` : 'A large file finished uploading to OneDrive.',
+    startedAt: new Date().toISOString(),
+    completedAt: new Date().toISOString(),
+    processedCount: 1
+  });
+
+  return {
+    completed: true,
+    item: toDriveItemSummary(payload)
+  };
+}
+
 async function requestMicrosoftProfile(accessToken) {
   const headers = { Authorization: `Bearer ${accessToken}` };
 
   const [profileResponse, driveResponse] = await Promise.all([
-    fetch('https://graph.microsoft.com/v1.0/me?$select=displayName,userPrincipalName', { headers }),
-    fetch('https://graph.microsoft.com/v1.0/me/drive?$select=id,driveType,webUrl', { headers })
+    fetch(getGraphUrl('/me?$select=displayName,userPrincipalName'), { headers }),
+    fetch(getGraphUrl('/me/drive?$select=id,driveType,webUrl'), { headers })
   ]);
 
   const [profilePayload, drivePayload] = await Promise.all([

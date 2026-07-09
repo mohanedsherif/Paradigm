@@ -119,6 +119,40 @@ export function disconnectOneDrive() {
   });
 }
 
+export function listOneDriveFiles(params = {}) {
+  const search = new URLSearchParams();
+
+  if (params.itemId) search.set('itemId', params.itemId);
+  if (params.path) search.set('path', params.path);
+
+  const query = search.toString();
+  return requestJson(`/api/integrations/onedrive/files${query ? `?${query}` : ''}`);
+}
+
+export function uploadOneDriveSmallFile(payload) {
+  return requestJson('/api/integrations/onedrive/files/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function createOneDriveUploadSession(payload) {
+  return requestJson('/api/integrations/onedrive/files/upload-session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function uploadOneDriveSessionChunk(payload) {
+  return requestJson('/api/integrations/onedrive/files/upload-session', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
 export function createFolder(payload) {
   return requestJson('/api/media/folders', {
     method: 'POST',

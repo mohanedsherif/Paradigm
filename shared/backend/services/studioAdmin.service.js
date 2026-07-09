@@ -95,6 +95,12 @@ function getStudioTask(taskId) {
   return task;
 }
 
+function getStudioChannel(channelId) {
+  const channel = listRows('studio_chat_channels', { filters: [{ column: 'id', value: channelId }], single: true }).data;
+  if (!channel) throw createError('Studio chat channel not found.', 404);
+  return channel;
+}
+
 function canAccessStudioTask(task, actor) {
   if (!task || !actor) return false;
   if (['super_admin', 'manager', 'studio_admin'].includes(actor.role)) return true;
@@ -178,6 +184,86 @@ export function listStudioEmployees() {
   return listRows('users').data
     .filter((user) => user.department === 'studio' && ['studio', 'studio_admin'].includes(user.role) && !user.disabled)
     .map(({ password, passwordHash, ...user }) => user);
+}
+
+export function getStudioTeamOverview() {
+  const employees = listStudioEmployees();
+  const tasks = listStudioAdminTasks();
+  const logs = listStudioActivityLogs();
+
+  const roster = employees.map((employee) => {
+    const employeeTasks = tasks.filter((task) => Number(task.assignedTo || task.assigneeUserId) === Number(employee.id));
+    const activeTasks = employeeTasks.filter((task) => ['assigned', 'pending', 'in_progress', 'ready_for_review', 'changes_requested'].includes(task.status));
+    const completedTasks = employeeTasks.filter((task) => isDoneStatus(task.status));
+    const trackedSeconds = employeeTasks.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0);
+    const latestActivity = logs
+      .filter((log) => Number(log.userId) === Number(employee.id))
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+
+    return {
+      ...employee,
+      totalTasks: employeeTasks.length,
+      activeTasks: activeTasks.length,
+      completedTasks: completedTasks.length,
+      trackedSeconds,
+      latestActivity: latestActivity?.createdAt || null,
+      latestAction: latestActivity?.action || '',
+      focus: employeeTasks[0]?.title || ''
+    };
+  });
+
+  return {
+    employees: roster,
+    summary: {
+      totalMembers: roster.length,
+      activeAssignments: roster.reduce((sum, employee) => sum + employee.activeTasks, 0),
+      completedAssignments: roster.reduce((sum, employee) => sum + employee.completedTasks, 0),
+      trackedSeconds: roster.reduce((sum, employee) => sum + employee.trackedSeconds, 0)
+    }
+  };
+}
+
+export function getStudioChatWorkspace(actor) {
+  const channels = listRows('studio_chat_channels').data
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const messages = listRows('studio_chat_messages').data
+    .filter((message) => channels.some((channel) => Number(channel.id) === Number(message.channelId)))
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    .map((message) => ({
+      ...message,
+      authorName: getUserLabel(message.authorId),
+      isMine: Number(message.authorId) === Number(actor?.id || 0)
+    }));
+
+  return {
+    channels,
+    messages,
+    members: listStudioEmployees().map((member) => ({
+      id: member.id,
+      name: member.name,
+      role: member.role,
+      initials: member.initials
+    }))
+  };
+}
+
+export function createStudioChatMessage(payload, actor) {
+  const channelId = Number(payload.channelId || 0);
+  const body = String(payload.body || '').trim();
+
+  if (!channelId) throw createError('Chat channel is required.');
+  if (!body) throw createError('Message body is required.');
+
+  getStudioChannel(channelId);
+
+  insertRows('studio_chat_messages', {
+    channelId,
+    authorId: actor.id,
+    body,
+    createdAt: nowIso()
+  });
+
+  return getStudioChatWorkspace(actor);
 }
 
 export function createStudioActivityLog(taskId, actor, action, description) {

@@ -39,7 +39,9 @@ const tableNames = [
   'sync_jobs',
   'studio_task_versions',
   'studio_media_files',
-  'studio_activity_logs'
+  'studio_activity_logs',
+  'studio_chat_channels',
+  'studio_chat_messages'
 ];
 
 function defaultDatabase() {
@@ -201,9 +203,64 @@ function defaultDatabase() {
     studio_task_versions: [],
     studio_media_files: [],
     studio_activity_logs: [],
+    studio_chat_channels: [
+      {
+        id: 1,
+        slug: 'general',
+        name: 'General',
+        description: 'Studio-wide communication for planning, updates, and handoffs.',
+        visibility: 'team',
+        createdAt: now
+      },
+      {
+        id: 2,
+        slug: 'handoffs',
+        name: 'Handoffs',
+        description: 'Use this channel for reassignments, review-ready updates, and blockers.',
+        visibility: 'team',
+        createdAt: now
+      }
+    ],
+    studio_chat_messages: [
+      {
+        id: 1,
+        channelId: 1,
+        authorId: 3,
+        body: 'Welcome to the studio workspace chat. Share blockers, approvals, and quick updates here.',
+        createdAt: now
+      }
+    ],
     storage: {},
     _meta: {
-      nextIds: Object.fromEntries(tableNames.map((table) => [table, table === 'users' ? 8 : 1]))
+      nextIds: {
+        users: 8,
+        sessions: 1,
+        departments: 1,
+        tasks: 1,
+        comments: 1,
+        requests: 1,
+        studies: 1,
+        clients: 1,
+        events: 1,
+        photo_update_requests: 1,
+        approval_history: 1,
+        event_references: 1,
+        record_history: 1,
+        documents: 1,
+        catering_services: 1,
+        app_settings: 1,
+        notifications: 1,
+        audit_log: 1,
+        folders: 1,
+        assets: 1,
+        tags: 1,
+        sync_jobs: 1,
+        studio_task_versions: 1,
+        studio_media_files: 1,
+        studio_activity_logs: 1,
+        studio_chat_channels: 3,
+        studio_chat_messages: 2
+      }
     }
   };
 }
@@ -237,8 +294,9 @@ function ensureDatabase() {
   }
 
   for (const table of tableNames) {
-    if (!db._meta.nextIds[table]) {
-      const maxId = db[table].reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
+    const maxId = db[table].reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
+    const nextId = Number(db._meta.nextIds[table] || 0);
+    if (nextId < maxId + 1) {
       db._meta.nextIds[table] = maxId + 1;
       changed = true;
     }
@@ -292,7 +350,7 @@ function ensureDatabase() {
     }
   }
 
-  for (const table of ['departments', 'tasks', 'requests', 'studies', 'clients', 'events', 'photo_update_requests']) {
+  for (const table of ['departments', 'tasks', 'requests', 'studies', 'clients', 'events', 'photo_update_requests', 'studio_chat_channels', 'studio_chat_messages']) {
     if (db[table].length === 0 && defaults[table]?.length) {
       db[table] = defaults[table].map((row) => ({ ...row }));
       changed = true;
