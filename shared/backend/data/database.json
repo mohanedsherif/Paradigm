@@ -2035,6 +2035,48 @@
       "detail": "User logged in.",
       "metadata": {},
       "occurredAt": "2026-07-12T08:35:26.300Z"
+    },
+    {
+      "id": 124,
+      "created_at": "2026-07-12T09:53:47.632Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T09:53:47.631Z"
+    },
+    {
+      "id": 125,
+      "created_at": "2026-07-12T09:53:47.637Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/dashboard",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/dashboard"
+      },
+      "occurredAt": "2026-07-12T09:53:47.636Z"
+    },
+    {
+      "id": 126,
+      "created_at": "2026-07-12T09:53:47.641Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T09:53:47.639Z"
     }
   ],
   "folders": [
@@ -2404,7 +2446,7 @@
       "catering_services": 1,
       "app_settings": 1,
       "notifications": 1,
-      "audit_log": 124,
+      "audit_log": 127,
       "folders": 1,
       "assets": 1,
       "tags": 1,
