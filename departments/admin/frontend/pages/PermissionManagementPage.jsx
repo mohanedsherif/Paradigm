@@ -175,7 +175,37 @@ function PermissionCoverage({ permission }) {
   );
 }
 
-function PermissionTable({ permissions, loading, error, onRetry, onManage }) {
+function PermissionSelectionBanner({ permission, onClear }) {
+  if (!permission) {
+    return (
+      <div className="permission-selection-banner">
+        <div>
+          <strong>Select a permission to assign</strong>
+          <p>Choose any row below to review its roles and change direct access.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="permission-selection-banner permission-selection-banner--active">
+      <div>
+        <strong>{permission.key}</strong>
+        <p>{permission.description}</p>
+      </div>
+      <div className="permission-selection-meta">
+        <span>{permission.module}</span>
+        <span>{permission.sensitivity}</span>
+        <span>{permission.assignedCount} roles</span>
+      </div>
+      <button className="secondary-button" type="button" onClick={onClear}>
+        Clear selection
+      </button>
+    </div>
+  );
+}
+
+function PermissionTable({ permissions, activePermissionKey, loading, error, onRetry, onManage }) {
   if (loading) {
     return (
       <div className="role-table-shell">
@@ -226,7 +256,10 @@ function PermissionTable({ permissions, loading, error, onRetry, onManage }) {
         </thead>
         <tbody>
           {permissions.map((permission) => (
-            <tr key={permission.key}>
+            <tr
+              key={permission.key}
+              className={activePermissionKey === permission.key ? 'permission-row-active' : ''}
+            >
               <td>
                 <div className="permission-key-cell">
                   <strong>{permission.key}</strong>
@@ -239,7 +272,7 @@ function PermissionTable({ permissions, loading, error, onRetry, onManage }) {
               <td><PermissionCoverage permission={permission} /></td>
               <td>
                 <button className="secondary-button" type="button" onClick={() => onManage(permission)}>
-                  Manage access
+                  Assign roles
                 </button>
               </td>
             </tr>
@@ -455,6 +488,8 @@ export function PermissionManagementPage() {
 
       <PermissionFilters filters={filters} setFilters={setFilters} permissions={permissions} />
 
+      <PermissionSelectionBanner permission={activePermission} onClear={() => setActivePermission(null)} />
+
       {actionError ? (
         <div className="role-action-error">
           <strong>Action failed</strong>
@@ -465,6 +500,7 @@ export function PermissionManagementPage() {
 
       <PermissionTable
         permissions={filteredPermissions}
+        activePermissionKey={activePermission?.key || ''}
         loading={loading}
         error={error}
         onRetry={loadRoles}

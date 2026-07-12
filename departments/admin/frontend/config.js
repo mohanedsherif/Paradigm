@@ -20,11 +20,7 @@ export const adminDepartmentConfigs = {
       ['Notification Settings', '/admin/notifications'],
       ['Email Templates', '/admin/email-templates'],
       ['Microsoft Integration', '/admin/microsoft'],
-      ['Google Integration', '/admin/google'],
-      ['Email SMTP Integration', '/admin/smtp'],
-      ['OneDrive Integration', '/admin/onedrive'],
       ['System Logs', '/admin/system-logs'],
-      ['Audit Logs', '/admin/audit-logs'],
       ['System Configuration', '/admin/configuration']
     ],
     pages: {
@@ -40,11 +36,7 @@ export const adminDepartmentConfigs = {
       notifications: 'Notification Settings',
       'email-templates': 'Email Templates',
       microsoft: 'Microsoft Integration',
-      google: 'Google Integration',
-      smtp: 'Email SMTP Integration',
-      onedrive: 'OneDrive Integration',
       'system-logs': 'System Logs',
-      'audit-logs': 'Audit Logs',
       configuration: 'System Configuration'
     }
   }
@@ -57,11 +49,7 @@ export const adminResourceEndpoints = {
   'admin:departments': 'admin/departments',
   'admin:security': 'admin/security',
   'admin:microsoft': 'admin/integrations',
-  'admin:google': 'admin/integrations',
-  'admin:smtp': 'admin/integrations',
-  'admin:onedrive': 'admin/integrations',
-  'admin:system-logs': 'admin/logs',
-  'admin:audit-logs': 'admin/logs'
+  'admin:system-logs': 'admin/logs'
 };
 
 export const adminPagePermissions = {
@@ -76,10 +64,6 @@ export const adminPagePermissions = {
   notifications: 'notifications.manage',
   'email-templates': 'email_templates.manage',
   microsoft: 'integrations.manage',
-  google: 'integrations.manage',
-  smtp: 'integrations.manage',
-  onedrive: 'integrations.manage',
   'system-logs': 'logs.view_all',
-  'audit-logs': 'logs.view_all',
   configuration: 'system.configure'
 };

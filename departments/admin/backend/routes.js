@@ -16,6 +16,10 @@ import {
   updateAdminUser,
   updateManagedRole
 } from '../../../shared/backend/services/portalData.service.js';
+import {
+  getMicrosoftIntegrationSettings,
+  updateMicrosoftIntegrationSettings
+} from '../../../shared/backend/services/integrationSettings.service.js';
 import { deleteRows, insertRows, listRows, updateRows } from '../../../shared/backend/services/localDatabase.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 
@@ -116,7 +120,16 @@ router.get('/admin/integrations', requireAnyRole(['super_admin']), requirePermis
   data(res, getRedactedSettings());
 }));
 
+router.get('/admin/integrations/microsoft', requireAnyRole(['super_admin']), requirePermission('integrations.manage'), asyncHandler((_req, res) => {
+  data(res, getMicrosoftIntegrationSettings());
+}));
+
 router.patch('/admin/integrations/:provider', requireAnyRole(['super_admin']), requirePermission('integrations.manage'), asyncHandler((req, res) => {
+  if (req.params.provider === 'microsoft') {
+    data(res, updateMicrosoftIntegrationSettings(req.body));
+    return;
+  }
+
   data(res, { provider: req.params.provider, configured: true, secrets: '[redacted]', updatedAt: new Date().toISOString() });
 }));
 

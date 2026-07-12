@@ -3,6 +3,7 @@ import { getMediaWorkspace } from './mediaWorkspace.service.js';
 import { writeAuditLog } from './audit.service.js';
 import { getManagedRoles, getRolePermissions, roles, toSafeUser } from '../config/permissions.js';
 import { hashPassword } from './password.service.js';
+import { sendTaskAssignmentEmail } from './microsoftMail.service.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -215,13 +216,48 @@ function resolveTaskAssignee(userId) {
   return assignee;
 }
 
+function triggerTaskAssignmentEmail({ task, assignee, actor, mode }) {
+  void sendTaskAssignmentEmail({ task, assignee, actor, mode })
+    .then((result) => {
+      if (result?.skipped) {
+        writeAuditLog({
+          actorUserId: actor?.id || null,
+          action: 'tasks.email.skipped',
+          resource: `tasks/${task.id}`,
+          status: 'info',
+          detail: `Task email was skipped for ${assignee?.email || 'unknown recipient'}: ${result.reason}.`
+        });
+        return;
+      }
+
+      writeAuditLog({
+        actorUserId: actor?.id || null,
+        action: 'tasks.email.sent',
+        resource: `tasks/${task.id}`,
+        status: 'success',
+        detail: `Task email was queued for ${assignee?.email || 'unknown recipient'}.`
+      });
+    })
+    .catch((error) => {
+      writeAuditLog({
+        actorUserId: actor?.id || null,
+        action: 'tasks.email.failed',
+        resource: `tasks/${task.id}`,
+        status: 'error',
+        detail: error.message
+      });
+    });
+}
+
 export function createTask(payload, actor, defaults = {}) {
+  const assigneeId = payload.assigneeUserId || defaults.assigneeUserId || null;
+  const assignee = assigneeId ? resolveTaskAssignee(assigneeId) : null;
   const task = insertRows('tasks', {
     title: String(payload.title || defaults.title || 'New task').trim(),
     description: String(payload.description || '').trim(),
     department: payload.department || defaults.department || actor.department,
-    assigneeRole: payload.assigneeRole || defaults.assigneeRole || actor.role,
-    assigneeUserId: payload.assigneeUserId || defaults.assigneeUserId || null,
+    assigneeRole: payload.assigneeRole || assignee?.role || defaults.assigneeRole || actor.role,
+    assigneeUserId: assignee?.id || assigneeId,
     status: payload.status || 'open',
     priority: payload.priority || 'medium',
     dueDate: payload.dueDate || '',
@@ -235,6 +271,15 @@ export function createTask(payload, actor, defaults = {}) {
     status: 'success',
     detail: `Created task ${task.title}.`
   });
+
+  if (assignee) {
+    triggerTaskAssignmentEmail({
+      task,
+      assignee,
+      actor,
+      mode: 'assigned'
+    });
+  }
 
   return task;
 }
@@ -269,18 +314,36 @@ export function updateTask(taskId, patch, actor, options = {}) {
 }
 
 export function updateAdminAssignedTask(taskId, payload, actor) {
+  const current = listRows('tasks', {
+    filters: [{ column: 'id', value: taskId }],
+    single: true
+  }).data;
+  if (!current) throw createError('Task not found.', 404);
+
   const patch = { ...payload };
   const assigneeId = payload.assigneeUserId ?? payload.assignedTo;
+  let nextAssignee = null;
 
   if (assigneeId !== undefined && assigneeId !== null && String(assigneeId) !== '') {
-    const assignee = resolveTaskAssignee(assigneeId);
-    patch.assigneeUserId = assignee.id;
-    patch.assigneeRole = assignee.role;
-    patch.department = assignee.department;
+    nextAssignee = resolveTaskAssignee(assigneeId);
+    patch.assigneeUserId = nextAssignee.id;
+    patch.assigneeRole = nextAssignee.role;
+    patch.department = nextAssignee.department;
   }
 
   if (patch.assignedTo !== undefined) delete patch.assignedTo;
-  return updateTask(taskId, patch, actor);
+  const updated = updateTask(taskId, patch, actor);
+
+  if (nextAssignee && Number(nextAssignee.id) !== Number(current.assigneeUserId)) {
+    triggerTaskAssignmentEmail({
+      task: updated,
+      assignee: nextAssignee,
+      actor,
+      mode: 'reassigned'
+    });
+  }
+
+  return updated;
 }
 
 export function listMedia() {

@@ -19,6 +19,8 @@ If you later need personal Microsoft OneDrive accounts, switch the app registrat
 
 For the image management system, start with **Delegated permissions** because a user or admin signs in and connects OneDrive interactively.
 
+For automatic task-assignment emails from the backend, also add **Application permissions** so the server can send mail without an interactive sign-in during each task assignment.
+
 In Azure:
 
 1. Open **API permissions**
@@ -31,7 +33,29 @@ In Azure:
    `User.Read`
 6. Click **Grant admin consent**
 
+For automatic email delivery:
+
+1. Open **API permissions**
+2. Click **Add a permission**
+3. Choose **Microsoft Graph**
+4. Choose **Application permissions**
+5. Add:
+   `Mail.Send`
+6. Click **Grant admin consent**
+
+Set a mailbox account that will send task emails, for example:
+
+- `admin@paradigm.it`
+- or another Microsoft 365 mailbox in the same tenant
+
 ## OAuth and backend env
+
+You can now save these values from the admin website at:
+
+- `Super Admin / IT Portal`
+- `Microsoft Integration`
+
+Those website values are stored in the app database and are used by the backend at runtime.
 
 Next in Azure:
 
@@ -47,6 +71,7 @@ AZURE_TENANT_ID=5340f62b-84af-4f48-86ae-08af3c2f091c
 AZURE_CLIENT_SECRET=PASTE_SECRET_VALUE_HERE
 AZURE_REDIRECT_URI=http://localhost:3000/callback
 GRAPH_BASE_URL=https://graph.microsoft.com/v1.0
+AZURE_MAIL_SENDER=admin@paradigm.it
 ```
 
 The backend also still accepts the older `ONEDRIVE_*` variables for compatibility, but `AZURE_*` is now the preferred config.
@@ -74,6 +99,18 @@ The backend is now configured to:
 - Use `https://graph.microsoft.com/v1.0` as the Graph base URL unless overridden
 
 ## Next implementation step
+
+The backend now supports automatic Microsoft email notifications for assigned tasks.
+
+When a `super_admin` or `manager` assigns a task to a user with an email address, the backend will attempt to send that employee an email through Microsoft Graph using:
+
+- `POST /users/{AZURE_MAIL_SENDER}/sendMail`
+
+This uses the same Azure app registration and client secret, but it requires:
+
+- `Mail.Send` application permission
+- admin consent
+- a valid `AZURE_MAIL_SENDER` mailbox in the tenant
 
 The backend now includes OneDrive file-operation endpoints on top of the connection flow:
 

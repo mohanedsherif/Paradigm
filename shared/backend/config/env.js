@@ -65,5 +65,6 @@ export const env = {
   oneDriveScopes:
     process.env.ONEDRIVE_SCOPES || process.env.AZURE_SCOPES || 'Files.ReadWrite.All offline_access User.Read',
   oneDriveRedirectUri: process.env.AZURE_REDIRECT_URI || process.env.ONEDRIVE_REDIRECT_URI || '',
-  graphBaseUrl: process.env.GRAPH_BASE_URL || 'https://graph.microsoft.com/v1.0'
+  graphBaseUrl: process.env.GRAPH_BASE_URL || 'https://graph.microsoft.com/v1.0',
+  microsoftMailSender: process.env.AZURE_MAIL_SENDER || process.env.MICROSOFT_MAIL_SENDER || ''
 };

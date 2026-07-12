@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { deleteRows, listRows, upsertRow } from './localDatabase.service.js';
 import { createSyncJob } from './mediaCrud.service.js';
 import { env } from '../config/env.js';
+import { getMicrosoftIntegrationConfig } from './integrationSettings.service.js';
 
 const CONNECTION_SETTING_KEY = 'onedrive_connection';
 const STATE_SETTING_KEY = 'onedrive_oauth_state';
@@ -13,21 +14,25 @@ function createError(message, status = 400) {
 }
 
 function getRedirectUri() {
-  return env.oneDriveRedirectUri || `${env.publicApiUrl}/api/integrations/onedrive/callback`;
+  const config = getMicrosoftIntegrationConfig();
+  return config.redirectUri || `${env.publicApiUrl}/api/integrations/onedrive/callback`;
 }
 
 function getGraphUrl(pathname) {
-  const baseUrl = env.graphBaseUrl.endsWith('/') ? env.graphBaseUrl.slice(0, -1) : env.graphBaseUrl;
+  const { graphBaseUrl } = getMicrosoftIntegrationConfig();
+  const baseUrl = graphBaseUrl.endsWith('/') ? graphBaseUrl.slice(0, -1) : graphBaseUrl;
   const path = pathname.startsWith('/') ? pathname : `/${pathname}`;
   return `${baseUrl}${path}`;
 }
 
 function getTokenEndpoint() {
-  return `https://login.microsoftonline.com/${encodeURIComponent(env.oneDriveTenantId)}/oauth2/v2.0/token`;
+  const { tenantId } = getMicrosoftIntegrationConfig();
+  return `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`;
 }
 
 function getAuthorizeEndpoint() {
-  return `https://login.microsoftonline.com/${encodeURIComponent(env.oneDriveTenantId)}/oauth2/v2.0/authorize`;
+  const { tenantId } = getMicrosoftIntegrationConfig();
+  return `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/authorize`;
 }
 
 function getConnectionRecord() {
@@ -35,9 +40,10 @@ function getConnectionRecord() {
 }
 
 function requireOneDriveConfig() {
-  if (!env.oneDriveClientId || !env.oneDriveClientSecret) {
+  const config = getMicrosoftIntegrationConfig();
+  if (!config.clientId || !config.clientSecret) {
     throw createError(
-      'OneDrive is not configured yet. Add AZURE_CLIENT_ID and AZURE_CLIENT_SECRET on the backend first.',
+      'OneDrive is not configured yet. Add Azure settings from the Microsoft Integration page first.',
       400
     );
   }
@@ -101,12 +107,13 @@ function toConnectionSummary(connection) {
 }
 
 async function requestMicrosoftToken(code) {
+  const config = getMicrosoftIntegrationConfig();
   const response = await fetch(getTokenEndpoint(), {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: env.oneDriveClientId,
-      client_secret: env.oneDriveClientSecret,
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
       code,
       grant_type: 'authorization_code',
       redirect_uri: getRedirectUri()
@@ -124,16 +131,17 @@ async function requestMicrosoftToken(code) {
 }
 
 async function refreshMicrosoftToken(refreshToken) {
+  const config = getMicrosoftIntegrationConfig();
   const response = await fetch(getTokenEndpoint(), {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: env.oneDriveClientId,
-      client_secret: env.oneDriveClientSecret,
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
       refresh_token: refreshToken,
       grant_type: 'refresh_token',
       redirect_uri: getRedirectUri(),
-      scope: env.oneDriveScopes
+      scope: config.scopes
     })
   });
 
@@ -539,16 +547,17 @@ export function getOneDriveConnection() {
 
 export function getOneDriveAuthorizeUrl() {
   requireOneDriveConfig();
+  const config = getMicrosoftIntegrationConfig();
 
   const state = crypto.randomBytes(24).toString('hex');
   setSetting(STATE_SETTING_KEY, { state, createdAt: new Date().toISOString() });
 
   const url = new URL(getAuthorizeEndpoint());
-  url.searchParams.set('client_id', env.oneDriveClientId);
+  url.searchParams.set('client_id', config.clientId);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('redirect_uri', getRedirectUri());
   url.searchParams.set('response_mode', 'query');
-  url.searchParams.set('scope', env.oneDriveScopes);
+  url.searchParams.set('scope', config.scopes);
   url.searchParams.set('state', state);
 
   return url.toString();

@@ -11,6 +11,7 @@ import { PermissionGate } from '../components/shared/PermissionGate.jsx';
 import { useMediaWorkspace } from '../hooks/useMediaWorkspace.js';
 import { departmentResourceEndpoints, getPagePermission } from '@departments/registry.js';
 import { AdminTaskManagementPage } from '@departments/admin/frontend/pages/AdminTaskManagementPage.jsx';
+import { MicrosoftIntegrationPage } from '@departments/admin/frontend/pages/MicrosoftIntegrationPage.jsx';
 import { RoleManagementPage } from '@departments/admin/frontend/pages/RoleManagementPage.jsx';
 import { UserManagementPage } from '@departments/admin/frontend/pages/UserManagementPage.jsx';
 import { AssignedTasksPage } from './AssignedTasksPage.jsx';
@@ -370,6 +371,10 @@ export function PortalPage({ config }) {
 
   if (config.key === 'admin' && slug === 'permissions') {
     return <PermissionManagementPage />;
+  }
+
+  if (config.key === 'admin' && slug === 'microsoft') {
+    return <MicrosoftIntegrationPage />;
   }
 
   if (config.key === 'studioAdmin' && slug !== 'dashboard') {

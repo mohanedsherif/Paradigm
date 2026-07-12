@@ -181,6 +181,14 @@
       "userId": 1,
       "createdAt": "2026-07-09T13:57:24.435Z",
       "lastSeenAt": "2026-07-09T13:57:24.435Z"
+    },
+    {
+      "id": 15,
+      "created_at": "2026-07-12T08:35:26.299Z",
+      "token": "8c95686c8dd6b49f660e1fb66502c2ef3686585a93d20fccbacd785a7d5af540",
+      "userId": 1,
+      "createdAt": "2026-07-12T08:35:26.298Z",
+      "lastSeenAt": "2026-07-12T08:35:26.298Z"
     }
   ],
   "departments": [
@@ -1876,6 +1884,157 @@
       "detail": "User logged in.",
       "metadata": {},
       "occurredAt": "2026-07-09T13:57:24.436Z"
+    },
+    {
+      "id": 113,
+      "created_at": "2026-07-12T08:30:22.899Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:30:22.896Z"
+    },
+    {
+      "id": 114,
+      "created_at": "2026-07-12T08:30:22.978Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:30:22.977Z"
+    },
+    {
+      "id": 115,
+      "created_at": "2026-07-12T08:31:36.999Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/integrations/microsoft",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/integrations/microsoft"
+      },
+      "occurredAt": "2026-07-12T08:31:36.999Z"
+    },
+    {
+      "id": 116,
+      "created_at": "2026-07-12T08:31:39.043Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/integrations/microsoft",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/integrations/microsoft"
+      },
+      "occurredAt": "2026-07-12T08:31:39.042Z"
+    },
+    {
+      "id": 117,
+      "created_at": "2026-07-12T08:35:10.379Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:35:10.376Z"
+    },
+    {
+      "id": 118,
+      "created_at": "2026-07-12T08:35:10.394Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:35:10.388Z"
+    },
+    {
+      "id": 119,
+      "created_at": "2026-07-12T08:35:10.482Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:35:10.481Z"
+    },
+    {
+      "id": 120,
+      "created_at": "2026-07-12T08:35:10.484Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:35:10.484Z"
+    },
+    {
+      "id": 121,
+      "created_at": "2026-07-12T08:35:19.870Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:35:19.867Z"
+    },
+    {
+      "id": 122,
+      "created_at": "2026-07-12T08:35:19.886Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:35:19.879Z"
+    },
+    {
+      "id": 123,
+      "created_at": "2026-07-12T08:35:26.302Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T08:35:26.300Z"
     }
   ],
   "folders": [
@@ -2229,7 +2388,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 15,
+      "sessions": 16,
       "departments": 1,
       "tasks": 2,
       "comments": 1,
@@ -2245,7 +2404,7 @@
       "catering_services": 1,
       "app_settings": 1,
       "notifications": 1,
-      "audit_log": 113,
+      "audit_log": 124,
       "folders": 1,
       "assets": 1,
       "tags": 1,

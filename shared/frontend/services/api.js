@@ -1,5 +1,23 @@
 const TOKEN_KEY = 'paradigm.authToken';
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+
+function resolveApiBaseUrl() {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL;
+  }
+
+  if (typeof window === 'undefined') {
+    return '';
+  }
+
+  const { hostname, port, protocol } = window.location;
+  if ((hostname === 'localhost' || hostname === '127.0.0.1') && port === '5173') {
+    return `${protocol}//${hostname}:3002`;
+  }
+
+  return '';
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export function getAuthToken() {
   return window.localStorage.getItem(TOKEN_KEY) || '';

@@ -1,6 +1,6 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { build, preview } from 'vite';
+import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -33,17 +33,6 @@ const viteConfig = {
   }
 };
 
-await build(viteConfig);
-
-const server = await preview({
-  ...viteConfig,
-  preview: {
-    port: 5173,
-    strictPort: true,
-    proxy: {
-      '/api': 'http://127.0.0.1:3002'
-    }
-  }
-});
-
+const server = await createServer(viteConfig);
+await server.listen();
 server.printUrls();
