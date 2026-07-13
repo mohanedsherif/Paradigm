@@ -1819,6 +1819,7 @@ function OneDriveStatusPage() {
   if (!status) return <LoadingState label="Loading OneDrive status" />;
   const config = status.applicationConfig;
   const totals = status.totals;
+  const connectionAvailable = config.valid || status.delegatedConnection.connected;
 
   return (
     <div className="studio-workspace">
@@ -1833,7 +1834,8 @@ function OneDriveStatusPage() {
         </div>
         {!config.valid ? <p className="form-error">{config.error}</p> : null}
         <div className="studio-actions">
-          <button className="primary-button" type="button" disabled={action.busy || !config.valid} onClick={() => run('studio-admin/storage/test', 'Testing Microsoft Graph connection…')}>Test connection</button>
+          <button className="primary-button" type="button" disabled={action.busy || !connectionAvailable} onClick={() => run('studio-admin/storage/test', 'Testing Microsoft Graph connection…')}>Test connection</button>
+          <button type="button" disabled={action.busy || !status.delegatedConnection.connected} onClick={() => run('studio-admin/storage/bootstrap-connected', 'Creating or verifying the Studio folder structure…')}>Create / verify folders</button>
           <button type="button" disabled={action.busy || !config.valid} onClick={() => run('studio-admin/storage/reconcile', 'Reconciling tracked OneDrive items…')}>Reconcile tracked items</button>
         </div>
         {action.message ? <p className="studio-muted" role="status">{action.message}</p> : null}

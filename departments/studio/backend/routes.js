@@ -76,7 +76,7 @@ import {
   updateStudioAdminEvent
 } from '../../../shared/backend/services/studioEvent.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
-import { getStudioStorageStatus, reconcileStudioStorage, testStudioStorageConnection } from '../../../shared/backend/services/studioStorageOperations.service.js';
+import { bootstrapConnectedStudioFolders, getStudioStorageStatus, reconcileStudioStorage, testStudioStorageConnection } from '../../../shared/backend/services/studioStorageOperations.service.js';
 
 const router = Router();
 const studioRoles = ['studio', 'studio_admin'];
@@ -303,6 +303,10 @@ router.get('/studio-admin/storage/status', requireAnyRole(['studio_admin']), asy
 
 router.post('/studio-admin/storage/test', requireAnyRole(['studio_admin']), asyncHandler(async (_req, res) => {
   data(res, await testStudioStorageConnection());
+}));
+
+router.post('/studio-admin/storage/bootstrap-connected', requireAnyRole(['studio_admin']), asyncHandler(async (req, res) => {
+  data(res, await bootstrapConnectedStudioFolders(req.user));
 }));
 
 router.post('/studio-admin/storage/reconcile', requireAnyRole(['studio_admin']), asyncHandler(async (req, res) => {

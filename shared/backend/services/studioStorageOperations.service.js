@@ -1,7 +1,7 @@
 import { getMicrosoftStorageConfig } from '../config/env.js';
 import { listRows, updateRows } from './localDatabase.service.js';
 import { getMicrosoftIntegrationSettings } from './integrationSettings.service.js';
-import { getOneDriveConnection } from './oneDrive.service.js';
+import { ensureOneDriveFolderPath, getOneDriveConnection, listOneDriveItems } from './oneDrive.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 import { writeStorageAuditLog } from './storageAudit.service.js';
 
@@ -56,11 +56,36 @@ export function getStudioStorageStatus() {
 
 export async function testStudioStorageConnection({ storageService = new OneDriveStorageService() } = {}) {
   const startedAt = new Date().toISOString();
-  const inspection = await storageService.testConnection({ dryRun: true });
+  try {
+    const inspection = await storageService.testConnection({ dryRun: true });
+    return {
+      ok: true, mode: 'application', startedAt, completedAt: new Date().toISOString(),
+      drive: inspection.drive, rootItem: inspection.rootItem,
+      message: 'Application authentication, drive resolution, and root-folder access succeeded.'
+    };
+  } catch (applicationError) {
+    if (!getOneDriveConnection().connected) throw applicationError;
+    const listing = await listOneDriveItems({});
+    return {
+      ok: true, mode: 'delegated', startedAt, completedAt: new Date().toISOString(),
+      itemCount: listing.items.length,
+      message: 'Connected OneDrive account authentication and root-folder access succeeded.'
+    };
+  }
+}
+
+export async function bootstrapConnectedStudioFolders(actor) {
+  const result = await ensureOneDriveFolderPath(['Paradigm-Studio', 'Events']);
+  const created = result.folders.filter((folder) => folder.created).map((folder) => folder.name);
+  writeStorageAuditLog({
+    actorType: actor?.role || 'studio_admin', actorId: actor?.id,
+    action: 'storage.connected_drive_bootstrapped',
+    metadata: { path: result.path, created, folderIds: result.folders.map((folder) => folder.id) }
+  });
   return {
-    ok: true, startedAt, completedAt: new Date().toISOString(),
-    drive: inspection.drive, rootItem: inspection.rootItem,
-    message: 'Microsoft Graph authentication, drive resolution, and root-folder access succeeded.'
+    ok: true, path: result.path, created,
+    reused: result.folders.filter((folder) => !folder.created).map((folder) => folder.name),
+    message: created.length ? `Created ${created.join(' / ')}.` : 'Folder structure already exists; no duplicates were created.'
   };
 }
 

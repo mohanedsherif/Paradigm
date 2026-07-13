@@ -4,6 +4,7 @@ import { createSyncJob } from './mediaCrud.service.js';
 import { env } from '../config/env.js';
 import { getMicrosoftIntegrationConfig } from './integrationSettings.service.js';
 import { decryptSensitiveValue, encryptSensitiveValue, getSensitiveStorageStatus } from './secureValue.service.js';
+import { sanitizeOneDriveName } from '../utils/storageNaming.js';
 
 const CONNECTION_SETTING_KEY = 'onedrive_connection';
 const STATE_SETTING_KEY = 'onedrive_oauth_state';
@@ -546,6 +547,41 @@ export function getOneDriveFailureRedirect(message) {
 export function getOneDriveConnection() {
   const row = getSetting(CONNECTION_SETTING_KEY);
   return { ...toConnectionSummary(getConnectionRecord()), credentialStorage: getSensitiveStorageStatus(row?.value) };
+}
+
+export async function ensureOneDriveFolderPath(segments = []) {
+  if (!Array.isArray(segments) || !segments.length) throw createError('At least one folder segment is required.');
+  let parentItemId = '';
+  const folders = [];
+
+  for (const rawSegment of segments) {
+    const name = sanitizeOneDriveName(rawSegment, { fallbackPrefix: 'Folder' });
+    let listing = await listOneDriveItems({ itemId: parentItemId });
+    let folder = listing.items.find((item) => item.folder && item.name.toLowerCase() === name.toLowerCase());
+    let created = false;
+
+    if (!folder) {
+      try {
+        const payload = await graphRequest(buildChildrenEndpoint({ itemId: parentItemId, path: '' }), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' })
+        });
+        folder = toDriveItemSummary(payload);
+        created = true;
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        listing = await listOneDriveItems({ itemId: parentItemId });
+        folder = listing.items.find((item) => item.folder && item.name.toLowerCase() === name.toLowerCase());
+        if (!folder) throw error;
+      }
+    }
+
+    folders.push({ ...folder, created });
+    parentItemId = folder.id;
+  }
+
+  return { path: segments.join('/'), folders };
 }
 
 export function getOneDriveAuthorizeUrl() {
