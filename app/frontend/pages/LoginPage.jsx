@@ -10,6 +10,7 @@ export function LoginPage({
   onSubmit
 }) {
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
 
   return (
     <main className="auth-shell">
@@ -52,6 +53,13 @@ export function LoginPage({
               required
             />
           </label>
+
+          <label className="checkbox-field">
+            <input name="rememberMe" type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
+            <span>Keep me signed in on this device</span>
+          </label>
+
+          <p className="subtle-copy">Password recovery is managed by your System Admin.</p>
 
           <label className="field">
             <span>Password</span>

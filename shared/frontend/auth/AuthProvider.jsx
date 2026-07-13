@@ -29,10 +29,9 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  async function login(email, password) {
+  async function login(email, password, rememberMe = false) {
     setError('');
-    const response = await loginRequest(email, password);
-    setAuthToken(response.data.token);
+    await loginRequest(email, password, rememberMe);
     const me = await getCurrentUser();
     setUser(me.data);
     return me.data;

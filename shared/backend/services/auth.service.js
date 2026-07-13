@@ -1,8 +1,11 @@
 import crypto from 'crypto';
-import { deleteRows, insertRows, listRows } from './localDatabase.service.js';
-import { toSafeUser } from '../config/permissions.js';
+import { deleteRows, insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { getRoleConfig, toSafeUser } from '../config/permissions.js';
 import { writeAuditLog } from './audit.service.js';
 import { verifyPassword } from './password.service.js';
+import { env } from '../config/env.js';
+
+const loginAttempts = new Map();
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -55,10 +58,44 @@ export function getBearerToken(req) {
   return match?.[1] || '';
 }
 
-export function login(identifier, password) {
+function attemptKey(identifier, ipAddress) {
+  return `${String(ipAddress || 'unknown')}:${normalizeIdentifier(identifier) || 'unknown'}`;
+}
+
+function assertLoginAllowed(identifier, ipAddress) {
+  const attempt = loginAttempts.get(attemptKey(identifier, ipAddress));
+  if (attempt?.blockedUntil && attempt.blockedUntil > Date.now()) {
+    throw createError('Too many sign-in attempts. Please try again later.', 429);
+  }
+}
+
+function recordLoginFailure(identifier, ipAddress) {
+  const key = attemptKey(identifier, ipAddress);
+  const now = Date.now();
+  const previous = loginAttempts.get(key);
+  const count = previous && now - previous.firstFailureAt < env.auth.loginWindowMs ? previous.count + 1 : 1;
+  loginAttempts.set(key, {
+    count,
+    firstFailureAt: count === 1 ? now : previous.firstFailureAt,
+    blockedUntil: count >= env.auth.loginMaxAttempts ? now + env.auth.loginBlockMs : 0
+  });
+}
+
+function clearLoginFailures(identifier, ipAddress) {
+  loginAttempts.delete(attemptKey(identifier, ipAddress));
+}
+
+export function login(identifier, password, ipAddress, rememberMe = false) {
+  const normalizedIdentifier = String(identifier || '').trim();
+  if (!normalizedIdentifier || typeof password !== 'string' || !password) {
+    throw createError('Email and password are required.', 400);
+  }
+
+  assertLoginAllowed(normalizedIdentifier, ipAddress);
   const user = findUserByIdentifier(identifier);
 
   if (!user || !verifyPassword(password, user.password)) {
+    recordLoginFailure(normalizedIdentifier, ipAddress);
     writeAuditLog({
       action: 'auth.login_failed',
       resource: 'auth',
@@ -79,13 +116,22 @@ export function login(identifier, password) {
     throw createError('This account is disabled. Contact your administrator.', 403);
   }
 
+  if (!getRoleConfig(user.role)) {
+    recordLoginFailure(normalizedIdentifier, ipAddress);
+    throw createError('This account does not have an active role. Contact your administrator.', 403);
+  }
+
   const token = crypto.randomBytes(32).toString('hex');
+  const now = new Date();
+  const ttlMs = rememberMe ? env.auth.rememberSessionTtlMs : env.auth.sessionTtlMs;
   const session = insertRows('sessions', {
     token,
     userId: user.id,
-    createdAt: new Date().toISOString(),
-    lastSeenAt: new Date().toISOString()
+    createdAt: now.toISOString(),
+    lastSeenAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + ttlMs).toISOString()
   }).data[0];
+  clearLoginFailures(normalizedIdentifier, ipAddress);
 
   writeAuditLog({
     actorUserId: user.id,
@@ -95,7 +141,7 @@ export function login(identifier, password) {
     detail: 'User logged in.'
   });
 
-  return { token: session.token, user: toSafeUser(user) };
+  return { token: session.token, user: toSafeUser(user), expiresInMs: ttlMs };
 }
 
 export function logout(token, userId = null) {
@@ -121,7 +167,22 @@ export function getUserForToken(token) {
   }).data;
 
   if (!session) return null;
+  if (session.expiresAt && new Date(session.expiresAt).getTime() <= Date.now()) {
+    deleteRows('sessions', [{ column: 'token', value: token }]);
+    return null;
+  }
   const user = findUserById(session.userId);
-  if (!user || user.disabled) return null;
+  if (!user || user.disabled || !getRoleConfig(user.role)) return null;
+  return user;
+}
+
+export function refreshSession(token) {
+  const user = getUserForToken(token);
+  if (!user) return null;
+  const now = new Date();
+  updateRows('sessions', [{ column: 'token', value: token }], {
+    lastSeenAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + env.auth.sessionTtlMs).toISOString()
+  });
   return user;
 }

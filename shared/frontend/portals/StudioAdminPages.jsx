@@ -667,13 +667,6 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
   const isEditMode = mode === 'edit';
   const isReassignMode = mode === 'reassign';
   const isRequestUpdateMode = mode === 'request-update';
-  const detailActions = readOnly ? (
-    <div className="studio-drawer__actions">
-      <button type="button" className="text-button" onClick={() => onRefreshTask(task.id, 'edit')}>Edit</button>
-      <button type="button" className="text-button" onClick={() => onRefreshTask(task.id, 'reassign')}>Reassign</button>
-      <button type="button" className="text-button" onClick={() => onRefreshTask(task.id, 'request-update')}>Request update</button>
-    </div>
-  ) : null;
 
   const summaryCards = (
     <div className="studio-task-detail-grid">
@@ -717,54 +710,8 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
           <button type="button" className="text-button" onClick={onClose}>Close</button>
         </div>
       </div>
-      {detailActions}
       {summaryCards}
       {readOnly ? (
-<<<<<<< HEAD
-        <>
-          <div className="studio-readonly-grid">
-            <article className="studio-readonly-card">
-              <span>Title</span>
-              <strong>{form.title || 'Untitled task'}</strong>
-            </article>
-            <article className="studio-readonly-card">
-              <span>Brief</span>
-              <strong>{form.brief || 'No brief added yet.'}</strong>
-            </article>
-            <article className="studio-readonly-card">
-              <span>Event</span>
-              <strong>{form.eventName || 'No event'}</strong>
-            </article>
-            <article className="studio-readonly-card">
-              <span>Client</span>
-              <strong>{form.clientName || 'Internal'}</strong>
-            </article>
-            <article className="studio-readonly-card">
-              <span>Priority</span>
-              <strong>{formatLabel(form.priority)}</strong>
-            </article>
-            <article className="studio-readonly-card">
-              <span>Deadline</span>
-              <strong>{formatDate(form.deadline)}</strong>
-            </article>
-          </div>
-          <div className="studio-readonly-stack">
-            <article className="studio-readonly-text">
-              <span>Description</span>
-              <p>{form.description || 'No description yet.'}</p>
-            </article>
-            <article className="studio-readonly-text">
-              <span>Notes</span>
-              <p>{form.notes || 'No internal notes yet.'}</p>
-            </article>
-          </div>
-        </>
-      ) : null}
-      {isEditMode ? (
-        <div className="studio-form studio-task-edit-form">
-          <div className="studio-form__grid">
-            <label>
-=======
         <div className="studio-task-editor">
           <div className="studio-form__grid studio-task-editor__grid">
             <label className="studio-task-editor__field studio-task-editor__field--wide">
@@ -812,7 +759,6 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
         <div className="studio-task-editor">
           <div className="studio-form__grid studio-task-editor__grid">
             <label className="studio-task-editor__field studio-task-editor__field--wide">
->>>>>>> 47d29fe (version 3 (complete one drive))
               <span>Title</span>
               <input value={form.title || ''} onChange={(event) => setForm({ ...form, title: event.target.value })} />
             </label>
@@ -855,16 +801,6 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
               <input type="date" value={form.deadline || ''} onChange={(event) => setForm({ ...form, deadline: event.target.value })} />
             </label>
           </div>
-<<<<<<< HEAD
-          <label>
-            <span>Description</span>
-            <textarea value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} />
-          </label>
-          <label>
-            <span>Notes</span>
-            <textarea value={form.notes || ''} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
-          </label>
-=======
           <div className="studio-task-editor__stack">
             <label className="studio-task-editor__field">
               <span>Description</span>
@@ -875,7 +811,6 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
               <textarea value={form.notes || ''} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
             </label>
           </div>
->>>>>>> 47d29fe (version 3 (complete one drive))
         </div>
       ) : null}
       {isEditMode ? <button className="primary-button" type="button" onClick={saveTask}>Save and send again</button> : null}

@@ -27,7 +27,7 @@ function LoginRoute() {
     setError('');
 
     try {
-      const nextUser = await login(email, password);
+      const nextUser = await login(email, password, Boolean(new FormData(event.currentTarget).get('rememberMe')));
       const canonicalDashboard = getDashboardPath(nextUser);
       const previousPath = location.state?.from;
       const destination = (
@@ -69,6 +69,18 @@ function UnauthorizedPage() {
         <button className="primary-button" type="button" onClick={() => navigate(getDashboardPath(user), { replace: true })}>
           Go to my dashboard
         </button>
+      </section>
+    </main>
+  );
+}
+
+function SessionExpiredPage() {
+  return (
+    <main className="portal-center">
+      <section className="unauthorized-card">
+        <p className="eyebrow">Session Expired</p>
+        <h1>Your session has ended. Please sign in again.</h1>
+        <a className="primary-button" href="/login">Go to sign in</a>
       </section>
     </main>
   );
@@ -116,6 +128,8 @@ export default function App() {
               <Route path="/" element={<RoleRedirect />} />
               <Route path="/login" element={<LoginRoute />} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
+              <Route path="/access-denied" element={<UnauthorizedPage />} />
+              <Route path="/session-expired" element={<SessionExpiredPage />} />
               <>{PortalRoutes({ configKey: 'studio' })}</>
               <>{PortalRoutes({ configKey: 'studioAdmin' })}</>
               <>{PortalRoutes({ configKey: 'manager' })}</>

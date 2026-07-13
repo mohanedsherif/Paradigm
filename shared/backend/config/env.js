@@ -54,22 +54,29 @@ function loadEnvFiles() {
 loadEnvFiles();
 
 export const env = {
-  port: Number(process.env.PORT) || 3002,
+  port: Number(process.env.PORT) || 3001,
   host: process.env.HOST || '0.0.0.0',
   frontendDist: path.resolve(__dirname, '../../../frontend/dist'),
   frontendUrl: process.env.FRONTEND_URL || 'https://paradigm-frontend-production.up.railway.app',
   publicApiUrl: process.env.PUBLIC_API_URL || 'https://paradigm-backend-production.up.railway.app',
+  auth: {
+    sessionTtlMs: Number(process.env.AUTH_SESSION_TTL_MS) || 8 * 60 * 60 * 1000,
+    rememberSessionTtlMs: Number(process.env.AUTH_REMEMBER_SESSION_TTL_MS) || 30 * 24 * 60 * 60 * 1000,
+    sessionCookieName: process.env.AUTH_SESSION_COOKIE_NAME || 'paradigm_session',
+    cookieSecure: process.env.AUTH_COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
+    cookieSameSite: process.env.AUTH_COOKIE_SAME_SITE || (process.env.NODE_ENV === 'production' ? 'none' : 'lax'),
+    loginMaxAttempts: Number(process.env.AUTH_LOGIN_MAX_ATTEMPTS) || 5,
+    loginWindowMs: Number(process.env.AUTH_LOGIN_WINDOW_MS) || 15 * 60 * 1000,
+    loginBlockMs: Number(process.env.AUTH_LOGIN_BLOCK_MS) || 15 * 60 * 1000
+  },
   oneDriveClientId: process.env.AZURE_CLIENT_ID || process.env.ONEDRIVE_CLIENT_ID || '',
   oneDriveClientSecret: process.env.AZURE_CLIENT_SECRET || process.env.ONEDRIVE_CLIENT_SECRET || '',
   oneDriveTenantId: process.env.AZURE_TENANT_ID || process.env.ONEDRIVE_TENANT_ID || 'common',
   oneDriveScopes:
     process.env.ONEDRIVE_SCOPES || process.env.AZURE_SCOPES || 'Files.ReadWrite.All offline_access User.Read',
   oneDriveRedirectUri: process.env.AZURE_REDIRECT_URI || process.env.ONEDRIVE_REDIRECT_URI || '',
-<<<<<<< HEAD
-  graphBaseUrl: process.env.GRAPH_BASE_URL || 'https://graph.microsoft.com/v1.0',
-  microsoftMailSender: process.env.AZURE_MAIL_SENDER || process.env.MICROSOFT_MAIL_SENDER || ''
-=======
   graphBaseUrl: process.env.MICROSOFT_GRAPH_BASE_URL || process.env.GRAPH_BASE_URL || 'https://graph.microsoft.com/v1.0',
+  microsoftMailSender: process.env.AZURE_MAIL_SENDER || process.env.MICROSOFT_MAIL_SENDER || '',
   microsoft: {
     tenantId: process.env.MICROSOFT_TENANT_ID || process.env.AZURE_TENANT_ID || process.env.ONEDRIVE_TENANT_ID || '',
     clientId: process.env.MICROSOFT_CLIENT_ID || process.env.AZURE_CLIENT_ID || process.env.ONEDRIVE_CLIENT_ID || '',
@@ -93,7 +100,6 @@ export const env = {
     maxRetries: Number(process.env.ONEDRIVE_MAX_RETRIES) || 5,
     dryRun: process.env.ONEDRIVE_DRY_RUN === 'true'
   }
->>>>>>> 47d29fe (version 3 (complete one drive))
 };
 
 export function getMicrosoftStorageConfig({ requireWriteTarget = false } = {}) {

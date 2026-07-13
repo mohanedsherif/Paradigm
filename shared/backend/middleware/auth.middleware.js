@@ -1,6 +1,13 @@
 import { getBearerToken, getUserForToken } from '../services/auth.service.js';
 import { getRoleConfig, hasPermission, toSafeUser } from '../config/permissions.js';
 import { writeAuditLog } from '../services/audit.service.js';
+import { env } from '../config/env.js';
+
+function getCookieToken(req) {
+  const cookieHeader = req.get('cookie') || '';
+  const cookie = cookieHeader.split(';').map((item) => item.trim()).find((item) => item.startsWith(`${env.auth.sessionCookieName}=`));
+  return cookie ? decodeURIComponent(cookie.slice(env.auth.sessionCookieName.length + 1)) : '';
+}
 
 function createError(message, status = 403) {
   const error = new Error(message);
@@ -23,7 +30,7 @@ function logDenied(req, reason) {
 }
 
 export function requireAuth(req, _res, next) {
-  const token = getBearerToken(req);
+  const token = getBearerToken(req) || getCookieToken(req);
   const user = getUserForToken(token);
 
   if (!user) {

@@ -1,8 +1,28 @@
-import { getBearerToken, login, logout } from '../services/auth.service.js';
+import { env } from '../config/env.js';
+import { getBearerToken, login, logout, refreshSession } from '../services/auth.service.js';
+
+function sessionCookie(token, maxAge = env.auth.sessionTtlMs) {
+  const parts = [
+    `${env.auth.sessionCookieName}=${encodeURIComponent(token || '')}`,
+    'Path=/',
+    'HttpOnly',
+    `SameSite=${env.auth.cookieSameSite}`,
+    `Max-Age=${Math.floor(maxAge / 1000)}`
+  ];
+  if (env.auth.cookieSecure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function requestToken(req) {
+  const cookieHeader = req.get('cookie') || '';
+  const cookie = cookieHeader.split(';').map((item) => item.trim()).find((item) => item.startsWith(`${env.auth.sessionCookieName}=`));
+  return getBearerToken(req) || (cookie ? decodeURIComponent(cookie.slice(env.auth.sessionCookieName.length + 1)) : '');
+}
 
 export function postLogin(req, res) {
-  const result = login(req.body.email || req.body.username, req.body.password);
-  res.status(201).json({ data: result });
+  const result = login(req.body.email || req.body.username, req.body.password, req.ip, req.body.rememberMe === true);
+  res.setHeader('Set-Cookie', sessionCookie(result.token, result.expiresInMs));
+  res.status(201).json({ data: { user: result.user } });
 }
 
 export function getMe(req, res) {
@@ -10,6 +30,19 @@ export function getMe(req, res) {
 }
 
 export function postLogout(req, res) {
-  logout(getBearerToken(req), req.user?.id || null);
+  logout(requestToken(req), req.user?.id || null);
+  res.setHeader('Set-Cookie', sessionCookie('', 0));
   res.json({ data: { ok: true } });
+}
+
+export function postRefresh(req, res) {
+  const token = requestToken(req);
+  const user = refreshSession(token);
+  if (!user) {
+    const error = new Error('Session expired. Please sign in again.');
+    error.status = 401;
+    throw error;
+  }
+  res.setHeader('Set-Cookie', sessionCookie(token));
+  res.json({ data: { user: req.safeUser } });
 }

@@ -1,5 +1,3 @@
-const TOKEN_KEY = 'paradigm.authToken';
-
 function resolveApiBaseUrl() {
   if (import.meta.env.VITE_API_BASE_URL) {
     return import.meta.env.VITE_API_BASE_URL;
@@ -18,17 +16,14 @@ function resolveApiBaseUrl() {
 }
 
 const API_BASE_URL = resolveApiBaseUrl();
+let authToken = '';
 
 export function getAuthToken() {
-  return window.localStorage.getItem(TOKEN_KEY) || '';
+  return authToken;
 }
 
 export function setAuthToken(token) {
-  if (token) {
-    window.localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    window.localStorage.removeItem(TOKEN_KEY);
-  }
+  authToken = token || '';
 }
 
 async function requestJson(pathname, options = {}) {
@@ -41,14 +36,14 @@ async function requestJson(pathname, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${pathname}`, { ...options, headers });
+  const response = await fetch(`${API_BASE_URL}${pathname}`, { ...options, headers, credentials: 'include' });
 
   if (!response.ok) {
     if (response.status === 401) {
       setAuthToken('');
 
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        window.location.assign('/login');
+      if (typeof window !== 'undefined' && !['/login', '/session-expired'].includes(window.location.pathname)) {
+        window.location.assign('/session-expired');
       }
     }
 
@@ -67,12 +62,16 @@ async function requestJson(pathname, options = {}) {
   return response.json();
 }
 
-export function login(email, password) {
+export function login(email, password, rememberMe = false) {
   return requestJson('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
+    body: JSON.stringify({ email, password, rememberMe })
   });
+}
+
+export function refreshAuthSession() {
+  return requestJson('/api/auth/refresh', { method: 'POST' });
 }
 
 export function getCurrentUser() {

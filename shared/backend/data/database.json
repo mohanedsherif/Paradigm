@@ -139,50 +139,6 @@
       "created_at": "2026-07-09T13:49:44.727Z",
       "token": "d006d8ed4dde8e3e707912abeb3d27f711beb41d2cc57f51c2dbfb448a348bc7",
       "userId": 1,
-<<<<<<< HEAD
-      "createdAt": "2026-07-09T11:17:27.329Z",
-      "lastSeenAt": "2026-07-09T11:17:27.329Z"
-    },
-    {
-      "id": 8,
-      "created_at": "2026-07-09T13:25:03.610Z",
-      "token": "26e86094e1229dd73b68bde7ec52cb05baf5d2c1cc0992b2df68e400f1fd44ed",
-      "userId": 1,
-      "createdAt": "2026-07-09T13:25:03.609Z",
-      "lastSeenAt": "2026-07-09T13:25:03.609Z"
-    },
-    {
-      "id": 9,
-      "created_at": "2026-07-09T13:30:53.904Z",
-      "token": "c40667e7aed38943b7cee2d2dba43875060173539e43c387540c78f92d668ee4",
-      "userId": 1,
-      "createdAt": "2026-07-09T13:30:53.903Z",
-      "lastSeenAt": "2026-07-09T13:30:53.903Z"
-    },
-    {
-      "id": 13,
-      "created_at": "2026-07-09T13:55:16.596Z",
-      "token": "48080aa402e35d97e3c1790bcf4c80feb21004c4d3d636ab010ee69381b9a543",
-      "userId": 1,
-      "createdAt": "2026-07-09T13:55:16.595Z",
-      "lastSeenAt": "2026-07-09T13:55:16.595Z"
-    },
-    {
-      "id": 14,
-      "created_at": "2026-07-09T13:57:24.436Z",
-      "token": "af65aa5c17afe2fb67652dae7a8f9efebdd8aad2b223718d36131d47ec838729",
-      "userId": 1,
-      "createdAt": "2026-07-09T13:57:24.435Z",
-      "lastSeenAt": "2026-07-09T13:57:24.435Z"
-    },
-    {
-      "id": 15,
-      "created_at": "2026-07-12T08:35:26.299Z",
-      "token": "8c95686c8dd6b49f660e1fb66502c2ef3686585a93d20fccbacd785a7d5af540",
-      "userId": 1,
-      "createdAt": "2026-07-12T08:35:26.298Z",
-      "lastSeenAt": "2026-07-12T08:35:26.298Z"
-=======
       "createdAt": "2026-07-09T13:49:44.726Z",
       "lastSeenAt": "2026-07-09T13:49:44.726Z"
     },
@@ -225,7 +181,6 @@
       "userId": 3,
       "createdAt": "2026-07-12T14:55:22.460Z",
       "lastSeenAt": "2026-07-12T14:55:22.460Z"
->>>>>>> 47d29fe (version 3 (complete one drive))
     }
   ],
   "departments": [
@@ -268,17 +223,10 @@
       "status": "completed",
       "priority": "high",
       "dueDate": "2026-07-15",
-<<<<<<< HEAD
-      "updatedAt": "2026-07-09T13:46:07.449Z",
-      "timerStartedAt": null,
-      "trackedSeconds": 27,
-      "updated_at": "2026-07-09T13:46:07.450Z",
-=======
       "updatedAt": "2026-07-12T09:18:59.811Z",
       "timerStartedAt": null,
       "trackedSeconds": 27,
       "updated_at": "2026-07-12T09:18:59.816Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "startedAt": "2026-07-08T12:11:36.276Z",
       "progressPercentage": 100,
       "description": "",
@@ -293,11 +241,7 @@
       "brief": "",
       "requiredOutputType": "photos",
       "referenceFiles": [],
-<<<<<<< HEAD
-      "completedAt": "2026-07-09T13:46:07.449Z"
-=======
       "completedAt": "2026-07-12T08:48:24.382Z"
->>>>>>> 47d29fe (version 3 (complete one drive))
     },
     {
       "id": "task-002",
@@ -340,11 +284,7 @@
       "assignedBy": 3,
       "priority": "medium",
       "deadline": "",
-<<<<<<< HEAD
-      "status": "changes_requested",
-=======
       "status": "completed",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "progressPercentage": 100,
       "currentVersionId": null,
       "finalVersionId": null,
@@ -353,28 +293,16 @@
       "requiredOutputType": "photos",
       "referenceFiles": [],
       "startedAt": "2026-07-08T12:12:16.196Z",
-<<<<<<< HEAD
-      "completedAt": null,
-      "timerStartedAt": null,
-      "trackedSeconds": 24692,
-=======
       "completedAt": "2026-07-12T08:48:21.668Z",
       "timerStartedAt": null,
       "trackedSeconds": 266046,
->>>>>>> 47d29fe (version 3 (complete one drive))
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 8,
       "dueDate": "",
-<<<<<<< HEAD
-      "updatedAt": "2026-07-09T13:46:16.954Z",
-      "createdAt": "2026-07-08T12:09:36.682Z",
-      "updated_at": "2026-07-09T13:46:16.956Z"
-=======
       "updatedAt": "2026-07-12T08:48:21.668Z",
       "createdAt": "2026-07-08T12:09:36.682Z",
       "updated_at": "2026-07-12T08:48:21.669Z"
->>>>>>> 47d29fe (version 3 (complete one drive))
     }
   ],
   "comments": [],
@@ -1778,37 +1706,6 @@
     },
     {
       "id": 96,
-<<<<<<< HEAD
-      "created_at": "2026-07-09T13:25:03.519Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-09T13:25:03.517Z"
-    },
-    {
-      "id": 97,
-      "created_at": "2026-07-09T13:25:03.611Z",
-      "actorUserId": 1,
-      "action": "auth.login",
-      "resource": "auth",
-      "status": "success",
-      "detail": "User logged in.",
-      "metadata": {},
-      "occurredAt": "2026-07-09T13:25:03.610Z"
-    },
-    {
-      "id": 98,
-      "created_at": "2026-07-09T13:30:17.627Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-=======
       "created_at": "2026-07-09T13:49:44.728Z",
       "actorUserId": 1,
       "action": "auth.login",
@@ -1838,31 +1735,10 @@
       "actorUserId": null,
       "action": "auth.denied",
       "resource": "GET /api/integrations/onedrive/callback",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "status": "warning",
       "detail": "Authentication required.",
       "metadata": {
         "role": null,
-<<<<<<< HEAD
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-09T13:30:17.625Z"
-    },
-    {
-      "id": 99,
-      "created_at": "2026-07-09T13:30:53.905Z",
-      "actorUserId": 1,
-      "action": "auth.login",
-      "resource": "auth",
-      "status": "success",
-      "detail": "User logged in.",
-      "metadata": {},
-      "occurredAt": "2026-07-09T13:30:53.905Z"
-    },
-    {
-      "id": 100,
-      "created_at": "2026-07-09T13:41:29.993Z",
-=======
         "path": "/api/integrations/onedrive/callback"
       },
       "occurredAt": "2026-07-09T13:52:01.352Z"
@@ -1940,23 +1816,12 @@
     {
       "id": 104,
       "created_at": "2026-07-09T13:55:53.042Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 1,
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-09T13:41:29.992Z"
-    },
-    {
-      "id": 101,
-      "created_at": "2026-07-09T13:43:34.624Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-=======
       "occurredAt": "2026-07-09T13:55:53.041Z"
     },
     {
@@ -1965,23 +1830,10 @@
       "actorUserId": null,
       "action": "auth.denied",
       "resource": "GET /api/integrations/onedrive/callback",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "status": "warning",
       "detail": "Authentication required.",
       "metadata": {
         "role": null,
-<<<<<<< HEAD
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-09T13:43:34.623Z"
-    },
-    {
-      "id": 102,
-      "created_at": "2026-07-09T13:43:34.664Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-=======
         "path": "/api/integrations/onedrive/callback"
       },
       "occurredAt": "2026-07-09T14:04:28.856Z"
@@ -1992,21 +1844,10 @@
       "actorUserId": null,
       "action": "auth.denied",
       "resource": "GET /api/integrations/onedrive/callback",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "status": "warning",
       "detail": "Authentication required.",
       "metadata": {
         "role": null,
-<<<<<<< HEAD
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-09T13:43:34.663Z"
-    },
-    {
-      "id": 103,
-      "created_at": "2026-07-09T13:43:45.382Z",
-      "actorUserId": 3,
-=======
         "path": "/api/integrations/onedrive/callback"
       },
       "occurredAt": "2026-07-09T14:05:32.632Z"
@@ -2029,38 +1870,22 @@
       "id": 108,
       "created_at": "2026-07-09T14:11:44.719Z",
       "actorUserId": 1,
->>>>>>> 47d29fe (version 3 (complete one drive))
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-09T13:43:45.381Z"
-    },
-    {
-      "id": 104,
-      "created_at": "2026-07-09T13:45:05.322Z",
-=======
       "occurredAt": "2026-07-09T14:11:44.719Z"
     },
     {
       "id": 109,
       "created_at": "2026-07-12T08:07:27.073Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 1,
       "action": "auth.logout",
       "resource": "auth",
       "status": "info",
       "detail": "User logged out.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-09T13:45:05.320Z"
-    },
-    {
-      "id": 105,
-      "created_at": "2026-07-09T13:45:13.728Z",
-=======
       "occurredAt": "2026-07-12T08:07:27.072Z"
     },
     {
@@ -2283,20 +2108,12 @@
     {
       "id": 127,
       "created_at": "2026-07-12T08:47:47.410Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": null,
       "action": "auth.login_failed",
       "resource": "auth",
       "status": "warning",
       "detail": "Login failed for kareamsayed@paradigm.studio.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-09T13:45:13.728Z"
-    },
-    {
-      "id": 106,
-      "created_at": "2026-07-09T13:45:17.163Z",
-=======
       "occurredAt": "2026-07-12T08:47:47.409Z"
     },
     {
@@ -2313,20 +2130,12 @@
     {
       "id": 129,
       "created_at": "2026-07-12T08:48:03.564Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 8,
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-09T13:45:17.162Z"
-    },
-    {
-      "id": 107,
-      "created_at": "2026-07-09T13:55:07.577Z",
-=======
       "occurredAt": "2026-07-12T08:48:03.564Z"
     },
     {
@@ -2365,67 +2174,23 @@
     {
       "id": 133,
       "created_at": "2026-07-12T09:19:30.995Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 3,
       "action": "auth.logout",
       "resource": "auth",
       "status": "info",
       "detail": "User logged out.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-09T13:55:07.576Z"
-    },
-    {
-      "id": 108,
-      "created_at": "2026-07-09T13:55:10.869Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/studio-admin/team",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/studio-admin/team"
-      },
-      "occurredAt": "2026-07-09T13:55:10.867Z"
-    },
-    {
-      "id": 109,
-      "created_at": "2026-07-09T13:55:10.915Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-09T13:55:10.914Z"
-    },
-    {
-      "id": 110,
-      "created_at": "2026-07-09T13:55:16.597Z",
-=======
       "occurredAt": "2026-07-12T09:19:30.994Z"
     },
     {
       "id": 134,
       "created_at": "2026-07-12T09:20:12.999Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 1,
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-09T13:55:16.597Z"
-    },
-    {
-      "id": 111,
-      "created_at": "2026-07-09T13:57:23.122Z",
-=======
       "occurredAt": "2026-07-12T09:20:12.999Z"
     },
     {
@@ -3161,21 +2926,12 @@
     {
       "id": 188,
       "created_at": "2026-07-12T10:33:04.581Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 8,
       "action": "auth.logout",
       "resource": "auth",
       "status": "info",
       "detail": "User logged out.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-09T13:57:23.121Z"
-    },
-    {
-      "id": 112,
-      "created_at": "2026-07-09T13:57:24.437Z",
-      "actorUserId": 1,
-=======
       "occurredAt": "2026-07-12T10:33:04.580Z"
     },
     {
@@ -3193,160 +2949,11 @@
       "id": 190,
       "created_at": "2026-07-12T10:34:01.902Z",
       "actorUserId": 3,
->>>>>>> 47d29fe (version 3 (complete one drive))
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-09T13:57:24.436Z"
-    },
-    {
-      "id": 113,
-      "created_at": "2026-07-12T08:30:22.899Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T08:30:22.896Z"
-    },
-    {
-      "id": 114,
-      "created_at": "2026-07-12T08:30:22.978Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T08:30:22.977Z"
-    },
-    {
-      "id": 115,
-      "created_at": "2026-07-12T08:31:36.999Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/admin/integrations/microsoft",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/admin/integrations/microsoft"
-      },
-      "occurredAt": "2026-07-12T08:31:36.999Z"
-    },
-    {
-      "id": 116,
-      "created_at": "2026-07-12T08:31:39.043Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/admin/integrations/microsoft",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/admin/integrations/microsoft"
-      },
-      "occurredAt": "2026-07-12T08:31:39.042Z"
-    },
-    {
-      "id": 117,
-      "created_at": "2026-07-12T08:35:10.379Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T08:35:10.376Z"
-    },
-    {
-      "id": 118,
-      "created_at": "2026-07-12T08:35:10.394Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T08:35:10.388Z"
-    },
-    {
-      "id": 119,
-      "created_at": "2026-07-12T08:35:10.482Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T08:35:10.481Z"
-    },
-    {
-      "id": 120,
-      "created_at": "2026-07-12T08:35:10.484Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T08:35:10.484Z"
-    },
-    {
-      "id": 121,
-      "created_at": "2026-07-12T08:35:19.870Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T08:35:19.867Z"
-    },
-    {
-      "id": 122,
-      "created_at": "2026-07-12T08:35:19.886Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T08:35:19.879Z"
-    },
-    {
-      "id": 123,
-      "created_at": "2026-07-12T08:35:26.302Z",
-      "actorUserId": 1,
-=======
       "occurredAt": "2026-07-12T10:34:01.901Z"
     },
     {
@@ -3375,57 +2982,11 @@
       "id": 193,
       "created_at": "2026-07-12T14:55:22.462Z",
       "actorUserId": 3,
->>>>>>> 47d29fe (version 3 (complete one drive))
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
-<<<<<<< HEAD
-      "occurredAt": "2026-07-12T08:35:26.300Z"
-    },
-    {
-      "id": 124,
-      "created_at": "2026-07-12T09:53:47.632Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T09:53:47.631Z"
-    },
-    {
-      "id": 125,
-      "created_at": "2026-07-12T09:53:47.637Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/admin/dashboard",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/admin/dashboard"
-      },
-      "occurredAt": "2026-07-12T09:53:47.636Z"
-    },
-    {
-      "id": 126,
-      "created_at": "2026-07-12T09:53:47.641Z",
-      "actorUserId": null,
-      "action": "auth.denied",
-      "resource": "GET /api/auth/me",
-      "status": "warning",
-      "detail": "Authentication required.",
-      "metadata": {
-        "role": null,
-        "path": "/api/auth/me"
-      },
-      "occurredAt": "2026-07-12T09:53:47.639Z"
-=======
       "occurredAt": "2026-07-12T14:55:22.461Z"
     },
     {
@@ -3482,7 +3043,6 @@
       "detail": "Registered 1 files for upload.",
       "metadata": {},
       "occurredAt": "2026-07-12T15:04:09.109Z"
->>>>>>> 47d29fe (version 3 (complete one drive))
     }
   ],
   "folders": [
@@ -3848,11 +3408,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-<<<<<<< HEAD
-      "sessions": 16,
-=======
       "sessions": 21,
->>>>>>> 47d29fe (version 3 (complete one drive))
       "departments": 1,
       "tasks": 2,
       "comments": 1,
@@ -3866,15 +3422,9 @@
       "record_history": 1,
       "documents": 1,
       "catering_services": 1,
-<<<<<<< HEAD
-      "app_settings": 1,
-      "notifications": 1,
-      "audit_log": 127,
-=======
       "app_settings": 3,
       "notifications": 3,
       "audit_log": 199,
->>>>>>> 47d29fe (version 3 (complete one drive))
       "folders": 1,
       "assets": 1,
       "tags": 1,
@@ -4032,70 +3582,29 @@
     },
     {
       "id": 12,
-<<<<<<< HEAD
-      "created_at": "2026-07-09T13:45:42.032Z",
-=======
       "created_at": "2026-07-12T08:48:15.640Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "taskId": 1,
       "userId": 8,
       "action": "Task paused",
       "description": "test was paused and moved back to assigned.",
-<<<<<<< HEAD
-      "createdAt": "2026-07-09T13:45:42.031Z"
-    },
-    {
-      "id": 13,
-      "created_at": "2026-07-09T13:45:44.822Z",
-=======
       "createdAt": "2026-07-12T08:48:15.640Z"
     },
     {
       "id": 13,
       "created_at": "2026-07-12T08:48:21.671Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "taskId": 1,
       "userId": 8,
       "action": "Task completed",
       "description": "test was marked complete.",
-<<<<<<< HEAD
-      "createdAt": "2026-07-09T13:45:44.821Z"
-    },
-    {
-      "id": 14,
-      "created_at": "2026-07-09T13:46:05.094Z",
-      "taskId": "task-001",
-      "userId": 8,
-      "action": "Task paused",
-      "description": "Prepare Desert Ceremony PR set was paused and moved back to assigned.",
-      "createdAt": "2026-07-09T13:46:05.092Z"
-    },
-    {
-      "id": 15,
-      "created_at": "2026-07-09T13:46:07.451Z",
-=======
       "createdAt": "2026-07-12T08:48:21.670Z"
     },
     {
       "id": 14,
       "created_at": "2026-07-12T08:48:24.384Z",
->>>>>>> 47d29fe (version 3 (complete one drive))
       "taskId": "task-001",
       "userId": 8,
       "action": "Task completed",
       "description": "Prepare Desert Ceremony PR set was marked complete.",
-<<<<<<< HEAD
-      "createdAt": "2026-07-09T13:46:07.450Z"
-    },
-    {
-      "id": 16,
-      "created_at": "2026-07-09T13:46:16.959Z",
-      "taskId": 1,
-      "userId": 3,
-      "action": "Task updated",
-      "description": "Task \"test\" was updated.",
-      "createdAt": "2026-07-09T13:46:16.958Z"
-=======
       "createdAt": "2026-07-12T08:48:24.383Z"
     },
     {
@@ -4115,7 +3624,6 @@
       "action": "Final version selected",
       "description": "Version 1 selected as final.",
       "createdAt": "2026-07-12T09:18:59.817Z"
->>>>>>> 47d29fe (version 3 (complete one drive))
     }
   ],
   "studio_chat_channels": [
@@ -4144,10 +3652,6 @@
       "body": "Welcome to the studio workspace chat. Share blockers, approvals, and quick updates here.",
       "createdAt": "2026-07-09T09:40:58.790Z"
     }
-<<<<<<< HEAD
-  ]
-}
-=======
   ],
   "studio_tickets": [
     {
@@ -5091,4 +4595,3 @@
   "storage_audit_logs": [],
   "storage_events": []
 }
->>>>>>> 47d29fe (version 3 (complete one drive))
