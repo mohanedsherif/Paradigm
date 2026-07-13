@@ -65,6 +65,67 @@ export const env = {
   oneDriveScopes:
     process.env.ONEDRIVE_SCOPES || process.env.AZURE_SCOPES || 'Files.ReadWrite.All offline_access User.Read',
   oneDriveRedirectUri: process.env.AZURE_REDIRECT_URI || process.env.ONEDRIVE_REDIRECT_URI || '',
+<<<<<<< HEAD
   graphBaseUrl: process.env.GRAPH_BASE_URL || 'https://graph.microsoft.com/v1.0',
   microsoftMailSender: process.env.AZURE_MAIL_SENDER || process.env.MICROSOFT_MAIL_SENDER || ''
+=======
+  graphBaseUrl: process.env.MICROSOFT_GRAPH_BASE_URL || process.env.GRAPH_BASE_URL || 'https://graph.microsoft.com/v1.0',
+  microsoft: {
+    tenantId: process.env.MICROSOFT_TENANT_ID || process.env.AZURE_TENANT_ID || process.env.ONEDRIVE_TENANT_ID || '',
+    clientId: process.env.MICROSOFT_CLIENT_ID || process.env.AZURE_CLIENT_ID || process.env.ONEDRIVE_CLIENT_ID || '',
+    clientSecret: process.env.MICROSOFT_CLIENT_SECRET || process.env.AZURE_CLIENT_SECRET || process.env.ONEDRIVE_CLIENT_SECRET || '',
+    clientCertificatePath: process.env.MICROSOFT_CLIENT_CERTIFICATE_PATH || '',
+    clientCertificateThumbprint: process.env.MICROSOFT_CLIENT_CERTIFICATE_THUMBPRINT || '',
+    siteHostname: process.env.MICROSOFT_SITE_HOSTNAME || '',
+    sitePath: process.env.MICROSOFT_SITE_PATH || '',
+    siteId: process.env.MICROSOFT_SITE_ID || '',
+    driveId: process.env.MICROSOFT_DRIVE_ID || '',
+    libraryName: process.env.MICROSOFT_LIBRARY_NAME || '',
+    rootFolderName: process.env.MICROSOFT_ROOT_FOLDER_NAME || 'Paradigm Image Library',
+    graphBaseUrl: process.env.MICROSOFT_GRAPH_BASE_URL || process.env.GRAPH_BASE_URL || 'https://graph.microsoft.com/v1.0',
+    authMode: process.env.MICROSOFT_AUTH_MODE || 'client_secret'
+  },
+  oneDriveUpload: {
+    mode: process.env.ONEDRIVE_UPLOAD_MODE || 'direct_upload_session',
+    chunkSizeBytes: Number(process.env.ONEDRIVE_UPLOAD_CHUNK_SIZE_BYTES) || 10 * 1024 * 1024,
+    maxConcurrentUploads: Number(process.env.ONEDRIVE_MAX_CONCURRENT_UPLOADS) || 3,
+    requestTimeoutMs: Number(process.env.ONEDRIVE_REQUEST_TIMEOUT_MS) || 60_000,
+    maxRetries: Number(process.env.ONEDRIVE_MAX_RETRIES) || 5,
+    dryRun: process.env.ONEDRIVE_DRY_RUN === 'true'
+  }
+>>>>>>> 47d29fe (version 3 (complete one drive))
 };
+
+export function getMicrosoftStorageConfig({ requireWriteTarget = false } = {}) {
+  const config = {
+    ...env.microsoft,
+    upload: env.oneDriveUpload
+  };
+  const errors = [];
+  const authMode = config.authMode;
+
+  if (!config.tenantId) errors.push('MICROSOFT_TENANT_ID is required.');
+  if (!config.clientId) errors.push('MICROSOFT_CLIENT_ID is required.');
+  if (authMode === 'client_secret' && !config.clientSecret) errors.push('MICROSOFT_CLIENT_SECRET is required for MICROSOFT_AUTH_MODE=client_secret.');
+  if (authMode === 'certificate' && (!config.clientCertificatePath || !config.clientCertificateThumbprint)) {
+    errors.push('MICROSOFT_CLIENT_CERTIFICATE_PATH and MICROSOFT_CLIENT_CERTIFICATE_THUMBPRINT are required for certificate auth.');
+  }
+  if (!['client_secret', 'certificate', 'managed_identity'].includes(authMode)) {
+    errors.push('MICROSOFT_AUTH_MODE must be client_secret, certificate, or managed_identity.');
+  }
+  if (requireWriteTarget && !config.driveId && !config.libraryName) {
+    errors.push('Configure MICROSOFT_DRIVE_ID or MICROSOFT_LIBRARY_NAME before write operations.');
+  }
+  if (!Number.isInteger(config.upload.chunkSizeBytes) || config.upload.chunkSizeBytes % (320 * 1024) !== 0) {
+    errors.push('ONEDRIVE_UPLOAD_CHUNK_SIZE_BYTES must be a multiple of 320 KiB.');
+  }
+
+  if (errors.length) {
+    const error = new Error(`Microsoft storage configuration error: ${errors.join(' ')}`);
+    error.code = 'STORAGE_CONFIGURATION_INVALID';
+    error.status = 500;
+    throw error;
+  }
+
+  return config;
+}

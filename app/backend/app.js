@@ -8,6 +8,8 @@ import integrationsRoutes from '../../shared/backend/routes/integrations.routes.
 import mediaRoutes from '../../shared/backend/routes/media.routes.js';
 import messageRoutes from '../../shared/backend/routes/message.routes.js';
 import portalRoutes from '../../shared/backend/routes/portal.routes.js';
+import storageRoutes from '../../shared/backend/routes/storage.routes.js';
+import { getOneDriveCallback } from '../../shared/backend/controllers/oneDrive.controller.js';
 import { requireAnyRole, requireAuth } from '../../shared/backend/middleware/auth.middleware.js';
 import { errorHandler } from '../../shared/backend/middleware/error.middleware.js';
 import { notFound } from '../../shared/backend/middleware/notFound.middleware.js';
@@ -42,9 +44,17 @@ app.use((req, res, next) => {
   next();
 });
 
+function asyncHandler(handler) {
+  return (req, res, next) => {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
+
 app.use('/api', healthRoutes);
 app.use('/api', messageRoutes);
 app.use('/api', authRoutes);
+app.get('/api/integrations/onedrive/callback', asyncHandler(getOneDriveCallback));
+app.use('/api', storageRoutes);
 app.use('/api', portalRoutes);
 app.use('/api', requireAuth, mediaRoutes);
 app.use('/api', requireAuth, requireAnyRole(['super_admin']), integrationsRoutes);

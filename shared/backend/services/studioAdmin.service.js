@@ -20,6 +20,36 @@ const VERSION_STATUSES = new Set([
   'rejected'
 ]);
 
+const TICKET_CATEGORIES = new Set([
+  'Media Upload',
+  'Media Editing',
+  'Metadata',
+  'PR Preparation',
+  'Revision Request',
+  'OneDrive Issue',
+  'Technical Problem',
+  'Missing Files',
+  'Quality Issue',
+  'Approval Request',
+  'Internal Request',
+  'Other'
+]);
+
+const TICKET_PRIORITIES = new Set(['Low', 'Normal', 'High', 'Urgent']);
+const TICKET_STATUSES = new Set([
+  'Open',
+  'Assigned',
+  'In Progress',
+  'Waiting for Employee',
+  'Waiting for Manager',
+  'Waiting for Account Manager',
+  'Blocked',
+  'Resolved',
+  'Closed',
+  'Reopened',
+  'Cancelled'
+]);
+
 function createError(message, status = 400) {
   const error = new Error(message);
   error.status = status;
@@ -95,16 +125,80 @@ function getStudioTask(taskId) {
   return task;
 }
 
-function getStudioChannel(channelId) {
-  const channel = listRows('studio_chat_channels', { filters: [{ column: 'id', value: channelId }], single: true }).data;
-  if (!channel) throw createError('Studio chat channel not found.', 404);
-  return channel;
-}
-
 function canAccessStudioTask(task, actor) {
   if (!task || !actor) return false;
   if (['super_admin', 'manager', 'studio_admin'].includes(actor.role)) return true;
   return Number(task.assignedTo || task.assigneeUserId) === Number(actor.id) || task.assigneeRole === actor.role;
+}
+
+function normalizeTicketLabel(value, allowedValues, fallback) {
+  const normalized = String(value || fallback).trim();
+  const match = [...allowedValues].find((allowed) => allowed.toLowerCase() === normalized.toLowerCase());
+  return match || fallback;
+}
+
+function getTicketById(ticketId) {
+  const ticket = listRows('studio_tickets', { filters: [{ column: 'id', value: ticketId }], single: true }).data;
+  if (!ticket) throw createError('Ticket not found.', 404);
+  return ticket;
+}
+
+function canAccessTicket(ticket, actor) {
+  if (!ticket || !actor) return false;
+  if (['super_admin', 'studio_admin'].includes(actor.role)) return true;
+
+  const participantIds = new Set((ticket.participants || []).map((id) => Number(id)));
+  if (Number(ticket.createdByUserId) === Number(actor.id)) return true;
+  if (Number(ticket.assignedEmployeeId) === Number(actor.id)) return true;
+  if (participantIds.has(Number(actor.id))) return true;
+
+  if (actor.role === 'account_manager' && ticket.sharedWithAccountManager) {
+    return (actor.assignedEventIds || []).some((eventId) => String(eventId) === String(ticket.relatedResourceId));
+  }
+
+  return false;
+}
+
+function assertTicketAccess(ticket, actor) {
+  if (!canAccessTicket(ticket, actor)) {
+    throw createError('You do not have permission to access this ticket.', 403);
+  }
+}
+
+function enrichTicket(ticket, actor) {
+  const messages = listRows('studio_ticket_messages').data
+    .filter((message) => String(message.ticketId) === String(ticket.id))
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    .map((message) => ({
+      ...message,
+      senderName: getUserLabel(message.senderUserId),
+      isMine: Number(message.senderUserId) === Number(actor?.id || 0),
+      read: (message.readBy || []).some((id) => Number(id) === Number(actor?.id || 0))
+    }));
+
+  return {
+    ...ticket,
+    createdByName: getUserLabel(ticket.createdByUserId),
+    assignedEmployeeName: getUserLabel(ticket.assignedEmployeeId),
+    participantNames: (ticket.participants || []).map(getUserLabel),
+    messages,
+    messageCount: messages.length,
+    latestMessageAt: messages.at(-1)?.createdAt || ticket.updatedAt || ticket.createdAt
+  };
+}
+
+function createTicketSystemMessage(ticketId, actor, body) {
+  return insertRows('studio_ticket_messages', {
+    ticketId,
+    senderUserId: actor.id,
+    body,
+    messageType: 'system',
+    attachments: [],
+    replyToMessageId: null,
+    editedAt: null,
+    readBy: [actor.id],
+    createdAt: nowIso()
+  }).data[0];
 }
 
 function assertStudioTaskAccess(task, actor) {
@@ -223,47 +317,110 @@ export function getStudioTeamOverview() {
   };
 }
 
-export function getStudioChatWorkspace(actor) {
-  const channels = listRows('studio_chat_channels').data
-    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  const messages = listRows('studio_chat_messages').data
-    .filter((message) => channels.some((channel) => Number(channel.id) === Number(message.channelId)))
-    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
-    .map((message) => ({
-      ...message,
-      authorName: getUserLabel(message.authorId),
-      isMine: Number(message.authorId) === Number(actor?.id || 0)
-    }));
-
-  return {
-    channels,
-    messages,
-    members: listStudioEmployees().map((member) => ({
-      id: member.id,
-      name: member.name,
-      role: member.role,
-      initials: member.initials
-    }))
-  };
+export function listStudioTickets(actor) {
+  return listRows('studio_tickets').data
+    .filter((ticket) => canAccessTicket(ticket, actor))
+    .map((ticket) => enrichTicket(ticket, actor))
+    .sort((a, b) => String(b.latestMessageAt).localeCompare(String(a.latestMessageAt)));
 }
 
-export function createStudioChatMessage(payload, actor) {
-  const channelId = Number(payload.channelId || 0);
-  const body = String(payload.body || '').trim();
+export function createStudioTicket(payload, actor) {
+  const timestamp = nowIso();
+  const participantIds = [
+    actor.id,
+    Number(payload.assignedEmployeeId || 0) || null,
+    ...(Array.isArray(payload.participants) ? payload.participants : [])
+  ]
+    .map((id) => Number(id))
+    .filter(Boolean);
 
-  if (!channelId) throw createError('Chat channel is required.');
+  const nextNumber = 1001 + listRows('studio_tickets').data.length;
+  const ticketId = `ticket-${Date.now()}`;
+  const ticket = insertRows('studio_tickets', {
+    id: ticketId,
+    ticketNumber: payload.ticketNumber || `ST-${nextNumber}`,
+    title: String(payload.title || 'Internal work request').trim(),
+    description: String(payload.description || '').trim(),
+    category: normalizeTicketLabel(payload.category, TICKET_CATEGORIES, 'Internal Request'),
+    priority: normalizeTicketLabel(payload.priority, TICKET_PRIORITIES, 'Normal'),
+    status: normalizeTicketLabel(payload.status, TICKET_STATUSES, 'Open'),
+    createdByUserId: actor.id,
+    assignedEmployeeId: Number(payload.assignedEmployeeId || 0) || null,
+    assignedTeam: String(payload.assignedTeam || 'Studio').trim(),
+    participants: [...new Set(participantIds)],
+    relatedResourceType: String(payload.relatedResourceType || 'General internal work request').trim(),
+    relatedResourceId: String(payload.relatedResourceId || '').trim(),
+    sharedWithAccountManager: Boolean(payload.sharedWithAccountManager),
+    dueDate: payload.dueDate || '',
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    resolvedAt: null,
+    closedAt: null
+  }).data[0];
+
+  createTicketSystemMessage(ticket.id, actor, `${getUserLabel(actor.id)} created this ticket.`);
+  return enrichTicket(ticket, actor);
+}
+
+export function createStudioTicketMessage(ticketId, payload, actor) {
+  const ticket = getTicketById(ticketId);
+  assertTicketAccess(ticket, actor);
+
+  const body = String(payload.body || '').trim();
   if (!body) throw createError('Message body is required.');
 
-  getStudioChannel(channelId);
-
-  insertRows('studio_chat_messages', {
-    channelId,
-    authorId: actor.id,
+  insertRows('studio_ticket_messages', {
+    ticketId: ticket.id,
+    senderUserId: actor.id,
     body,
+    messageType: 'employee',
+    attachments: Array.isArray(payload.attachments) ? payload.attachments : [],
+    replyToMessageId: payload.replyToMessageId || null,
+    editedAt: null,
+    readBy: [actor.id],
     createdAt: nowIso()
   });
 
-  return getStudioChatWorkspace(actor);
+  updateRows('studio_tickets', [{ column: 'id', value: ticket.id }], { updatedAt: nowIso() });
+  return enrichTicket(getTicketById(ticket.id), actor);
+}
+
+export function updateStudioTicket(ticketId, payload, actor) {
+  const current = getTicketById(ticketId);
+  assertTicketAccess(current, actor);
+
+  const patch = {};
+  const systemMessages = [];
+
+  if (payload.status && payload.status !== current.status) {
+    patch.status = normalizeTicketLabel(payload.status, TICKET_STATUSES, current.status);
+    if (patch.status === 'Resolved') patch.resolvedAt = nowIso();
+    if (patch.status === 'Closed') patch.closedAt = nowIso();
+    systemMessages.push(`${getUserLabel(actor.id)} changed status to ${patch.status}.`);
+  }
+
+  if (payload.priority && payload.priority !== current.priority) {
+    patch.priority = normalizeTicketLabel(payload.priority, TICKET_PRIORITIES, current.priority);
+    systemMessages.push(`${getUserLabel(actor.id)} changed priority to ${patch.priority}.`);
+  }
+
+  if (payload.assignedEmployeeId !== undefined && Number(payload.assignedEmployeeId || 0) !== Number(current.assignedEmployeeId || 0)) {
+    patch.assignedEmployeeId = Number(payload.assignedEmployeeId || 0) || null;
+    patch.participants = [...new Set([...(current.participants || []), patch.assignedEmployeeId].filter(Boolean))];
+    systemMessages.push(`${getUserLabel(actor.id)} assigned this ticket to ${getUserLabel(patch.assignedEmployeeId)}.`);
+  }
+
+  if (payload.dueDate !== undefined && payload.dueDate !== current.dueDate) {
+    patch.dueDate = payload.dueDate || '';
+    systemMessages.push(`${getUserLabel(actor.id)} changed the due date.`);
+  }
+
+  if (!Object.keys(patch).length) return enrichTicket(current, actor);
+
+  patch.updatedAt = nowIso();
+  const updated = updateRows('studio_tickets', [{ column: 'id', value: current.id }], patch).data[0];
+  systemMessages.forEach((message) => createTicketSystemMessage(current.id, actor, message));
+  return enrichTicket(updated, actor);
 }
 
 export function createStudioActivityLog(taskId, actor, action, description) {

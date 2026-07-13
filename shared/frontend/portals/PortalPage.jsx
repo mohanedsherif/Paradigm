@@ -17,8 +17,8 @@ import { UserManagementPage } from '@departments/admin/frontend/pages/UserManage
 import { AssignedTasksPage } from './AssignedTasksPage.jsx';
 import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
 import { StudioAdminPage } from './StudioAdminPages.jsx';
-import { StudioEmployeeTasksPage } from './StudioEmployeePages.jsx';
-import { StudioTeamChatPage } from './StudioCollaborationPages.jsx';
+import { StudioTicketsPage } from './StudioCollaborationPages.jsx';
+import { StudioPortalPage } from './StudioPortalPages.jsx';
 
 function normalizeRows(payload) {
   if (!payload) return [];
@@ -381,12 +381,15 @@ export function PortalPage({ config }) {
     return <StudioAdminPage slug={slug} title={title} config={config} />;
   }
 
-  if (config.key === 'studio' && slug === 'tasks') {
-    return <StudioEmployeeTasksPage title={title} config={config} />;
+  if (config.key === 'studio' && ['tickets', 'chat'].includes(slug)) {
+    return <StudioTicketsPage scope="studio" />;
   }
 
-  if (config.key === 'studio' && slug === 'chat') {
-    return <StudioTeamChatPage scope="studio" />;
+  if (
+    config.key === 'studio'
+    && ['dashboard', 'tasks', 'media', 'upload', 'metadata', 'pr', 'publish', 'reviews', 'notes', 'uploads', 'notifications', 'archive', 'trash'].includes(slug)
+  ) {
+    return <StudioPortalPage slug={slug} title={title} config={config} />;
   }
 
   if (config.key === 'marketing' && slug === 'tasks') {

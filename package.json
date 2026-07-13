@@ -11,6 +11,16 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
     "build": "npm --prefix frontend run build",
-    "start": "npm --prefix backend run start"
+    "start": "npm --prefix backend run start",
+    "storage:inspect": "node shared/backend/scripts/storage-cli.js inspect",
+    "storage:validate": "node shared/backend/scripts/storage-cli.js validate",
+    "storage:bootstrap": "node shared/backend/scripts/storage-cli.js bootstrap",
+    "storage:dry-run": "node shared/backend/scripts/storage-cli.js dry-run",
+    "storage:test-connection": "node shared/backend/scripts/storage-cli.js test-connection",
+    "storage:sync": "node shared/backend/scripts/storage-cli.js sync",
+    "storage:sync:status": "node shared/backend/scripts/storage-cli.js sync:status",
+    "storage:reconcile": "node shared/backend/scripts/storage-cli.js reconcile",
+    "test:storage": "node --test shared/backend/tests/storage.*.test.js",
+    "test:storage:integration": "RUN_MICROSOFT_GRAPH_INTEGRATION_TESTS=true node --test shared/backend/tests/storage.integration.test.js"
   }
 }

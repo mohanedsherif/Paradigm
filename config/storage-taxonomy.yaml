@@ -1,0 +1,209 @@
+rootFolderName: Paradigm Image Library
+defaultAllowedExtensions:
+  - .jpg
+  - .jpeg
+  - .png
+  - .webp
+  - .tif
+  - .tiff
+categories:
+  people:
+    order: 1
+    displayName: People
+    folderName: 01_People
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    allowedExtensions:
+      - .jpg
+      - .jpeg
+      - .png
+      - .webp
+      - .tif
+      - .tiff
+    synonyms:
+      - People
+      - Guests
+      - Speakers
+      - Audience
+    description: People, guests, speakers, staff, and audience photographs
+  podiums:
+    order: 2
+    displayName: Podiums
+    folderName: 02_Podiums
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Podium
+      - Podiums
+      - Lectern
+      - Lecterns
+    description: Podiums, lecterns, and podium details
+  stage_setups:
+    order: 3
+    displayName: Stage Setups
+    folderName: 03_Stage_Setups
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Stage
+      - Stage Setup
+      - Stage Setups
+      - Production Setup
+    description: Full stage and production setup photographs
+  backdrops:
+    order: 4
+    displayName: Backdrops
+    folderName: 04_Backdrops
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Backdrop
+      - Backdrops
+      - Stage Background
+      - Sponsor Wall
+    description: Branded backdrops, stage backgrounds, and sponsor walls
+  signage:
+    order: 5
+    displayName: Signage
+    folderName: 05_Signage
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Sign
+      - Signs
+      - Signage
+      - Wayfinding
+    description: Event signs, wayfinding, labels, and directional material
+  logos:
+    order: 6
+    displayName: Logos
+    folderName: 06_Logos
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Logo
+      - Logos
+      - Branding
+    description: Logo placements and branding closeups
+  gates:
+    order: 7
+    displayName: Gates
+    folderName: 07_Gates
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Gate
+      - Gates
+      - Entrance
+      - Entrances
+    description: Entry gates, portals, and access structures
+  registration_counters:
+    order: 8
+    displayName: Registration Counters
+    folderName: 08_Registration_Counters
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Registration
+      - Registration Counter
+      - Registration Counters
+      - Check In
+    description: Registration counters and check-in areas
+  ballroom_layouts:
+    order: 9
+    displayName: Ballroom Layouts
+    folderName: 09_Ballroom_Layouts
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Ballroom
+      - Ballroom Layout
+      - Ballroom Layouts
+      - Room Layout
+    description: Ballroom and room layout overview photographs
+  chairs_and_side_tables:
+    order: 10
+    displayName: Chairs and Side Tables
+    folderName: 10_Chairs_and_Side_Tables
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Chairs
+      - Side Tables
+      - Seating
+      - Furniture
+    description: Seating, chairs, side tables, and furniture details
+  lighting_systems:
+    order: 11
+    displayName: Lighting Systems
+    folderName: 11_Lighting_Systems
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Lighting
+      - Lighting System
+      - Lighting Systems
+      - Lights
+    description: Lighting rigs, lighting systems, and atmosphere details
+  exhibition_booths:
+    order: 12
+    displayName: Exhibition Booths
+    folderName: 12_Exhibition_Booths
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Booth
+      - Booths
+      - Exhibition Booth
+      - Exhibition Booths
+    description: Exhibition booths and exhibitor installations
+  mockups:
+    order: 13
+    displayName: Mockups
+    folderName: 13_Mockups
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Mockup
+      - Mockups
+      - Render
+      - Renders
+    description: Mockups, renders, and produced visual references
+  giveaways:
+    order: 14
+    displayName: Giveaways
+    folderName: 14_Giveaways
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Giveaway
+      - Giveaways
+      - Gifts
+      - Merchandise
+    description: Giveaway items, gift tables, and branded merchandise
+  other:
+    order: 99
+    displayName: Other
+    folderName: 99_Other
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - Other
+      - Misc
+      - Miscellaneous
+    description: Explicitly confirmed photographs that do not fit another category

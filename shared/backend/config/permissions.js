@@ -30,7 +30,19 @@ export const roles = {
       'media.publish_to_account_manager',
       'tasks.view_assigned',
       'tasks.update_status',
-      'notes.create_internal'
+      'notes.create_internal',
+      'studio.dashboard.view',
+      'studio.events.view_assigned',
+      'studio.tasks.comment',
+      'studio.media.version_create',
+      'studio.metadata.bulk_edit',
+      'studio.packages.create',
+      'studio.packages.submit_review',
+      'studio.reviews.view',
+      'studio.uploads.view',
+      'studio.notifications.manage',
+      'studio.archive.view',
+      'studio.trash.view'
     ]
   },
   studio_admin: {
@@ -43,7 +55,16 @@ export const roles = {
       'tasks.reassign_studio',
       'tasks.view_studio_team',
       'media.review_ready',
-      'logs.view_studio'
+      'logs.view_studio',
+      'studio.dashboard.view_all',
+      'studio.events.view_all',
+      'studio.tasks.bulk_update',
+      'studio.packages.review',
+      'studio.packages.publish',
+      'studio.archive.restore',
+      'studio.trash.restore',
+      'studio.templates.manage',
+      'studio.audit.view'
     ]
   },
   manager: {

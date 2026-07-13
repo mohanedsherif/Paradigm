@@ -1,0 +1,1164 @@
+import crypto from 'crypto';
+import { insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { writeAuditLog } from './audit.service.js';
+
+const PACKAGE_TRANSITIONS = {
+  draft: ['in_preparation', 'ready_for_studio_review', 'archived', 'cancelled'],
+  in_preparation: ['ready_for_studio_review', 'archived', 'cancelled'],
+  ready_for_studio_review: ['changes_requested_by_studio_manager', 'studio_approved', 'cancelled'],
+  changes_requested_by_studio_manager: ['in_preparation', 'cancelled'],
+  studio_approved: ['published_to_account_manager', 'archived'],
+  published_to_account_manager: ['viewed_by_account_manager', 'changes_requested_by_account_manager', 'approved_by_account_manager', 'republished'],
+  viewed_by_account_manager: ['changes_requested_by_account_manager', 'approved_by_account_manager'],
+  changes_requested_by_account_manager: ['in_preparation'],
+  republished: ['viewed_by_account_manager', 'changes_requested_by_account_manager', 'approved_by_account_manager'],
+  approved_by_account_manager: ['delivered'],
+  delivered: ['archived'],
+  archived: [],
+  cancelled: []
+};
+
+function createError(message, status = 400) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function isStudioManager(actor) {
+  return ['super_admin', 'studio_admin'].includes(actor?.role);
+}
+
+function toArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function userName(userId) {
+  const user = listRows('users', { filters: [{ column: 'id', value: userId }], single: true }).data;
+  return user?.name || user?.email || (userId ? `User ${userId}` : 'Unassigned');
+}
+
+function clientName(clientId) {
+  return listRows('clients', { filters: [{ column: 'id', value: clientId }], single: true }).data?.name || 'Unknown client';
+}
+
+function eventName(eventId) {
+  return listRows('events', { filters: [{ column: 'id', value: eventId }], single: true }).data?.name || 'Unknown event';
+}
+
+function actorEventIds(actor) {
+  if (isStudioManager(actor)) return null;
+  const assignedEvents = new Set(toArray(actor.assignedEventIds).map(String));
+  for (const assignment of listRows('studio_event_assignments').data) {
+    if (String(assignment.userId) === String(actor.id)) assignedEvents.add(String(assignment.eventId));
+  }
+  for (const task of listRows('tasks').data) {
+    if (
+      task.department === 'studio'
+      && String(task.assigneeUserId || task.assignedTo) === String(actor.id)
+      && task.eventId
+    ) {
+      assignedEvents.add(String(task.eventId));
+    }
+  }
+  return assignedEvents;
+}
+
+function canAccessEvent(actor, eventId) {
+  if (isStudioManager(actor)) return true;
+  return actorEventIds(actor).has(String(eventId));
+}
+
+function assertEventAccess(actor, eventId) {
+  if (!canAccessEvent(actor, eventId)) throw createError('You do not have permission to access this Studio event.', 403);
+}
+
+function mediaVisibleTo(actor, media) {
+  if (isStudioManager(actor)) return true;
+  return String(media.assignedTo) === String(actor.id) || canAccessEvent(actor, media.eventId);
+}
+
+function packageVisibleTo(actor, prPackage) {
+  if (isStudioManager(actor)) return true;
+  return String(prPackage.studioOwnerId) === String(actor.id) || canAccessEvent(actor, prPackage.eventId);
+}
+
+function sanitizeName(value) {
+  return String(value || '')
+    .trim()
+    .replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .slice(0, 160);
+}
+
+function storagePath({ client, event, eventDate, folder, fileName }) {
+  const date = eventDate || 'undated';
+  return `Clients/${sanitizeName(client)}/${sanitizeName(event)}/${date}/${folder}/${sanitizeName(fileName)}`;
+}
+
+function checksumForFile(file) {
+  return file.checksum || crypto
+    .createHash('sha256')
+    .update(`${file.name || file.fileName || ''}:${file.size || file.fileSize || 0}:${file.lastModified || ''}`)
+    .digest('hex');
+}
+
+function normalizeStatus(status) {
+  return String(status || '').trim().toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
+}
+
+function enrichMedia(media) {
+  const versions = listRows('studio_media_versions').data
+    .filter((version) => String(version.mediaAssetId) === String(media.id))
+    .sort((a, b) => Number(a.versionNumber) - Number(b.versionNumber));
+  const metadata = listRows('studio_media_metadata').data
+    .filter((item) => String(item.mediaAssetId) === String(media.id));
+  const batch = listRows('studio_upload_batches', { filters: [{ column: 'id', value: media.uploadBatchId }], single: true }).data;
+
+  return {
+    ...media,
+    clientName: clientName(media.clientId),
+    eventName: eventName(media.eventId),
+    assignedEmployee: userName(media.assignedTo),
+    uploadedByName: userName(media.createdBy),
+    uploadBatchName: batch?.name || '',
+    versions,
+    metadata,
+    currentVersion: versions.find((version) => String(version.id) === String(media.currentVersionId)) || versions.at(-1) || null
+  };
+}
+
+function getMediaForActor(mediaId, actor) {
+  const media = listRows('studio_media_assets', { filters: [{ column: 'id', value: mediaId }], single: true }).data;
+  if (!media || !mediaVisibleTo(actor, media)) throw createError('Media asset not found.', 404);
+  return media;
+}
+
+function getPackageForActor(packageId, actor) {
+  const prPackage = listRows('studio_pr_packages', { filters: [{ column: 'id', value: packageId }], single: true }).data;
+  if (!prPackage || !packageVisibleTo(actor, prPackage)) throw createError('PR package not found.', 404);
+  return prPackage;
+}
+
+function audit(actor, action, entityType, entityId, detail, metadata = {}) {
+  writeAuditLog({
+    actorUserId: actor?.id || null,
+    action,
+    resource: `${entityType}/${entityId}`,
+    status: 'success',
+    detail,
+    metadata
+  });
+}
+
+function ensureStudioPortalSeed() {
+  if (listRows('studio_media_assets').data.length > 0) {
+    const hasPublishedPackage = listRows('studio_pr_packages').data.some((item) => (
+      ['published_to_account_manager', 'viewed_by_account_manager', 'republished', 'approved_by_account_manager'].includes(item.status)
+    ));
+    if (!hasPublishedPackage) {
+      const existingPackage = listRows('studio_pr_packages').data[0];
+      const existingVersion = existingPackage
+        ? listRows('studio_pr_package_versions').data.find((version) => String(version.packageId) === String(existingPackage.id))
+        : null;
+      if (existingPackage && existingVersion) {
+        const timestamp = nowIso();
+        updateRows('studio_pr_package_versions', [{ column: 'id', value: existingVersion.id }], {
+          status: 'published_to_account_manager',
+          immutable: true,
+          approvedAt: existingVersion.approvedAt || timestamp,
+          publishedAt: timestamp,
+          studioMessage: existingVersion.studioMessage || 'Approved Studio package ready for Account Manager review.'
+        });
+        updateRows('studio_pr_packages', [{ column: 'id', value: existingPackage.id }], {
+          status: 'published_to_account_manager',
+          publishedAt: timestamp,
+          secureToken: existingPackage.secureToken || crypto.randomBytes(24).toString('hex'),
+          allowDownload: true,
+          allowPreview: true,
+          updatedAt: timestamp
+        });
+      }
+    }
+    return;
+  }
+
+  const timestamp = nowIso();
+  const users = listRows('users').data;
+  const studioEmployee = users.find((user) => user.role === 'studio') || users[0];
+  const studioManager = users.find((user) => user.role === 'studio_admin') || studioEmployee;
+  const accountManager = users.find((user) => user.role === 'account_manager') || users[0];
+  const clients = listRows('clients').data;
+  const events = listRows('events').data;
+  const event = events[0];
+  const client = clients.find((item) => String(item.id) === String(event?.clientId)) || clients[0];
+
+  if (!event || !client) return;
+
+  insertRows('studio_event_assignments', {
+    eventId: event.id,
+    userId: studioEmployee.id,
+    role: 'editor',
+    assignedBy: studioManager.id,
+    assignedAt: timestamp
+  });
+
+  const batch = insertRows('studio_upload_batches', {
+    eventId: event.id,
+    clientId: client.id,
+    name: 'Desert Ceremony raw arrival',
+    uploadedBy: studioEmployee.id,
+    assignedTo: studioEmployee.id,
+    totalFiles: 4,
+    completedFiles: 3,
+    failedFiles: 1,
+    duplicateFiles: 1,
+    status: 'completed_with_errors',
+    oneDriveSyncStatus: 'warning',
+    thumbnailStatus: 'completed',
+    aiProcessingStatus: 'queued',
+    ocrStatus: 'queued',
+    startedAt: '2026-07-10T08:10:00.000Z',
+    completedAt: '2026-07-10T08:42:00.000Z'
+  }).data[0];
+
+  const files = [
+    ['DSC_1042.jpg', 'image/jpeg', 6240, 4160, 'selected', 'approved', true],
+    ['DSC_1188.jpg', 'image/jpeg', 6240, 4160, 'processing', 'pending', false],
+    ['CEREMONY_RECAP.mov', 'video/quicktime', 3840, 2160, 'waiting_for_review', 'pending', true]
+  ];
+
+  for (const [fileName, mimeType, width, height, processingStatus, approvalStatus, selected] of files) {
+    const media = insertRows('studio_media_assets', {
+      eventId: event.id,
+      clientId: client.id,
+      uploadBatchId: batch.id,
+      originalFileName: fileName,
+      mediaType: mimeType.startsWith('video') ? 'video' : 'image',
+      mimeType,
+      width,
+      height,
+      duration: mimeType.startsWith('video') ? 74 : null,
+      fileSize: mimeType.startsWith('video') ? 338_210_000 : 18_420_000,
+      checksum: checksumForFile({ fileName, fileSize: width * height }),
+      perceptualHash: crypto.createHash('sha1').update(fileName).digest('hex').slice(0, 16),
+      captureDate: '2026-05-14T18:30:00.000Z',
+      photographer: 'Nour El-Din',
+      orientation: width > height ? 'landscape' : 'portrait',
+      status: 'active',
+      processingStatus,
+      approvalStatus,
+      publishingStatus: 'not_published',
+      selected,
+      favorite: fileName === 'DSC_1042.jpg',
+      assignedTo: studioEmployee.id,
+      createdBy: studioEmployee.id,
+      oneDriveSyncStatus: 'synced',
+      createdAt: timestamp,
+      updatedAt: timestamp
+    }).data[0];
+
+    const version = insertRows('studio_media_versions', {
+      mediaAssetId: media.id,
+      versionNumber: 1,
+      versionType: 'original',
+      parentVersionId: null,
+      oneDriveDriveId: 'demo-drive',
+      oneDriveItemId: `demo-${media.id}`,
+      oneDrivePath: storagePath({
+        client: client.name,
+        event: event.name,
+        eventDate: event.date || event.eventDate,
+        folder: '01_Raw',
+        fileName
+      }),
+      fileName,
+      fileSize: media.fileSize,
+      checksum: media.checksum,
+      width,
+      height,
+      duration: media.duration,
+      changeDescription: 'Immutable raw upload',
+      createdBy: studioEmployee.id,
+      createdAt: timestamp,
+      isCurrent: true,
+      isFinal: false,
+      approvalStatus,
+      publishedStatus: 'not_published'
+    }).data[0];
+
+    updateRows('studio_media_assets', [{ column: 'id', value: media.id }], {
+      originalVersionId: version.id,
+      currentVersionId: version.id
+    });
+
+    insertRows('studio_media_metadata', [
+      { mediaAssetId: media.id, fieldKey: 'caption', fieldValue: fileName === 'DSC_1042.jpg' ? 'Keynote arrival moment with sponsor branding.' : '', source: 'human', confidence: 1, confirmedBy: studioEmployee.id, confirmedAt: timestamp, createdAt: timestamp, updatedAt: timestamp },
+      { mediaAssetId: media.id, fieldKey: 'usageRights', fieldValue: 'client_delivery_allowed', source: 'human', confidence: 1, confirmedBy: studioEmployee.id, confirmedAt: timestamp, createdAt: timestamp, updatedAt: timestamp },
+      { mediaAssetId: media.id, fieldKey: 'aiTags', fieldValue: 'conference, stage, branding', source: 'ai_suggestion', confidence: 0.82, confirmedBy: null, confirmedAt: null, createdAt: timestamp, updatedAt: timestamp }
+    ]);
+  }
+
+  const mediaVersions = listRows('studio_media_versions').data.slice(0, 2);
+  const prPackage = insertRows('studio_pr_packages', {
+    eventId: event.id,
+    clientId: client.id,
+    name: 'Desert Ceremony PR shortlist',
+    accountManagerId: accountManager.id,
+    studioOwnerId: studioEmployee.id,
+    currentVersionId: null,
+    status: 'ready_for_studio_review',
+    priority: 'high',
+    deadline: '2026-07-15',
+    description: 'Hero selects for account manager preview.',
+    internalNotes: 'Keep sponsor signage visible where possible.',
+    createdBy: studioEmployee.id,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  }).data[0];
+
+  const packageVersion = insertRows('studio_pr_package_versions', {
+    packageId: prPackage.id,
+    versionNumber: 1,
+    status: 'ready_for_studio_review',
+    description: 'First review set',
+    studioMessage: 'Initial PR shortlist ready for Studio Manager review.',
+    exportConfiguration: { preset: 'press_release', watermark: false },
+    immutable: false,
+    createdBy: studioEmployee.id,
+    createdAt: timestamp,
+    submittedAt: timestamp,
+    approvedAt: null,
+    publishedAt: null
+  }).data[0];
+
+  updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], { currentVersionId: packageVersion.id });
+
+  mediaVersions.forEach((version, index) => {
+    insertRows('studio_pr_package_items', {
+      packageVersionId: packageVersion.id,
+      mediaVersionId: version.id,
+      position: index + 1,
+      selectionType: index === 0 ? 'hero' : 'secondary',
+      caption: index === 0 ? 'Opening ceremony hero frame.' : 'Audience engagement.',
+      altText: 'Event media preview',
+      deliveryNote: '',
+      approvalStatus: 'pending'
+    });
+  });
+
+  insertRows('studio_review_requests', {
+    packageVersionId: packageVersion.id,
+    packageId: prPackage.id,
+    requestedBy: studioEmployee.id,
+    assignedTo: studioManager.id,
+    status: 'open',
+    deadline: '2026-07-13',
+    generalComment: 'Please check captions and hero order.',
+    createdAt: timestamp,
+    completedAt: null
+  });
+
+  insertRows('studio_internal_notes', {
+    entityType: 'pr_package',
+    entityId: prPackage.id,
+    authorId: studioEmployee.id,
+    content: 'Sponsor logo visibility is required on the first three images.',
+    visibility: 'studio_private',
+    priority: 'normal',
+    pinned: true,
+    resolved: false,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  });
+
+  insertRows('notifications', [
+    {
+      userId: studioManager.id,
+      type: 'package_submitted_for_review',
+      title: 'PR package waiting for review',
+      message: 'Desert Ceremony PR shortlist needs Studio Manager approval.',
+      resourceType: 'pr_package',
+      resourceId: prPackage.id,
+      readAt: null,
+      createdAt: timestamp
+    },
+    {
+      userId: studioEmployee.id,
+      type: 'upload_failed',
+      title: 'One file failed during upload',
+      message: 'Retry the failed Desert Ceremony upload from Upload Activity.',
+      resourceType: 'upload_batch',
+      resourceId: batch.id,
+      readAt: null,
+      createdAt: timestamp
+    }
+  ]);
+}
+
+function visibleTasks(actor) {
+  const tasks = listRows('tasks').data.filter((task) => task.department === 'studio');
+  if (isStudioManager(actor)) return tasks;
+  return tasks.filter((task) => String(task.assigneeUserId || task.assignedTo) === String(actor.id));
+}
+
+function visibleMedia(actor) {
+  ensureStudioPortalSeed();
+  return listRows('studio_media_assets').data.filter((media) => mediaVisibleTo(actor, media));
+}
+
+function visiblePackages(actor) {
+  ensureStudioPortalSeed();
+  return listRows('studio_pr_packages').data.filter((item) => packageVisibleTo(actor, item));
+}
+
+export function getStudioDashboard(actor) {
+  ensureStudioPortalSeed();
+  const tasks = visibleTasks(actor);
+  const media = visibleMedia(actor);
+  const packages = visiblePackages(actor);
+  const uploads = listStudioUploadBatches(actor);
+  const reviews = listStudioReviews(actor);
+  const notifications = listStudioNotifications(actor);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+
+  return {
+    scope: isStudioManager(actor) ? 'department' : 'assigned',
+    summary: {
+      assignedEvents: new Set(media.map((item) => item.eventId)).size,
+      activeTasks: tasks.filter((task) => !['completed', 'approved', 'cancelled'].includes(task.status)).length,
+      mediaWaitingForProcessing: media.filter((item) => ['processing', 'queued', 'waiting_for_review'].includes(item.processingStatus)).length,
+      packagesWaitingForReview: packages.filter((item) => item.status === 'ready_for_studio_review').length,
+      revisionRequests: packages.filter((item) => item.status === 'changes_requested_by_account_manager').length,
+      upcomingDeadlines: tasks.filter((task) => task.dueDate || task.deadline).length,
+      overdueTasks: tasks.filter((task) => {
+        const deadline = task.dueDate || task.deadline;
+        return deadline && new Date(deadline) < today && !['completed', 'approved', 'cancelled'].includes(task.status);
+      }).length,
+      completedThisMonth: tasks.filter((task) => task.completedAt && new Date(task.completedAt) >= monthStart).length,
+      oneDriveSyncProblems: media.filter((item) => item.oneDriveSyncStatus && item.oneDriveSyncStatus !== 'synced').length,
+      failedUploads: uploads.reduce((sum, batch) => sum + Number(batch.failedFiles || 0), 0)
+    },
+    activeTasks: tasks.slice(0, 8),
+    recentUploads: uploads.slice(0, 6),
+    packagesAwaitingReview: packages.filter((item) => item.status === 'ready_for_studio_review').slice(0, 6),
+    recentFeedback: reviews.flatMap((review) => review.comments || []).slice(0, 6),
+    uploadActivity: uploads.slice(0, 6),
+    teamWorkload: isStudioManager(actor) ? getStudioWorkload(actor).employees : [],
+    upcomingDeadlines: tasks.filter((task) => task.dueDate || task.deadline).slice(0, 8),
+    recentActivity: listRows('studio_activity_logs').data.slice(0, 8),
+    unreadNotifications: notifications.filter((item) => !item.readAt).length
+  };
+}
+
+export function getStudioWorkload(actor) {
+  if (!isStudioManager(actor)) return { employees: [] };
+  const users = listRows('users').data.filter((user) => user.department === 'studio' && !user.disabled);
+  const tasks = visibleTasks(actor);
+  return {
+    employees: users.map((user) => {
+      const employeeTasks = tasks.filter((task) => String(task.assigneeUserId || task.assignedTo) === String(user.id));
+      return {
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        activeTasks: employeeTasks.filter((task) => !['completed', 'approved', 'cancelled'].includes(task.status)).length,
+        completedTasks: employeeTasks.filter((task) => ['completed', 'approved'].includes(task.status)).length,
+        readyForReview: employeeTasks.filter((task) => task.status === 'ready_for_review').length,
+        workloadCapacity: Math.min(100, employeeTasks.length * 18)
+      };
+    })
+  };
+}
+
+export function listStudioEvents(actor) {
+  ensureStudioPortalSeed();
+  const events = listRows('events').data.filter((event) => canAccessEvent(actor, event.id));
+  const media = visibleMedia(actor);
+  return events.map((event) => ({
+    ...event,
+    clientName: clientName(event.clientId),
+    assignedMediaCount: media.filter((item) => String(item.eventId) === String(event.id)).length
+  }));
+}
+
+export function listStudioUploadBatches(actor) {
+  ensureStudioPortalSeed();
+  return listRows('studio_upload_batches').data
+    .filter((batch) => canAccessEvent(actor, batch.eventId) || String(batch.assignedTo) === String(actor.id) || String(batch.uploadedBy) === String(actor.id))
+    .map((batch) => {
+      const oneDriveStatus = batch.oneDriveSyncStatus || '';
+      const isLocalOnly = ['registered', 'not_uploaded'].includes(oneDriveStatus);
+
+      return {
+        ...batch,
+        status: isLocalOnly && batch.status === 'completed' ? 'registered_locally' : batch.status,
+        oneDriveSyncStatus: isLocalOnly ? 'not_uploaded' : oneDriveStatus,
+        clientName: clientName(batch.clientId),
+        eventName: eventName(batch.eventId),
+        uploaderName: userName(batch.uploadedBy),
+        assignedEmployee: userName(batch.assignedTo),
+        progress: isLocalOnly ? 0 : batch.totalFiles ? Math.round((Number(batch.completedFiles || 0) / Number(batch.totalFiles)) * 100) : 0
+      };
+    })
+    .sort((a, b) => String(b.startedAt || b.created_at).localeCompare(String(a.startedAt || a.created_at)));
+}
+
+export function createStudioUploadBatch(payload, actor) {
+  const eventId = payload.eventId;
+  assertEventAccess(actor, eventId);
+  const event = listRows('events', { filters: [{ column: 'id', value: eventId }], single: true }).data;
+  if (!event) throw createError('Event not found.', 404);
+
+  const clientId = payload.clientId || event.clientId;
+  const files = toArray(payload.files);
+  const timestamp = nowIso();
+  const existingChecksums = new Set(listRows('studio_media_assets').data.map((media) => media.checksum).filter(Boolean));
+  let duplicateFiles = 0;
+
+  const batch = insertRows('studio_upload_batches', {
+    eventId,
+    clientId,
+    name: sanitizeName(payload.name || payload.batchName || 'Studio upload batch'),
+    uploadedBy: actor.id,
+    assignedTo: payload.assignedTo || actor.id,
+    totalFiles: files.length,
+    completedFiles: 0,
+    failedFiles: 0,
+    duplicateFiles: 0,
+    status: files.length ? 'processing' : 'queued',
+    oneDriveSyncStatus: 'queued',
+    thumbnailStatus: 'queued',
+    aiProcessingStatus: 'queued',
+    ocrStatus: 'queued',
+    embeddingStatus: 'queued',
+    startedAt: timestamp,
+    completedAt: null
+  }).data[0];
+
+  for (const file of files) {
+    const fileName = sanitizeName(file.name || file.fileName || 'uploaded-file');
+    const checksum = checksumForFile(file);
+    const duplicate = existingChecksums.has(checksum);
+    if (duplicate) duplicateFiles += 1;
+
+    const media = insertRows('studio_media_assets', {
+      eventId,
+      clientId,
+      uploadBatchId: batch.id,
+      originalFileName: fileName,
+      mediaType: String(file.type || file.mimeType || '').startsWith('video') ? 'video' : 'image',
+      mimeType: file.type || file.mimeType || 'application/octet-stream',
+      width: file.width || null,
+      height: file.height || null,
+      duration: file.duration || null,
+      fileSize: file.size || file.fileSize || 0,
+      checksum,
+      perceptualHash: '',
+      captureDate: payload.eventDate || event.date || null,
+      photographer: payload.photographer || '',
+      orientation: file.orientation || '',
+      status: duplicate ? 'duplicate_review' : 'active',
+      processingStatus: duplicate ? 'duplicate_detected' : 'queued',
+      approvalStatus: 'pending',
+      publishingStatus: 'not_published',
+      selected: false,
+      favorite: false,
+      assignedTo: payload.assignedTo || actor.id,
+      createdBy: actor.id,
+      oneDriveSyncStatus: 'queued',
+      createdAt: timestamp,
+      updatedAt: timestamp
+    }).data[0];
+
+    const version = insertRows('studio_media_versions', {
+      mediaAssetId: media.id,
+      versionNumber: 1,
+      versionType: 'original',
+      parentVersionId: null,
+      oneDriveDriveId: payload.oneDriveDriveId || '',
+      oneDriveItemId: payload.oneDriveItemId || '',
+      oneDrivePath: storagePath({
+        client: clientName(clientId),
+        event: event.name,
+        eventDate: event.date || payload.eventDate,
+        folder: '01_Raw',
+        fileName
+      }),
+      fileName,
+      fileSize: media.fileSize,
+      checksum,
+      width: media.width,
+      height: media.height,
+      duration: media.duration,
+      changeDescription: 'Immutable raw upload registration',
+      createdBy: actor.id,
+      createdAt: timestamp,
+      isCurrent: true,
+      isFinal: false,
+      approvalStatus: 'pending',
+      publishedStatus: 'not_published'
+    }).data[0];
+
+    updateRows('studio_media_assets', [{ column: 'id', value: media.id }], {
+      originalVersionId: version.id,
+      currentVersionId: version.id
+    });
+  }
+
+  const completedFiles = files.length - duplicateFiles;
+  const updated = updateRows('studio_upload_batches', [{ column: 'id', value: batch.id }], {
+    completedFiles,
+    duplicateFiles,
+    status: duplicateFiles ? 'registered_with_duplicates' : 'registered_locally',
+    oneDriveSyncStatus: 'not_uploaded',
+    completedAt: nowIso()
+  }).data[0];
+
+  audit(actor, 'studio.upload.create', 'studio_upload_batches', batch.id, `Registered ${files.length} file metadata records locally.`);
+  return updated;
+}
+
+export function listStudioMedia(actor, query = {}) {
+  ensureStudioPortalSeed();
+  let media = visibleMedia(actor);
+  const search = String(query.search || '').toLowerCase();
+
+  if (query.eventId) media = media.filter((item) => String(item.eventId) === String(query.eventId));
+  if (query.status) media = media.filter((item) => item.status === query.status || item.processingStatus === query.status || item.approvalStatus === query.status);
+  if (query.archived === 'true') media = media.filter((item) => item.archivedAt);
+  if (query.deleted === 'true') media = media.filter((item) => item.deletedAt);
+  if (!query.includeArchived) media = media.filter((item) => !item.archivedAt);
+  if (!query.includeDeleted) media = media.filter((item) => !item.deletedAt);
+  if (search) {
+    media = media.filter((item) => [
+      item.originalFileName,
+      item.photographer,
+      clientName(item.clientId),
+      eventName(item.eventId)
+    ].some((value) => String(value || '').toLowerCase().includes(search)));
+  }
+
+  const total = media.length;
+  const limit = Math.min(Number(query.limit || 60), 200);
+  const offset = Math.max(Number(query.offset || 0), 0);
+
+  return {
+    assets: media.slice(offset, offset + limit).map(enrichMedia),
+    pagination: {
+      total,
+      limit,
+      offset,
+      hasMore: offset + limit < total
+    }
+  };
+}
+
+export function getStudioMediaDetail(mediaId, actor) {
+  return enrichMedia(getMediaForActor(mediaId, actor));
+}
+
+export function updateStudioMediaMetadata(mediaId, payload, actor) {
+  const media = getMediaForActor(mediaId, actor);
+  const fields = payload.fields && typeof payload.fields === 'object' ? payload.fields : {};
+  const timestamp = nowIso();
+
+  for (const [fieldKey, fieldValue] of Object.entries(fields)) {
+    const current = listRows('studio_media_metadata').data
+      .find((item) => String(item.mediaAssetId) === String(media.id) && item.fieldKey === fieldKey && item.source !== 'ai_suggestion');
+    if (current) {
+      updateRows('studio_media_metadata', [{ column: 'id', value: current.id }], {
+        fieldValue,
+        source: 'human',
+        confidence: 1,
+        confirmedBy: actor.id,
+        confirmedAt: timestamp,
+        updatedAt: timestamp
+      });
+    } else {
+      insertRows('studio_media_metadata', {
+        mediaAssetId: media.id,
+        fieldKey,
+        fieldValue,
+        source: 'human',
+        confidence: 1,
+        confirmedBy: actor.id,
+        confirmedAt: timestamp,
+        createdAt: timestamp,
+        updatedAt: timestamp
+      });
+    }
+  }
+
+  audit(actor, 'studio.metadata.update', 'studio_media_assets', media.id, 'Updated Studio media metadata.', { fields: Object.keys(fields) });
+  return getStudioMediaDetail(media.id, actor);
+}
+
+export function bulkUpdateStudioMetadata(payload, actor) {
+  const ids = toArray(payload.mediaIds);
+  const updated = ids.map((id) => updateStudioMediaMetadata(id, { fields: payload.fields || {} }, actor));
+  return { updatedCount: updated.length, assets: updated };
+}
+
+export function createStudioMediaVersion(mediaId, payload, actor) {
+  const media = getMediaForActor(mediaId, actor);
+  const currentVersions = listRows('studio_media_versions').data.filter((version) => String(version.mediaAssetId) === String(media.id));
+  const parent = currentVersions.find((version) => String(version.id) === String(media.currentVersionId)) || currentVersions.at(-1);
+  const versionNumber = currentVersions.length + 1;
+  const timestamp = nowIso();
+
+  for (const version of currentVersions) {
+    if (version.isCurrent) updateRows('studio_media_versions', [{ column: 'id', value: version.id }], { isCurrent: false });
+  }
+
+  const version = insertRows('studio_media_versions', {
+    mediaAssetId: media.id,
+    versionNumber,
+    versionType: payload.versionType || `edit_v${versionNumber - 1}`,
+    parentVersionId: parent?.id || null,
+    oneDriveDriveId: payload.oneDriveDriveId || parent?.oneDriveDriveId || '',
+    oneDriveItemId: payload.oneDriveItemId || '',
+    oneDrivePath: storagePath({
+      client: clientName(media.clientId),
+      event: eventName(media.eventId),
+      eventDate: payload.eventDate || media.captureDate,
+      folder: payload.isFinal ? '05_Final' : '03_Edited',
+      fileName: payload.fileName || media.originalFileName
+    }),
+    fileName: payload.fileName || media.originalFileName,
+    fileSize: payload.fileSize || parent?.fileSize || media.fileSize,
+    checksum: payload.checksum || checksumForFile(payload),
+    width: payload.width || media.width,
+    height: payload.height || media.height,
+    duration: payload.duration || media.duration,
+    changeDescription: payload.changeDescription || 'Edited version',
+    createdBy: actor.id,
+    createdAt: timestamp,
+    isCurrent: true,
+    isFinal: Boolean(payload.isFinal),
+    approvalStatus: payload.isFinal ? 'approved' : 'pending',
+    publishedStatus: 'not_published'
+  }).data[0];
+
+  updateRows('studio_media_assets', [{ column: 'id', value: media.id }], {
+    currentVersionId: version.id,
+    approvalStatus: version.approvalStatus,
+    updatedAt: timestamp,
+    ...(payload.isFinal ? { finalVersionId: version.id } : {})
+  });
+
+  audit(actor, 'studio.media.version_create', 'studio_media_assets', media.id, `Created version ${version.versionNumber}.`);
+  return getStudioMediaDetail(media.id, actor);
+}
+
+export function archiveStudioMedia(mediaId, payload, actor) {
+  const media = getMediaForActor(mediaId, actor);
+  const updated = updateRows('studio_media_assets', [{ column: 'id', value: media.id }], {
+    archivedAt: nowIso(),
+    archivedBy: actor.id,
+    archiveReason: payload.reason || ''
+  }).data[0];
+  audit(actor, 'studio.media.archive', 'studio_media_assets', media.id, 'Archived media asset.');
+  return enrichMedia(updated);
+}
+
+export function trashStudioMedia(mediaId, payload, actor) {
+  const media = getMediaForActor(mediaId, actor);
+  const updated = updateRows('studio_media_assets', [{ column: 'id', value: media.id }], {
+    deletedAt: nowIso(),
+    deletedBy: actor.id,
+    deletionReason: payload.reason || ''
+  }).data[0];
+  audit(actor, 'studio.media.trash', 'studio_media_assets', media.id, 'Moved media asset to trash.');
+  return enrichMedia(updated);
+}
+
+export function restoreStudioMedia(mediaId, actor) {
+  const media = getMediaForActor(mediaId, actor);
+  const updated = updateRows('studio_media_assets', [{ column: 'id', value: media.id }], {
+    archivedAt: null,
+    archivedBy: null,
+    archiveReason: '',
+    deletedAt: null,
+    deletedBy: null,
+    deletionReason: ''
+  }).data[0];
+  audit(actor, 'studio.media.restore', 'studio_media_assets', media.id, 'Restored media asset.');
+  return enrichMedia(updated);
+}
+
+function packageDetails(prPackage, actor) {
+  const versions = listRows('studio_pr_package_versions').data
+    .filter((version) => String(version.packageId) === String(prPackage.id))
+    .sort((a, b) => Number(a.versionNumber) - Number(b.versionNumber));
+  const currentVersion = versions.find((version) => String(version.id) === String(prPackage.currentVersionId)) || versions.at(-1) || null;
+  const items = currentVersion
+    ? listRows('studio_pr_package_items').data
+      .filter((item) => String(item.packageVersionId) === String(currentVersion.id))
+      .sort((a, b) => Number(a.position) - Number(b.position))
+    : [];
+
+  return {
+    ...prPackage,
+    clientName: clientName(prPackage.clientId),
+    eventName: eventName(prPackage.eventId),
+    accountManagerName: userName(prPackage.accountManagerId),
+    studioOwnerName: userName(prPackage.studioOwnerId),
+    versions,
+    currentVersion,
+    items,
+    reviews: listStudioReviews(actor).filter((review) => String(review.packageId) === String(prPackage.id))
+  };
+}
+
+export function listStudioPackages(actor) {
+  ensureStudioPortalSeed();
+  return visiblePackages(actor)
+    .map((item) => packageDetails(item, actor))
+    .sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)));
+}
+
+export function createStudioPackage(payload, actor) {
+  assertEventAccess(actor, payload.eventId);
+  const timestamp = nowIso();
+  const prPackage = insertRows('studio_pr_packages', {
+    eventId: payload.eventId,
+    clientId: payload.clientId || listRows('events', { filters: [{ column: 'id', value: payload.eventId }], single: true }).data?.clientId,
+    name: sanitizeName(payload.name || 'Untitled PR package'),
+    accountManagerId: payload.accountManagerId || null,
+    studioOwnerId: payload.studioOwnerId || actor.id,
+    currentVersionId: null,
+    status: 'draft',
+    priority: payload.priority || 'normal',
+    deadline: payload.deadline || '',
+    description: payload.description || '',
+    internalNotes: payload.internalNotes || '',
+    createdBy: actor.id,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  }).data[0];
+
+  const version = insertRows('studio_pr_package_versions', {
+    packageId: prPackage.id,
+    versionNumber: 1,
+    status: 'draft',
+    description: payload.description || '',
+    studioMessage: '',
+    exportConfiguration: payload.exportConfiguration || { preset: 'press_release', watermark: false },
+    immutable: false,
+    createdBy: actor.id,
+    createdAt: timestamp,
+    submittedAt: null,
+    approvedAt: null,
+    publishedAt: null
+  }).data[0];
+
+  for (const [index, mediaVersionId] of toArray(payload.mediaVersionIds).entries()) {
+    insertRows('studio_pr_package_items', {
+      packageVersionId: version.id,
+      mediaVersionId,
+      position: index + 1,
+      selectionType: index === 0 ? 'hero' : 'secondary',
+      caption: '',
+      altText: '',
+      deliveryNote: '',
+      approvalStatus: 'pending'
+    });
+  }
+
+  updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], { currentVersionId: version.id });
+  audit(actor, 'studio.package.create', 'studio_pr_packages', prPackage.id, 'Created PR package.');
+  return packageDetails({ ...prPackage, currentVersionId: version.id }, actor);
+}
+
+export function transitionStudioPackage(packageId, nextStatus, actor, payload = {}) {
+  const prPackage = getPackageForActor(packageId, actor);
+  const normalizedStatus = normalizeStatus(nextStatus);
+  const allowed = PACKAGE_TRANSITIONS[prPackage.status] || [];
+  if (!allowed.includes(normalizedStatus) && prPackage.status !== normalizedStatus) {
+    throw createError(`Cannot move package from ${prPackage.status} to ${normalizedStatus}.`, 409);
+  }
+
+  if (['studio_approved', 'published_to_account_manager'].includes(normalizedStatus) && !isStudioManager(actor)) {
+    throw createError('Only Studio Managers can approve or publish packages.', 403);
+  }
+
+  const timestamp = nowIso();
+  const currentVersion = listRows('studio_pr_package_versions', { filters: [{ column: 'id', value: prPackage.currentVersionId }], single: true }).data;
+  const packagePatch = { status: normalizedStatus, updatedAt: timestamp };
+  const versionPatch = { status: normalizedStatus };
+
+  if (normalizedStatus === 'ready_for_studio_review') {
+    versionPatch.submittedAt = timestamp;
+    insertRows('studio_review_requests', {
+      packageVersionId: currentVersion.id,
+      packageId: prPackage.id,
+      requestedBy: actor.id,
+      assignedTo: payload.assignedTo || null,
+      status: 'open',
+      deadline: payload.deadline || prPackage.deadline || '',
+      generalComment: payload.comment || '',
+      createdAt: timestamp,
+      completedAt: null
+    });
+  }
+
+  if (normalizedStatus === 'studio_approved') versionPatch.approvedAt = timestamp;
+
+  if (normalizedStatus === 'published_to_account_manager') {
+    if (prPackage.status !== 'studio_approved') throw createError('Package must be Studio approved before publishing.', 409);
+    if (!prPackage.accountManagerId) throw createError('Select an Account Manager before publishing.', 409);
+    const itemCount = listRows('studio_pr_package_items').data.filter((item) => String(item.packageVersionId) === String(currentVersion.id)).length;
+    if (itemCount === 0) throw createError('Package must contain at least one media item.', 409);
+    versionPatch.publishedAt = timestamp;
+    versionPatch.immutable = true;
+    packagePatch.secureToken = crypto.randomBytes(24).toString('hex');
+    packagePatch.publishedBy = actor.id;
+    packagePatch.publishedAt = timestamp;
+  }
+
+  updateRows('studio_pr_package_versions', [{ column: 'id', value: currentVersion.id }], versionPatch);
+  const updated = updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], packagePatch).data[0];
+  audit(actor, 'studio.package.transition', 'studio_pr_packages', prPackage.id, `Moved package to ${normalizedStatus}.`);
+  return packageDetails(updated, actor);
+}
+
+export function listStudioReviews(actor) {
+  ensureStudioPortalSeed();
+  const packages = visiblePackages(actor);
+  const packageIds = new Set(packages.map((item) => String(item.id)));
+  return listRows('studio_review_requests').data
+    .filter((review) => packageIds.has(String(review.packageId)))
+    .map((review) => ({
+      ...review,
+      packageName: packages.find((item) => String(item.id) === String(review.packageId))?.name || 'PR package',
+      requestedByName: userName(review.requestedBy),
+      assignedToName: userName(review.assignedTo),
+      comments: listRows('studio_review_comments').data
+        .filter((comment) => String(comment.reviewRequestId) === String(review.id))
+        .map((comment) => ({ ...comment, authorName: userName(comment.authorId) }))
+    }))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+export function reviewStudioPackage(reviewId, payload, actor) {
+  if (!isStudioManager(actor)) throw createError('Only Studio Managers can complete Studio reviews.', 403);
+  const review = listRows('studio_review_requests', { filters: [{ column: 'id', value: reviewId }], single: true }).data;
+  if (!review) throw createError('Review request not found.', 404);
+  const action = payload.action || 'request_changes';
+  const nextPackageStatus = action === 'approve' ? 'studio_approved' : 'changes_requested_by_studio_manager';
+  updateRows('studio_review_requests', [{ column: 'id', value: review.id }], {
+    status: action === 'approve' ? 'approved' : 'changes_requested',
+    completedAt: nowIso()
+  });
+  if (payload.comment) {
+    insertRows('studio_review_comments', {
+      reviewRequestId: review.id,
+      mediaAssetId: payload.mediaAssetId || null,
+      authorId: actor.id,
+      comment: payload.comment,
+      status: 'open',
+      createdAt: nowIso(),
+      resolvedAt: null
+    });
+  }
+  return transitionStudioPackage(review.packageId, nextPackageStatus, actor, payload);
+}
+
+export function listStudioNotes(actor) {
+  ensureStudioPortalSeed();
+  return listRows('studio_internal_notes').data
+    .filter((note) => {
+      if (isStudioManager(actor)) return true;
+      return note.visibility !== 'studio_manager_only';
+    })
+    .map((note) => ({ ...note, authorName: userName(note.authorId) }))
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+export function createStudioNote(payload, actor) {
+  const note = insertRows('studio_internal_notes', {
+    entityType: payload.entityType || 'event',
+    entityId: payload.entityId || '',
+    authorId: actor.id,
+    content: String(payload.content || '').trim(),
+    visibility: payload.visibility || 'studio_private',
+    priority: payload.priority || 'normal',
+    pinned: Boolean(payload.pinned),
+    resolved: false,
+    createdAt: nowIso(),
+    updatedAt: nowIso()
+  }).data[0];
+  audit(actor, 'studio.note.create', 'studio_internal_notes', note.id, 'Created internal Studio note.');
+  return note;
+}
+
+export function updateStudioNote(noteId, payload, actor) {
+  const note = listRows('studio_internal_notes', { filters: [{ column: 'id', value: noteId }], single: true }).data;
+  if (!note) throw createError('Note not found.', 404);
+  if (!isStudioManager(actor) && String(note.authorId) !== String(actor.id)) throw createError('You cannot edit this note.', 403);
+  return updateRows('studio_internal_notes', [{ column: 'id', value: note.id }], {
+    content: payload.content ?? note.content,
+    visibility: payload.visibility ?? note.visibility,
+    priority: payload.priority ?? note.priority,
+    pinned: payload.pinned ?? note.pinned,
+    resolved: payload.resolved ?? note.resolved,
+    updatedAt: nowIso()
+  }).data[0];
+}
+
+export function listStudioNotifications(actor) {
+  ensureStudioPortalSeed();
+  return listRows('notifications').data
+    .filter((notification) => String(notification.userId) === String(actor.id))
+    .sort((a, b) => String(b.createdAt || b.created_at).localeCompare(String(a.createdAt || a.created_at)));
+}
+
+export function markStudioNotificationRead(notificationId, actor) {
+  const notification = listRows('notifications', { filters: [{ column: 'id', value: notificationId }], single: true }).data;
+  if (!notification || String(notification.userId) !== String(actor.id)) throw createError('Notification not found.', 404);
+  return updateRows('notifications', [{ column: 'id', value: notification.id }], { readAt: nowIso() }).data[0];
+}
+
+export function markAllStudioNotificationsRead(actor) {
+  const notifications = listStudioNotifications(actor).filter((notification) => !notification.readAt);
+  for (const notification of notifications) {
+    updateRows('notifications', [{ column: 'id', value: notification.id }], { readAt: nowIso() });
+  }
+  return { updatedCount: notifications.length };
+}
+
+export function listStudioArchive(actor) {
+  return listStudioMedia(actor, { includeArchived: true }).assets.filter((media) => media.archivedAt);
+}
+
+export function listStudioTrash(actor) {
+  return listStudioMedia(actor, { includeDeleted: true }).assets.filter((media) => media.deletedAt);
+}
+
+function accountManagerCanAccessPackage(actor, prPackage) {
+  if (actor?.role === 'super_admin' || actor?.role === 'account_manager_admin') return true;
+  if (String(prPackage.accountManagerId) === String(actor?.id)) return true;
+  return toArray(actor?.assignedEventIds).map(String).includes(String(prPackage.eventId));
+}
+
+function accountManagerPackageDetails(prPackage) {
+  const versions = listRows('studio_pr_package_versions').data
+    .filter((version) => String(version.packageId) === String(prPackage.id) && version.immutable)
+    .sort((a, b) => Number(a.versionNumber) - Number(b.versionNumber));
+  const currentVersion = versions.find((version) => String(version.id) === String(prPackage.currentVersionId)) || versions.at(-1) || null;
+  const items = currentVersion
+    ? listRows('studio_pr_package_items').data
+      .filter((item) => String(item.packageVersionId) === String(currentVersion.id))
+      .sort((a, b) => Number(a.position) - Number(b.position))
+      .map((item) => {
+        const version = listRows('studio_media_versions', { filters: [{ column: 'id', value: item.mediaVersionId }], single: true }).data;
+        const media = version ? listRows('studio_media_assets', { filters: [{ column: 'id', value: version.mediaAssetId }], single: true }).data : null;
+        return {
+          id: item.id,
+          position: item.position,
+          selectionType: item.selectionType,
+          caption: item.caption,
+          altText: item.altText,
+          deliveryNote: item.deliveryNote,
+          approvalStatus: item.approvalStatus,
+          fileName: version?.fileName || media?.originalFileName || 'Media item',
+          mediaType: media?.mediaType || 'image',
+          approvalState: version?.approvalStatus || 'approved'
+        };
+      })
+    : [];
+
+  return {
+    id: prPackage.id,
+    name: prPackage.name,
+    clientName: clientName(prPackage.clientId),
+    eventName: eventName(prPackage.eventId),
+    version: currentVersion?.versionNumber || null,
+    status: prPackage.status,
+    publishedAt: prPackage.publishedAt || currentVersion?.publishedAt || null,
+    studioMessage: currentVersion?.studioMessage || '',
+    allowDownload: prPackage.allowDownload ?? true,
+    allowPreview: prPackage.allowPreview ?? true,
+    expiresAt: prPackage.expiresAt || null,
+    items,
+    versions: versions.map((version) => ({
+      id: version.id,
+      versionNumber: version.versionNumber,
+      status: version.status,
+      publishedAt: version.publishedAt,
+      description: version.description
+    }))
+  };
+}
+
+export function listAccountManagerStudioPackages(actor) {
+  ensureStudioPortalSeed();
+  return listRows('studio_pr_packages').data
+    .filter((prPackage) => (
+      accountManagerCanAccessPackage(actor, prPackage)
+      && ['published_to_account_manager', 'viewed_by_account_manager', 'changes_requested_by_account_manager', 'republished', 'approved_by_account_manager', 'delivered'].includes(prPackage.status)
+    ))
+    .map(accountManagerPackageDetails)
+    .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
+}
+
+export function getAccountManagerStudioPackage(packageId, actor) {
+  const prPackage = listRows('studio_pr_packages', { filters: [{ column: 'id', value: packageId }], single: true }).data;
+  if (!prPackage || !accountManagerCanAccessPackage(actor, prPackage)) throw createError('Package not found.', 404);
+  if (!['published_to_account_manager', 'viewed_by_account_manager', 'changes_requested_by_account_manager', 'republished', 'approved_by_account_manager', 'delivered'].includes(prPackage.status)) {
+    throw createError('Package not found.', 404);
+  }
+
+  if (!prPackage.firstViewedAt) {
+    updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], {
+      status: prPackage.status === 'published_to_account_manager' ? 'viewed_by_account_manager' : prPackage.status,
+      firstViewedAt: nowIso(),
+      lastViewedAt: nowIso()
+    });
+  } else {
+    updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], { lastViewedAt: nowIso() });
+  }
+
+  return accountManagerPackageDetails({ ...prPackage, lastViewedAt: nowIso() });
+}
+
+export function approveAccountManagerStudioPackage(packageId, actor) {
+  const prPackage = listRows('studio_pr_packages', { filters: [{ column: 'id', value: packageId }], single: true }).data;
+  if (!prPackage || !accountManagerCanAccessPackage(actor, prPackage)) throw createError('Package not found.', 404);
+  const updated = updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], {
+    status: 'approved_by_account_manager',
+    approvedAt: nowIso(),
+    updatedAt: nowIso()
+  }).data[0];
+  audit(actor, 'account_manager.package.approve', 'studio_pr_packages', prPackage.id, 'Account Manager approved Studio package.');
+  return accountManagerPackageDetails(updated);
+}
+
+export function requestAccountManagerStudioChanges(packageId, payload, actor) {
+  const prPackage = listRows('studio_pr_packages', { filters: [{ column: 'id', value: packageId }], single: true }).data;
+  if (!prPackage || !accountManagerCanAccessPackage(actor, prPackage)) throw createError('Package not found.', 404);
+  const timestamp = nowIso();
+  const updated = updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], {
+    status: 'changes_requested_by_account_manager',
+    changesRequestedAt: timestamp,
+    updatedAt: timestamp
+  }).data[0];
+  insertRows('studio_review_comments', {
+    reviewRequestId: null,
+    packageId: prPackage.id,
+    mediaAssetId: payload.mediaAssetId || null,
+    authorId: actor.id,
+    comment: String(payload.comment || 'Changes requested by Account Manager.').trim(),
+    status: 'open',
+    createdAt: timestamp,
+    resolvedAt: null
+  });
+  audit(actor, 'account_manager.package.request_changes', 'studio_pr_packages', prPackage.id, 'Account Manager requested package changes.');
+  return accountManagerPackageDetails(updated);
+}

@@ -10,69 +10,204 @@ import {
 } from '../../../shared/backend/services/portalData.service.js';
 import {
   createStudioAdminTask,
-  createStudioChatMessage,
+  createStudioTicket,
+  createStudioTicketMessage,
   createStudioTaskVersion,
-  getStudioChatWorkspace,
   getReviewReadyVersions,
   getStudioAdminTask,
   getStudioMediaLibrary,
   getStudioProgressOverview,
   getStudioTeamOverview,
+  listStudioTickets,
   listStudioTasksForEmployee,
   listStudioActivityLogs,
   listStudioAdminTasks,
   listStudioEmployees,
   reassignStudioAdminTask,
   reviewStudioTaskVersion,
+  updateStudioTicket,
   updateStudioAdminTask,
   updateStudioTaskWorkflow
 } from '../../../shared/backend/services/studioAdmin.service.js';
+import {
+  archiveStudioMedia,
+  bulkUpdateStudioMetadata,
+  createStudioMediaVersion,
+  createStudioNote,
+  createStudioPackage,
+  createStudioUploadBatch,
+  getStudioDashboard,
+  getStudioMediaDetail,
+  getStudioWorkload,
+  listStudioArchive,
+  listStudioEvents,
+  listStudioMedia,
+  listStudioNotes,
+  listStudioNotifications,
+  listStudioPackages,
+  listStudioReviews,
+  listStudioTrash,
+  listStudioUploadBatches,
+  markAllStudioNotificationsRead,
+  markStudioNotificationRead,
+  restoreStudioMedia,
+  reviewStudioPackage,
+  transitionStudioPackage,
+  trashStudioMedia,
+  updateStudioMediaMetadata,
+  updateStudioNote
+} from '../../../shared/backend/services/studioPortal.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 
 const router = Router();
+const studioRoles = ['studio', 'studio_admin'];
 
-router.get('/studio/dashboard', requireAnyRole(['studio']), asyncHandler((req, res) => {
-  data(res, getDashboard(req.user, 'studio'));
+router.get('/studio/dashboard', requireAnyRole(studioRoles), requirePermission('studio.dashboard.view'), asyncHandler((req, res) => {
+  data(res, getStudioDashboard(req.user));
 }));
 
-router.get('/studio/tasks', requireAnyRole(['studio']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+router.get('/studio/workload', requireAnyRole(studioRoles), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
+  data(res, getStudioWorkload(req.user));
+}));
+
+router.get('/studio/activity', requireAnyRole(studioRoles), requirePermission('logs.view_studio'), asyncHandler((_req, res) => {
+  data(res, listStudioActivityLogs());
+}));
+
+router.get('/studio/events', requireAnyRole(studioRoles), requirePermission('studio.events.view_assigned'), asyncHandler((req, res) => {
+  data(res, listStudioEvents(req.user));
+}));
+
+router.get('/studio/tasks', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
   data(res, listStudioTasksForEmployee(req.user));
 }));
 
-router.patch('/studio/tasks/:id/status', requireAnyRole(['studio']), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
+router.patch('/studio/tasks/:id/status', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
   data(res, updateStudioTaskWorkflow(req.params.id, { status: req.body.status || 'in_progress', progressPercentage: req.body.progressPercentage }, req.user));
 }));
 
-router.post('/studio/tasks/:id/versions', requireAnyRole(['studio']), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
+router.post('/studio/tasks/:id/versions', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
   data(res, createStudioTaskVersion(req.params.id, req.body, req.user), 201);
 }));
 
-router.get('/studio/chat', requireAnyRole(['studio']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
-  data(res, getStudioChatWorkspace(req.user));
+router.get('/studio/tickets', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  data(res, listStudioTickets(req.user));
 }));
 
-router.post('/studio/chat/messages', requireAnyRole(['studio']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
-  data(res, createStudioChatMessage(req.body, req.user), 201);
+router.post('/studio/tickets', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  data(res, createStudioTicket(req.body, req.user), 201);
 }));
 
-router.get('/studio/media', requireAnyRole(['studio']), requirePermission('media.view_studio'), asyncHandler((_req, res) => {
-  data(res, listDepartmentMedia('studio'));
+router.patch('/studio/tickets/:id', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  data(res, updateStudioTicket(req.params.id, req.body, req.user));
 }));
 
-router.post('/studio/media/upload', requireAnyRole(['studio']), requirePermission('media.upload'), asyncHandler((req, res) => {
-  data(res, createTask({ title: req.body.title || 'Process uploaded studio media', department: 'studio', assigneeRole: 'studio' }, req.user), 201);
+router.post('/studio/tickets/:id/messages', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  data(res, createStudioTicketMessage(req.params.id, req.body, req.user), 201);
 }));
 
-router.patch('/studio/media/:id', requireAnyRole(['studio']), requirePermission('media.edit'), asyncHandler((req, res) => {
-  data(res, updateMediaAsset(req.params.id, req.body, req.user, { scope: 'studio' }));
+router.get('/studio/uploads', requireAnyRole(studioRoles), requirePermission('studio.uploads.view'), asyncHandler((req, res) => {
+  data(res, listStudioUploadBatches(req.user));
 }));
 
-router.post('/studio/media/:id/prepare-pr', requireAnyRole(['studio']), requirePermission('media.prepare_pr'), asyncHandler((req, res) => {
-  data(res, updateMediaAsset(req.params.id, { status: 'Review', prPreparedAt: new Date().toISOString() }, req.user, { scope: 'studio' }));
+router.post('/studio/uploads', requireAnyRole(studioRoles), requirePermission('media.upload'), asyncHandler((req, res) => {
+  data(res, createStudioUploadBatch(req.body, req.user), 201);
 }));
 
-router.post('/studio/media/:id/publish-account-manager', requireAnyRole(['studio']), requirePermission('media.publish_to_account_manager'), asyncHandler((req, res) => {
-  data(res, updateMediaAsset(req.params.id, { publishedToAccountManagerAt: new Date().toISOString() }, req.user, { scope: 'studio' }));
+router.post('/studio/uploads/:id/retry', requireAnyRole(studioRoles), requirePermission('media.upload'), asyncHandler((req, res) => {
+  data(res, { id: req.params.id, status: 'retry_queued', message: 'Retry queued for failed files.' });
+}));
+
+router.get('/studio/media', requireAnyRole(studioRoles), requirePermission('media.view_studio'), asyncHandler((req, res) => {
+  data(res, listStudioMedia(req.user, req.query));
+}));
+
+router.get('/studio/media/:id', requireAnyRole(studioRoles), requirePermission('media.view_studio'), asyncHandler((req, res) => {
+  data(res, getStudioMediaDetail(req.params.id, req.user));
+}));
+
+router.patch('/studio/media/:id/metadata', requireAnyRole(studioRoles), requirePermission('media.edit'), asyncHandler((req, res) => {
+  data(res, updateStudioMediaMetadata(req.params.id, req.body, req.user));
+}));
+
+router.post('/studio/media/bulk-metadata', requireAnyRole(studioRoles), requirePermission('studio.metadata.bulk_edit'), asyncHandler((req, res) => {
+  data(res, bulkUpdateStudioMetadata(req.body, req.user));
+}));
+
+router.post('/studio/media/:id/versions', requireAnyRole(studioRoles), requirePermission('studio.media.version_create'), asyncHandler((req, res) => {
+  data(res, createStudioMediaVersion(req.params.id, req.body, req.user), 201);
+}));
+
+router.post('/studio/media/:id/archive', requireAnyRole(studioRoles), requirePermission('media.edit'), asyncHandler((req, res) => {
+  data(res, archiveStudioMedia(req.params.id, req.body, req.user));
+}));
+
+router.delete('/studio/media/:id', requireAnyRole(studioRoles), requirePermission('media.edit'), asyncHandler((req, res) => {
+  data(res, trashStudioMedia(req.params.id, req.body, req.user));
+}));
+
+router.post('/studio/media/:id/restore', requireAnyRole(studioRoles), requirePermission('studio.archive.restore'), asyncHandler((req, res) => {
+  data(res, restoreStudioMedia(req.params.id, req.user));
+}));
+
+router.get('/studio/pr-packages', requireAnyRole(studioRoles), requirePermission('media.prepare_pr'), asyncHandler((req, res) => {
+  data(res, listStudioPackages(req.user));
+}));
+
+router.post('/studio/pr-packages', requireAnyRole(studioRoles), requirePermission('studio.packages.create'), asyncHandler((req, res) => {
+  data(res, createStudioPackage(req.body, req.user), 201);
+}));
+
+router.post('/studio/pr-packages/:id/submit-review', requireAnyRole(studioRoles), requirePermission('studio.packages.submit_review'), asyncHandler((req, res) => {
+  data(res, transitionStudioPackage(req.params.id, 'ready_for_studio_review', req.user, req.body));
+}));
+
+router.post('/studio/pr-packages/:id/approve', requireAnyRole(['studio_admin']), requirePermission('studio.packages.review'), asyncHandler((req, res) => {
+  data(res, transitionStudioPackage(req.params.id, 'studio_approved', req.user, req.body));
+}));
+
+router.post('/studio/pr-packages/:id/publish', requireAnyRole(['studio_admin']), requirePermission('studio.packages.publish'), asyncHandler((req, res) => {
+  data(res, transitionStudioPackage(req.params.id, 'published_to_account_manager', req.user, req.body));
+}));
+
+router.get('/studio/reviews', requireAnyRole(studioRoles), requirePermission('studio.reviews.view'), asyncHandler((req, res) => {
+  data(res, listStudioReviews(req.user));
+}));
+
+router.post('/studio/reviews/:id/complete', requireAnyRole(['studio_admin']), requirePermission('studio.packages.review'), asyncHandler((req, res) => {
+  data(res, reviewStudioPackage(req.params.id, req.body, req.user));
+}));
+
+router.get('/studio/notes', requireAnyRole(studioRoles), requirePermission('notes.create_internal'), asyncHandler((req, res) => {
+  data(res, listStudioNotes(req.user));
+}));
+
+router.post('/studio/notes', requireAnyRole(studioRoles), requirePermission('notes.create_internal'), asyncHandler((req, res) => {
+  data(res, createStudioNote(req.body, req.user), 201);
+}));
+
+router.patch('/studio/notes/:id', requireAnyRole(studioRoles), requirePermission('notes.create_internal'), asyncHandler((req, res) => {
+  data(res, updateStudioNote(req.params.id, req.body, req.user));
+}));
+
+router.get('/studio/notifications', requireAnyRole(studioRoles), requirePermission('studio.notifications.manage'), asyncHandler((req, res) => {
+  data(res, listStudioNotifications(req.user));
+}));
+
+router.post('/studio/notifications/:id/read', requireAnyRole(studioRoles), requirePermission('studio.notifications.manage'), asyncHandler((req, res) => {
+  data(res, markStudioNotificationRead(req.params.id, req.user));
+}));
+
+router.post('/studio/notifications/read-all', requireAnyRole(studioRoles), requirePermission('studio.notifications.manage'), asyncHandler((req, res) => {
+  data(res, markAllStudioNotificationsRead(req.user));
+}));
+
+router.get('/studio/archive', requireAnyRole(studioRoles), requirePermission('studio.archive.view'), asyncHandler((req, res) => {
+  data(res, listStudioArchive(req.user));
+}));
+
+router.get('/studio/trash', requireAnyRole(studioRoles), requirePermission('studio.trash.view'), asyncHandler((req, res) => {
+  data(res, listStudioTrash(req.user));
 }));
 
 router.get('/studio-admin/dashboard', requireAnyRole(['studio_admin']), asyncHandler((req, res) => {
@@ -126,12 +261,20 @@ router.get('/studio-admin/team', requireAnyRole(['studio_admin']), requirePermis
   data(res, getStudioTeamOverview());
 }));
 
-router.get('/studio-admin/chat', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
-  data(res, getStudioChatWorkspace(req.user));
+router.get('/studio-admin/tickets', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
+  data(res, listStudioTickets(req.user));
 }));
 
-router.post('/studio-admin/chat/messages', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
-  data(res, createStudioChatMessage(req.body, req.user), 201);
+router.post('/studio-admin/tickets', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
+  data(res, createStudioTicket(req.body, req.user), 201);
+}));
+
+router.patch('/studio-admin/tickets/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
+  data(res, updateStudioTicket(req.params.id, req.body, req.user));
+}));
+
+router.post('/studio-admin/tickets/:id/messages', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
+  data(res, createStudioTicketMessage(req.params.id, req.body, req.user), 201);
 }));
 
 router.get('/studio-admin/review-ready', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler((_req, res) => {

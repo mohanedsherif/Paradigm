@@ -1,0 +1,676 @@
+import { useEffect, useMemo, useState } from 'react';
+import { deletePortalResource, getPortalDashboard, getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
+import { EmptyState } from '../components/shared/EmptyState.jsx';
+import { LoadingState } from '../components/shared/LoadingState.jsx';
+import { useAuth } from '../auth/AuthProvider.jsx';
+
+function formatLabel(value) {
+  return String(value || '').replaceAll('_', ' ') || 'None';
+}
+
+function formatDate(value) {
+  if (!value) return 'No date';
+  return new Date(value).toLocaleDateString();
+}
+
+function formatDateTime(value) {
+  if (!value) return 'Not recorded';
+  return new Date(value).toLocaleString();
+}
+
+function StatusChip({ value }) {
+  return <span className={`studio-chip studio-chip--${String(value || 'open').replaceAll('_', '-')}`}>{formatLabel(value)}</span>;
+}
+
+function normalizeUploadBatchDisplay(batch) {
+  const oneDriveStatus = batch.oneDriveSyncStatus || '';
+  const localOnly = ['registered', 'not_uploaded'].includes(oneDriveStatus);
+
+  if (!localOnly) {
+    return {
+      status: batch.status,
+      oneDriveStatus,
+      progress: batch.progress || 0,
+      retryEnabled: ['failed', 'completed_with_errors'].includes(batch.status)
+    };
+  }
+
+  return {
+    status: 'registered_locally',
+    oneDriveStatus: 'not_uploaded',
+    progress: 0,
+    retryEnabled: false
+  };
+}
+
+function useStudioResource(endpoint, initialValue) {
+  const [data, setData] = useState(initialValue);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const refresh = () => {
+    setLoading(true);
+    setError('');
+    return getPortalResource(endpoint)
+      .then((response) => setData(response.data ?? initialValue))
+      .catch((requestError) => setError(requestError.message))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    refresh();
+  }, [endpoint]);
+
+  return { data, loading, error, refresh };
+}
+
+function Panel({ eyebrow, title, children, actions }) {
+  return (
+    <section className="portal-panel studio-portal-panel">
+      <div className="studio-drawer__header">
+        <div>
+          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+          <h3>{title}</h3>
+        </div>
+        {actions ? <div className="studio-actions">{actions}</div> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function SummaryGrid({ cards }) {
+  return (
+    <div className="studio-summary-grid">
+      {cards.map((card) => (
+        <article key={card.label} className="portal-card">
+          <span>{card.label}</span>
+          <strong>{card.value}</strong>
+          {card.note ? <p>{card.note}</p> : null}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function StudioDashboardPage() {
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    getPortalDashboard('studio')
+      .then((response) => setDashboard(response.data))
+      .catch((requestError) => setError(requestError.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <LoadingState label="Loading Studio dashboard" />;
+  if (error) return <EmptyState title="Unable to load Studio dashboard" message={error} />;
+
+  const summary = dashboard.summary || {};
+  const cards = [
+    ['Assigned events', summary.assignedEvents],
+    ['Active tasks', summary.activeTasks],
+    ['Media waiting', summary.mediaWaitingForProcessing],
+    ['Review queue', summary.packagesWaitingForReview],
+    ['Revision requests', summary.revisionRequests],
+    ['Upcoming deadlines', summary.upcomingDeadlines],
+    ['Overdue tasks', summary.overdueTasks],
+    ['Completed this month', summary.completedThisMonth],
+    ['OneDrive issues', summary.oneDriveSyncProblems],
+    ['Failed uploads', summary.failedUploads]
+  ].map(([label, value]) => ({ label, value: value ?? 0 }));
+
+  return (
+    <section className="studio-workspace studio-portal">
+      <section className="studio-command-hero">
+        <div>
+          <p className="eyebrow">Studio Department</p>
+          <h3>{dashboard.scope === 'department' ? 'Department command center' : 'My production cockpit'}</h3>
+          <p className="studio-muted">Track raw arrivals, active edits, review queues, publishing handoffs, and upload health from one protected workspace.</p>
+        </div>
+        <div className="studio-command-hero__stats">
+          {cards.slice(0, 4).map((card) => (
+            <article key={card.label} className="studio-command-stat">
+              <span>{card.label}</span>
+              <strong>{card.value}</strong>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <SummaryGrid cards={cards} />
+
+      <div className="studio-two-column">
+        <Panel eyebrow="Work" title="My active tasks">
+          <div className="studio-compact-list">
+            {(dashboard.activeTasks || []).map((task) => (
+              <article key={task.id} className="studio-list-card">
+                <strong>{task.title}</strong>
+                <span>{task.clientName || task.department} / {formatDate(task.dueDate || task.deadline)}</span>
+                <StatusChip value={task.status} />
+              </article>
+            ))}
+          </div>
+        </Panel>
+        <Panel eyebrow="Review" title="Packages awaiting review">
+          <div className="studio-compact-list">
+            {(dashboard.packagesAwaitingReview || []).map((item) => (
+              <article key={item.id} className="studio-list-card">
+                <strong>{item.name}</strong>
+                <span>{item.clientName || item.clientId} / {formatDate(item.deadline)}</span>
+                <StatusChip value={item.status} />
+              </article>
+            ))}
+          </div>
+        </Panel>
+        <Panel eyebrow="Uploads" title="Upload and processing activity">
+          <div className="studio-compact-list">
+            {(dashboard.uploadActivity || []).map((batch) => (
+              <article key={batch.id} className="studio-list-card">
+                <strong>{batch.name}</strong>
+                <span>{batch.completedFiles || 0}/{batch.totalFiles || 0} files / {batch.oneDriveSyncStatus}</span>
+                <StatusChip value={batch.status} />
+              </article>
+            ))}
+          </div>
+        </Panel>
+        <Panel eyebrow="Deadlines" title="Upcoming deadlines">
+          <div className="studio-compact-list">
+            {(dashboard.upcomingDeadlines || []).map((task) => (
+              <article key={task.id} className="studio-list-card">
+                <strong>{task.title}</strong>
+                <span>{formatDate(task.dueDate || task.deadline)}</span>
+                <StatusChip value={task.priority} />
+              </article>
+            ))}
+          </div>
+        </Panel>
+      </div>
+    </section>
+  );
+}
+
+function StudioTasksPage() {
+  const { data: tasks, loading, error, refresh } = useStudioResource('studio/tasks', []);
+  const [view, setView] = useState('kanban');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
+
+  const rows = useMemo(() => tasks.filter((task) => (
+    (!query || [task.title, task.clientName, task.eventName, task.description].some((value) => String(value || '').toLowerCase().includes(query.toLowerCase())))
+    && (!status || task.status === status)
+  )), [tasks, query, status]);
+
+  async function updateStatus(task, nextStatus) {
+    await patchPortalResource(`studio/tasks/${task.id}/status`, { status: nextStatus });
+    await refresh();
+  }
+
+  if (loading) return <LoadingState label="Loading Studio tasks" />;
+  if (error) return <EmptyState title="Unable to load tasks" message={error} />;
+
+  const statuses = ['assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'completed', 'cancelled'];
+
+  return (
+    <section className="studio-workspace studio-portal">
+      <div className="studio-toolbar">
+        <label>
+          <span>Search</span>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Task, client, event" />
+        </label>
+        <label>
+          <span>Status</span>
+          <select value={status} onChange={(event) => setStatus(event.target.value)}>
+            <option value="">All statuses</option>
+            {statuses.map((item) => <option key={item} value={item}>{formatLabel(item)}</option>)}
+          </select>
+        </label>
+        <div className="studio-view-toggle">
+          <button className={view === 'kanban' ? 'primary-button' : ''} type="button" onClick={() => setView('kanban')}>Kanban</button>
+          <button className={view === 'table' ? 'primary-button' : ''} type="button" onClick={() => setView('table')}>Table</button>
+          <button className={view === 'deadline' ? 'primary-button' : ''} type="button" onClick={() => setView('deadline')}>Deadlines</button>
+        </div>
+      </div>
+
+      {view === 'kanban' ? (
+        <div className="studio-kanban">
+          {statuses.slice(0, 5).map((columnStatus) => (
+            <section key={columnStatus} className="studio-kanban__column">
+              <div className="studio-kanban__column-header">
+                <strong>{formatLabel(columnStatus)}</strong>
+                <span>{rows.filter((task) => task.status === columnStatus).length}</span>
+              </div>
+              <div className="studio-kanban__cards">
+                {rows.filter((task) => task.status === columnStatus).map((task) => (
+                  <article key={task.id} className="studio-kanban-card">
+                    <div className="studio-kanban-card__header">
+                      <strong>{task.title}</strong>
+                      <StatusChip value={task.priority} />
+                    </div>
+                    <p>{task.description || task.brief || 'No description added.'}</p>
+                    <div className="studio-progress-bar"><span style={{ width: `${task.progressPercentage || 0}%` }} /></div>
+                    <div className="studio-row-actions">
+                      {task.status !== 'in_progress' ? <button type="button" onClick={() => updateStatus(task, 'in_progress')}>Start</button> : null}
+                      {task.status !== 'ready_for_review' ? <button type="button" onClick={() => updateStatus(task, 'ready_for_review')}>Submit</button> : null}
+                      {task.status !== 'completed' ? <button type="button" onClick={() => updateStatus(task, 'completed')}>Done</button> : null}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="studio-table-wrap">
+          <table className="studio-table">
+            <thead><tr><th>Task</th><th>Event</th><th>Priority</th><th>Status</th><th>Due</th><th>Progress</th></tr></thead>
+            <tbody>
+              {rows
+                .sort((a, b) => view === 'deadline' ? String(a.deadline || a.dueDate).localeCompare(String(b.deadline || b.dueDate)) : 0)
+                .map((task) => (
+                  <tr key={task.id}>
+                    <td><strong>{task.title}</strong><span>{task.assignedEmployee}</span></td>
+                    <td>{task.eventName || 'General'}</td>
+                    <td><StatusChip value={task.priority} /></td>
+                    <td><StatusChip value={task.status} /></td>
+                    <td>{formatDate(task.deadline || task.dueDate)}</td>
+                    <td>{task.progressPercentage || 0}%</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function StudioMediaPage({ mode = 'library' }) {
+  const { data, loading, error, refresh } = useStudioResource(
+    mode === 'archive' ? 'studio/archive' : mode === 'trash' ? 'studio/trash' : 'studio/media',
+    mode === 'library' ? { assets: [], pagination: {} } : []
+  );
+  const [selected, setSelected] = useState(null);
+  const [search, setSearch] = useState('');
+  const assets = Array.isArray(data) ? data : data.assets || [];
+  const rows = assets.filter((asset) => !search || [asset.originalFileName, asset.clientName, asset.eventName, asset.photographer].some((value) => String(value || '').toLowerCase().includes(search.toLowerCase())));
+
+  async function archive(asset) {
+    if (!window.confirm(`Archive ${asset.originalFileName}?`)) return;
+    await postPortalResource(`studio/media/${asset.id}/archive`, { reason: 'Archived from Studio portal' });
+    await refresh();
+  }
+
+  async function trash(asset) {
+    if (!window.confirm(`Move ${asset.originalFileName} to Trash?`)) return;
+    await deletePortalResource(`studio/media/${asset.id}`);
+    await refresh();
+  }
+
+  async function restore(asset) {
+    await postPortalResource(`studio/media/${asset.id}/restore`);
+    await refresh();
+  }
+
+  if (loading) return <LoadingState label="Loading media library" />;
+  if (error) return <EmptyState title="Unable to load media" message={error} />;
+
+  return (
+    <section className="studio-workspace studio-portal">
+      <div className="studio-toolbar">
+        <label>
+          <span>Search</span>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="File, event, photographer" />
+        </label>
+        <div className="studio-queue-health">
+          <span>{rows.length} visible</span>
+          {data.pagination ? <span>{data.pagination.total || rows.length} total</span> : null}
+        </div>
+      </div>
+      <div className="studio-media-grid studio-media-grid--library">
+        {rows.map((asset) => (
+          <article key={asset.id} className="studio-media-card">
+            <button className="studio-media-card__preview" type="button" onClick={() => setSelected(asset)}>
+              <span>{asset.mediaType === 'video' ? 'Video' : 'Image'}</span>
+            </button>
+            <strong>{asset.originalFileName}</strong>
+            <span>{asset.clientName} / {asset.eventName}</span>
+            <div className="studio-card-row">
+              <StatusChip value={asset.processingStatus} />
+              <StatusChip value={asset.approvalStatus} />
+            </div>
+            <div className="studio-row-actions">
+              {mode === 'library' ? <button type="button" onClick={() => setSelected(asset)}>Preview</button> : null}
+              {mode === 'library' ? <button type="button" onClick={() => archive(asset)}>Archive</button> : null}
+              {mode === 'library' ? <button type="button" onClick={() => trash(asset)}>Trash</button> : null}
+              {mode !== 'library' ? <button type="button" onClick={() => restore(asset)}>Restore</button> : null}
+            </div>
+          </article>
+        ))}
+      </div>
+      {selected ? <MediaDetail asset={selected} onClose={() => setSelected(null)} onRefresh={refresh} /> : null}
+    </section>
+  );
+}
+
+function MediaDetail({ asset, onClose, onRefresh }) {
+  const [caption, setCaption] = useState(asset.metadata?.find((item) => item.fieldKey === 'caption')?.fieldValue || '');
+  const [message, setMessage] = useState('');
+
+  async function saveMetadata() {
+    await patchPortalResource(`studio/media/${asset.id}/metadata`, { fields: { caption } });
+    setMessage('Metadata saved.');
+    await onRefresh();
+  }
+
+  async function createVersion() {
+    await postPortalResource(`studio/media/${asset.id}/versions`, {
+      fileName: asset.originalFileName.replace(/(\.[^.]+)?$/, '-edit-v2$1'),
+      changeDescription: 'Edited version registered from Studio portal'
+    });
+    setMessage('New traceable version created.');
+    await onRefresh();
+  }
+
+  return (
+    <aside className="studio-detail-overlay">
+      <section className="studio-drawer portal-panel">
+        <div className="studio-drawer__header">
+          <div>
+            <p className="eyebrow">Media detail</p>
+            <h3>{asset.originalFileName}</h3>
+          </div>
+          <button type="button" className="text-button" onClick={onClose}>Close</button>
+        </div>
+        <div className="studio-detail-preview">{asset.mediaType === 'video' ? 'Video preview' : 'Image preview'}</div>
+        <div className="studio-plane-properties__grid">
+          <div><span>Dimensions</span><strong>{asset.width || '-'} x {asset.height || '-'}</strong></div>
+          <div><span>Checksum</span><strong>{String(asset.checksum || '').slice(0, 12)}</strong></div>
+          <div><span>OneDrive</span><strong>{asset.oneDriveSyncStatus}</strong></div>
+          <div><span>Versions</span><strong>{asset.versions?.length || 0}</strong></div>
+        </div>
+        <label className="studio-task-editor__field">
+          <span>Caption</span>
+          <textarea value={caption} onChange={(event) => setCaption(event.target.value)} />
+        </label>
+        <Panel eyebrow="Versions" title="Version timeline">
+          <div className="studio-version-list">
+            {(asset.versions || []).map((version) => (
+              <article key={version.id} className="studio-version-card">
+                <strong>{formatLabel(version.versionType)} #{version.versionNumber}</strong>
+                <span>{version.oneDrivePath}</span>
+                <StatusChip value={version.approvalStatus} />
+              </article>
+            ))}
+          </div>
+        </Panel>
+        <div className="studio-actions">
+          <button className="primary-button" type="button" onClick={saveMetadata}>Save metadata</button>
+          <button type="button" onClick={createVersion}>Create edited version</button>
+          {message ? <span>{message}</span> : null}
+        </div>
+      </section>
+    </aside>
+  );
+}
+
+function UploadPage() {
+  const { data: events } = useStudioResource('studio/events', []);
+  const { data: uploads, refresh } = useStudioResource('studio/uploads', []);
+  const [form, setForm] = useState({ eventId: '', name: '', photographer: '', assignedTo: '' });
+  const [files, setFiles] = useState([]);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (!form.eventId && events?.[0]?.id) setForm((current) => ({ ...current, eventId: events[0].id }));
+  }, [events, form.eventId]);
+
+  async function submit(event) {
+    event.preventDefault();
+    await postPortalResource('studio/uploads', {
+      ...form,
+      files: files.map((file) => ({ name: file.name, type: file.type, size: file.size, lastModified: file.lastModified }))
+    });
+    setFiles([]);
+    setMessage('Batch registered locally. File bytes were not sent to OneDrive from this Studio form yet.');
+    await refresh();
+  }
+
+  return (
+    <section className="studio-workspace studio-portal">
+      <form className="studio-form portal-panel" onSubmit={submit}>
+        <div className="studio-form__grid">
+          <label><span>Event</span><select required value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })}>{events.map((item) => <option key={item.id} value={item.id}>{item.clientName} / {item.name}</option>)}</select></label>
+          <label><span>Batch name</span><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+          <label><span>Photographer</span><input value={form.photographer} onChange={(event) => setForm({ ...form, photographer: event.target.value })} /></label>
+          <label><span>Files</span><input multiple type="file" onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
+        </div>
+        <div className="studio-upload-dropzone">
+          <strong>{files.length ? `${files.length} files selected for local registration` : 'Choose files to register in the Studio queue'}</strong>
+          <span>This screen records file names and workflow metadata only. Use the OneDrive/photographer upload flow to send actual file bytes to Microsoft storage.</span>
+        </div>
+        <div className="studio-actions"><button className="primary-button" type="submit">Register local batch</button>{message ? <span>{message}</span> : null}</div>
+      </form>
+      <UploadActivity uploads={uploads} onRefresh={refresh} />
+    </section>
+  );
+}
+
+function UploadActivity({ uploads, onRefresh }) {
+  async function retry(batch) {
+    await postPortalResource(`studio/uploads/${batch.id}/retry`);
+    await onRefresh();
+  }
+
+  return (
+    <Panel eyebrow="Activity" title="Upload processing queue">
+      <div className="studio-compact-list">
+        {uploads.map((batch) => {
+          const display = normalizeUploadBatchDisplay(batch);
+
+          return (
+            <article key={batch.id} className="studio-list-card studio-list-card--wide">
+              <div>
+                <strong>{batch.name}</strong>
+                <span>{batch.eventName} / {batch.uploaderName} / OneDrive: {formatLabel(display.oneDriveStatus)} / {formatDateTime(batch.startedAt)}</span>
+              </div>
+              <div className="studio-progress-bar"><span style={{ width: `${display.progress}%` }} /></div>
+              <StatusChip value={display.status} />
+              {display.retryEnabled ? <button type="button" onClick={() => retry(batch)}>Retry failed</button> : <span className="studio-muted">No OneDrive upload</span>}
+            </article>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
+
+function UploadActivityPage() {
+  const { data: uploads, loading, error, refresh } = useStudioResource('studio/uploads', []);
+  if (loading) return <LoadingState label="Loading upload activity" />;
+  if (error) return <EmptyState title="Unable to load upload activity" message={error} />;
+  return (
+    <section className="studio-workspace studio-portal">
+      <UploadActivity uploads={uploads} onRefresh={refresh} />
+    </section>
+  );
+}
+
+function PackagesPage({ mode = 'pr' }) {
+  const { user } = useAuth();
+  const { data: packages, loading, error, refresh } = useStudioResource('studio/pr-packages', []);
+  const [message, setMessage] = useState('');
+
+  async function submitReview(pkg) {
+    await postPortalResource(`studio/pr-packages/${pkg.id}/submit-review`, { comment: 'Submitted from Studio portal' });
+    setMessage('Package submitted for Studio review.');
+    await refresh();
+  }
+
+  async function publish(pkg) {
+    if (!window.confirm(`Publish ${pkg.name} to Account Manager?`)) return;
+    await postPortalResource(`studio/pr-packages/${pkg.id}/publish`, { studioMessage: 'Approved package ready for account manager review.' });
+    setMessage('Package published as an immutable version.');
+    await refresh();
+  }
+
+  if (loading) return <LoadingState label="Loading PR packages" />;
+  if (error) return <EmptyState title="Unable to load packages" message={error} />;
+
+  const rows = mode === 'publish' ? packages.filter((item) => ['studio_approved', 'published_to_account_manager', 'republished'].includes(item.status)) : packages;
+
+  return (
+    <section className="studio-workspace studio-portal">
+      {message ? <div className="studio-feedback studio-feedback--success">{message}</div> : null}
+      <div className="studio-package-grid">
+        {rows.map((pkg) => (
+          <article key={pkg.id} className="portal-panel studio-package-card">
+            <div className="studio-drawer__header">
+              <div><p className="eyebrow">{pkg.clientName} / {pkg.eventName}</p><h3>{pkg.name}</h3></div>
+              <StatusChip value={pkg.status} />
+            </div>
+            <p>{pkg.description || 'No package description.'}</p>
+            <div className="studio-plane-properties__grid">
+              <div><span>Items</span><strong>{pkg.items?.length || 0}</strong></div>
+              <div><span>Version</span><strong>{pkg.currentVersion?.versionNumber || 1}</strong></div>
+              <div><span>Account Manager</span><strong>{pkg.accountManagerName}</strong></div>
+              <div><span>Deadline</span><strong>{formatDate(pkg.deadline)}</strong></div>
+            </div>
+            <div className="studio-row-actions">
+              {pkg.status === 'draft' || pkg.status === 'in_preparation' ? <button type="button" onClick={() => submitReview(pkg)}>Submit review</button> : null}
+              {mode === 'publish' && user?.role === 'studio_admin' ? <button className="primary-button" type="button" onClick={() => publish(pkg)}>Publish</button> : null}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ReviewsPage() {
+  const { user } = useAuth();
+  const { data: reviews, loading, error, refresh } = useStudioResource('studio/reviews', []);
+  const [comment, setComment] = useState('');
+
+  async function complete(review, action) {
+    await postPortalResource(`studio/reviews/${review.id}/complete`, { action, comment });
+    setComment('');
+    await refresh();
+  }
+
+  if (loading) return <LoadingState label="Loading review requests" />;
+  if (error) return <EmptyState title="Unable to load reviews" message={error} />;
+
+  return (
+    <section className="studio-workspace studio-portal">
+      <div className="studio-package-grid">
+        {reviews.map((review) => (
+          <article key={review.id} className="portal-panel studio-package-card">
+            <div className="studio-drawer__header"><div><p className="eyebrow">Review request</p><h3>{review.packageName}</h3></div><StatusChip value={review.status} /></div>
+            <p>{review.generalComment || 'No review comment.'}</p>
+            <span>Requested by {review.requestedByName} / Due {formatDate(review.deadline)}</span>
+            {user?.role === 'studio_admin' ? (
+              <div className="studio-mini-form">
+                <label><span>Review comment</span><textarea value={comment} onChange={(event) => setComment(event.target.value)} /></label>
+                <div className="studio-row-actions">
+                  <button className="primary-button" type="button" onClick={() => complete(review, 'approve')}>Approve</button>
+                  <button type="button" onClick={() => complete(review, 'request_changes')}>Request changes</button>
+                </div>
+              </div>
+            ) : null}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function NotesPage() {
+  const { data: notes, loading, error, refresh } = useStudioResource('studio/notes', []);
+  const [content, setContent] = useState('');
+
+  async function addNote(event) {
+    event.preventDefault();
+    await postPortalResource('studio/notes', { content, entityType: 'event', visibility: 'studio_private' });
+    setContent('');
+    await refresh();
+  }
+
+  async function resolve(note) {
+    await patchPortalResource(`studio/notes/${note.id}`, { resolved: !note.resolved });
+    await refresh();
+  }
+
+  if (loading) return <LoadingState label="Loading internal notes" />;
+  if (error) return <EmptyState title="Unable to load notes" message={error} />;
+
+  return (
+    <section className="studio-workspace studio-portal">
+      <form className="studio-mini-form portal-panel" onSubmit={addNote}>
+        <label><span>Private Studio note</span><textarea required value={content} onChange={(event) => setContent(event.target.value)} placeholder="Add an internal note. Private notes are not exposed to Account Manager APIs." /></label>
+        <button className="primary-button" type="submit">Add note</button>
+      </form>
+      <div className="studio-compact-list">
+        {notes.map((note) => (
+          <article key={note.id} className="studio-list-card studio-list-card--wide">
+            <div><strong>{note.content}</strong><span>{note.authorName} / {formatDateTime(note.createdAt)} / {formatLabel(note.visibility)}</span></div>
+            <StatusChip value={note.resolved ? 'completed' : note.priority} />
+            <button type="button" onClick={() => resolve(note)}>{note.resolved ? 'Reopen' : 'Resolve'}</button>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function NotificationsPage() {
+  const { data: notifications, loading, error, refresh } = useStudioResource('studio/notifications', []);
+
+  async function markAll() {
+    await postPortalResource('studio/notifications/read-all');
+    await refresh();
+  }
+
+  async function markOne(notification) {
+    await postPortalResource(`studio/notifications/${notification.id}/read`);
+    await refresh();
+  }
+
+  if (loading) return <LoadingState label="Loading notifications" />;
+  if (error) return <EmptyState title="Unable to load notifications" message={error} />;
+
+  return (
+    <section className="studio-workspace studio-portal">
+      <Panel eyebrow="Inbox" title="Studio notifications" actions={<button type="button" onClick={markAll}>Mark all read</button>}>
+        <div className="studio-compact-list">
+          {notifications.map((notification) => (
+            <article key={notification.id} className={`studio-list-card studio-list-card--wide ${notification.readAt ? '' : 'studio-list-card--unread'}`}>
+              <div><strong>{notification.title}</strong><span>{notification.message} / {formatDateTime(notification.createdAt)}</span></div>
+              <StatusChip value={notification.type} />
+              {!notification.readAt ? <button type="button" onClick={() => markOne(notification)}>Mark read</button> : null}
+            </article>
+          ))}
+        </div>
+      </Panel>
+    </section>
+  );
+}
+
+export function StudioPortalPage({ slug }) {
+  if (slug === 'dashboard') return <StudioDashboardPage />;
+  if (slug === 'tasks') return <StudioTasksPage />;
+  if (slug === 'media') return <StudioMediaPage />;
+  if (slug === 'upload') return <UploadPage />;
+  if (slug === 'uploads') return <UploadActivityPage />;
+  if (slug === 'metadata') return <StudioMediaPage />;
+  if (slug === 'pr') return <PackagesPage />;
+  if (slug === 'publish') return <PackagesPage mode="publish" />;
+  if (slug === 'reviews') return <ReviewsPage />;
+  if (slug === 'notes') return <NotesPage />;
+  if (slug === 'notifications') return <NotificationsPage />;
+  if (slug === 'archive') return <StudioMediaPage mode="archive" />;
+  if (slug === 'trash') return <StudioMediaPage mode="trash" />;
+  return null;
+}

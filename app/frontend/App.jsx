@@ -28,8 +28,11 @@ function LoginRoute() {
 
     try {
       const nextUser = await login(email, password);
+      const canonicalDashboard = getDashboardPath(nextUser);
       const previousPath = location.state?.from;
-      const destination = canAccessPath(nextUser, previousPath) ? previousPath : getDashboardPath(nextUser);
+      const destination = (
+        nextUser?.role !== 'super_admin' && canAccessPath(nextUser, previousPath)
+      ) ? previousPath : canonicalDashboard;
       navigate(destination, { replace: true });
     } catch (requestError) {
       setError(requestError.message);

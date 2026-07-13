@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { ParadigmLogoLockup } from '../ParadigmLogoLockup.jsx';
@@ -8,6 +8,7 @@ function NavIcon({ label }) {
   const lower = label.toLowerCase();
   const icon = lower.includes('dashboard') ? 'grid'
     : lower.includes('team') || lower.includes('task') ? 'tasks'
+      : lower.includes('ticket') ? 'ticket'
       : lower.includes('assign') ? 'spark'
         : lower.includes('reassign') ? 'shuffle'
           : lower.includes('media') ? 'media'
@@ -28,6 +29,7 @@ function NavIcon({ label }) {
     <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
       {icon === 'grid' ? <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /> : null}
       {icon === 'tasks' ? <path d="M9 6h11M9 12h11M9 18h11M4 6l1.5 1.5L7.5 5M4 12l1.5 1.5L7.5 11M4 18l1.5 1.5L7.5 17" /> : null}
+      {icon === 'ticket' ? <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7ZM9 9h6M9 15h6" /> : null}
       {icon === 'spark' ? <path d="M12 4l1.6 3.9L17 9.5l-3.4 1.6L12 15l-1.6-3.9L7 9.5l3.4-1.6L12 4ZM19 16l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9ZM6 15l1 2.5L9.5 18 7 19l-1 2.5L5 19l-2.5-1 2.5-.5L6 15Z" /> : null}
       {icon === 'shuffle' ? <path d="M16 4h4v4M20 4l-6 6M4 7h5l3 3M20 20h-4v-4M20 20l-6-6M4 17h5l3-3" /> : null}
       {icon === 'media' ? <path d="M4 6h16v12H4zM8 10a1.5 1.5 0 1 0 0 .01ZM20 15l-4.5-4.5L9 17" /> : null}
@@ -50,12 +52,59 @@ function NavIcon({ label }) {
 export function AppShell({ config }) {
   const { user, logout } = useAuth();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const sidebarStorageKey = useMemo(
+    () => `paradigm.sidebar.${user?.id || user?.email || 'guest'}.${config.key}.collapsed`,
+    [config.key, user?.email, user?.id]
+  );
+  const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem(sidebarStorageKey) === 'true');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const shellRef = useRef(null);
   const currentNav = config.nav.find((item) => item[1] === location.pathname) || config.nav[0];
+
+  useEffect(() => {
+    setCollapsed(window.localStorage.getItem(sidebarStorageKey) === 'true');
+  }, [sidebarStorageKey]);
+
+  useEffect(() => {
+    window.localStorage.setItem(sidebarStorageKey, String(collapsed));
+  }, [collapsed, sidebarStorageKey]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+
+      const focusable = shellRef.current?.querySelectorAll(
+        '.portal-sidebar a[href], .portal-sidebar button:not([disabled])'
+      );
+      const nodes = Array.from(focusable || []).filter((node) => node.offsetParent !== null);
+      if (!nodes.length) return;
+
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
 
   return (
     <div
+      ref={shellRef}
       className={`portal-shell ${collapsed ? 'portal-shell--collapsed' : ''} ${mobileMenuOpen ? 'portal-shell--mobile-menu-open' : ''}`}
       style={{ '--portal-accent': config.accent }}
     >
@@ -94,7 +143,7 @@ export function AppShell({ config }) {
           </div>
           <nav className="portal-nav" aria-label={`${config.title} navigation`}>
             {config.nav.map(([label, path]) => (
-              <NavLink key={path} to={path} onClick={() => setMobileMenuOpen(false)} title={label}>
+              <NavLink key={path} to={path} onClick={() => setMobileMenuOpen(false)} title={collapsed ? label : undefined}>
                 <span><NavIcon label={label} /></span>
                 <div className="portal-nav-copy">
                   <b>{label}</b>
@@ -102,7 +151,7 @@ export function AppShell({ config }) {
               </NavLink>
             ))}
           </nav>
-          <div className="portal-mobile-account">
+          <div className="portal-account-panel portal-mobile-account">
             <div className="avatar">{user?.initials || 'U'}</div>
             <div>
               <strong>{user?.name}</strong>
@@ -112,6 +161,21 @@ export function AppShell({ config }) {
               Log out
             </button>
           </div>
+        </div>
+        <div className="portal-account-panel portal-desktop-account">
+          <div className="avatar">{user?.initials || 'U'}</div>
+          <div>
+            <strong>{user?.name}</strong>
+            <span>{user?.email}</span>
+          </div>
+          <button className="text-button" type="button" onClick={logout} title="Log out">
+            <span className={collapsed ? 'sr-only' : ''}>Log out</span>
+            {collapsed ? (
+              <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
+                <path d="M10 17l5-5-5-5M15 12H3M21 4v16" />
+              </svg>
+            ) : null}
+          </button>
         </div>
       </aside>
 

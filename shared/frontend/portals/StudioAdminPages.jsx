@@ -3,7 +3,7 @@ import { roleLabels } from '@departments/registry.js';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
-import { StudioTeamChatPage, StudioTeamManagementPage } from './StudioCollaborationPages.jsx';
+import { StudioTeamManagementPage, StudioTicketsPage } from './StudioCollaborationPages.jsx';
 
 const priorities = ['low', 'medium', 'high', 'urgent'];
 const statuses = ['pending', 'assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'approved', 'completed', 'cancelled'];
@@ -26,6 +26,16 @@ function formatDate(value) {
 function formatDateTime(value) {
   if (!value) return 'No activity yet';
   return new Date(value).toLocaleString();
+}
+
+function isPastDate(value) {
+  if (!value) return false;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  date.setHours(0, 0, 0, 0);
+  return date < today;
 }
 
 function formatDuration(totalSeconds) {
@@ -267,11 +277,35 @@ function TeamTasksPage({ tasks, employees, refresh }) {
   const [loadingTask, setLoadingTask] = useState(false);
   const rows = filterTasks(tasks, filters);
   const selectedTaskSummary = selectedTask || rows[0] || null;
+  const openRows = rows.filter((task) => !['approved', 'completed', 'cancelled'].includes(task.status));
+  const reviewRows = rows.filter((task) => task.status === 'ready_for_review');
+  const blockedRows = rows.filter((task) => ['changes_requested', 'cancelled'].includes(task.status));
+  const overdueRows = rows.filter((task) => isPastDate(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status));
+  const avgProgress = openRows.length
+    ? Math.round(openRows.reduce((sum, task) => sum + Number(task.progressPercentage || 0), 0) / openRows.length)
+    : 0;
+  const totalTrackedSeconds = rows.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0);
+  const busyEmployees = employees
+    .map((employee) => ({
+      ...employee,
+      activeCount: rows.filter((task) => (
+        String(task.assignedTo || task.assigneeUserId || '') === String(employee.id)
+        && !['approved', 'completed', 'cancelled'].includes(task.status)
+      )).length
+    }))
+    .sort((a, b) => b.activeCount - a.activeCount)
+    .slice(0, 4);
   const summaryCards = [
-    ['All work items', rows.length],
-    ['Backlog', rows.filter((task) => ['assigned', 'pending'].includes(task.status)).length],
-    ['In progress', rows.filter((task) => task.status === 'in_progress').length],
-    ['Tracked', formatDuration(rows.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0))]
+    ['Visible work', rows.length, 'Filtered task load'],
+    ['Awaiting review', reviewRows.length, 'Ready for manager sign-off'],
+    ['Overdue open', overdueRows.length, 'Past deadline and unfinished'],
+    ['Tracked time', formatDuration(totalTrackedSeconds), 'Across visible work']
+  ];
+  const focusCards = [
+    ['Review queue', reviewRows.length, 'ready_for_review'],
+    ['Blocked / fixes', blockedRows.length, 'changes_requested'],
+    ['High priority', rows.filter((task) => ['high', 'urgent'].includes(task.priority)).length, 'high'],
+    ['Average progress', `${avgProgress}%`, null]
   ];
 
   useEffect(() => {
@@ -309,21 +343,51 @@ function TeamTasksPage({ tasks, employees, refresh }) {
 
   return (
     <div className="studio-workspace studio-workspace--plane">
+      <section className="studio-command-hero">
+        <div>
+          <p className="eyebrow">Manager command center</p>
+          <h3>Studio team tasks</h3>
+          <p className="studio-muted">Track ownership, spot late work, review submitted versions, and redirect the team from one production surface.</p>
+        </div>
+        <div className="studio-command-hero__stats">
+          {summaryCards.map(([label, value, helper]) => (
+            <article key={label} className="studio-command-stat">
+              <span>{label}</span>
+              <strong>{value}</strong>
+              <small>{helper}</small>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <StudioFilters filters={filters} onChange={setFilters} tasks={tasks} employees={employees} />
+
       <div className="studio-plane-layout">
         <aside className="studio-plane-sidebar portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Projects</p>
-              <h3>Studio work items</h3>
+              <p className="eyebrow">Control room</p>
+              <h3>Manager focus</h3>
             </div>
           </div>
-          <div className="portal-card-grid studio-progress-cards">
-            {summaryCards.map(([label, value]) => (
-              <article key={label} className="portal-card">
+          <div className="studio-focus-grid">
+            {focusCards.map(([label, value, target]) => (
+              <button
+                key={label}
+                type="button"
+                className="studio-focus-card"
+                disabled={!target}
+                onClick={() => {
+                  if (target === 'ready_for_review' || target === 'changes_requested') {
+                    setFilters((current) => ({ ...current, status: target }));
+                  } else if (target === 'high') {
+                    setFilters((current) => ({ ...current, priority: current.priority === 'high' ? '' : 'high' }));
+                  }
+                }}
+              >
                 <span>{label}</span>
                 <strong>{value}</strong>
-              </article>
+              </button>
             ))}
           </div>
           <div className="studio-plane-sidebar__groups">
@@ -375,16 +439,39 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                 Reassignments
               </button>
             </div>
+            <div className="studio-plane-group">
+              <strong>Capacity</strong>
+              <div className="studio-capacity-list">
+                {busyEmployees.map((employee) => (
+                  <button
+                    key={employee.id}
+                    type="button"
+                    className={`studio-capacity-item ${String(filters.assignedTo) === String(employee.id) ? 'studio-capacity-item--active' : ''}`}
+                    onClick={() => setFilters((current) => ({ ...current, assignedTo: String(current.assignedTo) === String(employee.id) ? '' : employee.id }))}
+                  >
+                    <span className="avatar studio-capacity-item__avatar">{getInitials(employee.name)}</span>
+                    <span>
+                      <strong>{employee.name}</strong>
+                      <small>{employee.activeCount} active items</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </aside>
 
         <section className="studio-plane-main portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Work items</p>
-              <h3>All studio work items</h3>
+              <p className="eyebrow">Production queue</p>
+              <h3>{filters.status ? formatStatusLabel(filters.status) : 'All studio work items'}</h3>
             </div>
-            <span className="studio-muted">{rows.length} items visible</span>
+            <div className="studio-queue-health">
+              <span>{rows.length} visible</span>
+              <span>{reviewRows.length} review</span>
+              <span>{overdueRows.length} overdue</span>
+            </div>
           </div>
           <div className="studio-plane-list">
             <div className="studio-plane-list__header">
@@ -393,8 +480,6 @@ function TeamTasksPage({ tasks, employees, refresh }) {
               <span>State</span>
               <span>Priority</span>
               <span>Assignee</span>
-              <span>Label</span>
-              <span>Updated</span>
               <span />
             </div>
             {rows.length ? rows.map((task) => (
@@ -415,16 +500,24 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                 <div className="studio-plane-row__title">
                   <strong>{task.title}</strong>
                   <small>{task.clientName || 'Internal'} / {task.eventName || 'No event'}</small>
+                  <div className="studio-plane-row__signals">
+                    <span className="studio-plane-row__meta-tag">{task.currentVersionLabel}</span>
+                    <span className="studio-plane-row__meta-tag">Updated {formatDate(task.latestUpdate)}</span>
+                    {isPastDate(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status) ? (
+                      <span className="studio-chip studio-chip--changes-requested">Overdue</span>
+                    ) : null}
+                  </div>
+                  <div className="studio-progress-bar studio-progress-bar--row">
+                    <span style={{ width: `${Math.max(0, Math.min(100, Number(task.progressPercentage || 0)))}%` }} />
+                  </div>
                 </div>
                 <StudioStatusBadge value={task.status} />
                 <StudioPriorityBadge value={task.priority || 'medium'} />
                 <span>{task.assignedEmployee || 'Unassigned'}</span>
-                <span className="studio-plane-tag">{task.currentVersionLabel}</span>
-                <span>{formatDate(task.latestUpdate)}</span>
                 <div className="studio-row-actions">
                   <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'edit'); }}>Edit</button>
-                  <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'reassign'); }}>Reassign</button>
-                  <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'request-update'); }}>Request update</button>
+                  <button type="button" aria-label="Reassign task" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'reassign'); }}>Move</button>
+                  <button type="button" aria-label="Request update" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'request-update'); }}>Update</button>
                 </div>
               </article>
             )) : (
@@ -451,6 +544,9 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                   <div><span>Due date</span><strong>{formatDate(selectedTaskSummary.deadline)}</strong></div>
                   <div><span>Progress</span><strong>{selectedTaskSummary.progressPercentage || 0}%</strong></div>
                   <div><span>Tracked</span><strong>{formatDuration(selectedTaskSummary.trackedSeconds)}</strong></div>
+                </div>
+                <div className="studio-progress-bar studio-progress-bar--detail">
+                  <span style={{ width: `${Math.max(0, Math.min(100, Number(selectedTaskSummary.progressPercentage || 0)))}%` }} />
                 </div>
                 <div className="studio-plane-properties__copy">
                   <p><strong>Brief:</strong> {selectedTaskSummary.brief || 'No brief added yet.'}</p>
@@ -616,11 +712,15 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
           </p>
           <h3>{task.title}</h3>
         </div>
-        <button type="button" className="text-button" onClick={onClose}>Close</button>
+        <div className="studio-actions">
+          {readOnly ? <button type="button" onClick={() => onRefreshTask(task.id, 'edit')}>Edit task</button> : null}
+          <button type="button" className="text-button" onClick={onClose}>Close</button>
+        </div>
       </div>
       {detailActions}
       {summaryCards}
       {readOnly ? (
+<<<<<<< HEAD
         <>
           <div className="studio-readonly-grid">
             <article className="studio-readonly-card">
@@ -664,48 +764,98 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
         <div className="studio-form studio-task-edit-form">
           <div className="studio-form__grid">
             <label>
+=======
+        <div className="studio-task-editor">
+          <div className="studio-form__grid studio-task-editor__grid">
+            <label className="studio-task-editor__field studio-task-editor__field--wide">
+              <span>Title</span>
+              <div className="studio-task-editor__value">{form.title || 'Untitled task'}</div>
+            </label>
+            <label className="studio-task-editor__field studio-task-editor__field--wide">
+              <span>Brief</span>
+              <div className="studio-task-editor__value">{form.brief || 'No brief added yet.'}</div>
+            </label>
+            <label className="studio-task-editor__field">
+              <span>Event</span>
+              <div className="studio-task-editor__value">{form.eventName || 'No event linked'}</div>
+            </label>
+            <label className="studio-task-editor__field">
+              <span>Client</span>
+              <div className="studio-task-editor__value">{form.clientName || 'No client linked'}</div>
+            </label>
+            <label className="studio-task-editor__field">
+              <span>Priority</span>
+              <div className="studio-task-editor__value">{formatLabel(form.priority)}</div>
+            </label>
+            <label className="studio-task-editor__field">
+              <span>Deadline</span>
+              <div className="studio-task-editor__value">{formatDate(form.deadline)}</div>
+            </label>
+          </div>
+          <div className="studio-task-editor__stack">
+            <label className="studio-task-editor__field">
+              <span>Description</span>
+              <div className="studio-task-editor__value studio-task-editor__value--multiline">
+                {form.description || 'No description yet.'}
+              </div>
+            </label>
+            <label className="studio-task-editor__field">
+              <span>Notes</span>
+              <div className="studio-task-editor__value studio-task-editor__value--multiline">
+                {form.notes || 'No notes yet.'}
+              </div>
+            </label>
+          </div>
+        </div>
+      ) : null}
+      {isEditMode ? (
+        <div className="studio-task-editor">
+          <div className="studio-form__grid studio-task-editor__grid">
+            <label className="studio-task-editor__field studio-task-editor__field--wide">
+>>>>>>> 47d29fe (version 3 (complete one drive))
               <span>Title</span>
               <input value={form.title || ''} onChange={(event) => setForm({ ...form, title: event.target.value })} />
             </label>
-            <label>
+            <label className="studio-task-editor__field studio-task-editor__field--wide">
               <span>Brief</span>
               <input value={form.brief || ''} onChange={(event) => setForm({ ...form, brief: event.target.value })} />
             </label>
-            <label>
+            <label className="studio-task-editor__field">
               <span>Event</span>
               <input value={form.eventName || ''} onChange={(event) => setForm({ ...form, eventName: event.target.value })} />
             </label>
-            <label>
+            <label className="studio-task-editor__field">
               <span>Client</span>
               <input value={form.clientName || ''} onChange={(event) => setForm({ ...form, clientName: event.target.value })} />
             </label>
-            <label>
+            <label className="studio-task-editor__field">
               <span>Assigned employee</span>
               <select value={form.assignedTo || ''} onChange={(event) => setForm({ ...form, assignedTo: event.target.value })}>
                 {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
               </select>
             </label>
-            <label>
+            <label className="studio-task-editor__field">
               <span>Status</span>
               <select value={form.status || 'assigned'} onChange={(event) => setForm({ ...form, status: event.target.value })}>
                 {statuses.map((status) => <option key={status} value={status}>{formatStatusLabel(status)}</option>)}
               </select>
             </label>
-            <label>
+            <label className="studio-task-editor__field">
               <span>Progress</span>
               <input type="number" min="0" max="100" value={form.progressPercentage || 0} onChange={(event) => setForm({ ...form, progressPercentage: event.target.value })} />
             </label>
-            <label>
+            <label className="studio-task-editor__field">
               <span>Priority</span>
               <select value={form.priority || 'medium'} onChange={(event) => setForm({ ...form, priority: event.target.value })}>
                 {priorities.map((priority) => <option key={priority} value={priority}>{formatLabel(priority)}</option>)}
               </select>
             </label>
-            <label>
+            <label className="studio-task-editor__field">
               <span>Deadline</span>
               <input type="date" value={form.deadline || ''} onChange={(event) => setForm({ ...form, deadline: event.target.value })} />
             </label>
           </div>
+<<<<<<< HEAD
           <label>
             <span>Description</span>
             <textarea value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} />
@@ -714,6 +864,18 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
             <span>Notes</span>
             <textarea value={form.notes || ''} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
           </label>
+=======
+          <div className="studio-task-editor__stack">
+            <label className="studio-task-editor__field">
+              <span>Description</span>
+              <textarea value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} />
+            </label>
+            <label className="studio-task-editor__field">
+              <span>Notes</span>
+              <textarea value={form.notes || ''} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
+            </label>
+          </div>
+>>>>>>> 47d29fe (version 3 (complete one drive))
         </div>
       ) : null}
       {isEditMode ? <button className="primary-button" type="button" onClick={saveTask}>Save and send again</button> : null}
@@ -1551,7 +1713,7 @@ export function StudioAdminPage({ slug, title, config }) {
     'assign-task': <AssignTaskPage employees={employees} refresh={refresh} />,
     'team-tasks': <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
     'team-management': <StudioTeamManagementPage />,
-    'team-chat': <StudioTeamChatPage scope="studio-admin" />,
+    tickets: <StudioTicketsPage scope="studio-admin" />,
     reassign: <ReassignTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
     media: <StudioMediaLibraryPage />,
     progress: <StudioProgressPage employees={employees} />,

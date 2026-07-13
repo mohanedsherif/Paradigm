@@ -127,14 +127,6 @@
       "lastSeenAt": "2026-07-08T09:02:57.159Z"
     },
     {
-      "id": 2,
-      "created_at": "2026-07-08T09:04:16.518Z",
-      "token": "fc0a9f053f71c415173613ed8d0c4e38b6d7d2577f13736651a63e0483c342c9",
-      "userId": 3,
-      "createdAt": "2026-07-08T09:04:16.518Z",
-      "lastSeenAt": "2026-07-08T09:04:16.518Z"
-    },
-    {
       "id": 6,
       "created_at": "2026-07-09T11:08:34.162Z",
       "token": "e3a48f395f0d9e51ac34aaaadcb976271869f8a2583909f38f2a1e48c1d2caed",
@@ -143,10 +135,11 @@
       "lastSeenAt": "2026-07-09T11:08:34.162Z"
     },
     {
-      "id": 7,
-      "created_at": "2026-07-09T11:17:27.330Z",
-      "token": "2303b2c543f2adee0cf254dc4eb5221e8326d21885ce74f03b82fcc98063da4c",
+      "id": 8,
+      "created_at": "2026-07-09T13:49:44.727Z",
+      "token": "d006d8ed4dde8e3e707912abeb3d27f711beb41d2cc57f51c2dbfb448a348bc7",
       "userId": 1,
+<<<<<<< HEAD
       "createdAt": "2026-07-09T11:17:27.329Z",
       "lastSeenAt": "2026-07-09T11:17:27.329Z"
     },
@@ -189,6 +182,50 @@
       "userId": 1,
       "createdAt": "2026-07-12T08:35:26.298Z",
       "lastSeenAt": "2026-07-12T08:35:26.298Z"
+=======
+      "createdAt": "2026-07-09T13:49:44.726Z",
+      "lastSeenAt": "2026-07-09T13:49:44.726Z"
+    },
+    {
+      "id": 9,
+      "created_at": "2026-07-09T13:55:53.040Z",
+      "token": "b5e419f263de78ea47b8e2f4491fbea260c8b3fdbbdc3b4e2b29f166ebcec902",
+      "userId": 1,
+      "createdAt": "2026-07-09T13:55:53.040Z",
+      "lastSeenAt": "2026-07-09T13:55:53.040Z"
+    },
+    {
+      "id": 10,
+      "created_at": "2026-07-09T14:11:44.718Z",
+      "token": "67726800c3113e4347a643d4fb8d2a7113c9f129af178282ae2ba1d809cc2395",
+      "userId": 1,
+      "createdAt": "2026-07-09T14:11:44.718Z",
+      "lastSeenAt": "2026-07-09T14:11:44.718Z"
+    },
+    {
+      "id": 13,
+      "created_at": "2026-07-12T08:47:01.223Z",
+      "token": "48154e55c6b2a14cd1b6f905603a2e460924b19428b147bacef2e2c8ec938111",
+      "userId": 1,
+      "createdAt": "2026-07-12T08:47:01.222Z",
+      "lastSeenAt": "2026-07-12T08:47:01.222Z"
+    },
+    {
+      "id": 18,
+      "created_at": "2026-07-12T09:36:03.520Z",
+      "token": "265420bbdff265bcc95f07871e2b96cc927ca16cb3f74693d8055b2272f4e84c",
+      "userId": 8,
+      "createdAt": "2026-07-12T09:36:03.519Z",
+      "lastSeenAt": "2026-07-12T09:36:03.519Z"
+    },
+    {
+      "id": 20,
+      "created_at": "2026-07-12T14:55:22.460Z",
+      "token": "362dd48119c6e83165f91f833f53dd39ab375218813d0621253ee0875a33e767",
+      "userId": 3,
+      "createdAt": "2026-07-12T14:55:22.460Z",
+      "lastSeenAt": "2026-07-12T14:55:22.460Z"
+>>>>>>> 47d29fe (version 3 (complete one drive))
     }
   ],
   "departments": [
@@ -231,10 +268,17 @@
       "status": "completed",
       "priority": "high",
       "dueDate": "2026-07-15",
+<<<<<<< HEAD
       "updatedAt": "2026-07-09T13:46:07.449Z",
       "timerStartedAt": null,
       "trackedSeconds": 27,
       "updated_at": "2026-07-09T13:46:07.450Z",
+=======
+      "updatedAt": "2026-07-12T09:18:59.811Z",
+      "timerStartedAt": null,
+      "trackedSeconds": 27,
+      "updated_at": "2026-07-12T09:18:59.816Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "startedAt": "2026-07-08T12:11:36.276Z",
       "progressPercentage": 100,
       "description": "",
@@ -243,13 +287,17 @@
       "assignedTo": 2,
       "assignedBy": 3,
       "deadline": "2026-07-15",
-      "currentVersionId": null,
-      "finalVersionId": null,
+      "currentVersionId": 1,
+      "finalVersionId": 1,
       "notes": "",
       "brief": "",
       "requiredOutputType": "photos",
       "referenceFiles": [],
+<<<<<<< HEAD
       "completedAt": "2026-07-09T13:46:07.449Z"
+=======
+      "completedAt": "2026-07-12T08:48:24.382Z"
+>>>>>>> 47d29fe (version 3 (complete one drive))
     },
     {
       "id": "task-002",
@@ -292,7 +340,11 @@
       "assignedBy": 3,
       "priority": "medium",
       "deadline": "",
+<<<<<<< HEAD
       "status": "changes_requested",
+=======
+      "status": "completed",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "progressPercentage": 100,
       "currentVersionId": null,
       "finalVersionId": null,
@@ -301,16 +353,28 @@
       "requiredOutputType": "photos",
       "referenceFiles": [],
       "startedAt": "2026-07-08T12:12:16.196Z",
+<<<<<<< HEAD
       "completedAt": null,
       "timerStartedAt": null,
       "trackedSeconds": 24692,
+=======
+      "completedAt": "2026-07-12T08:48:21.668Z",
+      "timerStartedAt": null,
+      "trackedSeconds": 266046,
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 8,
       "dueDate": "",
+<<<<<<< HEAD
       "updatedAt": "2026-07-09T13:46:16.954Z",
       "createdAt": "2026-07-08T12:09:36.682Z",
       "updated_at": "2026-07-09T13:46:16.956Z"
+=======
+      "updatedAt": "2026-07-12T08:48:21.668Z",
+      "createdAt": "2026-07-08T12:09:36.682Z",
+      "updated_at": "2026-07-12T08:48:21.669Z"
+>>>>>>> 47d29fe (version 3 (complete one drive))
     }
   ],
   "comments": [],
@@ -380,8 +444,40 @@
   "record_history": [],
   "documents": [],
   "catering_services": [],
-  "app_settings": [],
-  "notifications": [],
+  "app_settings": [
+    {
+      "id": 2,
+      "created_at": "2026-07-09T14:10:49.618Z",
+      "key": "onedrive_connection",
+      "value": "{\"provider\":\"OneDrive\",\"connectedAt\":\"2026-07-09T14:10:49.616Z\",\"expiresAt\":\"2026-07-09T15:19:22.616Z\",\"scope\":\"Files.ReadWrite.All User.Read profile openid email\",\"accessToken\":\"eyJ0eXAiOiJKV1QiLCJub25jZSI6ImJDV3NoWWhwZHdzZWdESFhPQ1JMSkNhTGwzRnh0T3FpbHhRT3ozYkJUcGsiLCJhbGciOiJSUzI1NiIsIng1dCI6ImFGa21LVkZjLTRXVjZzWENCdk5aa1hJNTA1WSIsImtpZCI6ImFGa21LVkZjLTRXVjZzWENCdk5aa1hJNTA1WSJ9.eyJhdWQiOiIwMDAwMDAwMy0wMDAwLTAwMDAtYzAwMC0wMDAwMDAwMDAwMDAiLCJpc3MiOiJodHRwczovL3N0cy53aW5kb3dzLm5ldC81MzQwZjYyYi04NGFmLTRmNDgtODZhZS0wOGFmM2MyZjA5MWMvIiwiaWF0IjoxNzgzNjA1OTQ4LCJuYmYiOjE3ODM2MDU5NDgsImV4cCI6MTc4MzYxMDM2MiwiYWNjdCI6MCwiYWNyIjoiMSIsImFjcnMiOlsicDEiLCJwZmRyIl0sImFpbyI6IkFXUUFtLzhjQUFBQVNPVDh2VlpBTHlVelpBTlJMTWJtSUphemZEb0NZVFgzV1FmbURxQkhrVk1RWXFHQ1Jpa25FLzVSbFo5NEFTaVdYaGVIODhEVUtFN2p6TGhBc1dzd0Q0L3Rrak9Hdm1Sb1JTN3VTOEdVM2Rva2xydmg5eWlKSW5CMXFnWTAwSEk3IiwiYW1yIjpbInB3ZCIsIm1mYSJdLCJhcHBfZGlzcGxheW5hbWUiOiJQYXJhZGlnbSIsImFwcGlkIjoiNTFjYzBlYWUtNTliMS00MDBiLWI2ZTMtMTI2ZmE4ZTgyOTljIiwiYXBwaWRhY3IiOiIxIiwiZmFtaWx5X25hbWUiOiJQYXJhZGlnbSBTdHVkaW8iLCJnaXZlbl9uYW1lIjoiSW5mbyIsImlkdHlwIjoidXNlciIsImlwYWRkciI6IjE5Ny4zOS4xNjIuMjEiLCJuYW1lIjoiSW5mbyBQYXJhZGlnbSBTdHVkaW8iLCJvaWQiOiJhMzBkNjRkMy1iOWUzLTQwMjctODQ0YS1lYjljMDY5NmUzNDAiLCJwbGF0ZiI6IjUiLCJwdWlkIjoiMTAwMzIwMDQ4MUNFNzUzRSIsInJoIjoiMS5BV0FBS19aQVU2LUVTRS1HcmdpdlBDOEpIQU1BQUFBQUFBQUF3QUFBQUFBQUFBQUFBR1ZnQUEuIiwic2NwIjoiRmlsZXMuUmVhZFdyaXRlLkFsbCBVc2VyLlJlYWQgcHJvZmlsZSBvcGVuaWQgZW1haWwiLCJzaWQiOiIwMDZiYzIwYS0zM2Q4LWQ0ZWEtMDVmMi04OWZiYTk4YWEyYzciLCJzaWduaW5fc3RhdGUiOlsia21zaSJdLCJzdWIiOiJEQkZiSXNjRW1tWGdJNkJ1S3pacVBQZWlnbmZOM3E1STh0OTNCWl9FU3lFIiwidGVuYW50X3JlZ2lvbl9zY29wZSI6IkFGIiwidGlkIjoiNTM0MGY2MmItODRhZi00ZjQ4LTg2YWUtMDhhZjNjMmYwOTFjIiwidW5pcXVlX25hbWUiOiJJbmZvQFBhcmFkaWdtLXN0dWRpby5jb20iLCJ1cG4iOiJJbmZvQFBhcmFkaWdtLXN0dWRpby5jb20iLCJ1dGkiOiJ1MS1Fby1jNzZVS0VtWEhMT0RnaUFBIiwidmVyIjoiMS4wIiwid2lkcyI6WyJjZjFjMzhlNS0zNjIxLTQwMDQtYTdjYi04Nzk2MjRkY2VkN2MiLCJiNzlmYmY0ZC0zZWY5LTQ2ODktODE0My03NmIxOTRlODU1MDkiXSwieG1zX2FjZCI6MTc4MzUxNzM1NSwieG1zX2FjdF9mY3QiOiI5IDMiLCJ4bXNfZnRkIjoiaWlCRDk0VXhwX0diLXdicGFXaUd6WDU1MUhNMDBFRWJkU3VSZFR3Yk9SNEJaWFZ5YjNCbGJtOXlkR2d0WkhOdGN3IiwieG1zX2lkcmVsIjoiMSAyNCIsInhtc19wZnRleHAiOjE3ODM2OTY3NjIsInhtc19zdCI6eyJzdWIiOiJXajdjZDJkT0RpaU5CbUtQZ01nQkFIZ09WSlJacWgwTFA0LUYya180TGw0In0sInhtc19zdWJfZmN0IjoiMyA0IiwieG1zX3RjZHQiOjE1OTE3OTEyODUsInhtc190bnRfZmN0IjoiMyAyIn0.CgyH91QyIUZZxtHLw2llc5BXHTYVbPiBaTlqcCX6KBRdf61f708ubiNjok4JsryRJSrsZlje55OUFlcPxQ5CYbxn4Yo6bOD_ZtMnsxRhG0kPFJT_z3OqEfcaxVVxY9EAc_xF6bvoVanjazqRAPBU8t7bTGOyPFUJkYFIibVFcfiuixUomegU4P8pscYbgZnHMnqNKxfsrNZzmoEkxaGbYqNp89FpEFjyljztX7JKtMsSUwJIJa4RiuTtlpjmF0_7Q79isTInT7k9vl6pEcCygiubjgJ341NjjFP-THB2weRyUDALFnJPn6R6SwyWZBIJcqf9GP-XCSCHCyFiS-2AjQ\",\"refreshToken\":\"1.AWAAK_ZAU6-ESE-GrgivPC8JHK4OzFGxWQtAtuMSb6joKZwAAGVgAA.BQABAwEAAAADAOz_BQD0_0V2b1N0c0FydGlmYWN0cwIAAAAAALgGdwEp7JCoQ0BzDGIuFO5yQop6FdMupNZgmr_hP1u-Xw7Lnx2zr-6B_Kln5N7JuUMdsvX17qRdzITro3GTBlhq0uP1K2hu-ad088wfld06sl6fuakmNKR9KUQhgNXlVQX8RK11vWv3ISfEqzrMri5CB_sqzuZd7nPClSiQK_Ac4dWhMg6URYumgaumvMGd8Iy7yrT6aG6_oIaHyDeyRqAgeU4mykNVQ3-j8ApMeCDcEbs9mIofv2DLYMrV07eFWWoSvVeN27jKU4epJ1C2G18dFjzXOEMbSnD9rjIMT5WpxcN7V35g3-kqqA1QBNEvlLiFPUnCvw_pg4eilEQCd2X5sMZdfXeUIq9e0wuw5V5yqEtuWUYxLD0tPOab_X618y7L4dmjkvv0heiTbUi1jDj1JtlwQ9jLKZUPryPYca9nJfY1v7Z-zse2sFFfsZ6MA1lELSO3-GfD7xgQeNrSYM_FspJFmQJqfkIFC6ZI4S7hAKSPspf8yjPCrGWZPvwT262TI-JBMyf-YCYJ-A0RVdZU-uHUwZmtRyjIpixOT31diUkDUlNBSla3p6wUG2UAuiMfGQ2jv97gRfq7-heC6mSi0yTzvMsMqWfi5b1AiEFjP0wUfWnVSaj0rJDzS1dAly3UXBnVerhDsYF_axuo7hCbxqTbv-Np4wF0tOSiY9Laz6_VAfUD8HePDmP3u9cT8ZAf3kLeVqW655FX4BNcGGkL5rqrAYgwKfD-wP1Q1ekOIh937N1AOpK9bo1S84oHSeSv1bU-SLU59NHiqFQB1Y0C940_PxGEQzvfHo2RMXwF0zbpNRYTWKmMYmuyPlAves9XzggPx6sfEPLKED2iwKc14rJJkkQqs4viKccpvKIXKH3qz_vZBY_fUbA349vxI5Qmhk5IZoHRz_wbrQQ3NjQ24IrAVlmFjSrBr275ZaAYBSHRLLJqzgideUC6uFBG39k9nQuyMAX3w0-mBBdJ61dcG3NBay4Xf7EeX2FWsrVttqzQcUJ9aK8B2x6EPGF_90zI1h1DQCxSQ2CJ8jzMkZe7fv3JQTRz-XAGxgNSznEzwGHIpKJQRBLOoI1PrRwMq1H6choWyAnLCxAi2jwjxNd511RZ1t9x7DzDILlzRoZObSEJdhvUQ1uk2ySwbIMO24d8WMhHWAVoMIP77AjJgdAZ9eDOrSk8rkNdHIz5NMZutoE-X1sGCZJvk_jF9PxudsdsOLaY--yGK427XnbNslSTpvPN_LRtlgQNnYy-8NJ0YEv1PI_2oTXv52oovyqgArmLctO7HvA6wZzoA2J7_tZ7EoY3p3xbP9yisoT0EUs5xa3CSfDO1k90h1iNKNGYv2bgMd-Hl_Hl00sw0Fi7epW7GTzRjQA2hQ\",\"account\":{\"displayName\":\"Info Paradigm Studio\",\"email\":\"Info@Paradigm-studio.com\"},\"drive\":{\"id\":\"b!JAGLOhqrZkizobGE6nXN2jheIEMyhb1KugCCWrreCu3eU9G1rIGOSoPRJ5-QLhvL\",\"driveType\":\"business\",\"webUrl\":\"https://paradigmltd-my.sharepoint.com/personal/info_paradigm-studio_com/Documents\"}}"
+    }
+  ],
+  "notifications": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.522Z",
+      "userId": 3,
+      "type": "package_submitted_for_review",
+      "title": "PR package waiting for review",
+      "message": "Desert Ceremony PR shortlist needs Studio Manager approval.",
+      "resourceType": "pr_package",
+      "resourceId": 1,
+      "readAt": null,
+      "createdAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-12T09:57:47.522Z",
+      "userId": 2,
+      "type": "upload_failed",
+      "title": "One file failed during upload",
+      "message": "Retry the failed Desert Ceremony upload from Upload Activity.",
+      "resourceType": "upload_batch",
+      "resourceId": 1,
+      "readAt": null,
+      "createdAt": "2026-07-12T09:57:47.509Z"
+    }
+  ],
   "audit_log": [
     {
       "id": 1,
@@ -1682,6 +1778,7 @@
     },
     {
       "id": 96,
+<<<<<<< HEAD
       "created_at": "2026-07-09T13:25:03.519Z",
       "actorUserId": null,
       "action": "auth.denied",
@@ -1711,10 +1808,42 @@
       "actorUserId": null,
       "action": "auth.denied",
       "resource": "GET /api/auth/me",
+=======
+      "created_at": "2026-07-09T13:49:44.728Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-09T13:49:44.728Z"
+    },
+    {
+      "id": 97,
+      "created_at": "2026-07-09T13:51:58.072Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive/callback",
       "status": "warning",
       "detail": "Authentication required.",
       "metadata": {
         "role": null,
+        "path": "/api/integrations/onedrive/callback"
+      },
+      "occurredAt": "2026-07-09T13:51:58.070Z"
+    },
+    {
+      "id": 98,
+      "created_at": "2026-07-09T13:52:01.355Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive/callback",
+>>>>>>> 47d29fe (version 3 (complete one drive))
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+<<<<<<< HEAD
         "path": "/api/auth/me"
       },
       "occurredAt": "2026-07-09T13:30:17.625Z"
@@ -1733,12 +1862,92 @@
     {
       "id": 100,
       "created_at": "2026-07-09T13:41:29.993Z",
+=======
+        "path": "/api/integrations/onedrive/callback"
+      },
+      "occurredAt": "2026-07-09T13:52:01.352Z"
+    },
+    {
+      "id": 99,
+      "created_at": "2026-07-09T13:52:51.560Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/integrations/onedrive"
+      },
+      "occurredAt": "2026-07-09T13:52:51.557Z"
+    },
+    {
+      "id": 100,
+      "created_at": "2026-07-09T13:52:54.104Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/integrations/onedrive"
+      },
+      "occurredAt": "2026-07-09T13:52:54.102Z"
+    },
+    {
+      "id": 101,
+      "created_at": "2026-07-09T13:52:57.968Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/integrations/onedrive"
+      },
+      "occurredAt": "2026-07-09T13:52:57.967Z"
+    },
+    {
+      "id": 102,
+      "created_at": "2026-07-09T13:55:51.592Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T13:55:51.590Z"
+    },
+    {
+      "id": 103,
+      "created_at": "2026-07-09T13:55:51.596Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-09T13:55:51.596Z"
+    },
+    {
+      "id": 104,
+      "created_at": "2026-07-09T13:55:53.042Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 1,
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-09T13:41:29.992Z"
     },
     {
@@ -1747,10 +1956,21 @@
       "actorUserId": null,
       "action": "auth.denied",
       "resource": "GET /api/auth/me",
+=======
+      "occurredAt": "2026-07-09T13:55:53.041Z"
+    },
+    {
+      "id": 105,
+      "created_at": "2026-07-09T14:04:28.867Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive/callback",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "status": "warning",
       "detail": "Authentication required.",
       "metadata": {
         "role": null,
+<<<<<<< HEAD
         "path": "/api/auth/me"
       },
       "occurredAt": "2026-07-09T13:43:34.623Z"
@@ -1761,10 +1981,23 @@
       "actorUserId": null,
       "action": "auth.denied",
       "resource": "GET /api/auth/me",
+=======
+        "path": "/api/integrations/onedrive/callback"
+      },
+      "occurredAt": "2026-07-09T14:04:28.856Z"
+    },
+    {
+      "id": 106,
+      "created_at": "2026-07-09T14:05:32.639Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive/callback",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "status": "warning",
       "detail": "Authentication required.",
       "metadata": {
         "role": null,
+<<<<<<< HEAD
         "path": "/api/auth/me"
       },
       "occurredAt": "2026-07-09T13:43:34.663Z"
@@ -1773,55 +2006,373 @@
       "id": 103,
       "created_at": "2026-07-09T13:43:45.382Z",
       "actorUserId": 3,
+=======
+        "path": "/api/integrations/onedrive/callback"
+      },
+      "occurredAt": "2026-07-09T14:05:32.632Z"
+    },
+    {
+      "id": 107,
+      "created_at": "2026-07-09T14:06:53.250Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/integrations/onedrive/callback?code=1.AWAAK_ZAU6-ESE-GrgivPC8JHK4OzFGxWQtAtuMSb6joKZwAAGVgAA.BQABBAIAAAADAOz_BQD0_0V2b1N0c0FydGlmYWN0cwIAAAAAAPZLdGaucA8r_6ptmXtRpXYU81zQSsR_De5ThF9VVOvMAyND0ufciyrh4KFFcodAQVfiIzsY0-J41wXEDDJkQemkBQuNcpY20DXPzqIu8oluKMFaozsJeXlFrE1WH08AO17WW2XCF9p1JfoPKO8Ef4PoNktrybYPaQmafnJIP_w3SwjPrM_qprsc95Pk-8-AtpEIjVocMfTC84GjV1tN15lscnPShVOL8BONtAj6LwOz5RvuTwEAxTsz7IdoO_rFJ__Y3Kfdfe-BDdqAnhp-l8aJMlZBgOlD8IUmj4IlRMZjoLEkJvkCY6qPwpFlzN2o2os5ONJR1eOaajsu6MJ7OmR8q4qjOdeME7ZJ4FIRgUIjcwHtUKhT0vQCP94F51A543uPtON1CdbiwrGO4j9mXLWnGiDTWIslvwvaEv5RTtLzusrzWWr4HxScroYhZSTXMOo7obSUv99Tpy07qJMVMbg6YnXxm9hybOWOdkj3SUIl-a5yyXXPxkXdvfi9uTIr1ew4j5KbiT--dIlZN1ctqE_t_cNmHT87yHjkLHY6M2FXhTVQZ8HL4IVavrmADnZ0kg3FWRc7w7p-BkMyc5gAtuI1RUxMiOEzfZCKg0MsljaX2dUOpNj786byftDkzPRcA4nqqjFvTW-2n5Zn_JT2hUrJ26q1KBkvzsrnJ2IfgSCeMlPAigncBlys4eJ3fR2L_urQoXqRnQN7L-5_hIAkRkdgAcTa2qhHc83NuzwoMG37tomYdQ9M_IdYmL84jQSorq8e5yP8F_E5OOHqdK3zvmqghwIcfp-xPuR_MRJmHMJiE0AmJt-Spb6DTwFDTlcYp17UETyq5xLcIBCDIS-q3zsPo-TAW-6EezwViTagjc2Ptpv7YSc37yVYVKVU5Tax26kf3IoUVNGeHWxA_PIlDUBZNpqM3p12qKl0NjoLWaVXDzb9B92BTVV_1OoRsn_eDuvQts0d98mQ5LX3dUaoXF72qHf7x9hD3zsreRc6O4l-W1pqZvl2AEX0D9Jh8DbumfnlV3WsmGIUlrgTdgdYRWcVyQz46ABur4E1nXML5e4eLSGDpWY18pl9TOdRBm9Y8mTZPk6Yu3jmxZm9jm5mzNXIOasB3lH3U04Sw3DHSbJ38xbB3L3dJjuC0lMRmZEmr1MZjtr34anOxz43NSSL2zIeN8MYOX8cO3313pw1J4cvZ-1TSDK6wOJwnCR0XZQ3WT1XhL2wQ65U63s4gG4EmBb5_DiwnHqUEnRa_lwshunDaYuAOzbFP4Sl83y5cxFjSYpU&state=72ca811c8a92fde9c2fad42359accd56640fb2a4c9fe05e3&session_state=006bc20a-33d8-d4ea-05f2-89fba98aa2c7",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/integrations/onedrive/callback?code=1.AWAAK_ZAU6-ESE-GrgivPC8JHK4OzFGxWQtAtuMSb6joKZwAAGVgAA.BQABBAIAAAADAOz_BQD0_0V2b1N0c0FydGlmYWN0cwIAAAAAAPZLdGaucA8r_6ptmXtRpXYU81zQSsR_De5ThF9VVOvMAyND0ufciyrh4KFFcodAQVfiIzsY0-J41wXEDDJkQemkBQuNcpY20DXPzqIu8oluKMFaozsJeXlFrE1WH08AO17WW2XCF9p1JfoPKO8Ef4PoNktrybYPaQmafnJIP_w3SwjPrM_qprsc95Pk-8-AtpEIjVocMfTC84GjV1tN15lscnPShVOL8BONtAj6LwOz5RvuTwEAxTsz7IdoO_rFJ__Y3Kfdfe-BDdqAnhp-l8aJMlZBgOlD8IUmj4IlRMZjoLEkJvkCY6qPwpFlzN2o2os5ONJR1eOaajsu6MJ7OmR8q4qjOdeME7ZJ4FIRgUIjcwHtUKhT0vQCP94F51A543uPtON1CdbiwrGO4j9mXLWnGiDTWIslvwvaEv5RTtLzusrzWWr4HxScroYhZSTXMOo7obSUv99Tpy07qJMVMbg6YnXxm9hybOWOdkj3SUIl-a5yyXXPxkXdvfi9uTIr1ew4j5KbiT--dIlZN1ctqE_t_cNmHT87yHjkLHY6M2FXhTVQZ8HL4IVavrmADnZ0kg3FWRc7w7p-BkMyc5gAtuI1RUxMiOEzfZCKg0MsljaX2dUOpNj786byftDkzPRcA4nqqjFvTW-2n5Zn_JT2hUrJ26q1KBkvzsrnJ2IfgSCeMlPAigncBlys4eJ3fR2L_urQoXqRnQN7L-5_hIAkRkdgAcTa2qhHc83NuzwoMG37tomYdQ9M_IdYmL84jQSorq8e5yP8F_E5OOHqdK3zvmqghwIcfp-xPuR_MRJmHMJiE0AmJt-Spb6DTwFDTlcYp17UETyq5xLcIBCDIS-q3zsPo-TAW-6EezwViTagjc2Ptpv7YSc37yVYVKVU5Tax26kf3IoUVNGeHWxA_PIlDUBZNpqM3p12qKl0NjoLWaVXDzb9B92BTVV_1OoRsn_eDuvQts0d98mQ5LX3dUaoXF72qHf7x9hD3zsreRc6O4l-W1pqZvl2AEX0D9Jh8DbumfnlV3WsmGIUlrgTdgdYRWcVyQz46ABur4E1nXML5e4eLSGDpWY18pl9TOdRBm9Y8mTZPk6Yu3jmxZm9jm5mzNXIOasB3lH3U04Sw3DHSbJ38xbB3L3dJjuC0lMRmZEmr1MZjtr34anOxz43NSSL2zIeN8MYOX8cO3313pw1J4cvZ-1TSDK6wOJwnCR0XZQ3WT1XhL2wQ65U63s4gG4EmBb5_DiwnHqUEnRa_lwshunDaYuAOzbFP4Sl83y5cxFjSYpU&state=72ca811c8a92fde9c2fad42359accd56640fb2a4c9fe05e3&session_state=006bc20a-33d8-d4ea-05f2-89fba98aa2c7"
+      },
+      "occurredAt": "2026-07-09T14:06:53.249Z"
+    },
+    {
+      "id": 108,
+      "created_at": "2026-07-09T14:11:44.719Z",
+      "actorUserId": 1,
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-09T13:43:45.381Z"
     },
     {
       "id": 104,
       "created_at": "2026-07-09T13:45:05.322Z",
+=======
+      "occurredAt": "2026-07-09T14:11:44.719Z"
+    },
+    {
+      "id": 109,
+      "created_at": "2026-07-12T08:07:27.073Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 1,
       "action": "auth.logout",
       "resource": "auth",
       "status": "info",
       "detail": "User logged out.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-09T13:45:05.320Z"
     },
     {
       "id": 105,
       "created_at": "2026-07-09T13:45:13.728Z",
+=======
+      "occurredAt": "2026-07-12T08:07:27.072Z"
+    },
+    {
+      "id": 110,
+      "created_at": "2026-07-12T08:07:41.863Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T08:07:41.863Z"
+    },
+    {
+      "id": 111,
+      "created_at": "2026-07-12T08:12:31.334Z",
+      "actorUserId": 1,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T08:12:31.333Z"
+    },
+    {
+      "id": 112,
+      "created_at": "2026-07-12T08:12:38.908Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for admin@paradigm.it.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T08:12:38.906Z"
+    },
+    {
+      "id": 113,
+      "created_at": "2026-07-12T08:12:44.550Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T08:12:44.549Z"
+    },
+    {
+      "id": 114,
+      "created_at": "2026-07-12T08:45:45.950Z",
+      "actorUserId": 1,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T08:45:45.949Z"
+    },
+    {
+      "id": 115,
+      "created_at": "2026-07-12T08:46:11.412Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for kareamsayed@paradigm.it.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T08:46:11.411Z"
+    },
+    {
+      "id": 116,
+      "created_at": "2026-07-12T08:46:18.996Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/users",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/users"
+      },
+      "occurredAt": "2026-07-12T08:46:18.995Z"
+    },
+    {
+      "id": 117,
+      "created_at": "2026-07-12T08:46:19.005Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/roles",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/roles"
+      },
+      "occurredAt": "2026-07-12T08:46:19.003Z"
+    },
+    {
+      "id": 118,
+      "created_at": "2026-07-12T08:46:19.020Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/events",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/events"
+      },
+      "occurredAt": "2026-07-12T08:46:19.013Z"
+    },
+    {
+      "id": 119,
+      "created_at": "2026-07-12T08:46:19.027Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/users",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/users"
+      },
+      "occurredAt": "2026-07-12T08:46:19.026Z"
+    },
+    {
+      "id": 120,
+      "created_at": "2026-07-12T08:46:19.030Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/clients",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/clients"
+      },
+      "occurredAt": "2026-07-12T08:46:19.030Z"
+    },
+    {
+      "id": 121,
+      "created_at": "2026-07-12T08:46:19.033Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/roles",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/roles"
+      },
+      "occurredAt": "2026-07-12T08:46:19.032Z"
+    },
+    {
+      "id": 122,
+      "created_at": "2026-07-12T08:46:19.036Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/clients",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/clients"
+      },
+      "occurredAt": "2026-07-12T08:46:19.036Z"
+    },
+    {
+      "id": 123,
+      "created_at": "2026-07-12T08:46:19.038Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/admin/events",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/admin/events"
+      },
+      "occurredAt": "2026-07-12T08:46:19.037Z"
+    },
+    {
+      "id": 124,
+      "created_at": "2026-07-12T08:46:19.512Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:46:19.511Z"
+    },
+    {
+      "id": 125,
+      "created_at": "2026-07-12T08:46:19.516Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-12T08:46:19.515Z"
+    },
+    {
+      "id": 126,
+      "created_at": "2026-07-12T08:47:01.226Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T08:47:01.225Z"
+    },
+    {
+      "id": 127,
+      "created_at": "2026-07-12T08:47:47.410Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": null,
       "action": "auth.login_failed",
       "resource": "auth",
       "status": "warning",
       "detail": "Login failed for kareamsayed@paradigm.studio.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-09T13:45:13.728Z"
     },
     {
       "id": 106,
       "created_at": "2026-07-09T13:45:17.163Z",
+=======
+      "occurredAt": "2026-07-12T08:47:47.409Z"
+    },
+    {
+      "id": 128,
+      "created_at": "2026-07-12T08:47:57.614Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for kareamsayed@paradigm.studio.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T08:47:57.614Z"
+    },
+    {
+      "id": 129,
+      "created_at": "2026-07-12T08:48:03.564Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 8,
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-09T13:45:17.162Z"
     },
     {
       "id": 107,
       "created_at": "2026-07-09T13:55:07.577Z",
+=======
+      "occurredAt": "2026-07-12T08:48:03.564Z"
+    },
+    {
+      "id": 130,
+      "created_at": "2026-07-12T09:04:28.611Z",
+      "actorUserId": 8,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T09:04:28.610Z"
+    },
+    {
+      "id": 131,
+      "created_at": "2026-07-12T09:04:36.256Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for studio.admin@paradigm.studio.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T09:04:36.255Z"
+    },
+    {
+      "id": 132,
+      "created_at": "2026-07-12T09:04:43.356Z",
+      "actorUserId": 3,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T09:04:43.356Z"
+    },
+    {
+      "id": 133,
+      "created_at": "2026-07-12T09:19:30.995Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 3,
       "action": "auth.logout",
       "resource": "auth",
       "status": "info",
       "detail": "User logged out.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-09T13:55:07.576Z"
     },
     {
@@ -1855,34 +2406,800 @@
     {
       "id": 110,
       "created_at": "2026-07-09T13:55:16.597Z",
+=======
+      "occurredAt": "2026-07-12T09:19:30.994Z"
+    },
+    {
+      "id": 134,
+      "created_at": "2026-07-12T09:20:12.999Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 1,
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-09T13:55:16.597Z"
     },
     {
       "id": 111,
       "created_at": "2026-07-09T13:57:23.122Z",
+=======
+      "occurredAt": "2026-07-12T09:20:12.999Z"
+    },
+    {
+      "id": 135,
+      "created_at": "2026-07-12T09:20:37.297Z",
+      "actorUserId": 1,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T09:20:37.297Z"
+    },
+    {
+      "id": 136,
+      "created_at": "2026-07-12T09:20:52.108Z",
+      "actorUserId": 8,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T09:20:52.108Z"
+    },
+    {
+      "id": 137,
+      "created_at": "2026-07-12T09:35:53.945Z",
+      "actorUserId": 3,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T09:35:53.945Z"
+    },
+    {
+      "id": 138,
+      "created_at": "2026-07-12T09:36:03.520Z",
+      "actorUserId": 8,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T09:36:03.520Z"
+    },
+    {
+      "id": 139,
+      "created_at": "2026-07-12T09:56:47.771Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/tickets",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/tickets"
+      },
+      "occurredAt": "2026-07-12T09:56:47.770Z"
+    },
+    {
+      "id": 140,
+      "created_at": "2026-07-12T09:56:47.792Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/tickets",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/tickets"
+      },
+      "occurredAt": "2026-07-12T09:56:47.792Z"
+    },
+    {
+      "id": 141,
+      "created_at": "2026-07-12T09:58:35.983Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/reviews",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/reviews"
+      },
+      "occurredAt": "2026-07-12T09:58:35.982Z"
+    },
+    {
+      "id": 142,
+      "created_at": "2026-07-12T09:58:35.994Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/reviews",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/reviews"
+      },
+      "occurredAt": "2026-07-12T09:58:35.994Z"
+    },
+    {
+      "id": 143,
+      "created_at": "2026-07-12T09:58:36.818Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notes",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notes"
+      },
+      "occurredAt": "2026-07-12T09:58:36.817Z"
+    },
+    {
+      "id": 144,
+      "created_at": "2026-07-12T09:58:36.827Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notes",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notes"
+      },
+      "occurredAt": "2026-07-12T09:58:36.827Z"
+    },
+    {
+      "id": 145,
+      "created_at": "2026-07-12T09:58:37.307Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T09:58:37.307Z"
+    },
+    {
+      "id": 146,
+      "created_at": "2026-07-12T09:58:37.322Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T09:58:37.322Z"
+    },
+    {
+      "id": 147,
+      "created_at": "2026-07-12T09:58:38.801Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notifications",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notifications"
+      },
+      "occurredAt": "2026-07-12T09:58:38.801Z"
+    },
+    {
+      "id": 148,
+      "created_at": "2026-07-12T09:58:38.812Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notifications",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notifications"
+      },
+      "occurredAt": "2026-07-12T09:58:38.812Z"
+    },
+    {
+      "id": 149,
+      "created_at": "2026-07-12T09:58:39.357Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/archive",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/archive"
+      },
+      "occurredAt": "2026-07-12T09:58:39.357Z"
+    },
+    {
+      "id": 150,
+      "created_at": "2026-07-12T09:58:39.370Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/archive",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/archive"
+      },
+      "occurredAt": "2026-07-12T09:58:39.369Z"
+    },
+    {
+      "id": 151,
+      "created_at": "2026-07-12T09:58:42.014Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/trash",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/trash"
+      },
+      "occurredAt": "2026-07-12T09:58:42.013Z"
+    },
+    {
+      "id": 152,
+      "created_at": "2026-07-12T09:58:42.602Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/archive",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/archive"
+      },
+      "occurredAt": "2026-07-12T09:58:42.601Z"
+    },
+    {
+      "id": 153,
+      "created_at": "2026-07-12T09:58:50.835Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notifications",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notifications"
+      },
+      "occurredAt": "2026-07-12T09:58:50.835Z"
+    },
+    {
+      "id": 154,
+      "created_at": "2026-07-12T09:58:50.848Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notifications",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notifications"
+      },
+      "occurredAt": "2026-07-12T09:58:50.848Z"
+    },
+    {
+      "id": 155,
+      "created_at": "2026-07-12T09:58:51.340Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T09:58:51.339Z"
+    },
+    {
+      "id": 156,
+      "created_at": "2026-07-12T09:58:51.353Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T09:58:51.352Z"
+    },
+    {
+      "id": 157,
+      "created_at": "2026-07-12T09:58:52.224Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notes",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notes"
+      },
+      "occurredAt": "2026-07-12T09:58:52.224Z"
+    },
+    {
+      "id": 158,
+      "created_at": "2026-07-12T09:58:52.239Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notes",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notes"
+      },
+      "occurredAt": "2026-07-12T09:58:52.238Z"
+    },
+    {
+      "id": 159,
+      "created_at": "2026-07-12T09:58:53.609Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/reviews",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/reviews"
+      },
+      "occurredAt": "2026-07-12T09:58:53.609Z"
+    },
+    {
+      "id": 160,
+      "created_at": "2026-07-12T09:58:53.620Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/reviews",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/reviews"
+      },
+      "occurredAt": "2026-07-12T09:58:53.620Z"
+    },
+    {
+      "id": 161,
+      "created_at": "2026-07-12T09:58:55.120Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/tickets",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/tickets"
+      },
+      "occurredAt": "2026-07-12T09:58:55.119Z"
+    },
+    {
+      "id": 162,
+      "created_at": "2026-07-12T09:58:55.131Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/tickets",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/tickets"
+      },
+      "occurredAt": "2026-07-12T09:58:55.130Z"
+    },
+    {
+      "id": 163,
+      "created_at": "2026-07-12T09:58:56.201Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/pr-packages",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/pr-packages"
+      },
+      "occurredAt": "2026-07-12T09:58:56.201Z"
+    },
+    {
+      "id": 164,
+      "created_at": "2026-07-12T09:58:56.218Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/pr-packages",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/pr-packages"
+      },
+      "occurredAt": "2026-07-12T09:58:56.218Z"
+    },
+    {
+      "id": 165,
+      "created_at": "2026-07-12T09:59:13.184Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T09:59:13.183Z"
+    },
+    {
+      "id": 166,
+      "created_at": "2026-07-12T09:59:13.201Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/events",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/events"
+      },
+      "occurredAt": "2026-07-12T09:59:13.200Z"
+    },
+    {
+      "id": 167,
+      "created_at": "2026-07-12T09:59:13.216Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T09:59:13.216Z"
+    },
+    {
+      "id": 168,
+      "created_at": "2026-07-12T09:59:13.224Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/events",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/events"
+      },
+      "occurredAt": "2026-07-12T09:59:13.223Z"
+    },
+    {
+      "id": 169,
+      "created_at": "2026-07-12T10:06:36.297Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/events",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/events"
+      },
+      "occurredAt": "2026-07-12T10:06:36.297Z"
+    },
+    {
+      "id": 170,
+      "created_at": "2026-07-12T10:06:36.305Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T10:06:36.305Z"
+    },
+    {
+      "id": 171,
+      "created_at": "2026-07-12T10:06:36.313Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/events",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/events"
+      },
+      "occurredAt": "2026-07-12T10:06:36.313Z"
+    },
+    {
+      "id": 172,
+      "created_at": "2026-07-12T10:06:36.319Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T10:06:36.319Z"
+    },
+    {
+      "id": 173,
+      "created_at": "2026-07-12T10:29:37.761Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/pr-packages",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/pr-packages"
+      },
+      "occurredAt": "2026-07-12T10:29:37.761Z"
+    },
+    {
+      "id": 174,
+      "created_at": "2026-07-12T10:29:37.774Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/pr-packages",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/pr-packages"
+      },
+      "occurredAt": "2026-07-12T10:29:37.773Z"
+    },
+    {
+      "id": 175,
+      "created_at": "2026-07-12T10:29:39.948Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/tickets",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/tickets"
+      },
+      "occurredAt": "2026-07-12T10:29:39.948Z"
+    },
+    {
+      "id": 176,
+      "created_at": "2026-07-12T10:29:39.956Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/tickets",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/tickets"
+      },
+      "occurredAt": "2026-07-12T10:29:39.956Z"
+    },
+    {
+      "id": 177,
+      "created_at": "2026-07-12T10:29:40.435Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/reviews",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/reviews"
+      },
+      "occurredAt": "2026-07-12T10:29:40.432Z"
+    },
+    {
+      "id": 178,
+      "created_at": "2026-07-12T10:29:40.461Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/reviews",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/reviews"
+      },
+      "occurredAt": "2026-07-12T10:29:40.460Z"
+    },
+    {
+      "id": 179,
+      "created_at": "2026-07-12T10:29:43.068Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notes",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notes"
+      },
+      "occurredAt": "2026-07-12T10:29:43.067Z"
+    },
+    {
+      "id": 180,
+      "created_at": "2026-07-12T10:29:43.090Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notes",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notes"
+      },
+      "occurredAt": "2026-07-12T10:29:43.090Z"
+    },
+    {
+      "id": 181,
+      "created_at": "2026-07-12T10:29:43.494Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T10:29:43.493Z"
+    },
+    {
+      "id": 182,
+      "created_at": "2026-07-12T10:29:43.503Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/uploads",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/uploads"
+      },
+      "occurredAt": "2026-07-12T10:29:43.502Z"
+    },
+    {
+      "id": 183,
+      "created_at": "2026-07-12T10:29:44.105Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notifications",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notifications"
+      },
+      "occurredAt": "2026-07-12T10:29:44.104Z"
+    },
+    {
+      "id": 184,
+      "created_at": "2026-07-12T10:29:44.115Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/notifications",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/notifications"
+      },
+      "occurredAt": "2026-07-12T10:29:44.114Z"
+    },
+    {
+      "id": 185,
+      "created_at": "2026-07-12T10:29:45.215Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/archive",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/archive"
+      },
+      "occurredAt": "2026-07-12T10:29:45.214Z"
+    },
+    {
+      "id": 186,
+      "created_at": "2026-07-12T10:29:45.223Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/archive",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/archive"
+      },
+      "occurredAt": "2026-07-12T10:29:45.223Z"
+    },
+    {
+      "id": 187,
+      "created_at": "2026-07-12T10:29:45.680Z",
+      "actorUserId": 8,
+      "action": "auth.denied",
+      "resource": "GET /api/studio/trash",
+      "status": "warning",
+      "detail": "Role studio cannot access this resource.",
+      "metadata": {
+        "role": "studio",
+        "path": "/api/studio/trash"
+      },
+      "occurredAt": "2026-07-12T10:29:45.679Z"
+    },
+    {
+      "id": 188,
+      "created_at": "2026-07-12T10:33:04.581Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "actorUserId": 8,
       "action": "auth.logout",
       "resource": "auth",
       "status": "info",
       "detail": "User logged out.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-09T13:57:23.121Z"
     },
     {
       "id": 112,
       "created_at": "2026-07-09T13:57:24.437Z",
       "actorUserId": 1,
+=======
+      "occurredAt": "2026-07-12T10:33:04.580Z"
+    },
+    {
+      "id": 189,
+      "created_at": "2026-07-12T10:33:51.795Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for studio.admin@paradigm.studio.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T10:33:51.794Z"
+    },
+    {
+      "id": 190,
+      "created_at": "2026-07-12T10:34:01.902Z",
+      "actorUserId": 3,
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-09T13:57:24.436Z"
     },
     {
@@ -2029,11 +3346,42 @@
       "id": 123,
       "created_at": "2026-07-12T08:35:26.302Z",
       "actorUserId": 1,
+=======
+      "occurredAt": "2026-07-12T10:34:01.901Z"
+    },
+    {
+      "id": 191,
+      "created_at": "2026-07-12T14:55:03.628Z",
+      "actorUserId": 3,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T14:55:03.628Z"
+    },
+    {
+      "id": 192,
+      "created_at": "2026-07-12T14:55:15.322Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for studio.admin@paradigm.studio.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T14:55:15.316Z"
+    },
+    {
+      "id": 193,
+      "created_at": "2026-07-12T14:55:22.462Z",
+      "actorUserId": 3,
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "action": "auth.login",
       "resource": "auth",
       "status": "success",
       "detail": "User logged in.",
       "metadata": {},
+<<<<<<< HEAD
       "occurredAt": "2026-07-12T08:35:26.300Z"
     },
     {
@@ -2077,6 +3425,64 @@
         "path": "/api/auth/me"
       },
       "occurredAt": "2026-07-12T09:53:47.639Z"
+=======
+      "occurredAt": "2026-07-12T14:55:22.461Z"
+    },
+    {
+      "id": 194,
+      "created_at": "2026-07-12T14:56:12.515Z",
+      "actorUserId": 3,
+      "action": "studio.upload.create",
+      "resource": "studio_upload_batches/2",
+      "status": "success",
+      "detail": "Registered 1 files for upload.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T14:56:12.515Z"
+    },
+    {
+      "id": 195,
+      "created_at": "2026-07-12T14:59:16.927Z",
+      "actorUserId": 3,
+      "action": "studio.upload.create",
+      "resource": "studio_upload_batches/3",
+      "status": "success",
+      "detail": "Registered 1 files for upload.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T14:59:16.927Z"
+    },
+    {
+      "id": 196,
+      "created_at": "2026-07-12T15:01:31.642Z",
+      "actorUserId": 3,
+      "action": "studio.upload.create",
+      "resource": "studio_upload_batches/4",
+      "status": "success",
+      "detail": "Registered 1 files for upload.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T15:01:31.641Z"
+    },
+    {
+      "id": 197,
+      "created_at": "2026-07-12T15:01:56.870Z",
+      "actorUserId": 3,
+      "action": "studio.upload.create",
+      "resource": "studio_upload_batches/5",
+      "status": "success",
+      "detail": "Registered 1 files for upload.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T15:01:56.870Z"
+    },
+    {
+      "id": 198,
+      "created_at": "2026-07-12T15:04:09.110Z",
+      "actorUserId": 3,
+      "action": "studio.upload.create",
+      "resource": "studio_upload_batches/6",
+      "status": "success",
+      "detail": "Registered 1 files for upload.",
+      "metadata": {},
+      "occurredAt": "2026-07-12T15:04:09.109Z"
+>>>>>>> 47d29fe (version 3 (complete one drive))
     }
   ],
   "folders": [
@@ -2424,13 +3830,29 @@
       "processedCount": 12,
       "startedAt": "2026-02-12T11:10:00.000Z",
       "completedAt": "2026-02-12T11:32:00.000Z"
+    },
+    {
+      "id": 1,
+      "created_at": "2026-07-09T14:10:49.621Z",
+      "source": "OneDrive",
+      "status": "completed",
+      "tone": "blue",
+      "title": "OneDrive connected",
+      "detail": "Info Paradigm Studio connected a OneDrive workspace.",
+      "startedAt": "2026-07-09T14:10:49.620Z",
+      "completedAt": "2026-07-09T14:10:49.620Z",
+      "processedCount": 1
     }
   ],
   "storage": {},
   "_meta": {
     "nextIds": {
       "users": 9,
+<<<<<<< HEAD
       "sessions": 16,
+=======
+      "sessions": 21,
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "departments": 1,
       "tasks": 2,
       "comments": 1,
@@ -2444,24 +3866,69 @@
       "record_history": 1,
       "documents": 1,
       "catering_services": 1,
+<<<<<<< HEAD
       "app_settings": 1,
       "notifications": 1,
       "audit_log": 127,
+=======
+      "app_settings": 3,
+      "notifications": 3,
+      "audit_log": 199,
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "folders": 1,
       "assets": 1,
       "tags": 1,
-      "sync_jobs": 1,
-      "studio_task_versions": 1,
+      "sync_jobs": 2,
+      "studio_task_versions": 2,
       "studio_media_files": 1,
       "studio_activity_logs": 17,
       "studio_chat_channels": 3,
-      "studio_chat_messages": 2
+      "studio_chat_messages": 2,
+      "studio_tickets": 2,
+      "studio_ticket_messages": 3,
+      "studio_event_assignments": 2,
+      "studio_upload_batches": 7,
+      "studio_media_assets": 9,
+      "studio_media_versions": 9,
+      "studio_media_metadata": 10,
+      "studio_pr_packages": 2,
+      "studio_pr_package_versions": 2,
+      "studio_pr_package_items": 3,
+      "studio_review_requests": 2,
+      "studio_review_comments": 1,
+      "studio_internal_notes": 2,
+      "storage_connections": 1,
+      "event_storage_folders": 1,
+      "photographer_upload_requests": 1,
+      "photographer_submissions": 1,
+      "media_files": 1,
+      "graph_upload_sessions": 1,
+      "storage_sync_state": 1,
+      "storage_audit_logs": 1,
+      "storage_events": 1
     },
     "bootstrap": {
       "mediaWorkspaceV1": true
     }
   },
-  "studio_task_versions": [],
+  "studio_task_versions": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:11:56.619Z",
+      "taskId": "task-001",
+      "versionNumber": 1,
+      "versionLabel": "Version 1",
+      "uploadedBy": 3,
+      "status": "approved",
+      "notes": "",
+      "reviewComment": "",
+      "isLatest": true,
+      "isFinal": true,
+      "createdAt": "2026-07-12T09:11:56.618Z",
+      "updatedAt": "2026-07-12T09:18:59.811Z",
+      "updated_at": "2026-07-12T09:18:59.815Z"
+    }
+  ],
   "studio_media_files": [],
   "studio_activity_logs": [
     {
@@ -2565,20 +4032,33 @@
     },
     {
       "id": 12,
+<<<<<<< HEAD
       "created_at": "2026-07-09T13:45:42.032Z",
+=======
+      "created_at": "2026-07-12T08:48:15.640Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "taskId": 1,
       "userId": 8,
       "action": "Task paused",
       "description": "test was paused and moved back to assigned.",
+<<<<<<< HEAD
       "createdAt": "2026-07-09T13:45:42.031Z"
     },
     {
       "id": 13,
       "created_at": "2026-07-09T13:45:44.822Z",
+=======
+      "createdAt": "2026-07-12T08:48:15.640Z"
+    },
+    {
+      "id": 13,
+      "created_at": "2026-07-12T08:48:21.671Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "taskId": 1,
       "userId": 8,
       "action": "Task completed",
       "description": "test was marked complete.",
+<<<<<<< HEAD
       "createdAt": "2026-07-09T13:45:44.821Z"
     },
     {
@@ -2593,10 +4073,18 @@
     {
       "id": 15,
       "created_at": "2026-07-09T13:46:07.451Z",
+=======
+      "createdAt": "2026-07-12T08:48:21.670Z"
+    },
+    {
+      "id": 14,
+      "created_at": "2026-07-12T08:48:24.384Z",
+>>>>>>> 47d29fe (version 3 (complete one drive))
       "taskId": "task-001",
       "userId": 8,
       "action": "Task completed",
       "description": "Prepare Desert Ceremony PR set was marked complete.",
+<<<<<<< HEAD
       "createdAt": "2026-07-09T13:46:07.450Z"
     },
     {
@@ -2607,6 +4095,27 @@
       "action": "Task updated",
       "description": "Task \"test\" was updated.",
       "createdAt": "2026-07-09T13:46:16.958Z"
+=======
+      "createdAt": "2026-07-12T08:48:24.383Z"
+    },
+    {
+      "id": 15,
+      "created_at": "2026-07-12T09:11:56.624Z",
+      "taskId": "task-001",
+      "userId": 3,
+      "action": "Version submitted",
+      "description": "Version 1 submitted for review.",
+      "createdAt": "2026-07-12T09:11:56.624Z"
+    },
+    {
+      "id": 16,
+      "created_at": "2026-07-12T09:18:59.817Z",
+      "taskId": "task-001",
+      "userId": 3,
+      "action": "Final version selected",
+      "description": "Version 1 selected as final.",
+      "createdAt": "2026-07-12T09:18:59.817Z"
+>>>>>>> 47d29fe (version 3 (complete one drive))
     }
   ],
   "studio_chat_channels": [
@@ -2635,5 +4144,951 @@
       "body": "Welcome to the studio workspace chat. Share blockers, approvals, and quick updates here.",
       "createdAt": "2026-07-09T09:40:58.790Z"
     }
+<<<<<<< HEAD
   ]
 }
+=======
+  ],
+  "studio_tickets": [
+    {
+      "id": "ticket-001",
+      "ticketNumber": "ST-1001",
+      "title": "Missing final selects for Desert Ceremony",
+      "description": "Final ceremony selects need confirmation before PR preparation can continue.",
+      "category": "Missing Files",
+      "priority": "High",
+      "status": "Open",
+      "createdByUserId": 3,
+      "assignedEmployeeId": 2,
+      "assignedTeam": "Studio",
+      "participants": [
+        2,
+        3
+      ],
+      "relatedResourceType": "Studio task",
+      "relatedResourceId": "task-001",
+      "sharedWithAccountManager": false,
+      "dueDate": "2026-07-15",
+      "createdAt": "2026-07-12T09:56:01.079Z",
+      "updatedAt": "2026-07-12T09:56:01.079Z",
+      "resolvedAt": null,
+      "closedAt": null
+    },
+    {
+      "id": "ticket-002",
+      "ticketNumber": "ST-1002",
+      "title": "OneDrive upload batch needs retry",
+      "description": "A studio upload batch stalled during sync and needs an internal check.",
+      "category": "OneDrive Issue",
+      "priority": "Normal",
+      "status": "Assigned",
+      "createdByUserId": 2,
+      "assignedEmployeeId": 3,
+      "assignedTeam": "Studio Admin",
+      "participants": [
+        2,
+        3
+      ],
+      "relatedResourceType": "Upload batch",
+      "relatedResourceId": "batch-001",
+      "sharedWithAccountManager": false,
+      "dueDate": "",
+      "createdAt": "2026-07-12T09:56:01.079Z",
+      "updatedAt": "2026-07-12T09:56:01.079Z",
+      "resolvedAt": null,
+      "closedAt": null
+    },
+    {
+      "id": "ticket-1783867987267",
+      "created_at": "2026-07-12T14:53:07.267Z",
+      "ticketNumber": "ST-1003",
+      "title": "paradigm event",
+      "description": "",
+      "category": "Internal Request",
+      "priority": "High",
+      "status": "Open",
+      "createdByUserId": 3,
+      "assignedEmployeeId": null,
+      "assignedTeam": "Studio",
+      "participants": [
+        3
+      ],
+      "relatedResourceType": "General internal work request",
+      "relatedResourceId": "",
+      "sharedWithAccountManager": false,
+      "dueDate": "",
+      "createdAt": "2026-07-12T14:53:07.266Z",
+      "updatedAt": "2026-07-12T14:53:07.266Z",
+      "resolvedAt": null,
+      "closedAt": null
+    }
+  ],
+  "studio_ticket_messages": [
+    {
+      "id": 1,
+      "ticketId": "ticket-001",
+      "senderUserId": 3,
+      "body": "Studio Admin created this ticket.",
+      "messageType": "system",
+      "attachments": [],
+      "replyToMessageId": null,
+      "editedAt": null,
+      "readBy": [
+        3
+      ],
+      "createdAt": "2026-07-12T09:56:01.079Z"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-12T14:53:07.270Z",
+      "ticketId": "ticket-1783867987267",
+      "senderUserId": 3,
+      "body": "Studio Admin created this ticket.",
+      "messageType": "system",
+      "attachments": [],
+      "replyToMessageId": null,
+      "editedAt": null,
+      "readBy": [
+        3
+      ],
+      "createdAt": "2026-07-12T14:53:07.270Z"
+    }
+  ],
+  "studio_event_assignments": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.510Z",
+      "eventId": "event-001",
+      "userId": 2,
+      "role": "editor",
+      "assignedBy": 3,
+      "assignedAt": "2026-07-12T09:57:47.509Z"
+    }
+  ],
+  "studio_upload_batches": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.511Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "name": "Desert Ceremony raw arrival",
+      "uploadedBy": 2,
+      "assignedTo": 2,
+      "totalFiles": 4,
+      "completedFiles": 3,
+      "failedFiles": 1,
+      "duplicateFiles": 1,
+      "status": "completed_with_errors",
+      "oneDriveSyncStatus": "warning",
+      "thumbnailStatus": "completed",
+      "aiProcessingStatus": "queued",
+      "ocrStatus": "queued",
+      "startedAt": "2026-07-10T08:10:00.000Z",
+      "completedAt": "2026-07-10T08:42:00.000Z"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-12T14:56:12.503Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "name": "paradigm",
+      "uploadedBy": 3,
+      "assignedTo": 3,
+      "totalFiles": 1,
+      "completedFiles": 1,
+      "failedFiles": 0,
+      "duplicateFiles": 0,
+      "status": "completed",
+      "oneDriveSyncStatus": "registered",
+      "thumbnailStatus": "queued",
+      "aiProcessingStatus": "queued",
+      "ocrStatus": "queued",
+      "embeddingStatus": "queued",
+      "startedAt": "2026-07-12T14:56:12.501Z",
+      "completedAt": "2026-07-12T14:56:12.514Z",
+      "updated_at": "2026-07-12T14:56:12.514Z"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-12T14:59:16.915Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "name": "paradigm test",
+      "uploadedBy": 3,
+      "assignedTo": 3,
+      "totalFiles": 1,
+      "completedFiles": 1,
+      "failedFiles": 0,
+      "duplicateFiles": 0,
+      "status": "completed",
+      "oneDriveSyncStatus": "registered",
+      "thumbnailStatus": "queued",
+      "aiProcessingStatus": "queued",
+      "ocrStatus": "queued",
+      "embeddingStatus": "queued",
+      "startedAt": "2026-07-12T14:59:16.914Z",
+      "completedAt": "2026-07-12T14:59:16.925Z",
+      "updated_at": "2026-07-12T14:59:16.925Z"
+    },
+    {
+      "id": 4,
+      "created_at": "2026-07-12T15:01:31.632Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "name": "pp test",
+      "uploadedBy": 3,
+      "assignedTo": 3,
+      "totalFiles": 1,
+      "completedFiles": 0,
+      "failedFiles": 0,
+      "duplicateFiles": 1,
+      "status": "completed_with_duplicates",
+      "oneDriveSyncStatus": "registered",
+      "thumbnailStatus": "queued",
+      "aiProcessingStatus": "queued",
+      "ocrStatus": "queued",
+      "embeddingStatus": "queued",
+      "startedAt": "2026-07-12T15:01:31.630Z",
+      "completedAt": "2026-07-12T15:01:31.640Z",
+      "updated_at": "2026-07-12T15:01:31.641Z"
+    },
+    {
+      "id": 5,
+      "created_at": "2026-07-12T15:01:56.865Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "name": "pp test",
+      "uploadedBy": 3,
+      "assignedTo": 3,
+      "totalFiles": 1,
+      "completedFiles": 1,
+      "failedFiles": 0,
+      "duplicateFiles": 0,
+      "status": "completed",
+      "oneDriveSyncStatus": "registered",
+      "thumbnailStatus": "queued",
+      "aiProcessingStatus": "queued",
+      "ocrStatus": "queued",
+      "embeddingStatus": "queued",
+      "startedAt": "2026-07-12T15:01:56.864Z",
+      "completedAt": "2026-07-12T15:01:56.869Z",
+      "updated_at": "2026-07-12T15:01:56.869Z"
+    },
+    {
+      "id": 6,
+      "created_at": "2026-07-12T15:04:09.101Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "name": "pp",
+      "uploadedBy": 3,
+      "assignedTo": 3,
+      "totalFiles": 1,
+      "completedFiles": 1,
+      "failedFiles": 0,
+      "duplicateFiles": 0,
+      "status": "completed",
+      "oneDriveSyncStatus": "registered",
+      "thumbnailStatus": "queued",
+      "aiProcessingStatus": "queued",
+      "ocrStatus": "queued",
+      "embeddingStatus": "queued",
+      "startedAt": "2026-07-12T15:04:09.099Z",
+      "completedAt": "2026-07-12T15:04:09.108Z",
+      "updated_at": "2026-07-12T15:04:09.109Z"
+    }
+  ],
+  "studio_media_assets": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.512Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "uploadBatchId": 1,
+      "originalFileName": "DSC_1042.jpg",
+      "mediaType": "image",
+      "mimeType": "image/jpeg",
+      "width": 6240,
+      "height": 4160,
+      "duration": null,
+      "fileSize": 18420000,
+      "checksum": "b0083def4bf545c299ef4879d0ff0f27bb92900d72607b5bd77301e8feefd44a",
+      "perceptualHash": "665b373af6112803",
+      "captureDate": "2026-05-14T18:30:00.000Z",
+      "photographer": "Nour El-Din",
+      "orientation": "landscape",
+      "status": "active",
+      "processingStatus": "selected",
+      "approvalStatus": "approved",
+      "publishingStatus": "not_published",
+      "selected": true,
+      "favorite": true,
+      "assignedTo": 2,
+      "createdBy": 2,
+      "oneDriveSyncStatus": "synced",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z",
+      "originalVersionId": 1,
+      "currentVersionId": 1,
+      "updated_at": "2026-07-12T09:57:47.513Z"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-12T09:57:47.514Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "uploadBatchId": 1,
+      "originalFileName": "DSC_1188.jpg",
+      "mediaType": "image",
+      "mimeType": "image/jpeg",
+      "width": 6240,
+      "height": 4160,
+      "duration": null,
+      "fileSize": 18420000,
+      "checksum": "a53d3cca69724669594d99ba6878529bd58aba6f5116bd53c879f843a6f0a978",
+      "perceptualHash": "34c8712bfef58ee1",
+      "captureDate": "2026-05-14T18:30:00.000Z",
+      "photographer": "Nour El-Din",
+      "orientation": "landscape",
+      "status": "active",
+      "processingStatus": "processing",
+      "approvalStatus": "pending",
+      "publishingStatus": "not_published",
+      "selected": false,
+      "favorite": false,
+      "assignedTo": 2,
+      "createdBy": 2,
+      "oneDriveSyncStatus": "synced",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z",
+      "originalVersionId": 2,
+      "currentVersionId": 2,
+      "updated_at": "2026-07-12T09:57:47.515Z"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-12T09:57:47.516Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "uploadBatchId": 1,
+      "originalFileName": "CEREMONY_RECAP.mov",
+      "mediaType": "video",
+      "mimeType": "video/quicktime",
+      "width": 3840,
+      "height": 2160,
+      "duration": 74,
+      "fileSize": 338210000,
+      "checksum": "81cf21d40467f9a1fdedb53184dba5af83c357048a21995c72f3f69fea9391e0",
+      "perceptualHash": "82cb5ad71b6c3b88",
+      "captureDate": "2026-05-14T18:30:00.000Z",
+      "photographer": "Nour El-Din",
+      "orientation": "landscape",
+      "status": "active",
+      "processingStatus": "waiting_for_review",
+      "approvalStatus": "pending",
+      "publishingStatus": "not_published",
+      "selected": true,
+      "favorite": false,
+      "assignedTo": 2,
+      "createdBy": 2,
+      "oneDriveSyncStatus": "synced",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z",
+      "originalVersionId": 3,
+      "currentVersionId": 3,
+      "updated_at": "2026-07-12T09:57:47.517Z"
+    },
+    {
+      "id": 4,
+      "created_at": "2026-07-12T14:56:12.509Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "uploadBatchId": 2,
+      "originalFileName": "Screenshot 2026-07-08 at 11.14.01 AM.png",
+      "mediaType": "image",
+      "mimeType": "image/png",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "fileSize": 1689831,
+      "checksum": "02eda668aa518187c82b09ee74731faa95f7bd2a3588bff674cf3a7797810fac",
+      "perceptualHash": "",
+      "captureDate": "2026-05-14",
+      "photographer": "ahmed",
+      "orientation": "",
+      "status": "active",
+      "processingStatus": "queued",
+      "approvalStatus": "pending",
+      "publishingStatus": "not_published",
+      "selected": false,
+      "favorite": false,
+      "assignedTo": 3,
+      "createdBy": 3,
+      "oneDriveSyncStatus": "queued",
+      "createdAt": "2026-07-12T14:56:12.501Z",
+      "updatedAt": "2026-07-12T14:56:12.501Z",
+      "originalVersionId": 4,
+      "currentVersionId": 4,
+      "updated_at": "2026-07-12T14:56:12.513Z"
+    },
+    {
+      "id": 5,
+      "created_at": "2026-07-12T14:59:16.919Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "uploadBatchId": 3,
+      "originalFileName": "Screenshot 2026-07-08 at 4.13.02 PM.png",
+      "mediaType": "image",
+      "mimeType": "image/png",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "fileSize": 3996313,
+      "checksum": "dea59548c5e3d59e8fd83b599f7d2b36b9ad264ce60b6a69fbcf8629016bd143",
+      "perceptualHash": "",
+      "captureDate": "2026-05-14",
+      "photographer": "",
+      "orientation": "",
+      "status": "active",
+      "processingStatus": "queued",
+      "approvalStatus": "pending",
+      "publishingStatus": "not_published",
+      "selected": false,
+      "favorite": false,
+      "assignedTo": 3,
+      "createdBy": 3,
+      "oneDriveSyncStatus": "queued",
+      "createdAt": "2026-07-12T14:59:16.914Z",
+      "updatedAt": "2026-07-12T14:59:16.914Z",
+      "originalVersionId": 5,
+      "currentVersionId": 5,
+      "updated_at": "2026-07-12T14:59:16.923Z"
+    },
+    {
+      "id": 6,
+      "created_at": "2026-07-12T15:01:31.635Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "uploadBatchId": 4,
+      "originalFileName": "Screenshot 2026-07-08 at 11.14.01 AM.png",
+      "mediaType": "image",
+      "mimeType": "image/png",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "fileSize": 1689831,
+      "checksum": "02eda668aa518187c82b09ee74731faa95f7bd2a3588bff674cf3a7797810fac",
+      "perceptualHash": "",
+      "captureDate": "2026-05-14",
+      "photographer": "",
+      "orientation": "",
+      "status": "duplicate_review",
+      "processingStatus": "duplicate_detected",
+      "approvalStatus": "pending",
+      "publishingStatus": "not_published",
+      "selected": false,
+      "favorite": false,
+      "assignedTo": 3,
+      "createdBy": 3,
+      "oneDriveSyncStatus": "queued",
+      "createdAt": "2026-07-12T15:01:31.630Z",
+      "updatedAt": "2026-07-12T15:01:31.630Z",
+      "originalVersionId": 6,
+      "currentVersionId": 6,
+      "updated_at": "2026-07-12T15:01:31.640Z"
+    },
+    {
+      "id": 7,
+      "created_at": "2026-07-12T15:01:56.866Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "uploadBatchId": 5,
+      "originalFileName": "Screenshot 2026-07-09 at 1.41.10 PM.png",
+      "mediaType": "image",
+      "mimeType": "image/png",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "fileSize": 4022669,
+      "checksum": "c261d4a1d90f11af71c3a3bce26c8d228954dc44a0d4d7370744f683ac855f35",
+      "perceptualHash": "",
+      "captureDate": "2026-05-14",
+      "photographer": "",
+      "orientation": "",
+      "status": "active",
+      "processingStatus": "queued",
+      "approvalStatus": "pending",
+      "publishingStatus": "not_published",
+      "selected": false,
+      "favorite": false,
+      "assignedTo": 3,
+      "createdBy": 3,
+      "oneDriveSyncStatus": "queued",
+      "createdAt": "2026-07-12T15:01:56.864Z",
+      "updatedAt": "2026-07-12T15:01:56.864Z",
+      "originalVersionId": 7,
+      "currentVersionId": 7,
+      "updated_at": "2026-07-12T15:01:56.868Z"
+    },
+    {
+      "id": 8,
+      "created_at": "2026-07-12T15:04:09.103Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "uploadBatchId": 6,
+      "originalFileName": "Screenshot 2026-07-09 at 10.37.04 AM.png",
+      "mediaType": "image",
+      "mimeType": "image/png",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "fileSize": 1619242,
+      "checksum": "2c9b37e3a639243f4f9fcad67a9b15c16876cee64700a3a687a540dda2a89186",
+      "perceptualHash": "",
+      "captureDate": "2026-05-14",
+      "photographer": "",
+      "orientation": "",
+      "status": "active",
+      "processingStatus": "queued",
+      "approvalStatus": "pending",
+      "publishingStatus": "not_published",
+      "selected": false,
+      "favorite": false,
+      "assignedTo": 3,
+      "createdBy": 3,
+      "oneDriveSyncStatus": "queued",
+      "createdAt": "2026-07-12T15:04:09.099Z",
+      "updatedAt": "2026-07-12T15:04:09.099Z",
+      "originalVersionId": 8,
+      "currentVersionId": 8,
+      "updated_at": "2026-07-12T15:04:09.108Z"
+    }
+  ],
+  "studio_media_versions": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.512Z",
+      "mediaAssetId": 1,
+      "versionNumber": 1,
+      "versionType": "original",
+      "parentVersionId": null,
+      "oneDriveDriveId": "demo-drive",
+      "oneDriveItemId": "demo-1",
+      "oneDrivePath": "Clients/Aster Events/Desert Ceremony/2026-05-14/01_Raw/DSC_1042.jpg",
+      "fileName": "DSC_1042.jpg",
+      "fileSize": 18420000,
+      "checksum": "b0083def4bf545c299ef4879d0ff0f27bb92900d72607b5bd77301e8feefd44a",
+      "width": 6240,
+      "height": 4160,
+      "duration": null,
+      "changeDescription": "Immutable raw upload",
+      "createdBy": 2,
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "isCurrent": true,
+      "isFinal": false,
+      "approvalStatus": "approved",
+      "publishedStatus": "not_published"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-12T09:57:47.514Z",
+      "mediaAssetId": 2,
+      "versionNumber": 1,
+      "versionType": "original",
+      "parentVersionId": null,
+      "oneDriveDriveId": "demo-drive",
+      "oneDriveItemId": "demo-2",
+      "oneDrivePath": "Clients/Aster Events/Desert Ceremony/2026-05-14/01_Raw/DSC_1188.jpg",
+      "fileName": "DSC_1188.jpg",
+      "fileSize": 18420000,
+      "checksum": "a53d3cca69724669594d99ba6878529bd58aba6f5116bd53c879f843a6f0a978",
+      "width": 6240,
+      "height": 4160,
+      "duration": null,
+      "changeDescription": "Immutable raw upload",
+      "createdBy": 2,
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "isCurrent": true,
+      "isFinal": false,
+      "approvalStatus": "pending",
+      "publishedStatus": "not_published"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-12T09:57:47.517Z",
+      "mediaAssetId": 3,
+      "versionNumber": 1,
+      "versionType": "original",
+      "parentVersionId": null,
+      "oneDriveDriveId": "demo-drive",
+      "oneDriveItemId": "demo-3",
+      "oneDrivePath": "Clients/Aster Events/Desert Ceremony/2026-05-14/01_Raw/CEREMONY_RECAP.mov",
+      "fileName": "CEREMONY_RECAP.mov",
+      "fileSize": 338210000,
+      "checksum": "81cf21d40467f9a1fdedb53184dba5af83c357048a21995c72f3f69fea9391e0",
+      "width": 3840,
+      "height": 2160,
+      "duration": 74,
+      "changeDescription": "Immutable raw upload",
+      "createdBy": 2,
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "isCurrent": true,
+      "isFinal": false,
+      "approvalStatus": "pending",
+      "publishedStatus": "not_published"
+    },
+    {
+      "id": 4,
+      "created_at": "2026-07-12T14:56:12.511Z",
+      "mediaAssetId": 4,
+      "versionNumber": 1,
+      "versionType": "original",
+      "parentVersionId": null,
+      "oneDriveDriveId": "",
+      "oneDriveItemId": "",
+      "oneDrivePath": "Clients/Aster Events/Desert Ceremony/2026-05-14/01_Raw/Screenshot 2026-07-08 at 11.14.01 AM.png",
+      "fileName": "Screenshot 2026-07-08 at 11.14.01 AM.png",
+      "fileSize": 1689831,
+      "checksum": "02eda668aa518187c82b09ee74731faa95f7bd2a3588bff674cf3a7797810fac",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "changeDescription": "Immutable raw upload registration",
+      "createdBy": 3,
+      "createdAt": "2026-07-12T14:56:12.501Z",
+      "isCurrent": true,
+      "isFinal": false,
+      "approvalStatus": "pending",
+      "publishedStatus": "not_published"
+    },
+    {
+      "id": 5,
+      "created_at": "2026-07-12T14:59:16.922Z",
+      "mediaAssetId": 5,
+      "versionNumber": 1,
+      "versionType": "original",
+      "parentVersionId": null,
+      "oneDriveDriveId": "",
+      "oneDriveItemId": "",
+      "oneDrivePath": "Clients/Aster Events/Desert Ceremony/2026-05-14/01_Raw/Screenshot 2026-07-08 at 4.13.02 PM.png",
+      "fileName": "Screenshot 2026-07-08 at 4.13.02 PM.png",
+      "fileSize": 3996313,
+      "checksum": "dea59548c5e3d59e8fd83b599f7d2b36b9ad264ce60b6a69fbcf8629016bd143",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "changeDescription": "Immutable raw upload registration",
+      "createdBy": 3,
+      "createdAt": "2026-07-12T14:59:16.914Z",
+      "isCurrent": true,
+      "isFinal": false,
+      "approvalStatus": "pending",
+      "publishedStatus": "not_published"
+    },
+    {
+      "id": 6,
+      "created_at": "2026-07-12T15:01:31.638Z",
+      "mediaAssetId": 6,
+      "versionNumber": 1,
+      "versionType": "original",
+      "parentVersionId": null,
+      "oneDriveDriveId": "",
+      "oneDriveItemId": "",
+      "oneDrivePath": "Clients/Aster Events/Desert Ceremony/2026-05-14/01_Raw/Screenshot 2026-07-08 at 11.14.01 AM.png",
+      "fileName": "Screenshot 2026-07-08 at 11.14.01 AM.png",
+      "fileSize": 1689831,
+      "checksum": "02eda668aa518187c82b09ee74731faa95f7bd2a3588bff674cf3a7797810fac",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "changeDescription": "Immutable raw upload registration",
+      "createdBy": 3,
+      "createdAt": "2026-07-12T15:01:31.630Z",
+      "isCurrent": true,
+      "isFinal": false,
+      "approvalStatus": "pending",
+      "publishedStatus": "not_published"
+    },
+    {
+      "id": 7,
+      "created_at": "2026-07-12T15:01:56.867Z",
+      "mediaAssetId": 7,
+      "versionNumber": 1,
+      "versionType": "original",
+      "parentVersionId": null,
+      "oneDriveDriveId": "",
+      "oneDriveItemId": "",
+      "oneDrivePath": "Clients/Aster Events/Desert Ceremony/2026-05-14/01_Raw/Screenshot 2026-07-09 at 1.41.10 PM.png",
+      "fileName": "Screenshot 2026-07-09 at 1.41.10 PM.png",
+      "fileSize": 4022669,
+      "checksum": "c261d4a1d90f11af71c3a3bce26c8d228954dc44a0d4d7370744f683ac855f35",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "changeDescription": "Immutable raw upload registration",
+      "createdBy": 3,
+      "createdAt": "2026-07-12T15:01:56.864Z",
+      "isCurrent": true,
+      "isFinal": false,
+      "approvalStatus": "pending",
+      "publishedStatus": "not_published"
+    },
+    {
+      "id": 8,
+      "created_at": "2026-07-12T15:04:09.105Z",
+      "mediaAssetId": 8,
+      "versionNumber": 1,
+      "versionType": "original",
+      "parentVersionId": null,
+      "oneDriveDriveId": "",
+      "oneDriveItemId": "",
+      "oneDrivePath": "Clients/Aster Events/Desert Ceremony/2026-05-14/01_Raw/Screenshot 2026-07-09 at 10.37.04 AM.png",
+      "fileName": "Screenshot 2026-07-09 at 10.37.04 AM.png",
+      "fileSize": 1619242,
+      "checksum": "2c9b37e3a639243f4f9fcad67a9b15c16876cee64700a3a687a540dda2a89186",
+      "width": null,
+      "height": null,
+      "duration": null,
+      "changeDescription": "Immutable raw upload registration",
+      "createdBy": 3,
+      "createdAt": "2026-07-12T15:04:09.099Z",
+      "isCurrent": true,
+      "isFinal": false,
+      "approvalStatus": "pending",
+      "publishedStatus": "not_published"
+    }
+  ],
+  "studio_media_metadata": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.513Z",
+      "mediaAssetId": 1,
+      "fieldKey": "caption",
+      "fieldValue": "Keynote arrival moment with sponsor branding.",
+      "source": "human",
+      "confidence": 1,
+      "confirmedBy": 2,
+      "confirmedAt": "2026-07-12T09:57:47.509Z",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-12T09:57:47.513Z",
+      "mediaAssetId": 1,
+      "fieldKey": "usageRights",
+      "fieldValue": "client_delivery_allowed",
+      "source": "human",
+      "confidence": 1,
+      "confirmedBy": 2,
+      "confirmedAt": "2026-07-12T09:57:47.509Z",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-12T09:57:47.513Z",
+      "mediaAssetId": 1,
+      "fieldKey": "aiTags",
+      "fieldValue": "conference, stage, branding",
+      "source": "ai_suggestion",
+      "confidence": 0.82,
+      "confirmedBy": null,
+      "confirmedAt": null,
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 4,
+      "created_at": "2026-07-12T09:57:47.515Z",
+      "mediaAssetId": 2,
+      "fieldKey": "caption",
+      "fieldValue": "",
+      "source": "human",
+      "confidence": 1,
+      "confirmedBy": 2,
+      "confirmedAt": "2026-07-12T09:57:47.509Z",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 5,
+      "created_at": "2026-07-12T09:57:47.515Z",
+      "mediaAssetId": 2,
+      "fieldKey": "usageRights",
+      "fieldValue": "client_delivery_allowed",
+      "source": "human",
+      "confidence": 1,
+      "confirmedBy": 2,
+      "confirmedAt": "2026-07-12T09:57:47.509Z",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 6,
+      "created_at": "2026-07-12T09:57:47.515Z",
+      "mediaAssetId": 2,
+      "fieldKey": "aiTags",
+      "fieldValue": "conference, stage, branding",
+      "source": "ai_suggestion",
+      "confidence": 0.82,
+      "confirmedBy": null,
+      "confirmedAt": null,
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 7,
+      "created_at": "2026-07-12T09:57:47.518Z",
+      "mediaAssetId": 3,
+      "fieldKey": "caption",
+      "fieldValue": "",
+      "source": "human",
+      "confidence": 1,
+      "confirmedBy": 2,
+      "confirmedAt": "2026-07-12T09:57:47.509Z",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 8,
+      "created_at": "2026-07-12T09:57:47.518Z",
+      "mediaAssetId": 3,
+      "fieldKey": "usageRights",
+      "fieldValue": "client_delivery_allowed",
+      "source": "human",
+      "confidence": 1,
+      "confirmedBy": 2,
+      "confirmedAt": "2026-07-12T09:57:47.509Z",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 9,
+      "created_at": "2026-07-12T09:57:47.518Z",
+      "mediaAssetId": 3,
+      "fieldKey": "aiTags",
+      "fieldValue": "conference, stage, branding",
+      "source": "ai_suggestion",
+      "confidence": 0.82,
+      "confirmedBy": null,
+      "confirmedAt": null,
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    }
+  ],
+  "studio_pr_packages": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.519Z",
+      "eventId": "event-001",
+      "clientId": "client-001",
+      "name": "Desert Ceremony PR shortlist",
+      "accountManagerId": 6,
+      "studioOwnerId": 2,
+      "currentVersionId": 1,
+      "status": "published_to_account_manager",
+      "priority": "high",
+      "deadline": "2026-07-15",
+      "description": "Hero selects for account manager preview.",
+      "internalNotes": "Keep sponsor signage visible where possible.",
+      "createdBy": 2,
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T10:01:25.508Z",
+      "updated_at": "2026-07-12T10:01:25.509Z",
+      "publishedAt": "2026-07-12T10:01:25.508Z",
+      "secureToken": "77d99fff11681a0c1052f81a12ef4f79dfc0728efbbe13cc",
+      "allowDownload": true,
+      "allowPreview": true
+    }
+  ],
+  "studio_pr_package_versions": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.519Z",
+      "packageId": 1,
+      "versionNumber": 1,
+      "status": "published_to_account_manager",
+      "description": "First review set",
+      "studioMessage": "Initial PR shortlist ready for Studio Manager review.",
+      "exportConfiguration": {
+        "preset": "press_release",
+        "watermark": false
+      },
+      "immutable": true,
+      "createdBy": 2,
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "submittedAt": "2026-07-12T09:57:47.509Z",
+      "approvedAt": "2026-07-12T10:01:25.508Z",
+      "publishedAt": "2026-07-12T10:01:25.508Z",
+      "updated_at": "2026-07-12T10:01:25.508Z"
+    }
+  ],
+  "studio_pr_package_items": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.520Z",
+      "packageVersionId": 1,
+      "mediaVersionId": 1,
+      "position": 1,
+      "selectionType": "hero",
+      "caption": "Opening ceremony hero frame.",
+      "altText": "Event media preview",
+      "deliveryNote": "",
+      "approvalStatus": "pending"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-12T09:57:47.521Z",
+      "packageVersionId": 1,
+      "mediaVersionId": 2,
+      "position": 2,
+      "selectionType": "secondary",
+      "caption": "Audience engagement.",
+      "altText": "Event media preview",
+      "deliveryNote": "",
+      "approvalStatus": "pending"
+    }
+  ],
+  "studio_review_requests": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.521Z",
+      "packageVersionId": 1,
+      "packageId": 1,
+      "requestedBy": 2,
+      "assignedTo": 3,
+      "status": "open",
+      "deadline": "2026-07-13",
+      "generalComment": "Please check captions and hero order.",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "completedAt": null
+    }
+  ],
+  "studio_review_comments": [],
+  "studio_internal_notes": [
+    {
+      "id": 1,
+      "created_at": "2026-07-12T09:57:47.521Z",
+      "entityType": "pr_package",
+      "entityId": 1,
+      "authorId": 2,
+      "content": "Sponsor logo visibility is required on the first three images.",
+      "visibility": "studio_private",
+      "priority": "normal",
+      "pinned": true,
+      "resolved": false,
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updatedAt": "2026-07-12T09:57:47.509Z"
+    }
+  ],
+  "storage_connections": [],
+  "event_storage_folders": [],
+  "photographer_upload_requests": [],
+  "photographer_submissions": [],
+  "media_files": [],
+  "graph_upload_sessions": [],
+  "storage_sync_state": [],
+  "storage_audit_logs": [],
+  "storage_events": []
+}
+>>>>>>> 47d29fe (version 3 (complete one drive))

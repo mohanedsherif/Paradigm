@@ -10,6 +10,7 @@ export const accountManagementDepartmentConfigs = {
     nav: [
       ['Dashboard', '/account-manager/dashboard'],
       ['My Tasks', '/account-manager/tasks'],
+      ['Published Packages', '/account-manager/packages'],
       ['My Clients / Events', '/account-manager/clients-events'],
       ['Event Media', '/account-manager/event-media'],
       ['Studies / Proposals', '/account-manager/studies'],
@@ -23,6 +24,7 @@ export const accountManagementDepartmentConfigs = {
     pages: {
       dashboard: 'Account Manager Dashboard',
       tasks: 'My Tasks',
+      packages: 'Published Packages',
       'clients-events': 'My Clients / Events',
       'event-media': 'Event Media',
       studies: 'Studies / Proposals',
@@ -69,6 +71,7 @@ export const accountManagementDepartmentConfigs = {
 
 export const accountManagementResourceEndpoints = {
   'accountManager:tasks': 'account-manager/tasks',
+  'accountManager:packages': 'account-manager/packages',
   'accountManager:clients-events': 'account-manager/events',
   'accountManager:event-media': 'account-manager/events/event-001/media',
   'accountManager:studies': 'account-manager/studies',
@@ -81,6 +84,7 @@ export const accountManagementResourceEndpoints = {
 
 export const accountManagementPagePermissions = {
   'accountManager:tasks': 'tasks.view_assigned',
+  'accountManager:packages': 'media.view_assigned',
   'accountManagerAdmin:assign-task': 'tasks.assign_account_manager',
   'photographer-tasks': 'tasks.assign_photographer',
   'photo-updates': 'photo_updates.request',

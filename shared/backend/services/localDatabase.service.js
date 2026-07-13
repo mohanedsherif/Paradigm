@@ -40,8 +40,28 @@ const tableNames = [
   'studio_task_versions',
   'studio_media_files',
   'studio_activity_logs',
-  'studio_chat_channels',
-  'studio_chat_messages'
+  'studio_tickets',
+  'studio_ticket_messages',
+  'studio_event_assignments',
+  'studio_upload_batches',
+  'studio_media_assets',
+  'studio_media_versions',
+  'studio_media_metadata',
+  'studio_pr_packages',
+  'studio_pr_package_versions',
+  'studio_pr_package_items',
+  'studio_review_requests',
+  'studio_review_comments',
+  'studio_internal_notes',
+  'storage_connections',
+  'event_storage_folders',
+  'photographer_upload_requests',
+  'photographer_submissions',
+  'media_files',
+  'graph_upload_sessions',
+  'storage_sync_state',
+  'storage_audit_logs',
+  'storage_events'
 ];
 
 function defaultDatabase() {
@@ -203,33 +223,84 @@ function defaultDatabase() {
     studio_task_versions: [],
     studio_media_files: [],
     studio_activity_logs: [],
-    studio_chat_channels: [
+    studio_tickets: [
       {
-        id: 1,
-        slug: 'general',
-        name: 'General',
-        description: 'Studio-wide communication for planning, updates, and handoffs.',
-        visibility: 'team',
-        createdAt: now
+        id: 'ticket-001',
+        ticketNumber: 'ST-1001',
+        title: 'Missing final selects for Desert Ceremony',
+        description: 'Final ceremony selects need confirmation before PR preparation can continue.',
+        category: 'Missing Files',
+        priority: 'High',
+        status: 'Open',
+        createdByUserId: 3,
+        assignedEmployeeId: 2,
+        assignedTeam: 'Studio',
+        participants: [2, 3],
+        relatedResourceType: 'Studio task',
+        relatedResourceId: 'task-001',
+        sharedWithAccountManager: false,
+        dueDate: '2026-07-15',
+        createdAt: now,
+        updatedAt: now,
+        resolvedAt: null,
+        closedAt: null
       },
       {
-        id: 2,
-        slug: 'handoffs',
-        name: 'Handoffs',
-        description: 'Use this channel for reassignments, review-ready updates, and blockers.',
-        visibility: 'team',
-        createdAt: now
+        id: 'ticket-002',
+        ticketNumber: 'ST-1002',
+        title: 'OneDrive upload batch needs retry',
+        description: 'A studio upload batch stalled during sync and needs an internal check.',
+        category: 'OneDrive Issue',
+        priority: 'Normal',
+        status: 'Assigned',
+        createdByUserId: 2,
+        assignedEmployeeId: 3,
+        assignedTeam: 'Studio Admin',
+        participants: [2, 3],
+        relatedResourceType: 'Upload batch',
+        relatedResourceId: 'batch-001',
+        sharedWithAccountManager: false,
+        dueDate: '',
+        createdAt: now,
+        updatedAt: now,
+        resolvedAt: null,
+        closedAt: null
       }
     ],
-    studio_chat_messages: [
+    studio_ticket_messages: [
       {
         id: 1,
-        channelId: 1,
-        authorId: 3,
-        body: 'Welcome to the studio workspace chat. Share blockers, approvals, and quick updates here.',
+        ticketId: 'ticket-001',
+        senderUserId: 3,
+        body: 'Studio Admin created this ticket.',
+        messageType: 'system',
+        attachments: [],
+        replyToMessageId: null,
+        editedAt: null,
+        readBy: [3],
         createdAt: now
       }
     ],
+    studio_event_assignments: [],
+    studio_upload_batches: [],
+    studio_media_assets: [],
+    studio_media_versions: [],
+    studio_media_metadata: [],
+    studio_pr_packages: [],
+    studio_pr_package_versions: [],
+    studio_pr_package_items: [],
+    studio_review_requests: [],
+    studio_review_comments: [],
+    studio_internal_notes: [],
+    storage_connections: [],
+    event_storage_folders: [],
+    photographer_upload_requests: [],
+    photographer_submissions: [],
+    media_files: [],
+    graph_upload_sessions: [],
+    storage_sync_state: [],
+    storage_audit_logs: [],
+    storage_events: [],
     storage: {},
     _meta: {
       nextIds: {
@@ -258,8 +329,28 @@ function defaultDatabase() {
         studio_task_versions: 1,
         studio_media_files: 1,
         studio_activity_logs: 1,
-        studio_chat_channels: 3,
-        studio_chat_messages: 2
+        studio_tickets: 1,
+        studio_ticket_messages: 2,
+        studio_event_assignments: 1,
+        studio_upload_batches: 1,
+        studio_media_assets: 1,
+        studio_media_versions: 1,
+        studio_media_metadata: 1,
+        studio_pr_packages: 1,
+        studio_pr_package_versions: 1,
+        studio_pr_package_items: 1,
+        studio_review_requests: 1,
+        studio_review_comments: 1,
+        studio_internal_notes: 1,
+        storage_connections: 1,
+        event_storage_folders: 1,
+        photographer_upload_requests: 1,
+        photographer_submissions: 1,
+        media_files: 1,
+        graph_upload_sessions: 1,
+        storage_sync_state: 1,
+        storage_audit_logs: 1,
+        storage_events: 1
       }
     }
   };
@@ -350,7 +441,7 @@ function ensureDatabase() {
     }
   }
 
-  for (const table of ['departments', 'tasks', 'requests', 'studies', 'clients', 'events', 'photo_update_requests', 'studio_chat_channels', 'studio_chat_messages']) {
+  for (const table of ['departments', 'tasks', 'requests', 'studies', 'clients', 'events', 'photo_update_requests', 'studio_tickets', 'studio_ticket_messages']) {
     if (db[table].length === 0 && defaults[table]?.length) {
       db[table] = defaults[table].map((row) => ({ ...row }));
       changed = true;

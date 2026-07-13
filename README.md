@@ -120,6 +120,65 @@ export ONEDRIVE_REDIRECT_URI=http://localhost:3002/api/integrations/onedrive/cal
 
 Then register the same redirect URI in your Microsoft Entra app. Once those values are present, the dashboard `Connect OneDrive` button will launch the sign-in flow.
 
+## Studio Department Portal
+
+The Studio portal is available under `/studio/*` and uses the existing dark Paradigm shell. It now includes:
+
+- Dashboard, My Tasks, Media Library, Upload Media, Edit Metadata, PR Preparation, Publish, Reviews, Notes, Upload Activity, Notifications, Archive, and Trash
+- Backend-enforced Studio Employee scoping for assigned work
+- Studio Manager access through the existing `studio_admin` role
+- Immutable media-version records for originals and edited versions
+- Separate archive and soft-trash states
+- PR package review and publish status transitions
+- Private Studio notes that are not exposed through Account Manager APIs
+
+Development seed data is stored in `shared/backend/data/database.json` and is extended automatically when the backend loads. The OneDrive integration remains behind the existing Microsoft Graph connection; without credentials, Studio uploads are registered as workflow/storage metadata so the portal can be developed locally without returning provider tokens to the browser.
+
+## Paradigm OneDrive Storage
+
+The Microsoft 365 storage workflow uses app-only Microsoft Graph access to a Paradigm-owned SharePoint document library or OneDrive for Business drive. Photographers receive an application upload link, not a OneDrive share link or Microsoft token.
+
+Required production-oriented configuration:
+
+```bash
+MICROSOFT_TENANT_ID=
+MICROSOFT_CLIENT_ID=
+MICROSOFT_CLIENT_SECRET=
+MICROSOFT_CLIENT_CERTIFICATE_PATH=
+MICROSOFT_CLIENT_CERTIFICATE_THUMBPRINT=
+MICROSOFT_SITE_HOSTNAME=
+MICROSOFT_SITE_PATH=
+MICROSOFT_SITE_ID=
+MICROSOFT_DRIVE_ID=
+MICROSOFT_LIBRARY_NAME=
+MICROSOFT_ROOT_FOLDER_NAME="Paradigm Image Library"
+MICROSOFT_GRAPH_BASE_URL=https://graph.microsoft.com/v1.0
+MICROSOFT_AUTH_MODE=client_secret
+ONEDRIVE_UPLOAD_MODE=direct_upload_session
+ONEDRIVE_UPLOAD_CHUNK_SIZE_BYTES=10485760
+ONEDRIVE_MAX_CONCURRENT_UPLOADS=3
+ONEDRIVE_REQUEST_TIMEOUT_MS=60000
+ONEDRIVE_MAX_RETRIES=5
+ONEDRIVE_DRY_RUN=true
+```
+
+Storage commands:
+
+```bash
+npm run storage:validate
+npm run storage:inspect
+npm run storage:bootstrap -- --dry-run
+npm run storage:bootstrap -- --apply
+npm run storage:test-connection
+npm run storage:sync
+npm run storage:sync:status
+npm run storage:reconcile
+npm run test:storage
+npm run test:storage:integration
+```
+
+Commands that contact Microsoft Graph require real Microsoft credentials. `storage:bootstrap -- --apply` is the first command that writes to the configured drive root; event folder trees are created only when explicitly provisioning an event or creating a photographer upload request. Full setup notes live in `docs/onedrive/`.
+
 ## Build for Production
 
 ```bash

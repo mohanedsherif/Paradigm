@@ -15,6 +15,12 @@ import {
   listAssignedStudies
 } from '../../../shared/backend/services/portalData.service.js';
 import { listRows } from '../../../shared/backend/services/localDatabase.service.js';
+import {
+  approveAccountManagerStudioPackage,
+  getAccountManagerStudioPackage,
+  listAccountManagerStudioPackages,
+  requestAccountManagerStudioChanges
+} from '../../../shared/backend/services/studioPortal.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 
 const router = Router();
@@ -37,6 +43,22 @@ router.get('/account-manager/studies', requireAnyRole(['account_manager']), requ
 
 router.get('/account-manager/tasks', requireAnyRole(['account_manager']), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
   data(res, getTasksForUser(req.user));
+}));
+
+router.get('/account-manager/packages', requireAnyRole(['account_manager']), requirePermission('media.view_assigned'), asyncHandler((req, res) => {
+  data(res, listAccountManagerStudioPackages(req.user));
+}));
+
+router.get('/account-manager/packages/:id', requireAnyRole(['account_manager']), requirePermission('media.view_assigned'), asyncHandler((req, res) => {
+  data(res, getAccountManagerStudioPackage(req.params.id, req.user));
+}));
+
+router.post('/account-manager/packages/:id/approve', requireAnyRole(['account_manager']), requirePermission('media.view_assigned'), asyncHandler((req, res) => {
+  data(res, approveAccountManagerStudioPackage(req.params.id, req.user));
+}));
+
+router.post('/account-manager/packages/:id/request-changes', requireAnyRole(['account_manager']), requirePermission('requests.create_studio'), asyncHandler((req, res) => {
+  data(res, requestAccountManagerStudioChanges(req.params.id, req.body, req.user));
 }));
 
 router.post('/account-manager/studies/:id/comments', requireAnyRole(['account_manager']), requirePermission('studies.comment'), asyncHandler((req, res) => {

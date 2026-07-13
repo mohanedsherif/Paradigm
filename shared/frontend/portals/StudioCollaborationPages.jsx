@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
-import { getPortalResource, postPortalResource } from '../services/api.js';
+import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 
@@ -118,16 +118,28 @@ export function StudioTeamManagementPage() {
   );
 }
 
-export function StudioTeamChatPage({ scope = 'studio' }) {
+const ticketStatuses = ['Open', 'Assigned', 'In Progress', 'Waiting for Employee', 'Waiting for Manager', 'Waiting for Account Manager', 'Blocked', 'Resolved', 'Closed', 'Reopened', 'Cancelled'];
+const ticketCategories = ['Media Upload', 'Media Editing', 'Metadata', 'PR Preparation', 'Revision Request', 'OneDrive Issue', 'Technical Problem', 'Missing Files', 'Quality Issue', 'Approval Request', 'Internal Request', 'Other'];
+const ticketPriorities = ['Low', 'Normal', 'High', 'Urgent'];
+
+export function StudioTicketsPage({ scope = 'studio' }) {
   const { user } = useAuth();
-  const [workspace, setWorkspace] = useState(null);
+  const [tickets, setTickets] = useState(null);
   const [error, setError] = useState('');
-  const [selectedChannelId, setSelectedChannelId] = useState(null);
+  const [selectedTicketId, setSelectedTicketId] = useState(null);
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newTicket, setNewTicket] = useState({
+    title: '',
+    description: '',
+    category: 'Internal Request',
+    priority: 'Normal',
+    relatedResourceType: 'General internal work request',
+    relatedResourceId: ''
+  });
 
-  const endpoint = scope === 'studio-admin' ? 'studio-admin/chat' : 'studio/chat';
-  const sendEndpoint = `${endpoint}/messages`;
+  const endpoint = scope === 'studio-admin' ? 'studio-admin/tickets' : 'studio/tickets';
 
   useEffect(() => {
     let cancelled = false;
@@ -135,8 +147,8 @@ export function StudioTeamChatPage({ scope = 'studio' }) {
     getPortalResource(endpoint)
       .then((response) => {
         if (cancelled) return;
-        setWorkspace(response.data);
-        setSelectedChannelId((current) => current || response.data.channels?.[0]?.id || null);
+        setTickets(response.data || []);
+        setSelectedTicketId((current) => current || response.data?.[0]?.id || null);
       })
       .catch((requestError) => {
         if (!cancelled) setError(requestError.message);
@@ -147,28 +159,26 @@ export function StudioTeamChatPage({ scope = 'studio' }) {
     };
   }, [endpoint]);
 
-  const selectedChannel = useMemo(
-    () => workspace?.channels?.find((channel) => String(channel.id) === String(selectedChannelId)) || null,
-    [selectedChannelId, workspace]
+  const selectedTicket = useMemo(
+    () => tickets?.find((ticket) => String(ticket.id) === String(selectedTicketId)) || null,
+    [selectedTicketId, tickets]
   );
-  const messages = useMemo(
-    () => (workspace?.messages || []).filter((message) => String(message.channelId) === String(selectedChannelId)),
-    [selectedChannelId, workspace]
-  );
+  const messages = selectedTicket?.messages || [];
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!selectedChannelId || !body.trim()) return;
+    if (!selectedTicketId || !body.trim()) return;
 
     setSending(true);
     setError('');
 
     try {
-      const response = await postPortalResource(sendEndpoint, {
-        channelId: selectedChannelId,
+      const response = await postPortalResource(`${endpoint}/${selectedTicketId}/messages`, {
         body
       });
-      setWorkspace(response.data);
+      setTickets((current) => (current || []).map((ticket) => (
+        String(ticket.id) === String(response.data.id) ? response.data : ticket
+      )));
       setBody('');
     } catch (requestError) {
       setError(requestError.message);
@@ -177,81 +187,161 @@ export function StudioTeamChatPage({ scope = 'studio' }) {
     }
   }
 
-  if (error && !workspace) return <EmptyState title="Unable to load team chat" message={error} />;
-  if (!workspace) return <LoadingState label="Loading team chat" />;
+  async function handleCreateTicket(event) {
+    event.preventDefault();
+    if (!newTicket.title.trim()) return;
+
+    setCreating(true);
+    setError('');
+
+    try {
+      const response = await postPortalResource(endpoint, newTicket);
+      setTickets((current) => [response.data, ...(current || [])]);
+      setSelectedTicketId(response.data.id);
+      setNewTicket({
+        title: '',
+        description: '',
+        category: 'Internal Request',
+        priority: 'Normal',
+        relatedResourceType: 'General internal work request',
+        relatedResourceId: ''
+      });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleStatusChange(status) {
+    if (!selectedTicketId || status === selectedTicket?.status) return;
+    setError('');
+
+    try {
+      const response = await postPatchTicket({ status });
+      setTickets((current) => (current || []).map((ticket) => (
+        String(ticket.id) === String(response.data.id) ? response.data : ticket
+      )));
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
+
+  function postPatchTicket(payload) {
+    return patchPortalResource(`${endpoint}/${selectedTicketId}`, payload);
+  }
+
+  if (error && !tickets) return <EmptyState title="Unable to load tickets" message={error} />;
+  if (!tickets) return <LoadingState label="Loading tickets" />;
 
   return (
-    <section className="studio-chat-shell">
-      <aside className="studio-chat-sidebar portal-panel">
+    <section className="studio-ticket-shell">
+      <aside className="studio-ticket-sidebar portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Channels</p>
-            <h3>Studio chat</h3>
+            <p className="eyebrow">Internal tickets</p>
+            <h3>Ticket inbox</h3>
           </div>
         </div>
-        <div className="studio-chat-channel-list">
-          {workspace.channels.map((channel) => (
-            <button
-              key={channel.id}
-              type="button"
-              className={`studio-chat-channel ${String(channel.id) === String(selectedChannelId) ? 'studio-chat-channel--active' : ''}`}
-              onClick={() => setSelectedChannelId(channel.id)}
+        <form className="studio-ticket-create" onSubmit={handleCreateTicket}>
+          <input
+            value={newTicket.title}
+            onChange={(event) => setNewTicket((current) => ({ ...current, title: event.target.value }))}
+            placeholder="New ticket title"
+          />
+          <textarea
+            value={newTicket.description}
+            onChange={(event) => setNewTicket((current) => ({ ...current, description: event.target.value }))}
+            placeholder="Description"
+          />
+          <div>
+            <select
+              value={newTicket.category}
+              onChange={(event) => setNewTicket((current) => ({ ...current, category: event.target.value }))}
             >
-              <strong>{channel.name}</strong>
-              <span>{channel.description}</span>
+              {ticketCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+            </select>
+            <select
+              value={newTicket.priority}
+              onChange={(event) => setNewTicket((current) => ({ ...current, priority: event.target.value }))}
+            >
+              {ticketPriorities.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+            </select>
+          </div>
+          <button className="secondary-button" type="submit" disabled={creating || !newTicket.title.trim()}>
+            {creating ? 'Creating...' : 'Create ticket'}
+          </button>
+        </form>
+        <div className="studio-ticket-list">
+          {tickets.map((ticket) => (
+            <button
+              key={ticket.id}
+              type="button"
+              className={`studio-ticket-item ${String(ticket.id) === String(selectedTicketId) ? 'studio-ticket-item--active' : ''}`}
+              onClick={() => setSelectedTicketId(ticket.id)}
+            >
+              <span>{ticket.ticketNumber} / {ticket.priority}</span>
+              <strong>{ticket.title}</strong>
+              <small>{ticket.status} / {ticket.category}</small>
             </button>
-          ))}
-        </div>
-        <div className="studio-chat-members">
-          <p className="eyebrow">Members</p>
-          {workspace.members.map((member) => (
-            <div key={member.id} className="studio-chat-member">
-              <div className="avatar">{member.initials || getInitials(member.name)}</div>
-              <div>
-                <strong>{member.name}</strong>
-                <span>{formatRole(member.role)}</span>
-              </div>
-            </div>
           ))}
         </div>
       </aside>
 
-      <section className="studio-chat-panel portal-panel">
+      <section className="studio-ticket-panel portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Conversation</p>
-            <h3>{selectedChannel?.name || 'Team chat'}</h3>
-            <span className="studio-muted">{selectedChannel?.description || 'Share updates, blockers, and approvals with the team.'}</span>
+            <p className="eyebrow">{selectedTicket?.ticketNumber || 'Ticket conversation'}</p>
+            <h3>{selectedTicket?.title || 'Select a ticket'}</h3>
+            <span className="studio-muted">{selectedTicket?.relatedResourceType || 'General internal work request'} / {selectedTicket?.relatedResourceId || 'No linked resource'}</span>
           </div>
+          {selectedTicket ? (
+            <label className="studio-ticket-status">
+              <span className="sr-only">Ticket status</span>
+              <select value={selectedTicket.status} onChange={(event) => handleStatusChange(event.target.value)}>
+                {ticketStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+              </select>
+            </label>
+          ) : null}
         </div>
 
-        <div className="studio-chat-thread">
+        {selectedTicket ? (
+          <div className="studio-ticket-meta">
+            <span><strong>Assigned:</strong> {selectedTicket.assignedEmployeeName || 'Unassigned'}</span>
+            <span><strong>Created by:</strong> {selectedTicket.createdByName}</span>
+            <span><strong>Due:</strong> {selectedTicket.dueDate ? new Date(selectedTicket.dueDate).toLocaleDateString() : 'No due date'}</span>
+            <span><strong>Participants:</strong> {selectedTicket.participantNames?.join(', ') || 'Ticket owner only'}</span>
+          </div>
+        ) : null}
+
+        <div className="studio-ticket-thread">
           {messages.length ? messages.map((message) => (
-            <article key={message.id} className={`studio-chat-message ${message.isMine ? 'studio-chat-message--mine' : ''}`}>
-              <div className="studio-chat-message__meta">
-                <strong>{message.authorName}</strong>
+            <article key={message.id} className={`studio-ticket-message ${message.isMine ? 'studio-ticket-message--mine' : ''} ${message.messageType === 'system' ? 'studio-ticket-message--system' : ''}`}>
+              <div className="studio-ticket-message__meta">
+                <strong>{message.senderName}</strong>
                 <span>{formatTime(message.createdAt)}</span>
               </div>
               <p>{message.body}</p>
             </article>
           )) : (
-            <EmptyState title="No messages yet" message="Start the conversation in this channel." />
+            <EmptyState title="No ticket messages yet" message="Authorized participants can start the ticket conversation here." />
           )}
         </div>
 
-        <form className="studio-chat-composer" onSubmit={handleSubmit}>
+        <form className="studio-ticket-composer" onSubmit={handleSubmit}>
           <label>
-            <span className="sr-only">Message</span>
+            <span className="sr-only">Ticket message</span>
             <textarea
               value={body}
               onChange={(event) => setBody(event.target.value)}
-              placeholder={user ? `Message ${selectedChannel?.name || 'the team'} as ${user.name}...` : 'Write a message...'}
+              placeholder={user ? `Reply as ${user.name}...` : 'Write a ticket reply...'}
+              disabled={!selectedTicket}
             />
           </label>
           <div className="studio-actions">
             {error ? <span>{error}</span> : null}
-            <button className="primary-button" type="submit" disabled={sending || !body.trim()}>
-              {sending ? 'Sending...' : 'Send message'}
+            <button className="primary-button" type="submit" disabled={sending || !selectedTicket || !body.trim()}>
+              {sending ? 'Sending...' : 'Send reply'}
             </button>
           </div>
         </form>
