@@ -677,7 +677,15 @@ export function reviewStudioTaskVersion(taskId, versionId, payload, actor) {
       updateRows('studio_task_versions', [{ column: 'id', value: otherVersion.id }], { isFinal: false });
     }
     versionPatch = { ...versionPatch, status: 'approved', isFinal: true };
-    taskPatch = { ...taskPatch, status: 'completed', progressPercentage: 100, finalVersionId: version.id, currentVersionId: version.id };
+    taskPatch = {
+      ...taskPatch,
+      status: 'completed',
+      progressPercentage: 100,
+      completedAt: task.completedAt || nowIso(),
+      timerStartedAt: null,
+      finalVersionId: version.id,
+      currentVersionId: version.id
+    };
     logAction = 'Final version selected';
     logDescription = `${version.versionLabel} selected as final.`;
   } else {

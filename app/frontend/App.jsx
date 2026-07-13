@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@shared/auth/AuthProvider.jsx';
 import { ProtectedRoute, RoleRedirect } from '@shared/auth/ProtectedRoute.jsx';
@@ -7,7 +7,8 @@ import { AppShell } from '@shared/components/shared/AppShell.jsx';
 import { canAccessPath, departmentPortalConfigs, getDashboardPath } from '@departments/registry.js';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
-import { PortalPage } from '@shared/portals/PortalPage.jsx';
+
+const PortalPage = lazy(() => import('@shared/portals/PortalPage.jsx').then((module) => ({ default: module.PortalPage })));
 
 function LoginRoute() {
   const { user, loading, login } = useAuth();
@@ -99,7 +100,14 @@ function PortalRoutes({ configKey }) {
       )}
     >
       <Route index element={<Navigate to="dashboard" replace />} />
-      <Route path="*" element={<PortalPage config={config} />} />
+      <Route
+        path="*"
+        element={(
+          <Suspense fallback={<LoadingState label="Loading workspace" />}>
+            <PortalPage config={config} />
+          </Suspense>
+        )}
+      />
     </Route>
   );
 }

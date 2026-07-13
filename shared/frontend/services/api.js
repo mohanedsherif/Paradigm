@@ -17,6 +17,8 @@ function resolveApiBaseUrl() {
 
 const API_BASE_URL = resolveApiBaseUrl();
 let authToken = '';
+const portalResponseCache = new Map();
+const PORTAL_CACHE_TTL_MS = 15_000;
 
 export function getAuthToken() {
   return authToken;
@@ -88,8 +90,26 @@ export function getPortalDashboard(portal) {
   return requestJson(`/api/${portal}/dashboard`);
 }
 
-export function getPortalResource(pathname) {
-  return requestJson(`/api/${pathname}`);
+export function getPortalResource(pathname, { forceRefresh = false } = {}) {
+  const cacheKey = String(pathname || '');
+  const cached = portalResponseCache.get(cacheKey);
+  const now = Date.now();
+
+  if (!forceRefresh && cached && now - cached.createdAt < PORTAL_CACHE_TTL_MS) {
+    return cached.promise;
+  }
+
+  const promise = requestJson(`/api/${pathname}`)
+    .catch((error) => {
+      portalResponseCache.delete(cacheKey);
+      throw error;
+    });
+  portalResponseCache.set(cacheKey, { createdAt: now, promise });
+  return promise;
+}
+
+function invalidatePortalCache() {
+  portalResponseCache.clear();
 }
 
 export function postPortalResource(pathname, payload = {}) {
@@ -97,7 +117,7 @@ export function postPortalResource(pathname, payload = {}) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
-  });
+  }).finally(invalidatePortalCache);
 }
 
 export function patchPortalResource(pathname, payload = {}) {
@@ -105,13 +125,13 @@ export function patchPortalResource(pathname, payload = {}) {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
-  });
+  }).finally(invalidatePortalCache);
 }
 
 export function deletePortalResource(pathname) {
   return requestJson(`/api/${pathname}`, {
     method: 'DELETE'
-  });
+  }).finally(invalidatePortalCache);
 }
 
 export function getHealth() {

@@ -37,6 +37,7 @@ import {
   createStudioPackage,
   createStudioUploadBatch,
   getStudioDashboard,
+  getStudioNavigationSummary,
   getStudioMediaDetail,
   getStudioWorkload,
   listStudioArchive,
@@ -64,6 +65,10 @@ const studioRoles = ['studio', 'studio_admin'];
 
 router.get('/studio/dashboard', requireAnyRole(studioRoles), requirePermission('studio.dashboard.view'), asyncHandler((req, res) => {
   data(res, getStudioDashboard(req.user));
+}));
+
+router.get('/studio/navigation-summary', requireAnyRole(studioRoles), requirePermission('studio.dashboard.view'), asyncHandler((req, res) => {
+  data(res, getStudioNavigationSummary(req.user));
 }));
 
 router.get('/studio/workload', requireAnyRole(studioRoles), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {

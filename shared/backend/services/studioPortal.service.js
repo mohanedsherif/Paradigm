@@ -456,6 +456,43 @@ export function getStudioDashboard(actor) {
   };
 }
 
+export function getStudioNavigationSummary(actor) {
+  ensureStudioPortalSeed();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const tasks = visibleTasks(actor);
+  const uploads = listStudioUploadBatches(actor);
+  const packages = visiblePackages(actor);
+  const notifications = listStudioNotifications(actor);
+  const accessibleTicketIds = new Set(
+    listRows('studio_tickets').data
+      .filter((ticket) => isStudioManager(actor)
+        || String(ticket.createdByUserId) === String(actor.id)
+        || String(ticket.assignedEmployeeId) === String(actor.id)
+        || toArray(ticket.participants).map(String).includes(String(actor.id)))
+      .map((ticket) => String(ticket.id))
+  );
+  const unreadTicketMessages = listRows('studio_ticket_messages').data.filter((message) => (
+    accessibleTicketIds.has(String(message.ticketId))
+      && String(message.senderUserId) !== String(actor.id)
+      && !toArray(message.readByUserIds).map(String).includes(String(actor.id))
+  )).length;
+  const activeTasks = tasks.filter((task) => !['completed', 'approved', 'cancelled'].includes(task.status));
+
+  return {
+    activeTasks: activeTasks.length,
+    overdueTasks: activeTasks.filter((task) => {
+      const deadline = task.dueDate || task.deadline;
+      return deadline && new Date(deadline) < today;
+    }).length,
+    reviewRequests: packages.filter((item) => ['changes_requested_by_studio_manager', 'changes_requested_by_account_manager'].includes(item.status)).length,
+    unreadTicketMessages,
+    failedUploads: uploads.reduce((total, batch) => total + Number(batch.failedFiles || 0), 0),
+    unreadNotifications: notifications.filter((item) => !item.readAt).length,
+    trashItems: listStudioTrash(actor).filter((item) => item.restoreUntil && new Date(item.restoreUntil) > new Date()).length
+  };
+}
+
 export function getStudioWorkload(actor) {
   if (!isStudioManager(actor)) return { employees: [] };
   const users = listRows('users').data.filter((user) => user.department === 'studio' && !user.disabled);

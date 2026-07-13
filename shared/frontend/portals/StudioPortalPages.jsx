@@ -22,6 +22,12 @@ function StatusChip({ value }) {
   return <span className={`studio-chip studio-chip--${String(value || 'open').replaceAll('_', '-')}`}>{formatLabel(value)}</span>;
 }
 
+function isImageFile(file) {
+  const type = String(file?.fileType || file?.type || '').toLowerCase();
+  const url = String(file?.fileUrl || file?.url || '').toLowerCase();
+  return type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)(?:[?#]|$)/.test(url) || url.startsWith('data:image/');
+}
+
 function normalizeUploadBatchDisplay(batch) {
   const oneDriveStatus = batch.oneDriveSyncStatus || '';
   const localOnly = ['registered', 'not_uploaded'].includes(oneDriveStatus);
@@ -197,6 +203,7 @@ function StudioTasksPage() {
   const [view, setView] = useState('kanban');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
+  const [selectedTaskId, setSelectedTaskId] = useState(null);
 
   const rows = useMemo(() => tasks.filter((task) => (
     (!query || [task.title, task.clientName, task.eventName, task.description].some((value) => String(value || '').toLowerCase().includes(query.toLowerCase())))
@@ -207,6 +214,8 @@ function StudioTasksPage() {
     await patchPortalResource(`studio/tasks/${task.id}/status`, { status: nextStatus });
     await refresh();
   }
+
+  const selectedTask = tasks.find((task) => String(task.id) === String(selectedTaskId)) || null;
 
   if (loading) return <LoadingState label="Loading Studio tasks" />;
   if (error) return <EmptyState title="Unable to load tasks" message={error} />;
@@ -244,7 +253,19 @@ function StudioTasksPage() {
               </div>
               <div className="studio-kanban__cards">
                 {rows.filter((task) => task.status === columnStatus).map((task) => (
-                  <article key={task.id} className="studio-kanban-card">
+                  <article
+                    key={task.id}
+                    className="studio-kanban-card studio-kanban-card--clickable"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedTaskId(task.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setSelectedTaskId(task.id);
+                      }
+                    }}
+                  >
                     <div className="studio-kanban-card__header">
                       <strong>{task.title}</strong>
                       <StatusChip value={task.priority} />
@@ -252,9 +273,9 @@ function StudioTasksPage() {
                     <p>{task.description || task.brief || 'No description added.'}</p>
                     <div className="studio-progress-bar"><span style={{ width: `${task.progressPercentage || 0}%` }} /></div>
                     <div className="studio-row-actions">
-                      {task.status !== 'in_progress' ? <button type="button" onClick={() => updateStatus(task, 'in_progress')}>Start</button> : null}
-                      {task.status !== 'ready_for_review' ? <button type="button" onClick={() => updateStatus(task, 'ready_for_review')}>Submit</button> : null}
-                      {task.status !== 'completed' ? <button type="button" onClick={() => updateStatus(task, 'completed')}>Done</button> : null}
+                      {task.status !== 'in_progress' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'in_progress'); }}>Start</button> : null}
+                      {task.status !== 'ready_for_review' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'ready_for_review'); }}>Submit</button> : null}
+                      {task.status !== 'completed' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'completed'); }}>Done</button> : null}
                     </div>
                   </article>
                 ))}
@@ -270,7 +291,7 @@ function StudioTasksPage() {
               {rows
                 .sort((a, b) => view === 'deadline' ? String(a.deadline || a.dueDate).localeCompare(String(b.deadline || b.dueDate)) : 0)
                 .map((task) => (
-                  <tr key={task.id}>
+                  <tr key={task.id} className="studio-table__row--clickable" onClick={() => setSelectedTaskId(task.id)}>
                     <td><strong>{task.title}</strong><span>{task.assignedEmployee}</span></td>
                     <td>{task.eventName || 'General'}</td>
                     <td><StatusChip value={task.priority} /></td>
@@ -283,6 +304,47 @@ function StudioTasksPage() {
           </table>
         </div>
       )}
+
+      {selectedTask ? (
+        <section className="portal-panel studio-task-viewer">
+          <div className="studio-drawer__header">
+            <div>
+              <p className="eyebrow">Task details</p>
+              <h3>{selectedTask.title}</h3>
+              <p className="studio-muted">Sent by {selectedTask.assignedByName || 'Studio Manager'}</p>
+            </div>
+            <button type="button" className="text-button" onClick={() => setSelectedTaskId(null)}>Close</button>
+          </div>
+
+          <div className="studio-task-detail-grid">
+            <div className="portal-card"><span>Status</span><strong>{formatLabel(selectedTask.status)}</strong></div>
+            <div className="portal-card"><span>Deadline</span><strong>{formatDate(selectedTask.deadline || selectedTask.dueDate)}</strong></div>
+            <div className="portal-card"><span>Priority</span><strong>{formatLabel(selectedTask.priority)}</strong></div>
+            <div className="portal-card"><span>Required output</span><strong>{formatLabel(selectedTask.requiredOutputType)}</strong></div>
+          </div>
+
+          <div className="studio-task-detail-copy">
+            <div><strong>Brief</strong><p>{selectedTask.brief || 'No brief added.'}</p></div>
+            <div><strong>Description</strong><p>{selectedTask.description || 'No description added.'}</p></div>
+            <div><strong>Manager notes</strong><p>{selectedTask.notes || 'No notes added.'}</p></div>
+          </div>
+
+          <div>
+            <strong>Images and files from manager</strong>
+            {selectedTask.referenceFiles?.length ? (
+              <div className="studio-task-references">
+                {selectedTask.referenceFiles.map((file, index) => (
+                  <a key={`${file.fileName || 'file'}-${index}`} className="studio-task-reference" href={file.fileUrl || file.url} target="_blank" rel="noreferrer">
+                    {isImageFile(file) ? <img src={file.fileUrl || file.url} alt={file.fileName || 'Manager reference'} /> : <span className="studio-task-reference__file">{file.fileType || 'File'}</span>}
+                    <strong>{file.fileName || `Reference file ${index + 1}`}</strong>
+                    <small>Open file</small>
+                  </a>
+                ))}
+              </div>
+            ) : <p className="studio-muted">No images or files were attached by the manager.</p>}
+          </div>
+        </section>
+      ) : null}
     </section>
   );
 }

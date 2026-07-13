@@ -13,6 +13,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const dataDir = path.resolve(__dirname, '../data');
 const databaseFile = path.join(dataDir, 'database.json');
+let databaseCache = null;
+let databaseCacheMtimeMs = 0;
+let databaseCacheSize = 0;
 
 const tableNames = [
   'users',
@@ -473,12 +476,32 @@ function ensureDatabase() {
 
 function readDatabase() {
   ensureDataDirOnly();
-  return JSON.parse(fs.readFileSync(databaseFile, 'utf8'));
+  const stats = fs.statSync(databaseFile);
+
+  // Most portal requests read several tables. Re-parsing the full local JSON
+  // database for every table made a single screen load repeatedly parse MBs of
+  // data. Reuse it until an external edit changes the file.
+  if (
+    databaseCache
+    && databaseCacheMtimeMs === stats.mtimeMs
+    && databaseCacheSize === stats.size
+  ) {
+    return databaseCache;
+  }
+
+  databaseCache = JSON.parse(fs.readFileSync(databaseFile, 'utf8'));
+  databaseCacheMtimeMs = stats.mtimeMs;
+  databaseCacheSize = stats.size;
+  return databaseCache;
 }
 
 function writeDatabase(db) {
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(databaseFile, JSON.stringify(db, null, 2));
+  const stats = fs.statSync(databaseFile);
+  databaseCache = db;
+  databaseCacheMtimeMs = stats.mtimeMs;
+  databaseCacheSize = stats.size;
 }
 
 function ensureDataDirOnly() {

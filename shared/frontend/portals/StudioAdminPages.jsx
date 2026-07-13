@@ -15,6 +15,7 @@ function formatLabel(value) {
 
 function formatStatusLabel(value) {
   if (value === 'completed') return 'Done';
+  if (value === 'done') return 'Done';
   return formatLabel(value);
 }
 
@@ -147,7 +148,11 @@ function StudioFilters({ filters, onChange, tasks, employees }) {
 
 function filterTasks(tasks, filters) {
   return tasks.filter((task) => (
-    (!filters.status || task.status === filters.status)
+    (!filters.status || (
+      filters.status === 'done'
+        ? ['completed', 'approved'].includes(task.status)
+        : task.status === filters.status
+    ))
     && (!filters.assignedTo || String(task.assignedTo || task.assigneeUserId) === String(filters.assignedTo))
     && (!filters.priority || task.priority === filters.priority)
     && (!filters.clientName || task.clientName === filters.clientName)
@@ -275,10 +280,18 @@ function TeamTasksPage({ tasks, employees, refresh }) {
   const [selectedTask, setSelectedTask] = useState(null);
   const [selectedMode, setSelectedMode] = useState('view');
   const [loadingTask, setLoadingTask] = useState(false);
-  const rows = filterTasks(tasks, filters);
+  // Keep active work at the top of the queue and completed work at the bottom.
+  const rows = filterTasks(tasks, filters).sort((left, right) => {
+    const leftDone = ['approved', 'completed'].includes(left.status);
+    const rightDone = ['approved', 'completed'].includes(right.status);
+    return Number(leftDone) - Number(rightDone);
+  });
   const selectedTaskSummary = selectedTask || rows[0] || null;
   const openRows = rows.filter((task) => !['approved', 'completed', 'cancelled'].includes(task.status));
   const reviewRows = rows.filter((task) => task.status === 'ready_for_review');
+  const doneRows = tasks
+    .filter((task) => ['approved', 'completed'].includes(task.status))
+    .sort((left, right) => String(right.completedAt || right.updatedAt || '').localeCompare(String(left.completedAt || left.updatedAt || '')));
   const blockedRows = rows.filter((task) => ['changes_requested', 'cancelled'].includes(task.status));
   const overdueRows = rows.filter((task) => isPastDate(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status));
   const avgProgress = openRows.length
@@ -413,6 +426,13 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                 onClick={() => setFilters((current) => ({ ...current, status: 'ready_for_review' }))}
               >
                 Review queue
+              </button>
+              <button
+                type="button"
+                className={`studio-plane-group__item ${filters.status === 'done' ? 'studio-plane-group__item--active' : ''}`}
+                onClick={() => setFilters((current) => ({ ...current, status: 'done' }))}
+              >
+                Done ({doneRows.length})
               </button>
             </div>
             <div className="studio-plane-group">
@@ -585,6 +605,33 @@ function TeamTasksPage({ tasks, employees, refresh }) {
           )}
         </aside>
       </div>
+
+      <section className="portal-panel studio-done-tasks">
+        <div className="studio-drawer__header">
+          <div>
+            <p className="eyebrow">Completed work</p>
+            <h3>Done Tasks</h3>
+            <p className="studio-muted">Tasks move here automatically when they are marked done or approved.</p>
+          </div>
+          <button type="button" className="text-button" onClick={() => setFilters((current) => ({ ...current, status: 'done' }))}>
+            Show in queue ({doneRows.length})
+          </button>
+        </div>
+        {doneRows.length ? (
+          <div className="studio-done-tasks__list">
+            {doneRows.map((task) => (
+              <button key={task.id} type="button" className="studio-done-task" onClick={() => openTask(task.id, 'view')}>
+                <span className="studio-done-task__check" aria-hidden="true">✓</span>
+                <span>
+                  <strong>{task.title}</strong>
+                  <small>{task.assignedEmployee || 'Unassigned'} · {task.completedAt ? `Done ${formatDate(task.completedAt)}` : 'Approved'}</small>
+                </span>
+                <StudioStatusBadge value={task.status} />
+              </button>
+            ))}
+          </div>
+        ) : <EmptyState title="No done tasks yet" message="Completed tasks will appear here automatically." />}
+      </section>
     </div>
   );
 }
@@ -622,7 +669,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
   async function saveTask() {
     await patchPortalResource(`studio-admin/tasks/${task.id}`, {
       ...form,
-      status: form.status === 'completed' ? 'completed' : 'assigned'
+      status: form.status || task.status
     });
     await refresh();
     await onRefreshTask(task.id, 'edit');
@@ -663,10 +710,18 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
     setUpdateReason('');
   }
 
+  async function markTaskDone() {
+    await patchPortalResource(`studio-admin/tasks/${task.id}`, { status: 'completed' });
+    await refresh();
+    await onRefreshTask(task.id, 'view');
+    setMessage('Task moved to Done.');
+  }
+
   const readOnly = mode === 'view';
   const isEditMode = mode === 'edit';
   const isReassignMode = mode === 'reassign';
   const isRequestUpdateMode = mode === 'request-update';
+  const isDone = ['completed', 'approved'].includes(task.status);
 
   const summaryCards = (
     <div className="studio-task-detail-grid">
@@ -707,6 +762,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
         </div>
         <div className="studio-actions">
           {readOnly ? <button type="button" onClick={() => onRefreshTask(task.id, 'edit')}>Edit task</button> : null}
+          {readOnly && !isDone ? <button className="primary-button" type="button" onClick={markTaskDone}>Mark as done</button> : null}
           <button type="button" className="text-button" onClick={onClose}>Close</button>
         </div>
       </div>
@@ -788,7 +844,20 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
             </label>
             <label className="studio-task-editor__field">
               <span>Progress</span>
-              <input type="number" min="0" max="100" value={form.progressPercentage || 0} onChange={(event) => setForm({ ...form, progressPercentage: event.target.value })} />
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={form.progressPercentage || 0}
+                onChange={(event) => {
+                  const progressPercentage = event.target.value;
+                  setForm({
+                    ...form,
+                    progressPercentage,
+                    status: Number(progressPercentage) >= 100 ? 'completed' : form.status
+                  });
+                }}
+              />
             </label>
             <label className="studio-task-editor__field">
               <span>Priority</span>
