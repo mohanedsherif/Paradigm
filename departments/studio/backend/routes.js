@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { listRows } from '../../../shared/backend/services/localDatabase.service.js';
 import { requireAnyRole, requirePermission } from '../../../shared/backend/middleware/auth.middleware.js';
 import {
   createTask,
@@ -14,6 +15,7 @@ import {
   createStudioTicketMessage,
   createStudioTaskVersion,
   getReviewReadyVersions,
+  getStudioAdminNavigationSummary,
   getStudioAdminTask,
   getStudioMediaLibrary,
   getStudioProgressOverview,
@@ -58,7 +60,23 @@ import {
   updateStudioMediaMetadata,
   updateStudioNote
 } from '../../../shared/backend/services/studioPortal.service.js';
+import {
+  createEventAreaCategory,
+  createWorkSubmission,
+  getWorkSubmission,
+  listEventAreaCategories,
+  previewSubmissionDestination,
+  retryWorkSubmissionFile,
+  updateEventAreaCategory
+} from '../../../shared/backend/services/studioSubmission.service.js';
+import {
+  createStudioAdminEvent,
+  getStudioAdminEvent,
+  listStudioAdminEvents,
+  updateStudioAdminEvent
+} from '../../../shared/backend/services/studioEvent.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
+import { getStudioStorageStatus, reconcileStudioStorage, testStudioStorageConnection } from '../../../shared/backend/services/studioStorageOperations.service.js';
 
 const router = Router();
 const studioRoles = ['studio', 'studio_admin'];
@@ -85,6 +103,32 @@ router.get('/studio/events', requireAnyRole(studioRoles), requirePermission('stu
 
 router.get('/studio/tasks', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
   data(res, listStudioTasksForEmployee(req.user));
+}));
+
+router.get('/studio/event-area-categories', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((_req, res) => {
+  data(res, listEventAreaCategories());
+}));
+
+router.get('/studio/tasks/:taskId/submissions', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  const task = getStudioAdminTask(req.params.taskId);
+  if (req.user.role === 'studio' && String(task.assignedTo || task.assigneeUserId) !== String(req.user.id)) throw Object.assign(new Error('You are not assigned to this Studio task.'), { status: 403 });
+  data(res, listRows('work_submissions').data.filter((item) => String(item.taskId) === String(task.id)));
+}));
+
+router.get('/studio/tasks/:taskId/submissions/destination-preview', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  data(res, previewSubmissionDestination(req.params.taskId, { ...req.query, categoryIds: String(req.query.categoryIds || '').split(',').filter(Boolean) }, req.user));
+}));
+
+router.post('/studio/tasks/:taskId/submissions', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {
+  data(res, await createWorkSubmission(req.params.taskId, req.body, req.user), 201);
+}));
+
+router.get('/studio/submissions/:submissionId', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
+  data(res, getWorkSubmission(req.params.submissionId, req.user));
+}));
+
+router.post('/studio/submissions/:submissionId/files/:fileId/retry', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {
+  data(res, await retryWorkSubmissionFile(req.params.submissionId, req.params.fileId, req.body, req.user));
 }));
 
 router.patch('/studio/tasks/:id/status', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
@@ -120,7 +164,9 @@ router.post('/studio/uploads', requireAnyRole(studioRoles), requirePermission('m
 }));
 
 router.post('/studio/uploads/:id/retry', requireAnyRole(studioRoles), requirePermission('media.upload'), asyncHandler((req, res) => {
-  data(res, { id: req.params.id, status: 'retry_queued', message: 'Retry queued for failed files.' });
+  const error = new Error('This batch contains local metadata only and has no uploaded file bytes to retry. Reselect files in a work submission or use the photographer upload flow.');
+  error.status = 409;
+  throw error;
 }));
 
 router.get('/studio/media', requireAnyRole(studioRoles), requirePermission('media.view_studio'), asyncHandler((req, res) => {
@@ -217,6 +263,50 @@ router.get('/studio/trash', requireAnyRole(studioRoles), requirePermission('stud
 
 router.get('/studio-admin/dashboard', requireAnyRole(['studio_admin']), asyncHandler((req, res) => {
   data(res, getDashboard(req.user, 'studio-admin'));
+}));
+
+router.get('/studio-admin/events', requireAnyRole(['studio_admin']), requirePermission('studio.events.view_all'), asyncHandler((_req, res) => {
+  data(res, listStudioAdminEvents());
+}));
+
+router.post('/studio-admin/events', requireAnyRole(['studio_admin']), requirePermission('studio.tasks.assign'), asyncHandler((req, res) => {
+  data(res, createStudioAdminEvent(req.body, req.user), 201);
+}));
+
+router.get('/studio-admin/events/:eventId', requireAnyRole(['studio_admin']), requirePermission('studio.events.view_all'), asyncHandler((req, res) => {
+  data(res, getStudioAdminEvent(req.params.eventId));
+}));
+
+router.patch('/studio-admin/events/:eventId', requireAnyRole(['studio_admin']), requirePermission('studio.tasks.assign'), asyncHandler((req, res) => {
+  data(res, updateStudioAdminEvent(req.params.eventId, req.body, req.user));
+}));
+
+router.get('/studio-admin/event-area-categories', requireAnyRole(['studio_admin']), requirePermission('studio.team.manage'), asyncHandler((_req, res) => {
+  data(res, listEventAreaCategories({ includeInactive: true }));
+}));
+
+router.post('/studio-admin/event-area-categories', requireAnyRole(['studio_admin']), requirePermission('studio.team.manage'), asyncHandler((req, res) => {
+  data(res, createEventAreaCategory(req.body, req.user), 201);
+}));
+
+router.patch('/studio-admin/event-area-categories/:categoryId', requireAnyRole(['studio_admin']), requirePermission('studio.team.manage'), asyncHandler((req, res) => {
+  data(res, updateEventAreaCategory(req.params.categoryId, req.body));
+}));
+
+router.get('/studio-admin/navigation-summary', requireAnyRole(['studio_admin']), requirePermission('studio.dashboard.view_all'), asyncHandler((req, res) => {
+  data(res, getStudioAdminNavigationSummary(req.user));
+}));
+
+router.get('/studio-admin/storage/status', requireAnyRole(['studio_admin']), asyncHandler((_req, res) => {
+  data(res, getStudioStorageStatus());
+}));
+
+router.post('/studio-admin/storage/test', requireAnyRole(['studio_admin']), asyncHandler(async (_req, res) => {
+  data(res, await testStudioStorageConnection());
+}));
+
+router.post('/studio-admin/storage/reconcile', requireAnyRole(['studio_admin']), asyncHandler(async (req, res) => {
+  data(res, await reconcileStudioStorage(req.body, req.user));
 }));
 
 router.get('/studio-admin/team/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {

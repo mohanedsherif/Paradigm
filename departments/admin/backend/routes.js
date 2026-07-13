@@ -18,10 +18,12 @@ import {
 } from '../../../shared/backend/services/portalData.service.js';
 import {
   getMicrosoftIntegrationSettings,
+  migrateMicrosoftIntegrationSecrets,
   updateMicrosoftIntegrationSettings
 } from '../../../shared/backend/services/integrationSettings.service.js';
 import { deleteRows, insertRows, listRows, updateRows } from '../../../shared/backend/services/localDatabase.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
+import { migrateOneDriveConnectionSecrets } from '../../../shared/backend/services/oneDrive.service.js';
 
 const router = Router();
 
@@ -122,6 +124,13 @@ router.get('/admin/integrations', requireAnyRole(['super_admin']), requirePermis
 
 router.get('/admin/integrations/microsoft', requireAnyRole(['super_admin']), requirePermission('integrations.manage'), asyncHandler((_req, res) => {
   data(res, getMicrosoftIntegrationSettings());
+}));
+
+router.post('/admin/integrations/microsoft/migrate-secrets', requireAnyRole(['super_admin']), requirePermission('integrations.manage'), asyncHandler((_req, res) => {
+  data(res, {
+    integration: migrateMicrosoftIntegrationSecrets(),
+    delegatedConnection: migrateOneDriveConnectionSecrets()
+  });
 }));
 
 router.patch('/admin/integrations/:provider', requireAnyRole(['super_admin']), requirePermission('integrations.manage'), asyncHandler((req, res) => {

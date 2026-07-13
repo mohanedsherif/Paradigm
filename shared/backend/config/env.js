@@ -61,6 +61,7 @@ export const env = {
   frontendDist: path.resolve(__dirname, '../../../frontend/dist'),
   frontendUrl: process.env.FRONTEND_URL || 'https://paradigm-frontend-production.up.railway.app',
   publicApiUrl: process.env.PUBLIC_API_URL || 'https://paradigm-backend-production.up.railway.app',
+  secureStorageKey: process.env.STORAGE_ENCRYPTION_KEY || process.env.APP_ENCRYPTION_KEY || '',
   auth: {
     sessionTtlMs: Number(process.env.AUTH_SESSION_TTL_MS) || 8 * 60 * 60 * 1000,
     rememberSessionTtlMs: Number(process.env.AUTH_REMEMBER_SESSION_TTL_MS) || 30 * 24 * 60 * 60 * 1000,
@@ -90,7 +91,7 @@ export const env = {
     siteId: process.env.MICROSOFT_SITE_ID || '',
     driveId: process.env.MICROSOFT_DRIVE_ID || '',
     libraryName: process.env.MICROSOFT_LIBRARY_NAME || '',
-    rootFolderName: process.env.MICROSOFT_ROOT_FOLDER_NAME || 'Paradigm Image Library',
+    rootFolderName: process.env.MICROSOFT_ROOT_FOLDER_NAME || 'Paradigm-Studio',
     graphBaseUrl: process.env.MICROSOFT_GRAPH_BASE_URL || process.env.GRAPH_BASE_URL || 'https://graph.microsoft.com/v1.0',
     authMode: process.env.MICROSOFT_AUTH_MODE || 'client_secret'
   },

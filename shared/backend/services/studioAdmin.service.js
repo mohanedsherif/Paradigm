@@ -216,6 +216,8 @@ function normalizeTaskPayload(payload, actor, current = {}) {
     title: String(payload.title ?? current.title ?? 'Untitled studio task').trim(),
     description: String(payload.description ?? current.description ?? '').trim(),
     eventName: String(payload.eventName ?? current.eventName ?? '').trim(),
+    eventId: payload.eventId ?? current.eventId ?? null,
+    eventLocation: String(payload.eventLocation ?? current.eventLocation ?? '').trim(),
     clientName: String(payload.clientName ?? current.clientName ?? '').trim(),
     assignedTo: Number(payload.assignedTo ?? current.assignedTo ?? payload.assigneeUserId ?? current.assigneeUserId ?? 0) || null,
     assignedBy: current.assignedBy || actor.id,
@@ -229,6 +231,8 @@ function normalizeTaskPayload(payload, actor, current = {}) {
     brief: String(payload.brief ?? current.brief ?? '').trim(),
     requiredOutputType: payload.requiredOutputType || current.requiredOutputType || 'photos',
     referenceFiles: Array.isArray(payload.referenceFiles) ? payload.referenceFiles : current.referenceFiles || [],
+    requiredCategoryIds: Array.isArray(payload.requiredCategoryIds) ? [...new Set(payload.requiredCategoryIds.map(String))] : current.requiredCategoryIds || [],
+    taskCategoryMode: payload.taskCategoryMode || current.taskCategoryMode || 'single_category',
     startedAt: payload.startedAt ?? current.startedAt ?? null,
     completedAt: payload.completedAt ?? current.completedAt ?? null,
     timerStartedAt: payload.timerStartedAt ?? current.timerStartedAt ?? null,
@@ -445,9 +449,24 @@ export function getStudioAdminTask(taskId) {
 }
 
 export function createStudioAdminTask(payload, actor) {
+  const event = listRows('events', { filters: [{ column: 'id', value: payload.eventId }], single: true }).data;
+  if (!event) throw createError('Select a valid Studio event.');
+  const employee = listRows('users', { filters: [{ column: 'id', value: Number(payload.assignedTo) }], single: true }).data;
+  if (!employee || employee.department !== 'studio' || employee.role !== 'studio' || employee.disabled) throw createError('Select an active Studio Employee.');
+  const requiredCategoryIds = Array.isArray(payload.requiredCategoryIds) ? [...new Set(payload.requiredCategoryIds.map(String))] : [];
+  if (!requiredCategoryIds.length) throw createError('Select at least one required image category.');
   const timestamp = nowIso();
   const task = insertRows('tasks', {
-    ...normalizeTaskPayload({ ...payload, status: 'assigned', progressPercentage: 0 }, actor),
+    ...normalizeTaskPayload({
+      ...payload,
+      eventName: event.eventName || event.name,
+      eventLocation: event.location,
+      clientName: event.clientName || payload.clientName,
+      requiredCategoryIds,
+      taskCategoryMode: requiredCategoryIds.length === 1 ? 'single_category' : 'multiple_categories',
+      status: 'assigned',
+      progressPercentage: 0
+    }, actor),
     trackedSeconds: 0,
     timerStartedAt: null,
     startedAt: null,
@@ -455,6 +474,14 @@ export function createStudioAdminTask(payload, actor) {
     createdAt: timestamp,
     updatedAt: timestamp
   }).data[0];
+
+  requiredCategoryIds.forEach((categoryId) => insertRows('studio_task_categories', {
+    taskId: task.id,
+    categoryId,
+    isRequired: true,
+    assignedEmployeeId: employee.id,
+    createdAt: timestamp
+  }));
 
   createStudioActivityLog(task.id, actor, 'Task assigned', `Task assigned to ${getUserLabel(task.assignedTo)}.`);
   return enrichTask(task);
@@ -629,6 +656,13 @@ export function createStudioTaskVersion(taskId, payload, actor) {
       fileUrl: file.fileUrl || file.url || '',
       fileType: file.fileType || file.type || 'file',
       fileSize: file.fileSize || file.size || 0,
+      categoryId: file.categoryId || null,
+      generatedFileName: file.generatedFileName || '',
+      checksum: file.checksum || '',
+      oneDriveDriveId: file.oneDriveDriveId || '',
+      oneDriveItemId: file.oneDriveItemId || '',
+      oneDriveParentItemId: file.oneDriveParentItemId || '',
+      oneDrivePath: file.oneDrivePath || '',
       uploadedBy: payload.uploadedBy || actor.id,
       createdAt: timestamp
     });
@@ -947,6 +981,40 @@ export function getReviewReadyVersions() {
         task,
         files: task.mediaFiles.filter((file) => String(file.versionId) === String(version.id))
       })));
+}
+
+// This is deliberately a single, compact query surface for the admin shell.
+// Keep navigation counts here so they share the same department-scoping rules as
+// the Studio Admin services instead of being calculated independently in the UI.
+export function getStudioAdminNavigationSummary(actor) {
+  const today = getStartOfDay();
+  const tasks = listStudioAdminTasks();
+  const activeTasks = tasks.filter((task) => !['completed', 'approved', 'cancelled'].includes(task.status));
+  const uploads = listRows('studio_upload_batches').data;
+  const media = listRows('studio_media_assets').data;
+  const packages = listRows('studio_pr_packages').data;
+  const tickets = listStudioTickets(actor);
+  const accessibleTicketIds = new Set(tickets.map((ticket) => String(ticket.id)));
+  const unreadTicketMessages = listRows('studio_ticket_messages').data.filter((message) => (
+    accessibleTicketIds.has(String(message.ticketId))
+      && String(message.senderUserId) !== String(actor.id)
+      && !(message.readBy || message.readByUserIds || []).map(String).includes(String(actor.id))
+  )).length;
+
+  return {
+    activeTasks: activeTasks.length,
+    overdueTasks: activeTasks.filter((task) => isOverdueTask(task, today)).length,
+    mediaWaitingReview: media.filter((item) => ['waiting_for_review', 'ready_for_review'].includes(item.processingStatus)).length,
+    packagesWaitingApproval: packages.filter((item) => item.status === 'ready_for_studio_review').length,
+    revisionRequests: packages.filter((item) => (
+      ['changes_requested_by_account_manager', 'changes_requested_by_studio_manager'].includes(item.status)
+    )).length,
+    urgentTickets: tickets.filter((ticket) => ticket.priority === 'Urgent' && !['Resolved', 'Closed', 'Cancelled'].includes(ticket.status)).length,
+    unreadTicketMessages,
+    failedUploads: uploads.reduce((sum, batch) => sum + Number(batch.failedFiles || 0), 0),
+    oneDriveErrors: media.filter((item) => item.oneDriveSyncStatus && !['synced', 'registered', 'queued'].includes(item.oneDriveSyncStatus)).length,
+    scheduledAnnouncements: 0
+  };
 }
 
 export function listStudioActivityLogs() {

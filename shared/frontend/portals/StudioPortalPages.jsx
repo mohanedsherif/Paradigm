@@ -28,6 +28,20 @@ function isImageFile(file) {
   return type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)(?:[?#]|$)/.test(url) || url.startsWith('data:image/');
 }
 
+function readSubmissionFiles(files) {
+  return Promise.all(Array.from(files || []).map((file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({
+      fileName: file.name,
+      fileType: file.type || 'application/octet-stream',
+      fileSize: file.size,
+      fileUrl: reader.result
+    });
+    reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
+    reader.readAsDataURL(file);
+  })));
+}
+
 function normalizeUploadBatchDisplay(batch) {
   const oneDriveStatus = batch.oneDriveSyncStatus || '';
   const localOnly = ['registered', 'not_uploaded'].includes(oneDriveStatus);
@@ -200,10 +214,16 @@ function StudioDashboardPage() {
 
 function StudioTasksPage() {
   const { data: tasks, loading, error, refresh } = useStudioResource('studio/tasks', []);
+  const { data: eventAreaCategories } = useStudioResource('studio/event-area-categories', []);
   const [view, setView] = useState('kanban');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [submission, setSubmission] = useState({ submissionType: '', submissionScope: 'single_category', categoryIds: [], versionLabel: '', changeType: 'initial_submission', notes: '', files: [], idempotencyKey: '' });
+  const [submitting, setSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState('');
+  const [submissionMessage, setSubmissionMessage] = useState('');
+  const [destinations, setDestinations] = useState([]);
 
   const rows = useMemo(() => tasks.filter((task) => (
     (!query || [task.title, task.clientName, task.eventName, task.description].some((value) => String(value || '').toLowerCase().includes(query.toLowerCase())))
@@ -215,7 +235,75 @@ function StudioTasksPage() {
     await refresh();
   }
 
+  function openTask(taskId) {
+    setSelectedTaskId(taskId);
+    setSubmission({ submissionType: '', submissionScope: 'single_category', categoryIds: [], versionLabel: '', changeType: 'initial_submission', notes: '', files: [], idempotencyKey: '' });
+    setSubmissionError('');
+    setSubmissionMessage('');
+  }
+
+  async function submitDeliverable(event) {
+    event.preventDefault();
+    if (!selectedTask) return;
+    if (!submission.files.length) {
+      setSubmissionError('Attach at least one completed image, video, or file before submitting for review.');
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmissionError('');
+    setSubmissionMessage('');
+    try {
+      if (!submission.submissionType || !submission.categoryIds.length || submission.files.some((file) => !file.categoryId)) {
+        setSubmissionError('Choose a submission type and primary category for every file before submitting.');
+        return;
+      }
+      const uploads = await readSubmissionFiles(submission.files.map((item) => item.file));
+      const idempotencyKey = submission.idempotencyKey || window.crypto.randomUUID();
+      setSubmission((current) => ({ ...current, idempotencyKey }));
+      await postPortalResource(`studio/tasks/${selectedTask.id}/submissions`, {
+        ...submission,
+        idempotencyKey,
+        versionLabel: submission.versionLabel.trim(),
+        notes: submission.notes.trim(),
+        files: uploads.map((file, index) => ({ ...file, categoryId: submission.files[index].categoryId }))
+      });
+      setSubmission((current) => ({ ...current, files: [], idempotencyKey: '' }));
+      setSubmissionMessage('Work submitted to Studio Admin for review.');
+      await refresh();
+    } catch (requestError) {
+      setSubmissionError(requestError.message || 'Unable to submit work. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const selectedTask = tasks.find((task) => String(task.id) === String(selectedTaskId)) || null;
+  const versionLabelSuggestions = {
+    media_selection: ['Initial Media Selection', 'Final Event Selection', 'Complete Event Selection'],
+    edited_images: ['Edited Images V1', 'Final Image Edit', 'Retouched Event Images'],
+    edited_videos: ['Edited Video V1', 'Final Video Export', 'Event Highlight Edit'],
+    metadata_completed: ['Metadata Correction', 'Metadata Completion', 'Metadata Revision'],
+    pr_package_draft: ['PR Package Draft', 'PR Shortlist Draft', 'Studio Review Package'],
+    pr_package_revision: ['Account Manager Revision', 'PR Package Revision', 'Revised Media Package'],
+    final_export: ['Final Delivery', 'Final Event Export', 'Approved Final Files'],
+    contact_sheet: ['Event Contact Sheet', 'Media Selection Contact Sheet'],
+    event_documents: ['Event Documents', 'Delivery Documentation'],
+    other: ['Studio Work Submission']
+  }[submission.submissionType] || ['Final Podium Selection', 'Complete Event Selection', 'Account Manager Revision'];
+
+  useEffect(() => {
+    if (!selectedTask || !submission.categoryIds.length) {
+      setDestinations([]);
+      return undefined;
+    }
+    let cancelled = false;
+    const categoryIds = submission.categoryIds.join(',');
+    getPortalResource(`studio/tasks/${selectedTask.id}/submissions/destination-preview?submissionType=${encodeURIComponent(submission.submissionType || 'edited_images')}&categoryIds=${encodeURIComponent(categoryIds)}`)
+      .then((response) => !cancelled && setDestinations(response.data || []))
+      .catch(() => !cancelled && setDestinations([]));
+    return () => { cancelled = true; };
+  }, [selectedTask?.id, submission.categoryIds, submission.submissionType]);
 
   if (loading) return <LoadingState label="Loading Studio tasks" />;
   if (error) return <EmptyState title="Unable to load tasks" message={error} />;
@@ -258,11 +346,11 @@ function StudioTasksPage() {
                     className="studio-kanban-card studio-kanban-card--clickable"
                     role="button"
                     tabIndex={0}
-                    onClick={() => setSelectedTaskId(task.id)}
+                    onClick={() => openTask(task.id)}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
-                        setSelectedTaskId(task.id);
+                        openTask(task.id);
                       }
                     }}
                   >
@@ -274,7 +362,7 @@ function StudioTasksPage() {
                     <div className="studio-progress-bar"><span style={{ width: `${task.progressPercentage || 0}%` }} /></div>
                     <div className="studio-row-actions">
                       {task.status !== 'in_progress' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'in_progress'); }}>Start</button> : null}
-                      {task.status !== 'ready_for_review' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'ready_for_review'); }}>Submit</button> : null}
+                      {task.status !== 'ready_for_review' ? <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id); }}>Submit work</button> : null}
                       {task.status !== 'completed' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'completed'); }}>Done</button> : null}
                     </div>
                   </article>
@@ -291,7 +379,7 @@ function StudioTasksPage() {
               {rows
                 .sort((a, b) => view === 'deadline' ? String(a.deadline || a.dueDate).localeCompare(String(b.deadline || b.dueDate)) : 0)
                 .map((task) => (
-                  <tr key={task.id} className="studio-table__row--clickable" onClick={() => setSelectedTaskId(task.id)}>
+                  <tr key={task.id} className="studio-table__row--clickable" onClick={() => openTask(task.id)}>
                     <td><strong>{task.title}</strong><span>{task.assignedEmployee}</span></td>
                     <td>{task.eventName || 'General'}</td>
                     <td><StatusChip value={task.priority} /></td>
@@ -343,6 +431,56 @@ function StudioTasksPage() {
               </div>
             ) : <p className="studio-muted">No images or files were attached by the manager.</p>}
           </div>
+
+          <form className="studio-form studio-form--compact portal-panel" onSubmit={submitDeliverable}>
+            <div className="section-intro">
+              <p className="eyebrow">Employee delivery</p>
+              <h3>Submit work for review</h3>
+              <p>Attach the completed media or files and leave notes for the Studio Admin. Your submission becomes a new version and moves this task to the review queue.</p>
+            </div>
+            <div className="studio-form__grid">
+              <label>
+                <span>Submission type</span>
+                <select required value={submission.submissionType} onChange={(event) => setSubmission((current) => ({ ...current, submissionType: event.target.value }))}>
+                  <option value="">Select submission type</option>
+                  <option value="media_selection">Media Selection</option><option value="edited_images">Edited Images</option><option value="edited_videos">Edited Videos</option>
+                  <option value="metadata_completed">Metadata Completed</option><option value="pr_package_draft">PR Package Draft</option><option value="pr_package_revision">PR Package Revision</option>
+                  <option value="final_export">Final Export</option><option value="contact_sheet">Contact Sheet</option><option value="event_documents">Event Documents</option><option value="other">Other</option>
+                </select>
+              </label>
+              <label>
+                <span>Submission scope</span>
+                <select required value={submission.submissionScope} onChange={(event) => setSubmission((current) => ({ ...current, submissionScope: event.target.value }))}>
+                  <option value="single_category">Single Category</option><option value="multiple_categories">Multiple Categories</option><option value="complete_event_delivery">Complete Event Delivery</option>
+                </select>
+              </label>
+              <label>
+                <span>Version label</span>
+                <input required list="studio-version-label-suggestions" value={submission.versionLabel} onChange={(event) => setSubmission((current) => ({ ...current, versionLabel: event.target.value }))} placeholder="Select or type a version label" />
+                <datalist id="studio-version-label-suggestions">
+                  {versionLabelSuggestions.map((label) => <option key={label} value={label} />)}
+                </datalist>
+                <small className="studio-muted">Choose a suggested label or enter a custom one.</small>
+              </label>
+              <label><span>Change type</span><select value={submission.changeType} onChange={(event) => setSubmission((current) => ({ ...current, changeType: event.target.value }))}><option value="initial_submission">Initial Submission</option><option value="correction">Correction</option><option value="retouch">Retouch</option><option value="replacement">Replacement</option><option value="revision">Revision</option><option value="final_version">Final Version</option><option value="export_version">Export Version</option></select></label>
+              <label>
+                <span>Completed files</span>
+                <input type="file" multiple required accept="image/*,video/*,.pdf,.zip,.doc,.docx" onChange={(event) => setSubmission((current) => ({ ...current, files: Array.from(event.target.files || []).map((file) => ({ file, categoryId: current.categoryIds[0] || '' })) }))} />
+              </label>
+            </div>
+            <fieldset className="studio-category-selector"><legend>Event Area / Content Category</legend><p className="studio-muted">Select one or more categories. Every uploaded file needs one primary category.</p><div className="studio-category-selector__options">{eventAreaCategories.map((category) => <label key={category.id} className="studio-category-option"><input type="checkbox" checked={submission.categoryIds.includes(String(category.id))} onChange={(event) => setSubmission((current) => { const id = String(category.id); const categoryIds = event.target.checked ? [...current.categoryIds, id] : current.categoryIds.filter((item) => item !== id); return { ...current, categoryIds, files: current.files.map((item) => item.categoryId === id && !event.target.checked ? { ...item, categoryId: categoryIds[0] || '' } : item) }; })} /><span>{category.icon || '•'} {category.name}</span></label>)}</div></fieldset>
+            {submission.files.length ? <div className="studio-file-categorization"><strong>File categorization</strong>{submission.files.map((item, index) => <div key={`${item.file.name}-${index}`} className="studio-file-categorization__row"><span>{item.file.name} <small>({Math.ceil(item.file.size / 1024)} KB)</small></span><select required value={item.categoryId} onChange={(event) => setSubmission((current) => ({ ...current, files: current.files.map((currentItem, currentIndex) => currentIndex === index ? { ...currentItem, categoryId: event.target.value } : currentItem) }))}><option value="">Choose primary category</option>{eventAreaCategories.filter((category) => submission.categoryIds.includes(String(category.id))).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><button type="button" onClick={() => setSubmission((current) => ({ ...current, files: current.files.filter((_, currentIndex) => currentIndex !== index) }))}>Remove</button></div>)}</div> : null}
+            {destinations.length ? <section className="studio-destination-preview"><strong>OneDrive destination preview</strong>{destinations.map((destination) => <p key={destination.categoryId}><b>{destination.category}:</b> {destination.path}</p>)}</section> : null}
+            <label>
+              <span>Submission notes</span>
+              <textarea value={submission.notes} onChange={(event) => setSubmission((current) => ({ ...current, notes: event.target.value }))} placeholder="Describe the completed work, editing choices, missing items, categories included and anything the reviewer should verify." />
+            </label>
+            <div className="studio-actions">
+              <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Submitting files…' : 'Submit for review'}</button>
+              {submissionMessage ? <span className="studio-feedback studio-feedback--success">{submissionMessage}</span> : null}
+              {submissionError ? <span className="studio-feedback studio-feedback--error">{submissionError}</span> : null}
+            </div>
+          </form>
         </section>
       ) : null}
     </section>

@@ -3,6 +3,7 @@ import { deleteRows, listRows, upsertRow } from './localDatabase.service.js';
 import { createSyncJob } from './mediaCrud.service.js';
 import { env } from '../config/env.js';
 import { getMicrosoftIntegrationConfig } from './integrationSettings.service.js';
+import { decryptSensitiveValue, encryptSensitiveValue, getSensitiveStorageStatus } from './secureValue.service.js';
 
 const CONNECTION_SETTING_KEY = 'onedrive_connection';
 const STATE_SETTING_KEY = 'onedrive_oauth_state';
@@ -36,7 +37,7 @@ function getAuthorizeEndpoint() {
 }
 
 function getConnectionRecord() {
-  return readJsonSetting(CONNECTION_SETTING_KEY);
+  return readJsonSetting(CONNECTION_SETTING_KEY, { sensitive: true });
 }
 
 function requireOneDriveConfig() {
@@ -56,12 +57,13 @@ function getSetting(key) {
   }).data;
 }
 
-function setSetting(key, value) {
+function setSetting(key, value, { sensitive = false } = {}) {
+  const serialized = JSON.stringify(value);
   return upsertRow(
     'app_settings',
     {
       key,
-      value: JSON.stringify(value)
+      value: sensitive ? encryptSensitiveValue(serialized) : serialized
     },
     'key'
   ).data[0];
@@ -71,7 +73,7 @@ function deleteSetting(key) {
   return deleteRows('app_settings', [{ column: 'key', value: key }]).data;
 }
 
-function readJsonSetting(key) {
+function readJsonSetting(key, { sensitive = false } = {}) {
   const row = getSetting(key);
 
   if (!row?.value) {
@@ -79,7 +81,7 @@ function readJsonSetting(key) {
   }
 
   try {
-    return JSON.parse(row.value);
+    return JSON.parse(sensitive ? decryptSensitiveValue(row.value) : row.value);
   } catch (_error) {
     return null;
   }
@@ -165,7 +167,7 @@ function updateStoredConnection(patch) {
   setSetting(CONNECTION_SETTING_KEY, {
     ...current,
     ...patch
-  });
+  }, { sensitive: true });
 
   return getConnectionRecord();
 }
@@ -542,7 +544,8 @@ export function getOneDriveFailureRedirect(message) {
 }
 
 export function getOneDriveConnection() {
-  return toConnectionSummary(readJsonSetting(CONNECTION_SETTING_KEY));
+  const row = getSetting(CONNECTION_SETTING_KEY);
+  return { ...toConnectionSummary(getConnectionRecord()), credentialStorage: getSensitiveStorageStatus(row?.value) };
 }
 
 export function getOneDriveAuthorizeUrl() {
@@ -591,7 +594,7 @@ export async function completeOneDriveAuthorization({ code, state, error, errorD
     refreshToken: tokenPayload.refresh_token || '',
     account: microsoftProfile.account,
     drive: microsoftProfile.drive
-  });
+  }, { sensitive: true });
 
   deleteSetting(STATE_SETTING_KEY);
 
@@ -610,7 +613,7 @@ export async function completeOneDriveAuthorization({ code, state, error, errorD
 }
 
 export function disconnectOneDrive() {
-  const current = readJsonSetting(CONNECTION_SETTING_KEY);
+  const current = getConnectionRecord();
 
   deleteSetting(CONNECTION_SETTING_KEY);
   deleteSetting(STATE_SETTING_KEY);
@@ -629,4 +632,14 @@ export function disconnectOneDrive() {
   });
 
   return { disconnected: true };
+}
+
+export function migrateOneDriveConnectionSecrets() {
+  const row = getSetting(CONNECTION_SETTING_KEY);
+  if (!row?.value) return { migrated: 0, credentialStorage: getSensitiveStorageStatus('') };
+  if (!getSensitiveStorageStatus(row.value).needsMigration) return { migrated: 0, credentialStorage: getSensitiveStorageStatus(row.value) };
+  const connection = readJsonSetting(CONNECTION_SETTING_KEY);
+  if (!connection) throw createError('The stored OneDrive connection could not be migrated.', 500);
+  setSetting(CONNECTION_SETTING_KEY, connection, { sensitive: true });
+  return { migrated: 1, credentialStorage: getSensitiveStorageStatus(getSetting(CONNECTION_SETTING_KEY)?.value) };
 }

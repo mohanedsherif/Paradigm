@@ -49,27 +49,39 @@ export const studioDepartmentConfigs = {
     title: 'Studio Admin Portal',
     accent: '#38bdf8',
     nav: [
-      ['Dashboard', '/studio-admin/dashboard'],
-      ['Studio Team Tasks', '/studio-admin/team-tasks'],
-      ['Team Management', '/studio-admin/team-management'],
-      ['Tickets', '/studio-admin/tickets'],
-      ['Assign Studio Task', '/studio-admin/assign-task'],
-      ['Studio Media Library', '/studio-admin/media'],
-      ['Studio Progress', '/studio-admin/progress'],
-      ['Review Ready Media', '/studio-admin/review-ready'],
-      ['Studio Activity Logs', '/studio-admin/logs']
+      ['Dashboard', '/studio-admin/dashboard', 'Overview'],
+      ['Studio Progress', '/studio-admin/progress', 'Overview'],
+      ['Events', '/studio-admin/events', 'Team'],
+      ['Team Tasks', '/studio-admin/tasks', 'Team'],
+      ['Team Management', '/studio-admin/team', 'Team'],
+      ['Assign Task', '/studio-admin/tasks/assign', 'Team'],
+      ['Media Library', '/studio-admin/media', 'Media Workflow'],
+      ['Review Queue', '/studio-admin/reviews', 'Media Workflow'],
+      ['PR Approvals', '/studio-admin/pr-approvals', 'Media Workflow'],
+      ['Publish Packages', '/studio-admin/publications', 'Media Workflow'],
+      ['Tickets', '/studio-admin/tickets', 'Communication'],
+      ['Announcements', '/studio-admin/announcements', 'Communication'],
+      ['Upload Activity', '/studio-admin/uploads', 'Operations'],
+      ['OneDrive Status', '/studio-admin/onedrive-status', 'Operations'],
+      ['Activity Logs', '/studio-admin/activity', 'Operations']
     ],
     pages: {
       dashboard: 'Studio Admin Dashboard',
-      'team-tasks': 'Studio Team Tasks',
-      'team-management': 'Team Management',
+      events: 'Studio Event Management',
+      tasks: 'Studio Team Tasks',
+      team: 'Studio Team Management',
       tickets: 'Tickets',
-      'assign-task': 'Assign Studio Task',
-      reassign: 'Reassign Tasks',
+      'tasks/assign': 'Assign Studio Task',
       media: 'Studio Media Library',
       progress: 'Studio Progress',
-      'review-ready': 'Review Ready Media',
-      logs: 'Studio Activity Logs'
+      reviews: 'Media and Package Review Queue',
+      'pr-approvals': 'PR Package Approvals',
+      publications: 'Publish Studio Packages',
+      announcements: 'Studio Announcements',
+      uploads: 'Studio Upload Activity',
+      storage: 'OneDrive Storage and Synchronization',
+      'onedrive-status': 'OneDrive Storage and Synchronization',
+      activity: 'Studio Activity Logs'
     }
   }
 };
@@ -88,11 +100,12 @@ export const studioResourceEndpoints = {
   'studio:notifications': 'studio/notifications',
   'studio:archive': 'studio/archive',
   'studio:trash': 'studio/trash',
-  'studioAdmin:team-tasks': 'studio-admin/team/tasks',
-  'studioAdmin:team-management': 'studio-admin/team',
+  'studioAdmin:tasks': 'studio-admin/tasks',
+  'studioAdmin:events': 'studio-admin/events',
+  'studioAdmin:team': 'studio-admin/team',
   'studioAdmin:tickets': 'studio-admin/tickets',
   'studioAdmin:media': 'studio-admin/media-library',
-  'studioAdmin:logs': 'studio-admin/activity-logs'
+  'studioAdmin:activity': 'studio-admin/activity-logs'
 };
 
 export const studioPagePermissions = {
@@ -108,7 +121,12 @@ export const studioPagePermissions = {
   'studio:notifications': 'studio.notifications.manage',
   'studio:archive': 'studio.archive.view',
   'studio:trash': 'studio.trash.view',
-  'studioAdmin:assign-task': 'tasks.assign_studio',
-  reassign: 'tasks.reassign_studio',
-  'review-ready': 'media.review_ready'
+  'studioAdmin:tasks/assign': 'tasks.assign_studio',
+  'studioAdmin:events': 'studio.events.view_all',
+  'studioAdmin:reviews': 'media.review_ready',
+  'studioAdmin:pr-approvals': 'studio.packages.review',
+  'studioAdmin:publications': 'studio.packages.publish',
+  'studioAdmin:uploads': 'studio.uploads.view',
+  'studioAdmin:storage': 'studio.storage.status',
+  'studioAdmin:activity': 'logs.view_studio'
 };

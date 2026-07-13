@@ -4,8 +4,9 @@ import { getPortalResource, patchPortalResource, postPortalResource } from '../s
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { StudioTeamManagementPage, StudioTicketsPage } from './StudioCollaborationPages.jsx';
+import { StudioPortalPage } from './StudioPortalPages.jsx';
 
-const priorities = ['low', 'medium', 'high', 'urgent'];
+const priorities = ['low', 'normal', 'medium', 'high', 'urgent'];
 const statuses = ['pending', 'assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'approved', 'completed', 'cancelled'];
 const outputTypes = ['photos', 'video', 'reel', 'proposal media', 'design', 'other'];
 
@@ -163,12 +164,12 @@ function filterTasks(tasks, filters) {
 function AssignTaskPage({ employees, refresh }) {
   const [form, setForm] = useState({
     title: '',
-    eventName: '',
-    clientName: '',
+    eventId: '',
+    requiredCategoryIds: [],
     brief: '',
     description: '',
-    assignedTo: employees[0]?.id || '',
-    priority: 'medium',
+    assignedTo: '',
+    priority: 'normal',
     deadline: '',
     requiredOutputType: 'photos',
     notes: ''
@@ -176,10 +177,23 @@ function AssignTaskPage({ employees, refresh }) {
   const [files, setFiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [events, setEvents] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const studioEmployees = employees.filter((employee) => employee.role === 'studio');
 
   useEffect(() => {
-    if (!form.assignedTo && employees[0]?.id) setForm((current) => ({ ...current, assignedTo: employees[0].id }));
-  }, [employees, form.assignedTo]);
+    Promise.all([
+      getPortalResource('studio-admin/events'),
+      getPortalResource('studio/event-area-categories')
+    ]).then(([eventsResponse, categoriesResponse]) => {
+      setEvents(eventsResponse.data || []);
+      setCategories(categoriesResponse.data || []);
+    }).catch((requestError) => setMessage(requestError.message));
+  }, []);
+
+  useEffect(() => {
+    if (!form.assignedTo && studioEmployees[0]?.id) setForm((current) => ({ ...current, assignedTo: studioEmployees[0].id }));
+  }, [studioEmployees, form.assignedTo]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -191,12 +205,12 @@ function AssignTaskPage({ employees, refresh }) {
       await postPortalResource('studio-admin/tasks', { ...form, referenceFiles });
       setForm({
         title: '',
-        eventName: '',
-        clientName: '',
+        eventId: '',
+        requiredCategoryIds: [],
         brief: '',
         description: '',
-        assignedTo: employees[0]?.id || '',
-        priority: 'medium',
+        assignedTo: studioEmployees[0]?.id || '',
+        priority: 'normal',
         deadline: '',
         requiredOutputType: 'photos',
         notes: ''
@@ -219,12 +233,11 @@ function AssignTaskPage({ employees, refresh }) {
           <input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
         </label>
         <label>
-          <span>Event name</span>
-          <input required value={form.eventName} onChange={(event) => setForm({ ...form, eventName: event.target.value })} />
-        </label>
-        <label>
-          <span>Client/company name</span>
-          <input required value={form.clientName} onChange={(event) => setForm({ ...form, clientName: event.target.value })} />
+          <span>Event</span>
+          <select required value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })}>
+            <option value="">Select event</option>
+            {events.map((studioEvent) => <option key={studioEvent.id} value={studioEvent.id}>{studioEvent.eventName || studioEvent.name} — {studioEvent.location || 'No location'} — {studioEvent.eventDate || studioEvent.date}</option>)}
+          </select>
         </label>
         <label>
           <span>Quick brief</span>
@@ -234,7 +247,7 @@ function AssignTaskPage({ employees, refresh }) {
           <span>Assign to employee</span>
           <select required value={form.assignedTo} onChange={(event) => setForm({ ...form, assignedTo: event.target.value })}>
             <option value="">Select employee</option>
-            {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+            {studioEmployees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
           </select>
         </label>
         <label>
@@ -258,6 +271,27 @@ function AssignTaskPage({ employees, refresh }) {
           <input type="file" multiple onChange={(event) => setFiles(event.target.files)} />
         </label>
       </div>
+      <fieldset className="studio-category-selector">
+        <legend>Required image categories</legend>
+        <p className="studio-muted">One category creates a single-category task. Select several for a multi-category task.</p>
+        <div className="studio-category-selector__options">
+          {categories.map((category) => (
+            <label key={category.id} className="studio-category-option">
+              <input
+                type="checkbox"
+                checked={form.requiredCategoryIds.includes(String(category.id))}
+                onChange={(event) => setForm((current) => ({
+                  ...current,
+                  requiredCategoryIds: event.target.checked
+                    ? [...current.requiredCategoryIds, String(category.id)]
+                    : current.requiredCategoryIds.filter((id) => id !== String(category.id))
+                }))}
+              />
+              <span>{category.name}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label>
         <span>Task description</span>
         <textarea required value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
@@ -272,6 +306,57 @@ function AssignTaskPage({ employees, refresh }) {
       </div>
     </form>
   );
+}
+
+function StudioEventsPage() {
+  const emptyForm = { eventName: '', eventDate: '', location: '', clientName: '', description: '', accountManagerReference: '', status: 'active' };
+  const [events, setEvents] = useState([]);
+  const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
+
+  const load = () => getPortalResource('studio-admin/events', { forceRefresh: true })
+    .then((response) => setEvents(response.data || []))
+    .finally(() => setLoading(false));
+
+  useEffect(() => { load().catch((error) => setMessage(error.message)); }, []);
+
+  async function save(event) {
+    event.preventDefault();
+    setMessage('');
+    try {
+      if (editingId) await patchPortalResource(`studio-admin/events/${editingId}`, form);
+      else await postPortalResource('studio-admin/events', form);
+      setForm(emptyForm);
+      setEditingId(null);
+      setMessage(editingId ? 'Event updated.' : 'Event created.');
+      await load();
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  if (loading) return <LoadingState label="Loading Studio events" />;
+
+  return <div className="studio-workspace">
+    <form className="studio-form studio-form--compact portal-panel" onSubmit={save}>
+      <div className="section-intro"><p className="eyebrow">Event intake</p><h3>{editingId ? 'Edit Studio event' : 'Create Studio event'}</h3><p>Event name, date, and location are controlled by Studio Admin and are read-only for employees.</p></div>
+      <div className="studio-form__grid">
+        <label><span>Event name</span><input required value={form.eventName} onChange={(event) => setForm({ ...form, eventName: event.target.value })} /></label>
+        <label><span>Event date</span><input required type="date" value={form.eventDate} onChange={(event) => setForm({ ...form, eventDate: event.target.value })} /></label>
+        <label><span>Location</span><input required value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} placeholder="New Cairo" /></label>
+        <label><span>Client name</span><input value={form.clientName} onChange={(event) => setForm({ ...form, clientName: event.target.value })} /></label>
+        <label><span>Account Manager reference</span><input value={form.accountManagerReference} onChange={(event) => setForm({ ...form, accountManagerReference: event.target.value })} /></label>
+        <label><span>Status</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Active</option><option value="completed">Completed</option><option value="archived">Archived</option></select></label>
+      </div>
+      <label><span>Description</span><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+      <div className="studio-actions"><button className="primary-button" type="submit">{editingId ? 'Save event' : 'Create event'}</button>{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm); }}>Cancel</button> : null}{message ? <span>{message}</span> : null}</div>
+    </form>
+    <div className="studio-compact-list">
+      {events.map((studioEvent) => <article key={studioEvent.id} className="studio-list-card studio-list-card--wide"><div><strong>{studioEvent.eventName || studioEvent.name}</strong><span>{studioEvent.location} / {formatDate(studioEvent.eventDate || studioEvent.date)} / {studioEvent.clientName || 'No client'}</span></div><StudioStatusBadge value={studioEvent.status || 'active'} /><button type="button" onClick={() => { setEditingId(studioEvent.id); setForm({ eventName: studioEvent.eventName || studioEvent.name || '', eventDate: studioEvent.eventDate || studioEvent.date || '', location: studioEvent.location || '', clientName: studioEvent.clientName || '', description: studioEvent.description || '', accountManagerReference: studioEvent.accountManagerReference || '', status: studioEvent.status || 'active' }); }}>Edit</button></article>)}
+    </div>
+  </div>;
 }
 
 function TeamTasksPage({ tasks, employees, refresh }) {
@@ -1706,6 +1791,80 @@ function ActivityLogsPage({ tasks, employees }) {
   );
 }
 
+function OneDriveStatusPage() {
+  const [status, setStatus] = useState(null);
+  const [error, setError] = useState('');
+  const [action, setAction] = useState({ busy: false, message: '' });
+
+  const load = () => getPortalResource('studio-admin/storage/status', { forceRefresh: true })
+    .then((response) => { setStatus(response.data); setError(''); })
+    .catch((requestError) => setError(requestError.message));
+
+  useEffect(() => { load(); }, []);
+
+  async function run(endpoint, busyMessage) {
+    setAction({ busy: true, message: busyMessage });
+    try {
+      const response = await postPortalResource(endpoint, {});
+      const result = response.data;
+      const message = result.message || `Reconciliation finished: ${result.checked} checked, ${result.missing} missing, ${result.errors} errors.`;
+      setAction({ busy: false, message });
+      await load();
+    } catch (requestError) {
+      setAction({ busy: false, message: requestError.message });
+    }
+  }
+
+  if (error) return <EmptyState title="Unable to load OneDrive status" message={error} />;
+  if (!status) return <LoadingState label="Loading OneDrive status" />;
+  const config = status.applicationConfig;
+  const totals = status.totals;
+
+  return (
+    <div className="studio-workspace">
+      <section className="portal-panel">
+        <div className="studio-drawer__header">
+          <div>
+            <p className="eyebrow">Microsoft Graph storage</p>
+            <h3>{config.valid ? 'Application storage is configured' : 'Storage needs configuration'}</h3>
+            <span className="studio-muted">Root: {config.rootFolderName || 'Unavailable'} · Mode: {config.authMode || 'Unavailable'}</span>
+          </div>
+          <StudioStatusBadge value={config.valid ? 'completed' : 'changes_requested'} />
+        </div>
+        {!config.valid ? <p className="form-error">{config.error}</p> : null}
+        <div className="studio-actions">
+          <button className="primary-button" type="button" disabled={action.busy || !config.valid} onClick={() => run('studio-admin/storage/test', 'Testing Microsoft Graph connection…')}>Test connection</button>
+          <button type="button" disabled={action.busy || !config.valid} onClick={() => run('studio-admin/storage/reconcile', 'Reconciling tracked OneDrive items…')}>Reconcile tracked items</button>
+        </div>
+        {action.message ? <p className="studio-muted" role="status">{action.message}</p> : null}
+      </section>
+
+      <div className="portal-card-grid studio-progress-cards">
+        <article className="portal-card"><span>Stored files</span><strong>{totals.storedFiles}</strong></article>
+        <article className="portal-card"><span>Failed files</span><strong>{totals.failedFiles}</strong></article>
+        <article className="portal-card"><span>Active / retry sessions</span><strong>{totals.activeUploadSessions}</strong></article>
+        <article className="portal-card"><span>Expired sessions</span><strong>{totals.expiredUploadSessions}</strong></article>
+        <article className="portal-card"><span>Tracked folders</span><strong>{totals.trackedFolders}</strong></article>
+        <article className="portal-card"><span>Tracked items</span><strong>{totals.trackedItems}</strong></article>
+      </div>
+
+      <section className="portal-panel">
+        <div className="portal-table-wrap">
+          <table className="portal-table">
+            <tbody>
+              <tr><th>Credential encryption</th><td>{status.secretStorage.encryptionConfigured ? (status.secretStorage.needsMigration ? 'Key configured; legacy secret needs migration' : 'Configured') : 'STORAGE_ENCRYPTION_KEY is missing'}</td></tr>
+              <tr><th>Delegated connection</th><td>{status.delegatedConnection.connected ? `Connected${status.delegatedConnection.account?.displayName ? ` as ${status.delegatedConnection.account.displayName}` : ''}` : 'Not connected (not required for application-only uploads)'}</td></tr>
+              <tr><th>Latest sync</th><td>{formatDateTime(status.latestSync?.last_sync_completed_at)}</td></tr>
+              <tr><th>Latest storage audit</th><td>{formatDateTime(status.latestAudit?.created_at)}</td></tr>
+              <tr><th>Dry-run uploads</th><td>{config.dryRun ? 'Enabled' : 'Disabled'}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function StudioAdminPage({ slug, title, config }) {
   const { tasks, employees, loading, error, refresh } = useStudioAdminData();
   const subtitle = useMemo(() => `${tasks.length} studio tasks / ${employees.length} studio users`, [tasks.length, employees.length]);
@@ -1714,15 +1873,20 @@ export function StudioAdminPage({ slug, title, config }) {
   if (error) return <EmptyState title="Studio Admin data error" message={error} />;
 
   const pages = {
-    'assign-task': <AssignTaskPage employees={employees} refresh={refresh} />,
-    'team-tasks': <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
-    'team-management': <StudioTeamManagementPage />,
+    events: <StudioEventsPage />,
+    'tasks/assign': <AssignTaskPage employees={employees} refresh={refresh} />,
+    tasks: <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
+    team: <StudioTeamManagementPage />,
     tickets: <StudioTicketsPage scope="studio-admin" />,
-    reassign: <ReassignTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
     media: <StudioMediaLibraryPage />,
     progress: <StudioProgressPage employees={employees} />,
-    'review-ready': <ReviewReadyMediaPage refresh={refresh} />,
-    logs: <ActivityLogsPage tasks={tasks} employees={employees} />
+    reviews: <><ReviewReadyMediaPage refresh={refresh} /><StudioPortalPage slug="reviews" /></>,
+    'pr-approvals': <StudioPortalPage slug="reviews" />,
+    publications: <StudioPortalPage slug="publish" />,
+    uploads: <StudioPortalPage slug="uploads" />,
+    storage: <OneDriveStatusPage />,
+    'onedrive-status': <OneDriveStatusPage />,
+    activity: <ActivityLogsPage tasks={tasks} employees={employees} />
   };
 
   return (

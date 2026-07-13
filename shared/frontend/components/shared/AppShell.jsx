@@ -80,9 +80,14 @@ export function AppShell({ config }) {
   }, [collapsed, sidebarStorageKey]);
 
   useEffect(() => {
-    if (config.key !== 'studio') return undefined;
+    const endpoint = config.key === 'studioAdmin'
+      ? 'studio-admin/navigation-summary'
+      : config.key === 'studio'
+        ? 'studio/navigation-summary'
+        : null;
+    if (!endpoint) return undefined;
     let cancelled = false;
-    const refresh = () => getPortalResource('studio/navigation-summary', { forceRefresh: true })
+    const refresh = () => getPortalResource(endpoint, { forceRefresh: true })
       .then((response) => !cancelled && setNavigationSummary(response.data || {}))
       .catch(() => !cancelled && setNavigationSummary({}));
     refresh();
@@ -130,8 +135,15 @@ export function AppShell({ config }) {
   }, [mobileMenuOpen]);
 
   function badgeFor(label) {
-    if (config.key !== 'studio') return null;
-    const map = {
+    const map = config.key === 'studioAdmin' ? {
+      'Team Tasks': { value: navigationSummary.activeTasks, urgent: navigationSummary.overdueTasks },
+      'Review Queue': { value: navigationSummary.mediaWaitingReview + navigationSummary.revisionRequests, urgent: navigationSummary.revisionRequests },
+      'PR Approvals': { value: navigationSummary.packagesWaitingApproval, urgent: navigationSummary.packagesWaitingApproval },
+      Tickets: { value: navigationSummary.unreadTicketMessages + navigationSummary.urgentTickets, urgent: navigationSummary.urgentTickets },
+      'Upload Activity': { value: navigationSummary.failedUploads, warning: navigationSummary.failedUploads },
+      'OneDrive Status': { value: navigationSummary.oneDriveErrors, warning: navigationSummary.oneDriveErrors },
+      Announcements: { value: navigationSummary.scheduledAnnouncements }
+    } : {
       'My Tasks': { value: navigationSummary.activeTasks, urgent: navigationSummary.overdueTasks },
       'Review Requests': { value: navigationSummary.reviewRequests, urgent: navigationSummary.reviewRequests },
       Tickets: { value: navigationSummary.unreadTicketMessages },
@@ -139,6 +151,7 @@ export function AppShell({ config }) {
       Notifications: { value: navigationSummary.unreadNotifications },
       Trash: { value: navigationSummary.trashItems }
     };
+    if (config.key !== 'studio' && config.key !== 'studioAdmin') return null;
     const badge = map[label];
     if (!badge?.value) return null;
     return <em className={`portal-nav-badge ${badge.urgent ? 'portal-nav-badge--urgent' : ''} ${badge.warning ? 'portal-nav-badge--warning' : ''}`}>{badge.value > 99 ? '99+' : badge.value}</em>;

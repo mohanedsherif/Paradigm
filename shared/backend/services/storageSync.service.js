@@ -1,6 +1,7 @@
 import { graphRequest, toDriveItemSummary } from './microsoftGraph.service.js';
 import { insertRows, listRows, updateRows, upsertRow } from './localDatabase.service.js';
 import { writeStorageAuditLog } from './storageAudit.service.js';
+import { decryptSensitiveValue, encryptSensitiveValue } from './secureValue.service.js';
 
 function nowIso() {
   return new Date().toISOString();
@@ -26,7 +27,7 @@ export async function continueDeltaSync(driveId, scopeItemId = 'root', { fetchIm
   if (!state?.delta_link_encrypted) {
     return initialDeltaSync(driveId, scopeItemId, { fetchImpl });
   }
-  return processDeltaPage(driveId, scopeItemId, state.delta_link_encrypted, { fetchImpl });
+  return processDeltaPage(driveId, scopeItemId, decryptSensitiveValue(state.delta_link_encrypted), { fetchImpl });
 }
 
 export async function processDeltaPage(driveId, scopeItemId, deltaUrl, { fetchImpl } = {}) {
@@ -64,7 +65,7 @@ export async function processDeltaPage(driveId, scopeItemId, deltaUrl, { fetchIm
 
 export function saveDeltaCursor(driveId, scopeItemId, deltaLink) {
   return updateRows('storage_sync_state', [{ column: 'id', value: syncStateId(driveId, scopeItemId) }], {
-    delta_link_encrypted: deltaLink || ''
+    delta_link_encrypted: deltaLink ? encryptSensitiveValue(deltaLink) : ''
   }).data[0];
 }
 

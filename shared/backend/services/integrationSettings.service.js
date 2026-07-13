@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { deleteRows, listRows, upsertRow } from './localDatabase.service.js';
+import { decryptSensitiveValue, encryptSensitiveValue, getSensitiveStorageStatus } from './secureValue.service.js';
 
 const MICROSOFT_SETTING_KEYS = {
   clientId: 'azure_client_id',
@@ -22,11 +23,12 @@ function readStoredSetting(key) {
   }).data;
 }
 
-function readStoredValue(key) {
-  return normalizeValue(readStoredSetting(key)?.value || '');
+function readStoredValue(key, { sensitive = false } = {}) {
+  const value = normalizeValue(readStoredSetting(key)?.value || '');
+  return sensitive && value ? decryptSensitiveValue(value) : value;
 }
 
-function writeStoredValue(key, value) {
+function writeStoredValue(key, value, { sensitive = false } = {}) {
   const normalized = normalizeValue(value);
 
   if (!normalized) {
@@ -34,14 +36,14 @@ function writeStoredValue(key, value) {
     return null;
   }
 
-  return upsertRow('app_settings', { key, value: normalized }, 'key').data[0];
+  return upsertRow('app_settings', { key, value: sensitive ? encryptSensitiveValue(normalized) : normalized }, 'key').data[0];
 }
 
 export function getMicrosoftIntegrationConfig() {
   return {
     clientId: readStoredValue(MICROSOFT_SETTING_KEYS.clientId) || env.oneDriveClientId,
     tenantId: readStoredValue(MICROSOFT_SETTING_KEYS.tenantId) || env.oneDriveTenantId,
-    clientSecret: readStoredValue(MICROSOFT_SETTING_KEYS.clientSecret) || env.oneDriveClientSecret,
+    clientSecret: readStoredValue(MICROSOFT_SETTING_KEYS.clientSecret, { sensitive: true }) || env.oneDriveClientSecret,
     redirectUri: readStoredValue(MICROSOFT_SETTING_KEYS.redirectUri) || env.oneDriveRedirectUri,
     graphBaseUrl: readStoredValue(MICROSOFT_SETTING_KEYS.graphBaseUrl) || env.graphBaseUrl,
     scopes: readStoredValue(MICROSOFT_SETTING_KEYS.scopes) || env.oneDriveScopes,
@@ -51,6 +53,7 @@ export function getMicrosoftIntegrationConfig() {
 
 export function getMicrosoftIntegrationSettings() {
   const config = getMicrosoftIntegrationConfig();
+  const clientSecretRow = readStoredSetting(MICROSOFT_SETTING_KEYS.clientSecret);
   const missing = [
     ['clientId', 'Azure Client ID'],
     ['tenantId', 'Azure Tenant ID'],
@@ -66,6 +69,7 @@ export function getMicrosoftIntegrationSettings() {
     scopes: config.scopes,
     mailSender: config.mailSender,
     hasClientSecret: Boolean(config.clientSecret),
+    secretStorage: getSensitiveStorageStatus(clientSecretRow?.value),
     readyForOneDrive: Boolean(config.clientId && config.clientSecret),
     readyForMail: Boolean(config.clientId && config.clientSecret && config.tenantId && config.mailSender),
     missing
@@ -89,7 +93,7 @@ export function updateMicrosoftIntegrationSettings(payload = {}) {
   });
 
   if (typeof payload.clientSecret === 'string' && payload.clientSecret.trim()) {
-    writeStoredValue(MICROSOFT_SETTING_KEYS.clientSecret, payload.clientSecret);
+    writeStoredValue(MICROSOFT_SETTING_KEYS.clientSecret, payload.clientSecret, { sensitive: true });
   }
 
   if (payload.clearClientSecret === true) {
@@ -97,4 +101,13 @@ export function updateMicrosoftIntegrationSettings(payload = {}) {
   }
 
   return getMicrosoftIntegrationSettings();
+}
+
+export function migrateMicrosoftIntegrationSecrets() {
+  const row = readStoredSetting(MICROSOFT_SETTING_KEYS.clientSecret);
+  if (!row?.value) return { migrated: 0, secretStorage: getSensitiveStorageStatus('') };
+  if (!getSensitiveStorageStatus(row.value).needsMigration) return { migrated: 0, secretStorage: getSensitiveStorageStatus(row.value) };
+  writeStoredValue(MICROSOFT_SETTING_KEYS.clientSecret, row.value, { sensitive: true });
+  const migrated = readStoredSetting(MICROSOFT_SETTING_KEYS.clientSecret)?.value;
+  return { migrated: 1, secretStorage: getSensitiveStorageStatus(migrated) };
 }

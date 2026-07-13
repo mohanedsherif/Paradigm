@@ -21,6 +21,6 @@
     "storage:sync:status": "node shared/backend/scripts/storage-cli.js sync:status",
     "storage:reconcile": "node shared/backend/scripts/storage-cli.js reconcile",
     "test:storage": "node --test shared/backend/tests/storage.*.test.js",
-    "test:storage:integration": "RUN_MICROSOFT_GRAPH_INTEGRATION_TESTS=true node --test shared/backend/tests/storage.integration.test.js"
+    "test:storage:integration": "node --import ./shared/backend/scripts/enable-storage-integration-tests.js --test shared/backend/tests/storage.integration.test.js"
   }
 }

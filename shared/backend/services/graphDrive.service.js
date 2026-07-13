@@ -156,9 +156,9 @@ export async function createUploadSession(driveId, parentItemId, fileName, { con
   };
 }
 
-export async function simpleUpload(driveId, parentItemId, fileName, body, { contentType, fetchImpl } = {}) {
+export async function simpleUpload(driveId, parentItemId, fileName, body, { contentType, conflictBehavior = 'fail', fetchImpl } = {}) {
   const encodedName = encodeURIComponent(fileName);
-  return graphRequest(`${itemPath(driveId, parentItemId)}:/${encodedName}:/content`, {
+  return graphRequest(`${itemPath(driveId, parentItemId)}:/${encodedName}:/content?@microsoft.graph.conflictBehavior=${encodeURIComponent(conflictBehavior)}`, {
     fetchImpl,
     method: 'PUT',
     headers: { 'Content-Type': contentType || 'application/octet-stream' },

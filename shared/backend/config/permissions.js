@@ -64,7 +64,24 @@ export const roles = {
       'studio.archive.restore',
       'studio.trash.restore',
       'studio.templates.manage',
-      'studio.audit.view'
+      'studio.audit.view',
+      'studio.progress.view',
+      'studio.tasks.view_all',
+      'studio.tasks.assign',
+      'studio.tasks.reassign',
+      'studio.team.view',
+      'studio.team.manage',
+      'studio.media.view_all',
+      'studio.media.review',
+      'studio.package.review',
+      'studio.package.approve',
+      'studio.package.publish',
+      'studio.tickets.view_all',
+      'studio.tickets.manage',
+      'studio.announcements.create',
+      'studio.uploads.manage',
+      'studio.storage.status',
+      'studio.activity.view'
     ]
   },
   manager: {
