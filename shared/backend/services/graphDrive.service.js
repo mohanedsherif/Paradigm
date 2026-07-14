@@ -34,13 +34,16 @@ export async function listSiteDrives(siteId, { fetchImpl } = {}) {
 
 export async function resolveDrive({ fetchImpl } = {}) {
   const config = getMicrosoftStorageConfig();
-  const site = await resolveSite({ fetchImpl });
 
+  // When a drive id is configured, target it directly (e.g. a user's OneDrive)
+  // without requiring a SharePoint site. Only resolve a site if one is configured.
   if (config.driveId) {
     const drive = await graphRequest(`/drives/${encodeURIComponent(config.driveId)}`, { fetchImpl });
+    const site = (config.siteId || (config.siteHostname && config.sitePath)) ? await resolveSite({ fetchImpl }) : null;
     return { site, drive };
   }
 
+  const site = await resolveSite({ fetchImpl });
   const drives = await listSiteDrives(site.id, { fetchImpl });
   if (!config.libraryName) {
     const error = new Error('MICROSOFT_LIBRARY_NAME is required when MICROSOFT_DRIVE_ID is not configured. Refusing to select the first drive silently.');
@@ -183,7 +186,7 @@ export async function inspectStorage({ fetchImpl, dryRun = false } = {}) {
   const targetRoot = await ensureFolder(drive.id, root.id, config.rootFolderName, { fetchImpl, dryRun });
 
   return {
-    site: { id: site.id, name: site.name, webUrl: site.webUrl },
+    site: site ? { id: site.id, name: site.name, webUrl: site.webUrl } : null,
     drive: {
       id: drive.id,
       name: drive.name,

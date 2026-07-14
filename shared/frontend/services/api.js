@@ -9,7 +9,7 @@ function resolveApiBaseUrl() {
 
   const { hostname, port, protocol } = window.location;
   if ((hostname === 'localhost' || hostname === '127.0.0.1') && port === '5173') {
-    return `${protocol}//${hostname}:3002`;
+    return `${protocol}//${hostname}:3001`;
   }
 
   return '';

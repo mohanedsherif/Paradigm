@@ -246,6 +246,7 @@ function StudioDashboardPage() {
 
 function StudioTasksPage() {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const locale = i18n.resolvedLanguage || i18n.language;
   const { data: tasks, loading, error, refresh } = useStudioResource('studio/tasks', []);
   const { data: eventAreaCategories } = useStudioResource('studio/event-area-categories', []);
@@ -257,6 +258,7 @@ function StudioTasksPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
   const [submissionMessage, setSubmissionMessage] = useState('');
+  const [submissionResult, setSubmissionResult] = useState(null);
   const [destinations, setDestinations] = useState([]);
   const [referencePreview, setReferencePreview] = useState(null);
 
@@ -275,6 +277,7 @@ function StudioTasksPage() {
     setSubmission({ submissionType: '', submissionScope: 'single_category', categoryIds: [], versionLabel: '', changeType: 'initial_submission', notes: '', files: [], idempotencyKey: '' });
     setSubmissionError('');
     setSubmissionMessage('');
+    setSubmissionResult(null);
   }
 
   async function submitDeliverable(event) {
@@ -288,6 +291,7 @@ function StudioTasksPage() {
     setSubmitting(true);
     setSubmissionError('');
     setSubmissionMessage('');
+    setSubmissionResult(null);
     try {
       if (!submission.submissionType || !submission.categoryIds.length || submission.files.some((file) => !file.categoryId)) {
         setSubmissionError(t('studio.tasks.submission.errors.categoriesRequired'));
@@ -296,13 +300,14 @@ function StudioTasksPage() {
       const uploads = await readSubmissionFiles(submission.files.map((item) => item.file), t);
       const idempotencyKey = submission.idempotencyKey || window.crypto.randomUUID();
       setSubmission((current) => ({ ...current, idempotencyKey }));
-      await postPortalResource(`studio/tasks/${selectedTask.id}/submissions`, {
+      const result = await postPortalResource(`studio/tasks/${selectedTask.id}/submissions`, {
         ...submission,
         idempotencyKey,
         versionLabel: submission.versionLabel.trim(),
         notes: submission.notes.trim(),
         files: uploads.map((file, index) => ({ ...file, categoryId: submission.files[index].categoryId }))
       });
+      setSubmissionResult(result?.data || result || null);
       setSubmission((current) => ({ ...current, files: [], idempotencyKey: '' }));
       setSubmissionMessage(t('studio.tasks.submission.success'));
       await refresh();
@@ -314,6 +319,9 @@ function StudioTasksPage() {
   }
 
   const selectedTask = tasks.find((task) => String(task.id) === String(selectedTaskId)) || null;
+  const canSubmit = !selectedTask
+    || user?.role === 'studio_admin'
+    || String(selectedTask.assignedTo ?? selectedTask.assigneeUserId ?? '') === String(user?.id ?? '');
   const versionLabelSuggestionKeys = {
     media_selection: ['initialMediaSelection', 'finalEventSelection', 'completeEventSelection'],
     edited_images: ['editedImagesV1', 'finalImageEdit', 'retouchedEventImages'],
@@ -512,10 +520,29 @@ function StudioTasksPage() {
               <textarea value={submission.notes} onChange={(event) => setSubmission((current) => ({ ...current, notes: event.target.value }))} placeholder={t('studio.tasks.submission.notesPlaceholder')} />
             </label>
             <div className="studio-actions">
-              <button className="primary-button" type="submit" disabled={submitting}>{t(submitting ? 'studio.tasks.submission.submitting' : 'studio.tasks.submission.submit')}</button>
+              <button className="primary-button" type="submit" disabled={submitting || !canSubmit}>{t(submitting ? 'studio.tasks.submission.submitting' : 'studio.tasks.submission.submit')}</button>
+              {!canSubmit ? <span className="studio-feedback studio-feedback--warning">{t('studio.tasks.submission.notAssigned')}</span> : null}
+              {submitting ? <span className="studio-feedback studio-upload-progress"><span className="studio-upload-progress__bar" aria-hidden="true" /><span>{t('studio.tasks.submission.uploadingFiles', { count: submission.files.length })}</span></span> : null}
               {submissionMessage ? <span className="studio-feedback studio-feedback--success">{submissionMessage}</span> : null}
               {submissionError ? <span className="studio-feedback studio-feedback--error">{submissionError}</span> : null}
             </div>
+            {submissionResult?.files?.length ? (
+              <div className="studio-upload-results">
+                <strong>{t('studio.tasks.submission.uploadResultsTitle')}</strong>
+                <ul>
+                  {submissionResult.files.map((file, index) => {
+                    const done = file.uploadStatus === 'completed';
+                    return (
+                      <li key={`${file.generatedFileName || file.fileName || 'file'}-${index}`} className={done ? 'is-done' : 'is-failed'}>
+                        <span className="studio-upload-results__status" aria-hidden="true">{done ? '✓' : '✕'}</span>
+                        <span className="studio-upload-results__name">{file.originalFileName || file.fileName}</span>
+                        <span className="studio-upload-results__meta">{done ? <bdi>{file.oneDrivePath}</bdi> : t('studio.tasks.submission.fileFailed')}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
           </form>
         </section>
       ) : null}

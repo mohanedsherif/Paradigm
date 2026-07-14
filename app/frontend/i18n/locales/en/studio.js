@@ -282,6 +282,10 @@ export default {
         notesPlaceholder: 'Describe the completed work, editing choices, missing items, categories included, and anything the reviewer should verify.',
         submitting: 'Submitting files…',
         submit: 'Submit for review',
+        notAssigned: 'You are not the assignee for this task. Only the assigned employee or a Studio Admin can submit it.',
+        uploadingFiles: 'Uploading {{count}} file(s) to OneDrive…',
+        uploadResultsTitle: 'Upload results',
+        fileFailed: 'Upload failed',
         success: 'Work submitted to Studio Admin for review.',
         errors: {
           filesRequired: 'Attach at least one completed image, video, or file before submitting for review.',
