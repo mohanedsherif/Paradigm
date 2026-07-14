@@ -29,11 +29,24 @@ function normalizeLegacyEmail(email, department, name = '') {
 }
 
 function slugFromName(name) {
-  return String(name || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, '')
-    .replace(/[^a-z]/g, '');
+  const source = String(name || '').trim().toLowerCase();
+  const ascii = source
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, '')
+    .replace(/\s+/g, '.')
+    .replace(/[^a-z0-9._-]/g, '')
+    .replace(/^[._-]+|[._-]+$/g, '');
+
+  if (ascii) return ascii;
+  if (!source) return '';
+
+  let hash = 2166136261;
+  for (const character of source) {
+    hash ^= character.codePointAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  return `user-${(hash >>> 0).toString(36)}`;
 }
 
 function buildDepartmentEmail(name, department) {

@@ -42,7 +42,10 @@ export const roles = {
       'studio.uploads.view',
       'studio.notifications.manage',
       'studio.archive.view',
-      'studio.trash.view'
+      'studio.trash.view',
+      'studio_employee.task.view',
+      'studio_employee.media.upload',
+      'studio_employee.storage.destination_view'
     ]
   },
   studio_admin: {
@@ -81,7 +84,12 @@ export const roles = {
       'studio.announcements.create',
       'studio.uploads.manage',
       'studio.storage.status',
-      'studio.activity.view'
+      'studio.activity.view',
+      'studio_admin.event.view',
+      'studio_admin.event.assign_employee',
+      'studio_admin.storage.view',
+      'studio_admin.storage.retry',
+      'studio_admin.storage.reconcile'
     ]
   },
   manager: {
@@ -128,7 +136,10 @@ export const roles = {
       'media.upload_photographer',
       'tasks.assign_photographer',
       'tasks.view_assigned',
-      'photo_updates.request'
+      'photo_updates.request',
+      'account_manager.event.create',
+      'account_manager.event.assign_studio',
+      'account_manager.event.view_storage'
     ]
   },
   account_manager_admin: {

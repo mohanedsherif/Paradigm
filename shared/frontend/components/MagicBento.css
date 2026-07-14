@@ -44,6 +44,10 @@
     box-shadow 180ms ease;
 }
 
+html[dir="rtl"] .magic-bento-card {
+  text-align: start;
+}
+
 .magic-bento-card::before,
 .magic-bento-card::after {
   content: "";

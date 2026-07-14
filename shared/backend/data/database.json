@@ -272,6 +272,24 @@
       "createdAt": "2026-07-14T07:11:32.800Z",
       "lastSeenAt": "2026-07-14T07:11:32.800Z",
       "expiresAt": "2026-07-14T15:11:32.800Z"
+    },
+    {
+      "id": 40,
+      "created_at": "2026-07-14T12:25:19.827Z",
+      "token": "ecce8344d7e627f2f61a3a21c7b9afb56cf7ee322f20348e49b845f7ff26d47f",
+      "userId": 1,
+      "createdAt": "2026-07-14T12:25:19.827Z",
+      "lastSeenAt": "2026-07-14T12:25:19.827Z",
+      "expiresAt": "2026-07-14T20:25:19.827Z"
+    },
+    {
+      "id": 41,
+      "created_at": "2026-07-14T12:26:18.895Z",
+      "token": "d09cd886d2929039ea97c03846f84f8ae53e7149afab78fff05231ee988d24b6",
+      "userId": 3,
+      "createdAt": "2026-07-14T12:26:18.895Z",
+      "lastSeenAt": "2026-07-14T12:26:18.895Z",
+      "expiresAt": "2026-07-14T20:26:18.895Z"
     }
   ],
   "departments": [
@@ -582,8 +600,9 @@
       "message": "Desert Ceremony PR shortlist needs Studio Manager approval.",
       "resourceType": "pr_package",
       "resourceId": 1,
-      "readAt": null,
-      "createdAt": "2026-07-12T09:57:47.509Z"
+      "readAt": "2026-07-14T08:54:32.348Z",
+      "createdAt": "2026-07-12T09:57:47.509Z",
+      "updated_at": "2026-07-14T08:54:32.348Z"
     },
     {
       "id": 2,
@@ -10458,6 +10477,1185 @@
         "path": "/api/me/preferences"
       },
       "occurredAt": "2026-07-14T07:30:30.295Z"
+    },
+    {
+      "id": 722,
+      "created_at": "2026-07-14T08:43:39.454Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:43:39.453Z"
+    },
+    {
+      "id": 723,
+      "created_at": "2026-07-14T08:43:39.493Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:43:39.493Z"
+    },
+    {
+      "id": 724,
+      "created_at": "2026-07-14T08:43:39.540Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:43:39.540Z"
+    },
+    {
+      "id": 725,
+      "created_at": "2026-07-14T08:43:39.575Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:43:39.575Z"
+    },
+    {
+      "id": 726,
+      "created_at": "2026-07-14T08:43:43.124Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:43:43.124Z"
+    },
+    {
+      "id": 727,
+      "created_at": "2026-07-14T08:43:43.157Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:43:43.157Z"
+    },
+    {
+      "id": 728,
+      "created_at": "2026-07-14T08:49:04.010Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:49:04.010Z"
+    },
+    {
+      "id": 729,
+      "created_at": "2026-07-14T08:49:04.057Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:49:04.057Z"
+    },
+    {
+      "id": 730,
+      "created_at": "2026-07-14T08:49:04.267Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:49:04.261Z"
+    },
+    {
+      "id": 731,
+      "created_at": "2026-07-14T08:49:04.304Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T08:49:04.303Z"
+    },
+    {
+      "id": 732,
+      "created_at": "2026-07-14T08:50:57.696Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T08:50:57.696Z"
+    },
+    {
+      "id": 733,
+      "created_at": "2026-07-14T08:54:06.209Z",
+      "actorUserId": 1,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T08:54:06.209Z"
+    },
+    {
+      "id": 734,
+      "created_at": "2026-07-14T08:54:22.596Z",
+      "actorUserId": 3,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T08:54:22.596Z"
+    },
+    {
+      "id": 735,
+      "created_at": "2026-07-14T10:50:05.524Z",
+      "actorUserId": 3,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T10:50:05.524Z"
+    },
+    {
+      "id": 736,
+      "created_at": "2026-07-14T10:54:16.800Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T10:54:16.800Z"
+    },
+    {
+      "id": 737,
+      "created_at": "2026-07-14T10:54:16.842Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T10:54:16.842Z"
+    },
+    {
+      "id": 738,
+      "created_at": "2026-07-14T10:56:40.366Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T10:56:40.366Z"
+    },
+    {
+      "id": 739,
+      "created_at": "2026-07-14T10:56:40.407Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T10:56:40.407Z"
+    },
+    {
+      "id": 740,
+      "created_at": "2026-07-14T10:57:53.618Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T10:57:53.618Z"
+    },
+    {
+      "id": 741,
+      "created_at": "2026-07-14T10:57:53.656Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T10:57:53.656Z"
+    },
+    {
+      "id": 742,
+      "created_at": "2026-07-14T10:57:54.255Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T10:57:54.255Z"
+    },
+    {
+      "id": 743,
+      "created_at": "2026-07-14T10:57:54.288Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T10:57:54.288Z"
+    },
+    {
+      "id": 744,
+      "created_at": "2026-07-14T11:00:37.388Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:00:37.387Z"
+    },
+    {
+      "id": 745,
+      "created_at": "2026-07-14T11:00:37.428Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:00:37.428Z"
+    },
+    {
+      "id": 746,
+      "created_at": "2026-07-14T11:02:36.925Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:02:36.925Z"
+    },
+    {
+      "id": 747,
+      "created_at": "2026-07-14T11:02:36.985Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:02:36.985Z"
+    },
+    {
+      "id": 748,
+      "created_at": "2026-07-14T11:03:33.869Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:03:33.869Z"
+    },
+    {
+      "id": 749,
+      "created_at": "2026-07-14T11:03:33.908Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:03:33.908Z"
+    },
+    {
+      "id": 750,
+      "created_at": "2026-07-14T11:32:41.196Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:32:41.196Z"
+    },
+    {
+      "id": 751,
+      "created_at": "2026-07-14T11:32:41.239Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:32:41.239Z"
+    },
+    {
+      "id": 752,
+      "created_at": "2026-07-14T11:32:41.529Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:32:41.529Z"
+    },
+    {
+      "id": 753,
+      "created_at": "2026-07-14T11:32:41.563Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:32:41.563Z"
+    },
+    {
+      "id": 754,
+      "created_at": "2026-07-14T11:32:41.681Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:32:41.680Z"
+    },
+    {
+      "id": 755,
+      "created_at": "2026-07-14T11:32:41.711Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:32:41.711Z"
+    },
+    {
+      "id": 756,
+      "created_at": "2026-07-14T11:36:00.462Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:00.461Z"
+    },
+    {
+      "id": 757,
+      "created_at": "2026-07-14T11:36:00.500Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:00.500Z"
+    },
+    {
+      "id": 758,
+      "created_at": "2026-07-14T11:36:00.569Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:00.569Z"
+    },
+    {
+      "id": 759,
+      "created_at": "2026-07-14T11:36:00.600Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:00.600Z"
+    },
+    {
+      "id": 760,
+      "created_at": "2026-07-14T11:36:16.810Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:16.809Z"
+    },
+    {
+      "id": 761,
+      "created_at": "2026-07-14T11:36:16.853Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:16.853Z"
+    },
+    {
+      "id": 762,
+      "created_at": "2026-07-14T11:36:16.922Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:16.922Z"
+    },
+    {
+      "id": 763,
+      "created_at": "2026-07-14T11:36:16.952Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:16.952Z"
+    },
+    {
+      "id": 764,
+      "created_at": "2026-07-14T11:36:41.943Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:41.943Z"
+    },
+    {
+      "id": 765,
+      "created_at": "2026-07-14T11:36:41.987Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:41.987Z"
+    },
+    {
+      "id": 766,
+      "created_at": "2026-07-14T11:36:42.057Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:42.057Z"
+    },
+    {
+      "id": 767,
+      "created_at": "2026-07-14T11:36:42.091Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:36:42.091Z"
+    },
+    {
+      "id": 768,
+      "created_at": "2026-07-14T11:38:14.393Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:38:14.393Z"
+    },
+    {
+      "id": 769,
+      "created_at": "2026-07-14T11:38:14.429Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:38:14.429Z"
+    },
+    {
+      "id": 770,
+      "created_at": "2026-07-14T11:42:36.438Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:42:36.438Z"
+    },
+    {
+      "id": 771,
+      "created_at": "2026-07-14T11:42:36.482Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:42:36.482Z"
+    },
+    {
+      "id": 772,
+      "created_at": "2026-07-14T11:50:24.779Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:50:24.779Z"
+    },
+    {
+      "id": 773,
+      "created_at": "2026-07-14T11:50:24.831Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:50:24.831Z"
+    },
+    {
+      "id": 774,
+      "created_at": "2026-07-14T11:50:24.895Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:50:24.895Z"
+    },
+    {
+      "id": 775,
+      "created_at": "2026-07-14T11:50:24.928Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:50:24.928Z"
+    },
+    {
+      "id": 776,
+      "created_at": "2026-07-14T11:52:00.442Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:52:00.442Z"
+    },
+    {
+      "id": 777,
+      "created_at": "2026-07-14T11:52:00.473Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:52:00.473Z"
+    },
+    {
+      "id": 778,
+      "created_at": "2026-07-14T11:52:02.142Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:52:02.142Z"
+    },
+    {
+      "id": 779,
+      "created_at": "2026-07-14T11:52:02.179Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T11:52:02.179Z"
+    },
+    {
+      "id": 780,
+      "created_at": "2026-07-14T12:22:54.904Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:22:54.904Z"
+    },
+    {
+      "id": 781,
+      "created_at": "2026-07-14T12:22:54.945Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:22:54.945Z"
+    },
+    {
+      "id": 782,
+      "created_at": "2026-07-14T12:23:16.132Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:23:16.132Z"
+    },
+    {
+      "id": 783,
+      "created_at": "2026-07-14T12:23:16.175Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:23:16.175Z"
+    },
+    {
+      "id": 784,
+      "created_at": "2026-07-14T12:23:16.852Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:23:16.851Z"
+    },
+    {
+      "id": 785,
+      "created_at": "2026-07-14T12:23:16.924Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:23:16.924Z"
+    },
+    {
+      "id": 786,
+      "created_at": "2026-07-14T12:23:16.982Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:23:16.982Z"
+    },
+    {
+      "id": 787,
+      "created_at": "2026-07-14T12:23:17.012Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:23:17.012Z"
+    },
+    {
+      "id": 788,
+      "created_at": "2026-07-14T12:23:42.327Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T12:23:42.327Z"
+    },
+    {
+      "id": 789,
+      "created_at": "2026-07-14T12:24:03.932Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:24:03.932Z"
+    },
+    {
+      "id": 790,
+      "created_at": "2026-07-14T12:24:03.967Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:24:03.967Z"
+    },
+    {
+      "id": 791,
+      "created_at": "2026-07-14T12:24:40.734Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:24:40.734Z"
+    },
+    {
+      "id": 792,
+      "created_at": "2026-07-14T12:24:40.785Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:24:40.785Z"
+    },
+    {
+      "id": 793,
+      "created_at": "2026-07-14T12:24:40.928Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:24:40.928Z"
+    },
+    {
+      "id": 794,
+      "created_at": "2026-07-14T12:24:40.954Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:24:40.954Z"
+    },
+    {
+      "id": 795,
+      "created_at": "2026-07-14T12:24:42.185Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:24:42.185Z"
+    },
+    {
+      "id": 796,
+      "created_at": "2026-07-14T12:24:42.216Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:24:42.216Z"
+    },
+    {
+      "id": 797,
+      "created_at": "2026-07-14T12:24:48.084Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for studio@paradigm.studio.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T12:24:48.084Z"
+    },
+    {
+      "id": 798,
+      "created_at": "2026-07-14T12:25:19.860Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T12:25:19.860Z"
+    },
+    {
+      "id": 799,
+      "created_at": "2026-07-14T12:25:58.013Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:25:58.013Z"
+    },
+    {
+      "id": 800,
+      "created_at": "2026-07-14T12:25:58.141Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:25:58.141Z"
+    },
+    {
+      "id": 801,
+      "created_at": "2026-07-14T12:26:10.047Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for studio.admin@paradigm.studio.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T12:26:10.047Z"
+    },
+    {
+      "id": 802,
+      "created_at": "2026-07-14T12:26:17.034Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for studio.admin@paradigm.studio.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T12:26:17.034Z"
+    },
+    {
+      "id": 803,
+      "created_at": "2026-07-14T12:26:18.929Z",
+      "actorUserId": 3,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T12:26:18.929Z"
+    },
+    {
+      "id": 804,
+      "created_at": "2026-07-14T12:38:24.506Z",
+      "actorUserId": 1,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T12:38:24.506Z"
+    },
+    {
+      "id": 805,
+      "created_at": "2026-07-14T12:38:37.916Z",
+      "actorUserId": 5,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T12:38:37.916Z"
+    },
+    {
+      "id": 806,
+      "created_at": "2026-07-14T12:38:49.243Z",
+      "actorUserId": 5,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "occurredAt": "2026-07-14T12:38:49.243Z"
+    },
+    {
+      "id": 807,
+      "created_at": "2026-07-14T12:40:04.264Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:40:04.264Z"
+    },
+    {
+      "id": 808,
+      "created_at": "2026-07-14T12:40:04.344Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "occurredAt": "2026-07-14T12:40:04.344Z"
     }
   ],
   "folders": [
@@ -10823,7 +12021,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 37,
+      "sessions": 43,
       "departments": 1,
       "tasks": 4,
       "comments": 1,
@@ -10839,7 +12037,7 @@
       "catering_services": 1,
       "app_settings": 3,
       "notifications": 3,
-      "audit_log": 722,
+      "audit_log": 809,
       "folders": 1,
       "assets": 1,
       "tags": 1,
@@ -10880,8 +12078,13 @@
       "submission_review_comments": 1,
       "storage_folders": 1,
       "storage_items": 1,
-      "user_preferences": 2,
-      "notification_preferences": 1
+      "user_preferences": 5,
+      "notification_preferences": 1,
+      "categories": 1,
+      "event_categories": 1,
+      "event_assignments": 1,
+      "event_brief_attachments": 1,
+      "storage_operations": 1
     },
     "bootstrap": {
       "mediaWorkspaceV1": true
@@ -12224,7 +13427,243 @@
       "createdAt": "2026-07-14T07:21:08.915Z",
       "updatedAt": "2026-07-14T07:22:10.140Z",
       "updated_at": "2026-07-14T07:22:10.141Z"
+    },
+    {
+      "id": 2,
+      "created_at": "2026-07-14T08:50:57.739Z",
+      "userId": 1,
+      "themePreference": "DARK",
+      "languagePreference": "ar",
+      "timezone": "Africa/Cairo",
+      "dateFormatPreference": "locale",
+      "notificationSoundEnabled": true,
+      "createdAt": "2026-07-14T08:50:57.739Z",
+      "updatedAt": "2026-07-14T08:51:11.555Z",
+      "updated_at": "2026-07-14T08:51:11.555Z"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-14T08:54:22.649Z",
+      "userId": 3,
+      "themePreference": "DARK",
+      "languagePreference": "ar",
+      "timezone": "Africa/Cairo",
+      "dateFormatPreference": "locale",
+      "notificationSoundEnabled": true,
+      "createdAt": "2026-07-14T08:54:22.649Z",
+      "updatedAt": "2026-07-14T10:16:53.605Z",
+      "updated_at": "2026-07-14T10:16:53.605Z"
+    },
+    {
+      "id": 4,
+      "created_at": "2026-07-14T12:38:37.964Z",
+      "userId": 5,
+      "themePreference": "SYSTEM",
+      "languagePreference": "en",
+      "timezone": "Africa/Cairo",
+      "dateFormatPreference": "locale",
+      "notificationSoundEnabled": true,
+      "createdAt": "2026-07-14T12:38:37.964Z",
+      "updatedAt": "2026-07-14T12:38:37.964Z"
     }
   ],
-  "notification_preferences": []
+  "notification_preferences": [],
+  "categories": [
+    {
+      "id": "category-people",
+      "code": "PEOPLE",
+      "nameKey": "category.PEOPLE",
+      "displayName": "People",
+      "displayNameAr": "الأشخاص",
+      "folderName": "01_People",
+      "sortOrder": 1,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-podium",
+      "code": "PODIUM",
+      "nameKey": "category.PODIUM",
+      "displayName": "Podium",
+      "displayNameAr": "المنصة",
+      "folderName": "02_Podium",
+      "sortOrder": 2,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-stage-setups",
+      "code": "STAGE_SETUPS",
+      "nameKey": "category.STAGE_SETUPS",
+      "displayName": "Stage Setups",
+      "displayNameAr": "تجهيزات المسرح",
+      "folderName": "03_Stage-Setups",
+      "sortOrder": 3,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-backdrop",
+      "code": "BACKDROP",
+      "nameKey": "category.BACKDROP",
+      "displayName": "Backdrop",
+      "displayNameAr": "الخلفيات الإعلانية",
+      "folderName": "04_Backdrop",
+      "sortOrder": 4,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-signage",
+      "code": "SIGNAGE",
+      "nameKey": "category.SIGNAGE",
+      "displayName": "Signage",
+      "displayNameAr": "اللافتات",
+      "folderName": "05_Signage",
+      "sortOrder": 5,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-logos",
+      "code": "LOGOS",
+      "nameKey": "category.LOGOS",
+      "displayName": "Logos",
+      "displayNameAr": "الشعارات",
+      "folderName": "06_Logos",
+      "sortOrder": 6,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-gates",
+      "code": "GATES",
+      "nameKey": "category.GATES",
+      "displayName": "Gates",
+      "displayNameAr": "البوابات",
+      "folderName": "07_Gates",
+      "sortOrder": 7,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-registration-counter",
+      "code": "REGISTRATION_COUNTER",
+      "nameKey": "category.REGISTRATION_COUNTER",
+      "displayName": "Registration Counter",
+      "displayNameAr": "منطقة التسجيل",
+      "folderName": "08_Registration-Counter",
+      "sortOrder": 8,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-ballroom-layouts",
+      "code": "BALLROOM_LAYOUTS",
+      "nameKey": "category.BALLROOM_LAYOUTS",
+      "displayName": "Ballroom Layouts",
+      "displayNameAr": "تجهيزات قاعة الحفل",
+      "folderName": "09_Ballroom-Layouts",
+      "sortOrder": 9,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-chairs-side-tables",
+      "code": "CHAIRS_SIDE_TABLES",
+      "nameKey": "category.CHAIRS_SIDE_TABLES",
+      "displayName": "Chairs & Side Tables",
+      "displayNameAr": "الكراسي والطاولات الجانبية",
+      "folderName": "10_Chairs-Side-Tables",
+      "sortOrder": 10,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-footer-stage-mask",
+      "code": "FOOTER_STAGE_MASK",
+      "nameKey": "category.FOOTER_STAGE_MASK",
+      "displayName": "Footer & Stage Mask",
+      "displayNameAr": "واجهة وقاعدة المسرح",
+      "folderName": "11_Footer-Stage-Mask",
+      "sortOrder": 11,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-lighting-system",
+      "code": "LIGHTING_SYSTEM",
+      "nameKey": "category.LIGHTING_SYSTEM",
+      "displayName": "Lighting System",
+      "displayNameAr": "نظام الإضاءة",
+      "folderName": "12_Lighting-System",
+      "sortOrder": 12,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-exhibition-booths",
+      "code": "EXHIBITION_BOOTHS",
+      "nameKey": "category.EXHIBITION_BOOTHS",
+      "displayName": "Exhibition Booths",
+      "displayNameAr": "أجنحة المعرض",
+      "folderName": "13_Exhibition-Booths",
+      "sortOrder": 13,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-mockups",
+      "code": "MOCKUPS",
+      "nameKey": "category.MOCKUPS",
+      "displayName": "Mockups",
+      "displayNameAr": "النماذج التجريبية",
+      "folderName": "14_Mockups",
+      "sortOrder": 14,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-giveaways",
+      "code": "GIVEAWAYS",
+      "nameKey": "category.GIVEAWAYS",
+      "displayName": "Giveaways",
+      "displayNameAr": "الهدايا الترويجية",
+      "folderName": "15_Giveaways",
+      "sortOrder": 15,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    },
+    {
+      "id": "category-other",
+      "code": "OTHER",
+      "nameKey": "category.OTHER",
+      "displayName": "Other",
+      "displayNameAr": "أخرى",
+      "folderName": "16_Other",
+      "sortOrder": 16,
+      "isActive": true,
+      "createdAt": "2026-07-14T12:39:54.806Z",
+      "updatedAt": "2026-07-14T12:39:54.806Z"
+    }
+  ],
+  "event_categories": [],
+  "event_assignments": [],
+  "event_brief_attachments": [],
+  "storage_operations": []
 }

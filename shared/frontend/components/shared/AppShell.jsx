@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { getPortalResource } from '@shared/services/api.js';
 import { ParadigmLogoLockup } from '../ParadigmLogoLockup.jsx';
 import { RoleBadge } from './RoleBadge.jsx';
-import { ThemeSwitcher, LanguageSwitcher } from '@app/components/PreferenceSwitchers.jsx';
+import { LanguageSwitcher } from '@app/components/PreferenceSwitchers.jsx';
 import { NotificationBell } from '@app/components/NotificationBell.jsx';
+import {
+  translatePortalBreadcrumb,
+  translatePortalNavigation,
+  translatePortalSection,
+  translatePortalTitle
+} from '@app/i18n/portal.js';
+import { useLocaleFormat } from '@app/i18n/format.js';
 
 function NavIcon({ label }) {
   const lower = label.toLowerCase();
@@ -53,6 +61,8 @@ function NavIcon({ label }) {
 }
 
 export function AppShell({ config }) {
+  const { t } = useTranslation();
+  const { number } = useLocaleFormat();
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -66,7 +76,18 @@ export function AppShell({ config }) {
   const shellRef = useRef(null);
   const menuButtonRef = useRef(null);
   const drawerRef = useRef(null);
-  const currentNav = config.nav.find((item) => item[1] === location.pathname) || config.nav[0];
+  const currentNav = [...config.nav]
+    .sort((left, right) => right[1].length - left[1].length)
+    .find((item) => location.pathname === item[1] || location.pathname.startsWith(`${item[1]}/`))
+    || config.nav[0];
+  const portalTitle = translatePortalTitle(t, config);
+  const portalBreadcrumb = translatePortalBreadcrumb(t, config);
+  const currentNavLabel = translatePortalNavigation(
+    t,
+    config,
+    currentNav?.[0] || config.title,
+    currentNav?.[1] || `/${config.prefix}/dashboard`
+  );
   const navGroups = useMemo(() => config.nav.reduce((groups, item) => {
     const section = item[2] || 'Navigation';
     (groups[section] ||= []).push(item);
@@ -156,19 +177,19 @@ export function AppShell({ config }) {
     if (config.key !== 'studio' && config.key !== 'studioAdmin') return null;
     const badge = map[label];
     if (!badge?.value) return null;
-    return <em className={`portal-nav-badge ${badge.urgent ? 'portal-nav-badge--urgent' : ''} ${badge.warning ? 'portal-nav-badge--warning' : ''}`}>{badge.value > 99 ? '99+' : badge.value}</em>;
+    return <em className={`portal-nav-badge ${badge.urgent ? 'portal-nav-badge--urgent' : ''} ${badge.warning ? 'portal-nav-badge--warning' : ''}`}>{badge.value > 99 ? `${number(99)}+` : number(badge.value)}</em>;
   }
 
   function primaryAction() {
     const actions = {
-      media: ['Upload Media', '/studio/upload'],
-      upload: ['View Upload Activity', '/studio/uploads'],
-      tasks: ['Open Current Task', '/studio/tasks'],
-      pr: ['Create Package', '/studio/pr'],
-      tickets: ['Create Ticket', '/studio/tickets']
+      media: ['portalActions.uploadMedia', '/studio/upload'],
+      upload: ['portalActions.viewUploadActivity', '/studio/uploads'],
+      tasks: ['portalActions.openCurrentTask', '/studio/tasks'],
+      pr: ['portalActions.createPackage', '/studio/pr'],
+      tickets: ['portalActions.createTicket', '/studio/tickets']
     };
     const action = config.key === 'studio' ? actions[currentNav?.[1]?.split('/').pop()] : null;
-    return action ? <button className="primary-button portal-header-action" type="button" onClick={() => navigate(action[1])}>{action[0]}</button> : null;
+    return action ? <button className="primary-button portal-header-action" type="button" onClick={() => navigate(action[1])}>{t(action[0])}</button> : null;
   }
 
   return (
@@ -181,12 +202,12 @@ export function AppShell({ config }) {
         <div className="portal-brand">
           <div>
             <ParadigmLogoLockup compact className="portal-brand__logo" />
-            <strong>{config.title}</strong>
+            <strong>{portalTitle}</strong>
           </div>
           <button
             className="portal-collapse-button"
             type="button"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={t(collapsed ? 'common.expandSidebar' : 'common.collapseSidebar')}
             onClick={() => setCollapsed((current) => !current)}
           >
             <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
@@ -197,7 +218,7 @@ export function AppShell({ config }) {
             ref={menuButtonRef}
             className="portal-mobile-menu-button"
             type="button"
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-label={t(mobileMenuOpen ? 'common.closeNavigation' : 'common.openNavigation')}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((current) => !current)}
           >
@@ -206,39 +227,46 @@ export function AppShell({ config }) {
             <span />
           </button>
         </div>
-        <div ref={drawerRef} className="portal-menu-panel" role={mobileMenuOpen ? 'dialog' : undefined} aria-modal={mobileMenuOpen || undefined} aria-label="Studio navigation">
-          <div className="portal-nav-section"><span>Workspace navigation</span><strong>{config.title}</strong></div>
-          <button className="portal-drawer-close" type="button" onClick={() => setMobileMenuOpen(false)}>Close menu</button>
-          <nav className="portal-nav" aria-label={`${config.title} navigation`}>
+        <div ref={drawerRef} className="portal-menu-panel" role={mobileMenuOpen ? 'dialog' : undefined} aria-modal={mobileMenuOpen || undefined} aria-label={t('navigation.portalNavigation', { portal: portalTitle })}>
+          <div className="portal-nav-section"><span>{t('navigation.workspace')}</span><strong>{portalTitle}</strong></div>
+          <button className="portal-drawer-close" type="button" onClick={() => setMobileMenuOpen(false)}>{t('common.closeMenu')}</button>
+          <nav className="portal-nav" aria-label={t('navigation.portalNavigation', { portal: portalTitle })}>
             {Object.entries(navGroups).map(([section, items]) => <div className="portal-nav-group" key={section}>
-              <span className="portal-nav-group__label">{section}</span>
-              {items.map(([label, path]) => (
-                <NavLink key={path} to={path} onClick={() => setMobileMenuOpen(false)} title={collapsed ? label : undefined}>
-                  <span><NavIcon label={label} /></span>
-                  <div className="portal-nav-copy"><b>{label}</b>{badgeFor(label)}</div>
-                </NavLink>
-              ))}
+              <span className="portal-nav-group__label">{translatePortalSection(t, config, section)}</span>
+              {items.map(([label, path]) => {
+                const translatedLabel = translatePortalNavigation(t, config, label, path);
+                return (
+                  <NavLink key={path} to={path} onClick={() => setMobileMenuOpen(false)} title={collapsed ? translatedLabel : undefined}>
+                    <span><NavIcon label={label} /></span>
+                    <div className="portal-nav-copy"><b>{translatedLabel}</b>{badgeFor(label)}</div>
+                  </NavLink>
+                );
+              })}
             </div>)}
           </nav>
           <div className="portal-account-panel portal-mobile-account">
             <div className="avatar">{user?.initials || 'U'}</div>
             <div>
-              <strong>{user?.name}</strong>
-              <span>{user?.email}</span>
+              <strong dir="auto">{user?.name}</strong>
+              <span dir="ltr">{user?.email}</span>
             </div>
             <button className="text-button" type="button" onClick={logout}>
-              Log out
+              {t('common.logout')}
             </button>
+            <div className="portal-mobile-tools">
+              <NotificationBell />
+              <LanguageSwitcher />
+            </div>
           </div>
         </div>
         <div className="portal-account-panel portal-desktop-account">
           <div className="avatar">{user?.initials || 'U'}</div>
           <div>
-            <strong>{user?.name}</strong>
-            <span>{user?.email}</span>
+            <strong dir="auto">{user?.name}</strong>
+            <span dir="ltr">{user?.email}</span>
           </div>
-          <button className="text-button" type="button" onClick={logout} title="Log out">
-            <span className={collapsed ? 'sr-only' : ''}>Log out</span>
+          <button className="text-button" type="button" onClick={logout} title={t('common.logout')}>
+            <span className={collapsed ? 'sr-only' : ''}>{t('common.logout')}</span>
             {collapsed ? (
               <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
                 <path d="M10 17l5-5-5-5M15 12H3M21 4v16" />
@@ -251,23 +279,26 @@ export function AppShell({ config }) {
       <main className="portal-main">
         <header className="portal-topbar">
           <div>
-            <p className="eyebrow">{config.title}</p>
-            <h1>{currentNav?.[0] || config.title}</h1>
-            <p className="portal-breadcrumbs">Studio <span>/</span> {currentNav?.[0] || config.title}</p>
+            <p className="eyebrow">{portalTitle}</p>
+            <h1>{currentNavLabel}</h1>
+            <p className="portal-breadcrumbs">
+              <bdi dir="auto">{portalBreadcrumb}</bdi>
+              <span aria-hidden="true" dir="ltr">/</span>
+              <bdi dir="auto">{currentNavLabel}</bdi>
+            </p>
           </div>
           {primaryAction()}
           <div className="portal-user">
             <NotificationBell />
             <LanguageSwitcher />
-            <ThemeSwitcher />
             <div className="avatar">{user?.initials || 'U'}</div>
             <div>
-              <strong>{user?.name}</strong>
-              <span>{user?.email}</span>
+              <strong dir="auto">{user?.name}</strong>
+              <span dir="ltr">{user?.email}</span>
             </div>
             <RoleBadge role={user?.role} />
             <button className="text-button" type="button" onClick={logout}>
-              Log out
+              {t('common.logout')}
             </button>
           </div>
         </header>

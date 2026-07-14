@@ -1,23 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource } from '@shared/services/api.js';
 
-const roleLabels = {
-  studio: 'Studio',
-  studio_admin: 'Studio Admin',
-  manager: 'Manager',
-  marketing: 'Marketing',
-  account_manager: 'Account Manager',
-  account_manager_admin: 'Account Manager Admin',
-  super_admin: 'Super Admin / IT'
-};
+const systemRoleKeys = ['studio', 'studio_admin', 'manager', 'marketing', 'account_manager', 'account_manager_admin', 'super_admin'];
 
-const departments = [
-  ['studio', 'Studio'],
-  ['marketing', 'Marketing'],
-  ['management', 'Management'],
-  ['account_management', 'Account Management'],
-  ['it', 'IT']
-];
+const departments = ['studio', 'marketing', 'management', 'account_management', 'it'];
 
 const departmentEmailDomains = {
   studio: 'paradigm.studio',
@@ -52,7 +39,7 @@ function splitName(name) {
 }
 
 function initialsFromName(name) {
-  return String(name || 'User')
+  return String(name || '')
     .split(' ')
     .filter(Boolean)
     .slice(0, 2)
@@ -62,13 +49,43 @@ function initialsFromName(name) {
 }
 
 function usernameFromEmail(email) {
-  return String(email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '.');
+  const localPart = String(email || '').split('@')[0];
+  return asciiIdentity(localPart);
+}
+
+const arabicTransliteration = {
+  ا: 'a', أ: 'a', إ: 'i', آ: 'a', ب: 'b', ت: 't', ث: 'th', ج: 'j', ح: 'h', خ: 'kh',
+  د: 'd', ذ: 'dh', ر: 'r', ز: 'z', س: 's', ش: 'sh', ص: 's', ض: 'd', ط: 't', ظ: 'z',
+  ع: 'a', غ: 'gh', ف: 'f', ق: 'q', ك: 'k', ل: 'l', م: 'm', ن: 'n', ه: 'h', و: 'w',
+  ي: 'y', ى: 'a', ة: 'a', ء: '', ؤ: 'w', ئ: 'y', پ: 'p', چ: 'ch', ڤ: 'v', گ: 'g'
+};
+
+function stableIdentitySuffix(value) {
+  let hash = 2166136261;
+  for (const character of String(value || '')) {
+    hash ^= character.codePointAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function asciiIdentity(value) {
+  const source = String(value || '').trim().toLowerCase();
+  if (!source) return '';
+  const transliterated = Array.from(source.normalize('NFKD'))
+    .map((character) => arabicTransliteration[character] ?? character)
+    .join('')
+    .replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, '')
+    .replace(/[^a-z0-9._-]+/g, '.')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .replace(/[._-]{2,}/g, '.');
+  return transliterated || `user-${stableIdentitySuffix(source)}`;
 }
 
 function slugFromNameParts(firstName, lastName) {
-  return [firstName, lastName]
-    .map((part) => String(part || '').trim().toLowerCase().replace(/[^a-z]/g, ''))
-    .join('');
+  const source = [firstName, lastName].map((part) => String(part || '').trim()).filter(Boolean).join(' ');
+  if (!source) return '';
+  return [firstName, lastName].map(asciiIdentity).filter(Boolean).join('.') || `user-${stableIdentitySuffix(source)}`;
 }
 
 function buildDepartmentEmail(firstName, lastName, department) {
@@ -85,66 +102,88 @@ function normalizeLegacyEmail(email, department) {
   return localPart ? `${localPart}@${domain}` : normalizedEmail;
 }
 
-function UserStats({ users }) {
+function roleLabel(roleKey, roles, t) {
+  if (systemRoleKeys.includes(roleKey)) return t(`admin.enums.roles.${roleKey}`);
+  return roles?.[roleKey]?.label || roleKey;
+}
+
+function departmentLabel(department, t) {
+  return t(`admin.enums.departments.${department}`, { defaultValue: department });
+}
+
+const userErrorKeys = {
+  'Email is required.': 'admin.users.errors.emailRequired',
+  'A user with this email already exists.': 'admin.users.errors.duplicateEmail',
+  'A user with this username already exists.': 'admin.users.errors.duplicateUsername',
+  'User not found.': 'admin.users.errors.notFound',
+  'Cannot disable the last active Super Admin.': 'admin.users.errors.lastAdminDisable',
+  'Cannot delete the last active Super Admin.': 'admin.users.errors.lastAdminDelete'
+};
+
+function userErrorKey(error, fallbackKey) {
+  return userErrorKeys[error?.message] || fallbackKey;
+}
+
+function UserStats({ users, t, numberFormatter }) {
   const stats = [
-    ['Total Accounts', users.length],
-    ['Active Users', users.filter((user) => !user.disabled).length],
-    ['Disabled Users', users.filter((user) => user.disabled).length],
-    ['Super Admins', users.filter((user) => user.role === 'super_admin').length],
-    ['Client-Scoped', users.filter((user) => user.assignedClientIds?.length).length]
+    [t('admin.users.stats.total'), users.length],
+    [t('admin.users.stats.active'), users.filter((user) => !user.disabled).length],
+    [t('admin.users.stats.disabled'), users.filter((user) => user.disabled).length],
+    [t('admin.users.stats.superAdmins'), users.filter((user) => user.role === 'super_admin').length],
+    [t('admin.users.stats.clientScoped'), users.filter((user) => user.assignedClientIds?.length).length]
   ];
 
   return (
-    <section className="role-stats-grid" aria-label="User account summary">
+    <section className="role-stats-grid" aria-label={t('admin.users.stats.summary')}>
       {stats.map(([label, value]) => (
         <article className="role-stat-card" key={label}>
           <span>{label}</span>
-          <strong>{value}</strong>
+          <strong>{numberFormatter.format(value)}</strong>
         </article>
       ))}
     </section>
   );
 }
 
-function UserFilters({ filters, setFilters }) {
+function UserFilters({ filters, setFilters, roles, t }) {
   return (
     <section className="role-toolbar user-toolbar">
       <label className="role-search">
-        <span>Search accounts</span>
+        <span>{t('admin.users.filters.search')}</span>
         <input
           type="search"
           value={filters.search}
           onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
-          placeholder="Search name, email, username, or role"
+          placeholder={t('admin.users.filters.searchPlaceholder')}
         />
       </label>
       <label>
-        <span>Role</span>
+        <span>{t('admin.users.filters.role')}</span>
         <select value={filters.role} onChange={(event) => setFilters((current) => ({ ...current, role: event.target.value }))}>
-          <option>All roles</option>
-          {Object.entries(roleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          <option value="all">{t('admin.users.filters.allRoles')}</option>
+          {[...new Set([...systemRoleKeys, ...Object.keys(roles)])].map((key) => <option key={key} value={key}>{roleLabel(key, roles, t)}</option>)}
         </select>
       </label>
       <label>
-        <span>Department</span>
+        <span>{t('admin.users.filters.department')}</span>
         <select value={filters.department} onChange={(event) => setFilters((current) => ({ ...current, department: event.target.value }))}>
-          <option>All departments</option>
-          {departments.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          <option value="all">{t('admin.users.filters.allDepartments')}</option>
+          {departments.map((key) => <option key={key} value={key}>{departmentLabel(key, t)}</option>)}
         </select>
       </label>
       <label>
-        <span>Status</span>
+        <span>{t('admin.users.filters.status')}</span>
         <select value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}>
-          <option>All statuses</option>
-          <option>active</option>
-          <option>disabled</option>
+          <option value="all">{t('admin.users.filters.allStatuses')}</option>
+          <option value="active">{t('admin.enums.statuses.active')}</option>
+          <option value="disabled">{t('admin.enums.statuses.disabled')}</option>
         </select>
       </label>
     </section>
   );
 }
 
-function UserTable({ users, loading, error, onRetry, onEdit, onDisable, onDelete }) {
+function UserTable({ users, roles, loading, error, onRetry, onEdit, onDisable, onDelete, t, numberFormatter, formatDate }) {
   if (loading) {
     return (
       <div className="role-table-shell">
@@ -156,9 +195,9 @@ function UserTable({ users, loading, error, onRetry, onEdit, onDisable, onDelete
   if (error) {
     return (
       <div className="role-empty-state role-empty-state--error">
-        <strong>Unable to load accounts</strong>
-        <p>{error}</p>
-        <button className="secondary-button" type="button" onClick={onRetry}>Retry</button>
+        <strong>{t('admin.users.table.loadError')}</strong>
+        <p>{t(error)}</p>
+        <button className="secondary-button" type="button" onClick={onRetry}>{t('admin.common.retry')}</button>
       </div>
     );
   }
@@ -166,8 +205,8 @@ function UserTable({ users, loading, error, onRetry, onEdit, onDisable, onDelete
   if (!users.length) {
     return (
       <div className="role-empty-state">
-        <strong>No accounts found</strong>
-        <p>Try clearing filters or create a new client/team account.</p>
+        <strong>{t('admin.users.table.emptyTitle')}</strong>
+        <p>{t('admin.users.table.emptyMessage')}</p>
       </div>
     );
   }
@@ -187,14 +226,14 @@ function UserTable({ users, loading, error, onRetry, onEdit, onDisable, onDelete
         </colgroup>
         <thead>
           <tr>
-            <th>User</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Department</th>
-            <th>Client Access</th>
-            <th>Status</th>
-            <th>Created</th>
-            <th>Actions</th>
+            <th>{t('admin.users.table.user')}</th>
+            <th>{t('admin.users.table.email')}</th>
+            <th>{t('admin.users.table.role')}</th>
+            <th>{t('admin.users.table.department')}</th>
+            <th>{t('admin.users.table.clientAccess')}</th>
+            <th>{t('admin.users.table.status')}</th>
+            <th>{t('admin.users.table.created')}</th>
+            <th>{t('admin.users.table.actions')}</th>
           </tr>
         </thead>
         <tbody>
@@ -204,23 +243,26 @@ function UserTable({ users, loading, error, onRetry, onEdit, onDisable, onDelete
                 <div className="user-cell">
                   <span>{user.initials || initialsFromName(user.name)}</span>
                   <div>
-                    <strong>{user.name}</strong>
-                    <code>{user.username}</code>
+                    <strong><bdi dir="auto">{user.name}</bdi></strong>
+                    <code dir="ltr">{user.username}</code>
                   </div>
                 </div>
               </td>
-              <td><span className="table-ellipsis">{user.email}</span></td>
-              <td><span className="table-wrap">{roleLabels[user.role] || user.role}</span></td>
-              <td><span className="table-wrap">{departments.find(([key]) => key === user.department)?.[1] || user.department}</span></td>
-              <td><span className="table-wrap">{user.assignedClientIds?.length || 0} clients / {user.assignedEventIds?.length || 0} events</span></td>
-              <td><span className={`role-status ${user.disabled ? 'role-status--disabled' : ''}`}>{user.disabled ? 'disabled' : 'active'}</span></td>
-              <td>{String(user.created_at || '').slice(0, 10)}</td>
+              <td><span className="table-ellipsis" dir="ltr">{user.email}</span></td>
+              <td><span className="table-wrap"><bdi dir="auto">{roleLabel(user.role, roles, t)}</bdi></span></td>
+              <td><span className="table-wrap">{departmentLabel(user.department, t)}</span></td>
+              <td><span className="table-wrap">{t('admin.users.table.access', {
+                clients: t('admin.users.table.clients', { count: user.assignedClientIds?.length || 0, formattedCount: numberFormatter.format(user.assignedClientIds?.length || 0) }),
+                events: t('admin.users.table.events', { count: user.assignedEventIds?.length || 0, formattedCount: numberFormatter.format(user.assignedEventIds?.length || 0) })
+              })}</span></td>
+              <td><span className={`role-status ${user.disabled ? 'role-status--disabled' : ''}`}>{t(`admin.enums.statuses.${user.disabled ? 'disabled' : 'active'}`)}</span></td>
+              <td><bdi dir="auto">{formatDate(user.created_at)}</bdi></td>
               <td>
                 <div className="role-actions">
-                  <button type="button" onClick={() => onEdit(user)}>Edit</button>
-                  <button type="button" onClick={() => onDisable(user)}>{user.disabled ? 'Enable' : 'Disable'}</button>
+                  <button type="button" onClick={() => onEdit(user)}>{t('admin.users.actions.edit')}</button>
+                  <button type="button" onClick={() => onDisable(user)}>{t(user.disabled ? 'admin.users.actions.enable' : 'admin.users.actions.disable')}</button>
                   <button type="button" disabled={user.role === 'super_admin'} onClick={() => onDelete(user)}>
-                    {user.role === 'super_admin' ? 'Protected' : 'Delete'}
+                    {t(user.role === 'super_admin' ? 'admin.users.actions.protected' : 'admin.users.actions.delete')}
                   </button>
                 </div>
               </td>
@@ -232,12 +274,12 @@ function UserTable({ users, loading, error, onRetry, onEdit, onDisable, onDelete
   );
 }
 
-function AccountFormModal({ user, roles, clients, events, onClose, onSave }) {
+function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) {
   const editing = Boolean(user);
   const [form, setForm] = useState(user ? { ...createEmptyForm(), ...user, ...splitName(user.name), password: '' } : createEmptyForm());
   const [emailTouched, setEmailTouched] = useState(editing);
   const [usernameTouched, setUsernameTouched] = useState(editing);
-  const roleOptions = useMemo(() => Object.keys(roles).length ? Object.keys(roles) : Object.keys(roleLabels), [roles]);
+  const roleOptions = useMemo(() => [...new Set([...systemRoleKeys, ...Object.keys(roles)])], [roles]);
   const needsClientScope = ['account_manager', 'account_manager_admin'].includes(form.role);
   const fullName = [form.firstName, form.lastName].map((part) => part.trim()).filter(Boolean).join(' ');
 
@@ -312,71 +354,71 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave }) {
       >
         <header>
           <div>
-            <p className="eyebrow">{editing ? 'Edit Account' : 'Create Account'}</p>
-            <h2>{editing ? fullName || user.name : 'New client or team account'}</h2>
+            <p className="eyebrow">{t(editing ? 'admin.users.form.edit' : 'admin.users.form.create')}</p>
+            <h2><bdi dir="auto">{editing ? fullName || user.name : t('admin.users.form.newAccount')}</bdi></h2>
           </div>
-          <button className="icon-button" type="button" aria-label="Close account form" onClick={onClose}>x</button>
+          <button className="icon-button" type="button" aria-label={t('admin.users.form.close')} onClick={onClose}>×</button>
         </header>
 
         <div className="role-form-grid">
-          <label><span>First Name</span><input value={form.firstName} onChange={(event) => updateField('firstName', event.target.value)} required /></label>
-          <label><span>Last Name</span><input value={form.lastName} onChange={(event) => updateField('lastName', event.target.value)} required /></label>
+          <label><span>{t('admin.users.form.firstName')}</span><input value={form.firstName} onChange={(event) => updateField('firstName', event.target.value)} required dir="auto" /></label>
+          <label><span>{t('admin.users.form.lastName')}</span><input value={form.lastName} onChange={(event) => updateField('lastName', event.target.value)} required dir="auto" /></label>
           <label>
-            <span>Email</span>
-            <input type="email" value={form.email} onChange={(event) => updateField('email', event.target.value)} required />
+            <span>{t('admin.users.form.email')}</span>
+            <input type="email" value={form.email} onChange={(event) => updateField('email', event.target.value)} required dir="ltr" />
           </label>
           <label>
-            <span>Username</span>
-            <input value={form.username} onChange={(event) => updateField('username', event.target.value)} required />
+            <span>{t('admin.users.form.username')}</span>
+            <input value={form.username} onChange={(event) => updateField('username', event.target.value)} required dir="ltr" />
           </label>
-          <label><span>{editing ? 'New Password' : 'Temporary Password'}</span><input type="text" value={form.password} onChange={(event) => updateField('password', event.target.value)} placeholder={editing ? 'Leave blank to keep current password' : 'changeme123'} /></label>
+          <label><span>{t(editing ? 'admin.users.form.newPassword' : 'admin.users.form.temporaryPassword')}</span><input type="text" value={form.password} onChange={(event) => updateField('password', event.target.value)} placeholder={editing ? t('admin.users.form.keepPasswordPlaceholder') : 'changeme123'} dir="ltr" /></label>
           <label>
-            <span>Role</span>
+            <span>{t('admin.users.form.role')}</span>
             <select value={form.role} onChange={(event) => updateField('role', event.target.value)}>
-              {roleOptions.map((role) => <option key={role} value={role}>{roleLabels[role] || roles[role]?.label || role}</option>)}
+              {roleOptions.map((role) => <option key={role} value={role}>{roleLabel(role, roles, t)}</option>)}
             </select>
           </label>
           <label>
-            <span>Department</span>
+            <span>{t('admin.users.form.department')}</span>
             <select value={form.department} onChange={(event) => updateField('department', event.target.value)}>
-              {departments.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              {departments.map((key) => <option key={key} value={key}>{departmentLabel(key, t)}</option>)}
             </select>
           </label>
-          <label><span>Initials</span><input value={form.initials} onChange={(event) => updateField('initials', event.target.value.toUpperCase())} maxLength={3} /></label>
-          <label className="role-toggle"><input type="checkbox" checked={form.disabled} onChange={(event) => updateField('disabled', event.target.checked)} /><span>Account disabled</span></label>
+          <label><span>{t('admin.users.form.initials')}</span><input value={form.initials} onChange={(event) => updateField('initials', event.target.value.toUpperCase())} maxLength={3} dir="auto" /></label>
+          <label className="role-toggle"><input type="checkbox" checked={form.disabled} onChange={(event) => updateField('disabled', event.target.checked)} /><span>{t('admin.users.form.disabled')}</span></label>
         </div>
 
         {needsClientScope ? (
           <section className="account-scope-grid">
             <div>
-              <h3>Client access</h3>
+              <h3>{t('admin.users.form.clientAccess')}</h3>
               {clients.length ? clients.map((client) => (
                 <label key={client.id}>
                   <input type="checkbox" checked={form.assignedClientIds.includes(client.id)} onChange={() => toggleArray('assignedClientIds', client.id)} />
-                  <span>{client.name}</span>
+                  <span><bdi dir="auto">{client.name}</bdi></span>
                 </label>
-              )) : <p className="scope-empty-copy">Restart backend to load client options, or save without scoped clients.</p>}
+              )) : <p className="scope-empty-copy">{t('admin.users.form.noClients')}</p>}
             </div>
             <div>
-              <h3>Event access</h3>
+              <h3>{t('admin.users.form.eventAccess')}</h3>
               {events.length ? events.map((event) => (
                 <label key={event.id}>
                   <input type="checkbox" checked={form.assignedEventIds.includes(event.id)} onChange={() => toggleArray('assignedEventIds', event.id)} />
-                  <span>{event.name}</span>
+                  <span><bdi dir="auto">{event.name}</bdi></span>
                 </label>
-              )) : <p className="scope-empty-copy">Restart backend to load event options, or save without scoped events.</p>}
+              )) : <p className="scope-empty-copy">{t('admin.users.form.noEvents')}</p>}
             </div>
           </section>
         ) : null}
 
         <div className="security-note">
-          <strong>Security note</strong>
-          <p>Created accounts can sign in immediately. Disable an account to block login without deleting audit history.</p>
+          <strong>{t('admin.users.form.securityTitle')}</strong>
+          <p>{t('admin.users.form.securityMessage')}</p>
         </div>
 
         <footer>
-          <button className="secondary-button" type="button" onClick={onClose}>Cancel</button>
-          <button className="primary-button" type="submit">{editing ? 'Save account' : 'Create account'}</button>
+          <button className="secondary-button" type="button" onClick={onClose}>{t('admin.common.cancel')}</button>
+          <button className="primary-button" type="submit">{t(editing ? 'admin.users.form.save' : 'admin.users.form.createAction')}</button>
         </footer>
       </form>
     </div>
@@ -384,6 +426,7 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave }) {
 }
 
 export function UserManagementPage() {
+  const { t, i18n } = useTranslation();
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState({});
   const [clients, setClients] = useState([]);
@@ -395,10 +438,20 @@ export function UserManagementPage() {
   const [showForm, setShowForm] = useState(false);
   const [filters, setFilters] = useState({
     search: '',
-    role: 'All roles',
-    department: 'All departments',
-    status: 'All statuses'
+    role: 'all',
+    department: 'all',
+    status: 'all'
   });
+  const numberFormatter = useMemo(() => new Intl.NumberFormat(i18n.resolvedLanguage || i18n.language), [i18n.language, i18n.resolvedLanguage]);
+  const dateFormatter = useMemo(() => new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, {
+    dateStyle: 'medium'
+  }), [i18n.language, i18n.resolvedLanguage]);
+
+  function formatDate(value) {
+    if (!value) return t('admin.common.notAvailable');
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : dateFormatter.format(date);
+  }
 
   async function loadData() {
     setLoading(true);
@@ -418,8 +471,8 @@ export function UserManagementPage() {
       setRoles(rolesResponse.status === 'fulfilled' ? rolesResponse.value.data || {} : {});
       setClients(clientsResponse.status === 'fulfilled' && Array.isArray(clientsResponse.value.data) ? clientsResponse.value.data : []);
       setEvents(eventsResponse.status === 'fulfilled' && Array.isArray(eventsResponse.value.data) ? eventsResponse.value.data : []);
-    } catch (requestError) {
-      setError(requestError.message);
+    } catch (_requestError) {
+      setError('admin.users.errors.load');
     } finally {
       setLoading(false);
     }
@@ -432,14 +485,21 @@ export function UserManagementPage() {
   const filteredUsers = useMemo(() => {
     const search = filters.search.trim().toLowerCase();
     return users.filter((user) => {
-      const matchesSearch = !search || [user.name, user.email, user.username, user.role].join(' ').toLowerCase().includes(search);
-      const matchesRole = filters.role === 'All roles' || user.role === filters.role;
-      const matchesDepartment = filters.department === 'All departments' || user.department === filters.department;
+      const matchesSearch = !search || [
+        user.name,
+        user.email,
+        user.username,
+        user.role,
+        roleLabel(user.role, roles, t),
+        departmentLabel(user.department, t)
+      ].join(' ').toLowerCase().includes(search);
+      const matchesRole = filters.role === 'all' || user.role === filters.role;
+      const matchesDepartment = filters.department === 'all' || user.department === filters.department;
       const status = user.disabled ? 'disabled' : 'active';
-      const matchesStatus = filters.status === 'All statuses' || filters.status === status;
+      const matchesStatus = filters.status === 'all' || filters.status === status;
       return matchesSearch && matchesRole && matchesDepartment && matchesStatus;
     });
-  }, [filters, users]);
+  }, [filters, roles, t, users]);
 
   async function saveUser(payload) {
     setActionError('');
@@ -453,7 +513,7 @@ export function UserManagementPage() {
       setShowForm(false);
       setEditingUser(null);
     } catch (requestError) {
-      setActionError(requestError.message);
+      setActionError(userErrorKey(requestError, 'admin.users.errors.save'));
     }
   }
 
@@ -463,7 +523,7 @@ export function UserManagementPage() {
       await patchPortalResource(`admin/users/${encodeURIComponent(user.id)}`, { disabled: !user.disabled });
       await loadData();
     } catch (requestError) {
-      setActionError(requestError.message);
+      setActionError(userErrorKey(requestError, 'admin.users.errors.update'));
     }
   }
 
@@ -473,7 +533,7 @@ export function UserManagementPage() {
       await deletePortalResource(`admin/users/${encodeURIComponent(user.id)}`);
       await loadData();
     } catch (requestError) {
-      setActionError(requestError.message);
+      setActionError(userErrorKey(requestError, 'admin.users.errors.delete'));
     }
   }
 
@@ -481,42 +541,46 @@ export function UserManagementPage() {
     <section className="role-management-page">
       <div className="role-hero">
         <div>
-          <p className="eyebrow">Super Admin Controls</p>
-          <h2>User Management</h2>
-          <p>Create client, department, and IT accounts with role-based portal access.</p>
+          <p className="eyebrow">{t('admin.users.eyebrow')}</p>
+          <h2>{t('admin.users.title')}</h2>
+          <p>{t('admin.users.description')}</p>
         </div>
         <button className="primary-button" type="button" onClick={() => { setEditingUser(null); setShowForm(true); }}>
-          + Create Account
+          <span aria-hidden="true">＋</span> {t('admin.users.create')}
         </button>
       </div>
 
-      <UserStats users={users} />
+      <UserStats users={users} t={t} numberFormatter={numberFormatter} />
 
       <div className="security-strip">
-        <span>Super Admin creates all accounts</span>
-        <span>Disabled users cannot log in</span>
-        <span>Passwords are never shown in tables</span>
-        <span>Last Super Admin is protected</span>
+        <span>{t('admin.users.security.createdByAdmin')}</span>
+        <span>{t('admin.users.security.disabledCannotLogin')}</span>
+        <span>{t('admin.users.security.passwordsHidden')}</span>
+        <span>{t('admin.users.security.lastAdminProtected')}</span>
       </div>
 
-      <UserFilters filters={filters} setFilters={setFilters} />
+      <UserFilters filters={filters} setFilters={setFilters} roles={roles} t={t} />
 
       {actionError ? (
         <div className="role-action-error">
-          <strong>Action failed</strong>
-          <span>{actionError}</span>
-          <button type="button" onClick={() => setActionError('')}>Dismiss</button>
+          <strong>{t('admin.common.actionFailed')}</strong>
+          <span>{t(actionError)}</span>
+          <button type="button" onClick={() => setActionError('')}>{t('admin.common.dismiss')}</button>
         </div>
       ) : null}
 
       <UserTable
         users={filteredUsers}
+        roles={roles}
         loading={loading}
         error={error}
         onRetry={loadData}
         onEdit={(user) => { setEditingUser(user); setShowForm(true); }}
         onDisable={toggleDisabled}
         onDelete={deleteUser}
+        t={t}
+        numberFormatter={numberFormatter}
+        formatDate={formatDate}
       />
 
       {showForm ? (
@@ -527,6 +591,7 @@ export function UserManagementPage() {
           events={events}
           onClose={() => { setShowForm(false); setEditingUser(null); }}
           onSave={saveUser}
+          t={t}
         />
       ) : null}
     </section>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import MagicBento from '../components/MagicBento.jsx';
@@ -18,6 +19,12 @@ import { AssignedTasksPage } from './AssignedTasksPage.jsx';
 import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
 import { StudioAdminPage } from './StudioAdminPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
+import {
+  translatePortalNavigation,
+  translatePortalPage,
+  translatePortalTitle
+} from '@app/i18n/portal.js';
+import { useLocaleFormat } from '@app/i18n/format.js';
 
 function normalizeRows(payload) {
   if (!payload) return [];
@@ -31,11 +38,27 @@ function normalizeRows(payload) {
   }));
 }
 
-function getColumns(rows) {
+function getColumns(rows, t, format) {
   const sample = rows[0] || {};
   const keys = Object.keys(sample).filter((key) => !['password', 'passwordHash'].includes(key)).slice(0, 5);
-  if (!keys.length) return [{ key: 'value', label: 'Value' }];
-  return keys.map((key) => ({ key, label: key.replaceAll('_', ' ') }));
+  if (!keys.length) return [{ key: 'value', label: t('fields.value') }];
+  return keys.map((key) => ({
+    key,
+    label: t(`fields.${key}`, { defaultValue: key.replaceAll('_', ' ').replace(/([a-z])([A-Z])/g, '$1 $2') }),
+    direction: /(^id$|Id$|email|url|path|key|checksum)/i.test(key) ? 'ltr' : 'auto',
+    render: (row) => {
+      const value = row[key];
+      if (value === null || value === undefined || value === '') return t('common.notAvailable');
+      if (typeof value === 'boolean') return t(value ? 'common.yes' : 'common.no');
+      if (key === 'key') return t(`fields.${value}`, { defaultValue: String(value).replaceAll('_', ' ') });
+      if (['status', 'priority', 'role', 'department'].includes(key)) {
+        return t(`${key}.${String(value).toUpperCase()}`, { defaultValue: String(value).replaceAll('_', ' ') });
+      }
+      if (/(At|Date|deadline)$/i.test(key)) return format.date(value, { dateStyle: 'medium', timeStyle: /At$/i.test(key) ? 'short' : undefined });
+      if (typeof value === 'number' && /(count|total|assets|events|clients|tasks)$/i.test(key)) return format.number(value);
+      return typeof value === 'object' ? JSON.stringify(value) : String(value);
+    }
+  }));
 }
 
 function getPathSlug(path) {
@@ -43,6 +66,7 @@ function getPathSlug(path) {
 }
 
 function StudioAdminOneDrivePanel() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const { workspace, refreshWorkspace, setError: setWorkspaceError } = useMediaWorkspace();
   const [message, setMessage] = useState('');
@@ -62,18 +86,18 @@ function StudioAdminOneDrivePanel() {
     }
 
     if (oneDriveStatus === 'connected') {
-      setMessage('OneDrive connected successfully.');
+      setMessage(t('oneDrive.connectedSuccess'));
       setActionError('');
       refreshWorkspace().catch(() => {});
     } else {
-      setActionError(oneDriveMessage || 'OneDrive connection failed. Please try again.');
-      setWorkspaceError(oneDriveMessage || 'OneDrive connection failed. Please try again.');
+      setActionError(oneDriveMessage || t('oneDrive.connectionFailed'));
+      setWorkspaceError(oneDriveMessage || t('oneDrive.connectionFailed'));
     }
 
     url.searchParams.delete('onedrive');
     url.searchParams.delete('message');
     window.history.replaceState({}, '', url.pathname + url.search + url.hash);
-  }, [refreshWorkspace, setWorkspaceError]);
+  }, [refreshWorkspace, setWorkspaceError, t]);
 
   async function handleConnectOneDrive() {
     setIsConnecting(true);
@@ -97,7 +121,7 @@ function StudioAdminOneDrivePanel() {
     try {
       await disconnectOneDrive();
       await refreshWorkspace();
-      setMessage('OneDrive disconnected.');
+      setMessage(t('oneDrive.disconnected'));
     } catch (requestError) {
       setActionError(requestError.message);
     } finally {
@@ -108,39 +132,42 @@ function StudioAdminOneDrivePanel() {
   return (
     <section className="portal-panel portal-panel--glass">
       <div className="section-intro">
-        <p className="eyebrow">Microsoft Graph</p>
-        <h2>OneDrive Connection</h2>
+        <p className="eyebrow">{t('oneDrive.microsoftGraph')}</p>
+        <h2>{t('oneDrive.connection')}</h2>
       </div>
 
       <div className="connection-card">
         <StatusBadge
           status={oneDriveConnection.connected ? 'online' : 'offline'}
-          label="OneDrive"
+          label={t('oneDrive.label')}
         />
         <div className="connection-card__copy">
-          <strong>{oneDriveConnection.connected ? 'Connected and ready to sync' : 'Not connected yet'}</strong>
+          <strong>{oneDriveConnection.connected ? t('oneDrive.readyToSync') : t('oneDrive.notConnected')}</strong>
           <p>
             {oneDriveConnection.connected
-              ? `${oneDriveConnection.account?.displayName || 'Microsoft account'} is linked to ${oneDriveConnection.drive?.driveType || 'OneDrive'}.`
-              : 'Connect OneDrive from this dashboard so the backend can store refresh tokens and start file sync.'}
+              ? t('oneDrive.linkedAccount', {
+                  account: oneDriveConnection.account?.displayName || t('oneDrive.microsoftAccount'),
+                  drive: oneDriveConnection.drive?.driveType || t('oneDrive.label')
+                })
+              : t('oneDrive.connectDescription')}
           </p>
         </div>
       </div>
 
       {oneDriveConnection.connected ? (
         <p>
-          Account: <strong>{oneDriveConnection.account?.email || oneDriveConnection.account?.displayName || 'Connected account'}</strong>
+          {t('oneDrive.account')}: <strong dir="auto">{oneDriveConnection.account?.email || oneDriveConnection.account?.displayName || t('oneDrive.connectedAccount')}</strong>
         </p>
       ) : null}
 
       {oneDriveConnection.connected && oneDriveConnection.drive?.webUrl ? (
         <p>
-          Drive: <a href={oneDriveConnection.drive.webUrl} target="_blank" rel="noreferrer">{oneDriveConnection.drive.webUrl}</a>
+          {t('oneDrive.drive')}: <a href={oneDriveConnection.drive.webUrl} target="_blank" rel="noreferrer" dir="ltr">{oneDriveConnection.drive.webUrl}</a>
         </p>
       ) : null}
 
       {!canManage ? (
-        <p>Only the `super_admin` account can connect or disconnect OneDrive from this app.</p>
+        <p>{t('oneDrive.adminOnly')}</p>
       ) : (
         <div className="studio-actions">
           {oneDriveConnection.connected ? (
@@ -150,7 +177,7 @@ function StudioAdminOneDrivePanel() {
               onClick={handleDisconnectOneDrive}
               disabled={isDisconnecting}
             >
-              {isDisconnecting ? 'Disconnecting...' : 'Disconnect OneDrive'}
+              {isDisconnecting ? t('oneDrive.disconnecting') : t('oneDrive.disconnect')}
             </button>
           ) : (
             <button
@@ -159,7 +186,7 @@ function StudioAdminOneDrivePanel() {
               onClick={handleConnectOneDrive}
               disabled={isConnecting}
             >
-              {isConnecting ? 'Connecting...' : 'Connect OneDrive'}
+              {isConnecting ? t('oneDrive.connecting') : t('oneDrive.connect')}
             </button>
           )}
         </div>
@@ -172,6 +199,8 @@ function StudioAdminOneDrivePanel() {
 }
 
 function Dashboard({ config }) {
+  const { t } = useTranslation();
+  const { number } = useLocaleFormat();
   const [dashboard, setDashboard] = useState(null);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -190,64 +219,82 @@ function Dashboard({ config }) {
     };
   }, [config.prefix]);
 
-  if (error) return <EmptyState title="Unable to load dashboard" message={error} />;
-  if (!dashboard) return <LoadingState label="Loading dashboard" />;
+  if (error) return <EmptyState title={t('dashboard.loadError')} message={error} />;
+  if (!dashboard) return <LoadingState label={t('dashboard.loading')} />;
 
   const actionCards = config.nav.map(([label, path], index) => ({
     label,
     slug: getPathSlug(path),
     path,
-    value: dashboard.cards?.[index]?.value || null,
+    value: dashboard.cards?.[index]?.value === null || dashboard.cards?.[index]?.value === undefined || dashboard.cards?.[index]?.value === ''
+      ? null
+      : number(dashboard.cards[index].value),
   }));
 
   const cardsBySlug = Object.fromEntries(actionCards.map((card) => [card.slug, card]));
-  const adminDashboardTitles = {
-    dashboard: 'Dashboard',
-    users: 'Users',
-    tasks: 'Tasks',
-    roles: 'Roles',
-    permissions: 'Permissions',
-    departments: 'Departments'
+  const adminDashboardTitleKeys = {
+    dashboard: 'dashboard.adminTitles.dashboard',
+    users: 'dashboard.adminTitles.users',
+    tasks: 'dashboard.adminTitles.tasks',
+    roles: 'dashboard.adminTitles.roles',
+    permissions: 'dashboard.adminTitles.permissions',
+    departments: 'dashboard.adminTitles.departments'
   };
+  const cardLabelKeys = [
+    'dashboard.cardLabels.insights',
+    'dashboard.cardLabels.overview',
+    'dashboard.cardLabels.teamwork',
+    'dashboard.cardLabels.efficiency',
+    'dashboard.cardLabels.connectivity',
+    'dashboard.cardLabels.protection'
+  ];
+  const adminDescriptionKeys = [
+    'dashboard.adminDescriptions.tasksWaiting',
+    'dashboard.adminDescriptions.assetsPrepared',
+    'dashboard.adminDescriptions.assetsApproval',
+    'dashboard.adminDescriptions.activeRequests',
+    'dashboard.adminDescriptions.permissionManagement',
+    'dashboard.adminDescriptions.departmentManagement'
+  ];
   const studioAdminMagicBentoItems = [
     {
       slug: 'progress',
-      label: 'Overview',
-      title: 'Dashboard',
-      description: 'Centralized data view',
+      label: t('dashboard.cardLabels.overview'),
+      title: t('dashboard.adminTitles.dashboard'),
+      description: t('dashboard.centralizedData'),
       icon: 'dot',
       value: cardsBySlug.progress?.value ?? null,
     },
     {
       slug: 'team-tasks',
-      label: 'Teamwork',
-      title: 'Team Tasks',
-      description: 'Assets prepared for publishing',
+      label: t('dashboard.cardLabels.teamwork'),
+      title: t('dashboard.studioAdminTitles.teamTasks'),
+      description: t('dashboard.adminDescriptions.assetsPrepared'),
       icon: 'dot',
       value: cardsBySlug['team-tasks']?.value ?? null,
       enableStars: true,
     },
     {
       slug: 'assign-task',
-      label: 'Efficiency',
-      title: 'Assign Task',
-      description: 'Assets needing approval or metadata',
+      label: t('dashboard.cardLabels.efficiency'),
+      title: t('dashboard.studioAdminTitles.assignTask'),
+      description: t('dashboard.adminDescriptions.assetsApproval'),
       icon: 'dot',
       value: cardsBySlug['assign-task']?.value ?? null,
     },
     {
       slug: 'reassign',
-      label: 'Connectivity',
-      title: 'Reassign Tasks',
-      description: 'Active cross-team requests',
+      label: t('dashboard.cardLabels.connectivity'),
+      title: t('dashboard.studioAdminTitles.reassignTasks'),
+      description: t('dashboard.adminDescriptions.activeRequests'),
       icon: 'dot',
       value: cardsBySlug.reassign?.value ?? null,
     },
     {
       slug: 'media',
-      label: 'Protection',
-      title: 'Media Library',
-      description: 'Go straight to studio media library and continue work.',
+      label: t('dashboard.cardLabels.protection'),
+      title: t('dashboard.studioAdminTitles.mediaLibrary'),
+      description: t('dashboard.studioMediaDescription'),
       icon: 'dot',
       value: cardsBySlug.media?.value ?? null,
     },
@@ -263,17 +310,26 @@ function Dashboard({ config }) {
     })
     .filter(Boolean);
 
-  const genericItems = actionCards.slice(0, 6).map((card, index) => ({
-    label: ['Insights', 'Overview', 'Teamwork', 'Efficiency', 'Connectivity', 'Protection'][index] || 'Overview',
-    title: config.key === 'admin'
-      ? (adminDashboardTitles[card.slug] || card.label)
-      : card.label.replace(/^Studio\s+/i, '').replace(/^Assign Studio /i, 'Assign '),
-    description: dashboard.cards?.[index]?.note || `Go straight to ${card.label.toLowerCase()} and continue work.`,
-    icon: card.slug === 'dashboard' ? 'grid' : card.slug.includes('logs') ? 'list' : 'dot',
-    value: card.value,
-    enableStars: index === 2,
-    onClick: () => navigate(card.path),
-  }));
+  const genericItems = actionCards.slice(0, 6).map((card, index) => {
+    const translatedTitle = config.key === 'admin'
+      ? t(adminDashboardTitleKeys[card.slug], { defaultValue: card.label })
+      : translatePortalNavigation(t, config, card.label, card.path);
+    const descriptionKey = index < 4 || config.key === 'admin'
+      ? adminDescriptionKeys[index]
+      : 'dashboard.goToPage';
+    return {
+      label: t(cardLabelKeys[index] || 'dashboard.cardLabels.overview'),
+      title: translatedTitle,
+      description: t(descriptionKey || 'dashboard.goToPage', {
+        page: translatedTitle,
+        defaultValue: dashboard.cards?.[index]?.note
+      }),
+      icon: card.slug === 'dashboard' ? 'grid' : card.slug.includes('logs') ? 'list' : 'dot',
+      value: card.value,
+      enableStars: index === 2,
+      onClick: () => navigate(card.path),
+    };
+  });
 
   return (
     <section className="portal-page portal-page--bento">
@@ -292,6 +348,8 @@ function Dashboard({ config }) {
 }
 
 function ResourcePage({ config, slug, title }) {
+  const { t } = useTranslation();
+  const format = useLocaleFormat();
   const endpoint = departmentResourceEndpoints[`${config.key}:${slug}`];
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(Boolean(endpoint));
@@ -320,30 +378,40 @@ function ResourcePage({ config, slug, title }) {
 
   const permission = getPagePermission(config, slug);
   const content = useMemo(() => {
-    if (loading) return <LoadingState label={`Loading ${title}`} />;
-    if (error) return <EmptyState title="Access or data error" message={error} />;
-    if (endpoint && rows.length) return <DataTable columns={getColumns(rows)} rows={rows} />;
-    if (endpoint) return <EmptyState title="No records yet" message={`${title} will populate from ${endpoint}.`} />;
+    if (loading) return <LoadingState label={t('resource.loading', { title })} />;
+    if (error) return <EmptyState title={t('resource.dataError')} message={error} />;
+    if (endpoint && rows.length) return <DataTable columns={getColumns(rows, t, format)} rows={rows} />;
+    if (endpoint) return (
+      <EmptyState
+        title={t('resource.noRecords')}
+        message={<Trans i18nKey="resource.populateFrom" values={{ title, endpoint }} components={{ technical: <bdi dir="ltr" /> }} />}
+      />
+    );
 
     return (
       <div className="portal-panel">
         <h2>{title}</h2>
-        <p>
-          This role-specific workspace is isolated under <code>/{config.prefix}</code>. Its action API is already
-          protected server-side and ready for the next workflow form.
-        </p>
+        <p><Trans i18nKey="resource.workspaceDescription" values={{ path: `/${config.prefix}` }} components={{ technical: <bdi dir="ltr" /> }} /></p>
       </div>
     );
-  }, [config.prefix, endpoint, error, loading, rows, title]);
+  }, [config.prefix, endpoint, error, format, loading, rows, t, title]);
 
   return (
     <section className="portal-page">
       <div className="portal-page__intro portal-page__intro--glass">
-        <p className="eyebrow">{config.title}</p>
+        <p className="eyebrow">{translatePortalTitle(t, config)}</p>
         <h2>{title}</h2>
       </div>
       {permission ? (
-        <PermissionGate permission={permission} fallback={<EmptyState title="Permission required" message={`This page requires ${permission}.`} />}>
+        <PermissionGate
+          permission={permission}
+          fallback={(
+            <EmptyState
+              title={t('access.permissionRequired')}
+              message={<Trans i18nKey="access.permissionMessage" values={{ permission }} components={{ technical: <bdi dir="ltr" /> }} />}
+            />
+          )}
+        >
           {content}
         </PermissionGate>
       ) : content}
@@ -352,9 +420,10 @@ function ResourcePage({ config, slug, title }) {
 }
 
 export function PortalPage({ config }) {
+  const { t } = useTranslation();
   const params = useParams();
   const slug = params['*'] || 'dashboard';
-  const title = config.pages[slug] || config.pages.dashboard;
+  const title = translatePortalPage(t, config, slug);
 
   if (config.key === 'admin' && slug === 'roles') {
     return <RoleManagementPage />;

@@ -1,24 +1,44 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 
-function formatRole(value) {
-  return String(value || '').replaceAll('_', ' ') || 'member';
+function getLocale(i18n) {
+  return i18n.resolvedLanguage?.startsWith('ar') ? 'ar-EG' : 'en';
 }
 
-function formatDuration(totalSeconds) {
+function enumKey(value) {
+  return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+}
+
+function formatEnum(value, t, fallbackKey = 'member') {
+  if (!value) return t(`studioAdmin.enums.${fallbackKey}`);
+  const fallback = String(value).replaceAll('_', ' ');
+  return t(`studioAdmin.enums.${enumKey(value)}`, { defaultValue: fallback });
+}
+
+function formatNumber(value, locale) {
+  return new Intl.NumberFormat(locale).format(Number(value || 0));
+}
+
+function formatDuration(totalSeconds, t, locale) {
   const safeSeconds = Math.max(Number(totalSeconds || 0), 0);
   const hours = Math.floor(safeSeconds / 3600);
   const minutes = Math.floor((safeSeconds % 3600) / 60);
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
+  if (hours > 0) {
+    return t('studioAdmin.common.duration.hoursMinutes', {
+      hours: formatNumber(hours, locale),
+      minutes: formatNumber(minutes, locale)
+    });
+  }
+  return t('studioAdmin.common.duration.minutes', { minutes: formatNumber(minutes, locale) });
 }
 
-function formatTime(value) {
-  if (!value) return 'No activity yet';
-  return new Date(value).toLocaleString();
+function formatTime(value, t, locale) {
+  if (!value) return t('studioAdmin.common.noActivityYet');
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
 function getInitials(name) {
@@ -31,6 +51,8 @@ function getInitials(name) {
 }
 
 export function StudioTeamManagementPage() {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
@@ -50,14 +72,14 @@ export function StudioTeamManagementPage() {
     };
   }, []);
 
-  if (error) return <EmptyState title="Unable to load team management" message={error} />;
-  if (!data) return <LoadingState label="Loading team management" />;
+  if (error) return <EmptyState title={t('studioAdmin.team.loadError')} message={error} />;
+  if (!data) return <LoadingState label={t('studioAdmin.team.loading')} />;
 
   const summaryCards = [
-    ['Team members', data.summary.totalMembers],
-    ['Active assignments', data.summary.activeAssignments],
-    ['Completed assignments', data.summary.completedAssignments],
-    ['Tracked time', formatDuration(data.summary.trackedSeconds)]
+    [t('studioAdmin.team.summary.members'), formatNumber(data.summary.totalMembers, locale)],
+    [t('studioAdmin.team.summary.activeAssignments'), formatNumber(data.summary.activeAssignments, locale)],
+    [t('studioAdmin.team.summary.completedAssignments'), formatNumber(data.summary.completedAssignments, locale)],
+    [t('studioAdmin.team.summary.trackedTime'), formatDuration(data.summary.trackedSeconds, t, locale)]
   ];
 
   return (
@@ -65,8 +87,8 @@ export function StudioTeamManagementPage() {
       <section className="portal-panel studio-team-overview">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Team management</p>
-            <h3>Roster, capacity, and recent activity</h3>
+            <p className="eyebrow">{t('studioAdmin.team.eyebrow')}</p>
+            <h3>{t('studioAdmin.team.title')}</h3>
           </div>
         </div>
         <div className="portal-card-grid studio-progress-cards">
@@ -86,30 +108,30 @@ export function StudioTeamManagementPage() {
               <div className="avatar studio-team-member-card__avatar">{getInitials(employee.name)}</div>
               <div>
                 <strong>{employee.name}</strong>
-                <span>{formatRole(employee.role)}</span>
+                <span>{formatEnum(employee.role, t)}</span>
               </div>
             </div>
             <div className="studio-team-member-card__stats">
               <div>
-                <span>Active</span>
-                <strong>{employee.activeTasks}</strong>
+                <span>{t('studioAdmin.team.active')}</span>
+                <strong>{formatNumber(employee.activeTasks, locale)}</strong>
               </div>
               <div>
-                <span>Completed</span>
-                <strong>{employee.completedTasks}</strong>
+                <span>{t('studioAdmin.team.completed')}</span>
+                <strong>{formatNumber(employee.completedTasks, locale)}</strong>
               </div>
               <div>
-                <span>Tracked</span>
-                <strong>{formatDuration(employee.trackedSeconds)}</strong>
+                <span>{t('studioAdmin.team.tracked')}</span>
+                <strong>{formatDuration(employee.trackedSeconds, t, locale)}</strong>
               </div>
               <div>
-                <span>Total</span>
-                <strong>{employee.totalTasks}</strong>
+                <span>{t('studioAdmin.team.total')}</span>
+                <strong>{formatNumber(employee.totalTasks, locale)}</strong>
               </div>
             </div>
             <div className="studio-team-member-card__meta">
-              <p><strong>Current focus:</strong> {employee.focus || 'No active assignment yet'}</p>
-              <p><strong>Latest activity:</strong> {employee.latestAction ? `${employee.latestAction} • ${formatTime(employee.latestActivity)}` : 'No activity yet'}</p>
+              <p><strong>{t('studioAdmin.team.currentFocus')}:</strong> {employee.focus || t('studioAdmin.team.noActiveAssignment')}</p>
+              <p><strong>{t('studioAdmin.team.latestActivity')}:</strong> {employee.latestAction ? t('studioAdmin.team.activityDetail', { action: formatEnum(employee.latestAction, t), time: formatTime(employee.latestActivity, t, locale) }) : t('studioAdmin.common.noActivityYet')}</p>
             </div>
           </article>
         ))}
@@ -123,6 +145,8 @@ const ticketCategories = ['Media Upload', 'Media Editing', 'Metadata', 'PR Prepa
 const ticketPriorities = ['Low', 'Normal', 'High', 'Urgent'];
 
 export function StudioTicketsPage({ scope = 'studio' }) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const { user } = useAuth();
   const [tickets, setTickets] = useState(null);
   const [error, setError] = useState('');
@@ -231,45 +255,45 @@ export function StudioTicketsPage({ scope = 'studio' }) {
     return patchPortalResource(`${endpoint}/${selectedTicketId}`, payload);
   }
 
-  if (error && !tickets) return <EmptyState title="Unable to load tickets" message={error} />;
-  if (!tickets) return <LoadingState label="Loading tickets" />;
+  if (error && !tickets) return <EmptyState title={t('studioAdmin.tickets.loadError')} message={error} />;
+  if (!tickets) return <LoadingState label={t('studioAdmin.tickets.loading')} />;
 
   return (
     <section className="studio-ticket-shell">
       <aside className="studio-ticket-sidebar portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Internal tickets</p>
-            <h3>Ticket inbox</h3>
+            <p className="eyebrow">{t('studioAdmin.tickets.eyebrow')}</p>
+            <h3>{t('studioAdmin.tickets.title')}</h3>
           </div>
         </div>
         <form className="studio-ticket-create" onSubmit={handleCreateTicket}>
           <input
             value={newTicket.title}
             onChange={(event) => setNewTicket((current) => ({ ...current, title: event.target.value }))}
-            placeholder="New ticket title"
+            placeholder={t('studioAdmin.tickets.newTitlePlaceholder')}
           />
           <textarea
             value={newTicket.description}
             onChange={(event) => setNewTicket((current) => ({ ...current, description: event.target.value }))}
-            placeholder="Description"
+            placeholder={t('studioAdmin.common.description')}
           />
           <div>
             <select
               value={newTicket.category}
               onChange={(event) => setNewTicket((current) => ({ ...current, category: event.target.value }))}
             >
-              {ticketCategories.map((category) => <option key={category} value={category}>{category}</option>)}
+              {ticketCategories.map((category) => <option key={category} value={category}>{formatEnum(category, t)}</option>)}
             </select>
             <select
               value={newTicket.priority}
               onChange={(event) => setNewTicket((current) => ({ ...current, priority: event.target.value }))}
             >
-              {ticketPriorities.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+              {ticketPriorities.map((priority) => <option key={priority} value={priority}>{formatEnum(priority, t)}</option>)}
             </select>
           </div>
           <button className="secondary-button" type="submit" disabled={creating || !newTicket.title.trim()}>
-            {creating ? 'Creating...' : 'Create ticket'}
+            {creating ? t('studioAdmin.common.creating') : t('studioAdmin.tickets.create')}
           </button>
         </form>
         <div className="studio-ticket-list">
@@ -280,9 +304,9 @@ export function StudioTicketsPage({ scope = 'studio' }) {
               className={`studio-ticket-item ${String(ticket.id) === String(selectedTicketId) ? 'studio-ticket-item--active' : ''}`}
               onClick={() => setSelectedTicketId(ticket.id)}
             >
-              <span>{ticket.ticketNumber} / {ticket.priority}</span>
+              <span>{ticket.ticketNumber} / {formatEnum(ticket.priority, t)}</span>
               <strong>{ticket.title}</strong>
-              <small>{ticket.status} / {ticket.category}</small>
+              <small>{formatEnum(ticket.status, t)} / {formatEnum(ticket.category, t)}</small>
             </button>
           ))}
         </div>
@@ -291,15 +315,15 @@ export function StudioTicketsPage({ scope = 'studio' }) {
       <section className="studio-ticket-panel portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">{selectedTicket?.ticketNumber || 'Ticket conversation'}</p>
-            <h3>{selectedTicket?.title || 'Select a ticket'}</h3>
-            <span className="studio-muted">{selectedTicket?.relatedResourceType || 'General internal work request'} / {selectedTicket?.relatedResourceId || 'No linked resource'}</span>
+            <p className="eyebrow">{selectedTicket?.ticketNumber || t('studioAdmin.tickets.conversation')}</p>
+            <h3>{selectedTicket?.title || t('studioAdmin.tickets.select')}</h3>
+            <span className="studio-muted">{selectedTicket?.relatedResourceType ? formatEnum(selectedTicket.relatedResourceType, t) : t('studioAdmin.enums.general_internal_work_request')} / {selectedTicket?.relatedResourceId || t('studioAdmin.tickets.noLinkedResource')}</span>
           </div>
           {selectedTicket ? (
             <label className="studio-ticket-status">
-              <span className="sr-only">Ticket status</span>
+              <span className="sr-only">{t('studioAdmin.tickets.status')}</span>
               <select value={selectedTicket.status} onChange={(event) => handleStatusChange(event.target.value)}>
-                {ticketStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+                {ticketStatuses.map((status) => <option key={status} value={status}>{formatEnum(status, t)}</option>)}
               </select>
             </label>
           ) : null}
@@ -307,10 +331,10 @@ export function StudioTicketsPage({ scope = 'studio' }) {
 
         {selectedTicket ? (
           <div className="studio-ticket-meta">
-            <span><strong>Assigned:</strong> {selectedTicket.assignedEmployeeName || 'Unassigned'}</span>
-            <span><strong>Created by:</strong> {selectedTicket.createdByName}</span>
-            <span><strong>Due:</strong> {selectedTicket.dueDate ? new Date(selectedTicket.dueDate).toLocaleDateString() : 'No due date'}</span>
-            <span><strong>Participants:</strong> {selectedTicket.participantNames?.join(', ') || 'Ticket owner only'}</span>
+            <span><strong>{t('studioAdmin.tickets.assigned')}:</strong> {selectedTicket.assignedEmployeeName || t('studioAdmin.common.unassigned')}</span>
+            <span><strong>{t('studioAdmin.tickets.createdBy')}:</strong> {selectedTicket.createdByName}</span>
+            <span><strong>{t('studioAdmin.tickets.due')}:</strong> {selectedTicket.dueDate ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(selectedTicket.dueDate)) : t('studioAdmin.common.noDueDate')}</span>
+            <span><strong>{t('studioAdmin.tickets.participants')}:</strong> {selectedTicket.participantNames?.join(', ') || t('studioAdmin.tickets.ownerOnly')}</span>
           </div>
         ) : null}
 
@@ -319,29 +343,29 @@ export function StudioTicketsPage({ scope = 'studio' }) {
             <article key={message.id} className={`studio-ticket-message ${message.isMine ? 'studio-ticket-message--mine' : ''} ${message.messageType === 'system' ? 'studio-ticket-message--system' : ''}`}>
               <div className="studio-ticket-message__meta">
                 <strong>{message.senderName}</strong>
-                <span>{formatTime(message.createdAt)}</span>
+                <span>{formatTime(message.createdAt, t, locale)}</span>
               </div>
               <p>{message.body}</p>
             </article>
           )) : (
-            <EmptyState title="No ticket messages yet" message="Authorized participants can start the ticket conversation here." />
+            <EmptyState title={t('studioAdmin.tickets.noMessages')} message={t('studioAdmin.tickets.noMessagesDescription')} />
           )}
         </div>
 
         <form className="studio-ticket-composer" onSubmit={handleSubmit}>
           <label>
-            <span className="sr-only">Ticket message</span>
+            <span className="sr-only">{t('studioAdmin.tickets.message')}</span>
             <textarea
               value={body}
               onChange={(event) => setBody(event.target.value)}
-              placeholder={user ? `Reply as ${user.name}...` : 'Write a ticket reply...'}
+              placeholder={user ? t('studioAdmin.tickets.replyAs', { name: user.name }) : t('studioAdmin.tickets.replyPlaceholder')}
               disabled={!selectedTicket}
             />
           </label>
           <div className="studio-actions">
             {error ? <span>{error}</span> : null}
             <button className="primary-button" type="submit" disabled={sending || !selectedTicket || !body.trim()}>
-              {sending ? 'Sending...' : 'Send reply'}
+              {sending ? t('studioAdmin.common.sending') : t('studioAdmin.tickets.sendReply')}
             </button>
           </div>
         </form>

@@ -1,25 +1,45 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { deletePortalResource, getPortalDashboard, getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
 
-function formatLabel(value) {
-  return String(value || '').replaceAll('_', ' ') || 'None';
+function normalizeTranslationKey(value) {
+  return String(value || '').trim().toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
 }
 
-function formatDate(value) {
-  if (!value) return 'No date';
-  return new Date(value).toLocaleDateString();
+function formatEnumLabel(t, value) {
+  if (!value) return t('studio.common.none');
+  return t(`studio.enums.${normalizeTranslationKey(value)}`, {
+    defaultValue: String(value).replaceAll('_', ' ')
+  });
 }
 
-function formatDateTime(value) {
-  if (!value) return 'Not recorded';
-  return new Date(value).toLocaleString();
+function formatDate(value, locale, fallback = '—') {
+  if (!value) return fallback;
+  const plainDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+  const date = plainDate
+    ? new Date(Number(plainDate[1]), Number(plainDate[2]) - 1, Number(plainDate[3]))
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return new Intl.DateTimeFormat(locale).format(date);
 }
 
-function StatusChip({ value }) {
-  return <span className={`studio-chip studio-chip--${String(value || 'open').replaceAll('_', '-')}`}>{formatLabel(value)}</span>;
+function formatDateTime(value, locale, fallback = '—') {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+function formatNumber(value, locale, options) {
+  return new Intl.NumberFormat(locale, options).format(Number(value) || 0);
+}
+
+function StatusChip({ value, label }) {
+  const { t } = useTranslation();
+  return <span className={`studio-chip studio-chip--${String(value || 'open').replaceAll('_', '-')}`}>{label || formatEnumLabel(t, value)}</span>;
 }
 
 function isImageFile(file) {
@@ -28,7 +48,7 @@ function isImageFile(file) {
   return type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)(?:[?#]|$)/.test(url) || url.startsWith('data:image/');
 }
 
-function readSubmissionFiles(files) {
+function readSubmissionFiles(files, t) {
   return Promise.all(Array.from(files || []).map((file) => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve({
@@ -37,7 +57,7 @@ function readSubmissionFiles(files) {
       fileSize: file.size,
       fileUrl: reader.result
     });
-    reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
+    reader.onerror = () => reject(new Error(t('studio.tasks.submission.errors.readFile', { fileName: file.name })));
     reader.readAsDataURL(file);
   })));
 }
@@ -114,6 +134,8 @@ function SummaryGrid({ cards }) {
 }
 
 function StudioDashboardPage() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -125,30 +147,30 @@ function StudioDashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <LoadingState label="Loading Studio dashboard" />;
-  if (error) return <EmptyState title="Unable to load Studio dashboard" message={error} />;
+  if (loading) return <LoadingState label={t('studio.dashboard.loading')} />;
+  if (error) return <EmptyState title={t('studio.dashboard.loadError')} message={error} />;
 
   const summary = dashboard.summary || {};
   const cards = [
-    ['Assigned events', summary.assignedEvents],
-    ['Active tasks', summary.activeTasks],
-    ['Media waiting', summary.mediaWaitingForProcessing],
-    ['Review queue', summary.packagesWaitingForReview],
-    ['Revision requests', summary.revisionRequests],
-    ['Upcoming deadlines', summary.upcomingDeadlines],
-    ['Overdue tasks', summary.overdueTasks],
-    ['Completed this month', summary.completedThisMonth],
-    ['OneDrive issues', summary.oneDriveSyncProblems],
-    ['Failed uploads', summary.failedUploads]
-  ].map(([label, value]) => ({ label, value: value ?? 0 }));
+    ['assignedEvents', summary.assignedEvents],
+    ['activeTasks', summary.activeTasks],
+    ['mediaWaiting', summary.mediaWaitingForProcessing],
+    ['reviewQueue', summary.packagesWaitingForReview],
+    ['revisionRequests', summary.revisionRequests],
+    ['upcomingDeadlines', summary.upcomingDeadlines],
+    ['overdueTasks', summary.overdueTasks],
+    ['completedThisMonth', summary.completedThisMonth],
+    ['oneDriveIssues', summary.oneDriveSyncProblems],
+    ['failedUploads', summary.failedUploads]
+  ].map(([key, value]) => ({ label: t(`studio.dashboard.summary.${key}`), value: formatNumber(value, locale) }));
 
   return (
     <section className="studio-workspace studio-portal">
       <section className="studio-command-hero">
         <div>
-          <p className="eyebrow">Studio Department</p>
-          <h3>{dashboard.scope === 'department' ? 'Department command center' : 'My production cockpit'}</h3>
-          <p className="studio-muted">Track raw arrivals, active edits, review queues, publishing handoffs, and upload health from one protected workspace.</p>
+          <p className="eyebrow">{t('studio.dashboard.eyebrow')}</p>
+          <h3>{t(dashboard.scope === 'department' ? 'studio.dashboard.departmentTitle' : 'studio.dashboard.personalTitle')}</h3>
+          <p className="studio-muted">{t('studio.dashboard.description')}</p>
         </div>
         <div className="studio-command-hero__stats">
           {cards.slice(0, 4).map((card) => (
@@ -163,45 +185,55 @@ function StudioDashboardPage() {
       <SummaryGrid cards={cards} />
 
       <div className="studio-two-column">
-        <Panel eyebrow="Work" title="My active tasks">
+        <Panel eyebrow={t('studio.dashboard.sections.work')} title={t('studio.dashboard.sections.activeTasks')}>
           <div className="studio-compact-list">
             {(dashboard.activeTasks || []).map((task) => (
               <article key={task.id} className="studio-list-card">
                 <strong>{task.title}</strong>
-                <span>{task.clientName || task.department} / {formatDate(task.dueDate || task.deadline)}</span>
+                <span>{t('studio.dashboard.itemWithDate', {
+                  name: task.clientName || task.department,
+                  date: formatDate(task.dueDate || task.deadline, locale, t('studio.common.noDate'))
+                })}</span>
                 <StatusChip value={task.status} />
               </article>
             ))}
           </div>
         </Panel>
-        <Panel eyebrow="Review" title="Packages awaiting review">
+        <Panel eyebrow={t('studio.dashboard.sections.review')} title={t('studio.dashboard.sections.packagesAwaitingReview')}>
           <div className="studio-compact-list">
             {(dashboard.packagesAwaitingReview || []).map((item) => (
               <article key={item.id} className="studio-list-card">
                 <strong>{item.name}</strong>
-                <span>{item.clientName || item.clientId} / {formatDate(item.deadline)}</span>
+                <span>{t('studio.dashboard.itemWithDate', {
+                  name: item.clientName || item.clientId,
+                  date: formatDate(item.deadline, locale, t('studio.common.noDate'))
+                })}</span>
                 <StatusChip value={item.status} />
               </article>
             ))}
           </div>
         </Panel>
-        <Panel eyebrow="Uploads" title="Upload and processing activity">
+        <Panel eyebrow={t('studio.dashboard.sections.uploads')} title={t('studio.dashboard.sections.uploadActivity')}>
           <div className="studio-compact-list">
             {(dashboard.uploadActivity || []).map((batch) => (
               <article key={batch.id} className="studio-list-card">
                 <strong>{batch.name}</strong>
-                <span>{batch.completedFiles || 0}/{batch.totalFiles || 0} files / {batch.oneDriveSyncStatus}</span>
+                <span>{t('studio.dashboard.uploadSummary', {
+                  completed: formatNumber(batch.completedFiles, locale),
+                  total: formatNumber(batch.totalFiles, locale),
+                  status: formatEnumLabel(t, batch.oneDriveSyncStatus)
+                })}</span>
                 <StatusChip value={batch.status} />
               </article>
             ))}
           </div>
         </Panel>
-        <Panel eyebrow="Deadlines" title="Upcoming deadlines">
+        <Panel eyebrow={t('studio.dashboard.sections.deadlines')} title={t('studio.dashboard.sections.upcomingDeadlines')}>
           <div className="studio-compact-list">
             {(dashboard.upcomingDeadlines || []).map((task) => (
               <article key={task.id} className="studio-list-card">
                 <strong>{task.title}</strong>
-                <span>{formatDate(task.dueDate || task.deadline)}</span>
+                <span>{formatDate(task.dueDate || task.deadline, locale, t('studio.common.noDate'))}</span>
                 <StatusChip value={task.priority} />
               </article>
             ))}
@@ -213,6 +245,8 @@ function StudioDashboardPage() {
 }
 
 function StudioTasksPage() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const { data: tasks, loading, error, refresh } = useStudioResource('studio/tasks', []);
   const { data: eventAreaCategories } = useStudioResource('studio/event-area-categories', []);
   const [view, setView] = useState('kanban');
@@ -247,7 +281,7 @@ function StudioTasksPage() {
     event.preventDefault();
     if (!selectedTask) return;
     if (!submission.files.length) {
-      setSubmissionError('Attach at least one completed image, video, or file before submitting for review.');
+      setSubmissionError(t('studio.tasks.submission.errors.filesRequired'));
       return;
     }
 
@@ -256,10 +290,10 @@ function StudioTasksPage() {
     setSubmissionMessage('');
     try {
       if (!submission.submissionType || !submission.categoryIds.length || submission.files.some((file) => !file.categoryId)) {
-        setSubmissionError('Choose a submission type and primary category for every file before submitting.');
+        setSubmissionError(t('studio.tasks.submission.errors.categoriesRequired'));
         return;
       }
-      const uploads = await readSubmissionFiles(submission.files.map((item) => item.file));
+      const uploads = await readSubmissionFiles(submission.files.map((item) => item.file), t);
       const idempotencyKey = submission.idempotencyKey || window.crypto.randomUUID();
       setSubmission((current) => ({ ...current, idempotencyKey }));
       await postPortalResource(`studio/tasks/${selectedTask.id}/submissions`, {
@@ -270,28 +304,29 @@ function StudioTasksPage() {
         files: uploads.map((file, index) => ({ ...file, categoryId: submission.files[index].categoryId }))
       });
       setSubmission((current) => ({ ...current, files: [], idempotencyKey: '' }));
-      setSubmissionMessage('Work submitted to Studio Admin for review.');
+      setSubmissionMessage(t('studio.tasks.submission.success'));
       await refresh();
     } catch (requestError) {
-      setSubmissionError(requestError.message || 'Unable to submit work. Please try again.');
+      setSubmissionError(requestError.message || t('studio.tasks.submission.errors.submitFailed'));
     } finally {
       setSubmitting(false);
     }
   }
 
   const selectedTask = tasks.find((task) => String(task.id) === String(selectedTaskId)) || null;
-  const versionLabelSuggestions = {
-    media_selection: ['Initial Media Selection', 'Final Event Selection', 'Complete Event Selection'],
-    edited_images: ['Edited Images V1', 'Final Image Edit', 'Retouched Event Images'],
-    edited_videos: ['Edited Video V1', 'Final Video Export', 'Event Highlight Edit'],
-    metadata_completed: ['Metadata Correction', 'Metadata Completion', 'Metadata Revision'],
-    pr_package_draft: ['PR Package Draft', 'PR Shortlist Draft', 'Studio Review Package'],
-    pr_package_revision: ['Account Manager Revision', 'PR Package Revision', 'Revised Media Package'],
-    final_export: ['Final Delivery', 'Final Event Export', 'Approved Final Files'],
-    contact_sheet: ['Event Contact Sheet', 'Media Selection Contact Sheet'],
-    event_documents: ['Event Documents', 'Delivery Documentation'],
-    other: ['Studio Work Submission']
-  }[submission.submissionType] || ['Final Podium Selection', 'Complete Event Selection', 'Account Manager Revision'];
+  const versionLabelSuggestionKeys = {
+    media_selection: ['initialMediaSelection', 'finalEventSelection', 'completeEventSelection'],
+    edited_images: ['editedImagesV1', 'finalImageEdit', 'retouchedEventImages'],
+    edited_videos: ['editedVideoV1', 'finalVideoExport', 'eventHighlightEdit'],
+    metadata_completed: ['metadataCorrection', 'metadataCompletion', 'metadataRevision'],
+    pr_package_draft: ['prPackageDraft', 'prShortlistDraft', 'studioReviewPackage'],
+    pr_package_revision: ['accountManagerRevision', 'prPackageRevision', 'revisedMediaPackage'],
+    final_export: ['finalDelivery', 'finalEventExport', 'approvedFinalFiles'],
+    contact_sheet: ['eventContactSheet', 'mediaSelectionContactSheet'],
+    event_documents: ['eventDocuments', 'deliveryDocumentation'],
+    other: ['studioWorkSubmission']
+  }[submission.submissionType] || ['finalPodiumSelection', 'completeEventSelection', 'accountManagerRevision'];
+  const versionLabelSuggestions = versionLabelSuggestionKeys.map((key) => t(`studio.tasks.submission.versionSuggestions.${key}`));
 
   useEffect(() => {
     if (!selectedTask || !submission.categoryIds.length) {
@@ -306,8 +341,8 @@ function StudioTasksPage() {
     return () => { cancelled = true; };
   }, [selectedTask?.id, submission.categoryIds, submission.submissionType]);
 
-  if (loading) return <LoadingState label="Loading Studio tasks" />;
-  if (error) return <EmptyState title="Unable to load tasks" message={error} />;
+  if (loading) return <LoadingState label={t('studio.tasks.loading')} />;
+  if (error) return <EmptyState title={t('studio.tasks.loadError')} message={error} />;
 
   const statuses = ['assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'completed', 'cancelled'];
 
@@ -315,20 +350,20 @@ function StudioTasksPage() {
     <section className="studio-workspace studio-portal">
       <div className="studio-toolbar">
         <label>
-          <span>Search</span>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Task, client, event" />
+          <span>{t('studio.common.search')}</span>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('studio.tasks.searchPlaceholder')} />
         </label>
         <label>
-          <span>Status</span>
+          <span>{t('studio.common.status')}</span>
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="">All statuses</option>
-            {statuses.map((item) => <option key={item} value={item}>{formatLabel(item)}</option>)}
+            <option value="">{t('studio.common.allStatuses')}</option>
+            {statuses.map((item) => <option key={item} value={item}>{formatEnumLabel(t, item)}</option>)}
           </select>
         </label>
-        <div className="studio-view-toggle">
-          <button className={view === 'kanban' ? 'primary-button' : ''} type="button" onClick={() => setView('kanban')}>Kanban</button>
-          <button className={view === 'table' ? 'primary-button' : ''} type="button" onClick={() => setView('table')}>Table</button>
-          <button className={view === 'deadline' ? 'primary-button' : ''} type="button" onClick={() => setView('deadline')}>Deadlines</button>
+        <div className="studio-view-toggle" aria-label={t('studio.tasks.viewSwitcher')}>
+          <button className={view === 'kanban' ? 'primary-button' : ''} type="button" onClick={() => setView('kanban')}>{t('studio.tasks.views.kanban')}</button>
+          <button className={view === 'table' ? 'primary-button' : ''} type="button" onClick={() => setView('table')}>{t('studio.tasks.views.table')}</button>
+          <button className={view === 'deadline' ? 'primary-button' : ''} type="button" onClick={() => setView('deadline')}>{t('studio.tasks.views.deadlines')}</button>
         </div>
       </div>
 
@@ -337,8 +372,8 @@ function StudioTasksPage() {
           {statuses.slice(0, 5).map((columnStatus) => (
             <section key={columnStatus} className="studio-kanban__column">
               <div className="studio-kanban__column-header">
-                <strong>{formatLabel(columnStatus)}</strong>
-                <span>{rows.filter((task) => task.status === columnStatus).length}</span>
+                <strong>{formatEnumLabel(t, columnStatus)}</strong>
+                <span>{formatNumber(rows.filter((task) => task.status === columnStatus).length, locale)}</span>
               </div>
               <div className="studio-kanban__cards">
                 {rows.filter((task) => task.status === columnStatus).map((task) => (
@@ -359,12 +394,12 @@ function StudioTasksPage() {
                       <strong>{task.title}</strong>
                       <StatusChip value={task.priority} />
                     </div>
-                    <p>{task.description || task.brief || 'No description added.'}</p>
-                    <div className="studio-progress-bar"><span style={{ width: `${task.progressPercentage || 0}%` }} /></div>
+                    <p>{task.description || task.brief || t('studio.common.noDescription')}</p>
+                    <div className="studio-progress-bar" aria-label={t('studio.common.progressValue', { value: formatNumber(task.progressPercentage, locale) })}><span style={{ width: `${task.progressPercentage || 0}%` }} /></div>
                     <div className="studio-row-actions">
-                      {task.status !== 'in_progress' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'in_progress'); }}>Start</button> : null}
-                      {task.status !== 'ready_for_review' ? <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id); }}>Submit work</button> : null}
-                      {task.status !== 'completed' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'completed'); }}>Done</button> : null}
+                      {task.status !== 'in_progress' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'in_progress'); }}>{t('studio.tasks.actions.start')}</button> : null}
+                      {task.status !== 'ready_for_review' ? <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id); }}>{t('studio.tasks.actions.submitWork')}</button> : null}
+                      {task.status !== 'completed' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'completed'); }}>{t('studio.tasks.actions.done')}</button> : null}
                     </div>
                   </article>
                 ))}
@@ -375,18 +410,18 @@ function StudioTasksPage() {
       ) : (
         <div className="studio-table-wrap">
           <table className="studio-table">
-            <thead><tr><th>Task</th><th>Event</th><th>Priority</th><th>Status</th><th>Due</th><th>Progress</th></tr></thead>
+            <thead><tr><th>{t('studio.tasks.columns.task')}</th><th>{t('studio.tasks.columns.event')}</th><th>{t('studio.common.priority')}</th><th>{t('studio.common.status')}</th><th>{t('studio.tasks.columns.due')}</th><th>{t('studio.common.progress')}</th></tr></thead>
             <tbody>
               {rows
                 .sort((a, b) => view === 'deadline' ? String(a.deadline || a.dueDate).localeCompare(String(b.deadline || b.dueDate)) : 0)
                 .map((task) => (
                   <tr key={task.id} className="studio-table__row--clickable" onClick={() => openTask(task.id)}>
                     <td><strong>{task.title}</strong><span>{task.assignedEmployee}</span></td>
-                    <td>{task.eventName || 'General'}</td>
+                    <td>{task.eventName || t('studio.common.general')}</td>
                     <td><StatusChip value={task.priority} /></td>
                     <td><StatusChip value={task.status} /></td>
-                    <td>{formatDate(task.deadline || task.dueDate)}</td>
-                    <td>{task.progressPercentage || 0}%</td>
+                    <td>{formatDate(task.deadline || task.dueDate, locale, t('studio.common.noDate'))}</td>
+                    <td>{t('studio.common.progressValue', { value: formatNumber(task.progressPercentage, locale) })}</td>
                   </tr>
                 ))}
             </tbody>
@@ -398,86 +433,86 @@ function StudioTasksPage() {
         <section className="portal-panel studio-task-viewer">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Task details</p>
+              <p className="eyebrow">{t('studio.tasks.details.eyebrow')}</p>
               <h3>{selectedTask.title}</h3>
-              <p className="studio-muted">Sent by {selectedTask.assignedByName || 'Studio Manager'}</p>
+              <p className="studio-muted">{t('studio.tasks.details.sentBy', { name: selectedTask.assignedByName || t('studio.tasks.details.studioManager') })}</p>
             </div>
-            <button type="button" className="text-button" onClick={() => setSelectedTaskId(null)}>Close</button>
+            <button type="button" className="text-button" onClick={() => setSelectedTaskId(null)}>{t('studio.common.close')}</button>
           </div>
 
           <div className="studio-task-detail-grid">
-            <div className="portal-card"><span>Status</span><strong>{formatLabel(selectedTask.status)}</strong></div>
-            <div className="portal-card"><span>Deadline</span><strong>{formatDate(selectedTask.deadline || selectedTask.dueDate)}</strong></div>
-            <div className="portal-card"><span>Priority</span><strong>{formatLabel(selectedTask.priority)}</strong></div>
-            <div className="portal-card"><span>Required output</span><strong>{formatLabel(selectedTask.requiredOutputType)}</strong></div>
+            <div className="portal-card"><span>{t('studio.common.status')}</span><strong>{formatEnumLabel(t, selectedTask.status)}</strong></div>
+            <div className="portal-card"><span>{t('studio.common.deadline')}</span><strong>{formatDate(selectedTask.deadline || selectedTask.dueDate, locale, t('studio.common.noDate'))}</strong></div>
+            <div className="portal-card"><span>{t('studio.common.priority')}</span><strong>{formatEnumLabel(t, selectedTask.priority)}</strong></div>
+            <div className="portal-card"><span>{t('studio.tasks.details.requiredOutput')}</span><strong>{formatEnumLabel(t, selectedTask.requiredOutputType)}</strong></div>
           </div>
 
           <div className="studio-task-detail-copy">
-            <div><strong>Brief</strong><p>{selectedTask.brief || 'No brief added.'}</p></div>
-            <div><strong>Description</strong><p>{selectedTask.description || 'No description added.'}</p></div>
-            <div><strong>Manager notes</strong><p>{selectedTask.notes || 'No notes added.'}</p></div>
+            <div><strong>{t('studio.tasks.details.brief')}</strong><p>{selectedTask.brief || t('studio.common.noBrief')}</p></div>
+            <div><strong>{t('studio.common.description')}</strong><p>{selectedTask.description || t('studio.common.noDescription')}</p></div>
+            <div><strong>{t('studio.tasks.details.managerNotes')}</strong><p>{selectedTask.notes || t('studio.common.noNotes')}</p></div>
           </div>
 
           <div>
-            <strong>Images and files from manager</strong>
+            <strong>{t('studio.tasks.references.title')}</strong>
             {selectedTask.referenceFiles?.length ? (
               <div className="studio-task-references">
                 {selectedTask.referenceFiles.map((file, index) => (
                   <button key={`${file.fileName || 'file'}-${index}`} type="button" className="studio-task-reference" onClick={() => setReferencePreview(file)}>
-                    {isImageFile(file) ? <img src={file.fileUrl || file.url} alt={file.fileName || 'Manager reference'} /> : <span className="studio-task-reference__file">{file.fileType || 'File'}</span>}
-                    <strong>{file.fileName || `Reference file ${index + 1}`}</strong>
-                    <small>{isImageFile(file) ? 'Open preview' : 'Download file'}</small>
+                    {isImageFile(file) ? <img src={file.fileUrl || file.url} alt={file.fileName || t('studio.tasks.references.managerReference')} /> : <span className="studio-task-reference__file">{file.fileType || t('studio.common.file')}</span>}
+                    <strong>{file.fileName || t('studio.tasks.references.fileName', { number: formatNumber(index + 1, locale) })}</strong>
+                    <small>{isImageFile(file) ? t('studio.tasks.references.openPreview') : t('studio.common.downloadFile')}</small>
                   </button>
                 ))}
               </div>
-            ) : <p className="studio-muted">No images or files were attached by the manager.</p>}
+            ) : <p className="studio-muted">{t('studio.tasks.references.empty')}</p>}
           </div>
 
           <form className="studio-form studio-form--compact portal-panel" onSubmit={submitDeliverable}>
             <div className="section-intro">
-              <p className="eyebrow">Employee delivery</p>
-              <h3>Submit work for review</h3>
-              <p>Attach the completed media or files and leave notes for the Studio Admin. Your submission becomes a new version and moves this task to the review queue.</p>
+              <p className="eyebrow">{t('studio.tasks.submission.eyebrow')}</p>
+              <h3>{t('studio.tasks.submission.title')}</h3>
+              <p>{t('studio.tasks.submission.description')}</p>
             </div>
             <div className="studio-form__grid">
               <label>
-                <span>Submission type</span>
+                <span>{t('studio.tasks.submission.type')}</span>
                 <select required value={submission.submissionType} onChange={(event) => setSubmission((current) => ({ ...current, submissionType: event.target.value }))}>
-                  <option value="">Select submission type</option>
-                  <option value="media_selection">Media Selection</option><option value="edited_images">Edited Images</option><option value="edited_videos">Edited Videos</option>
-                  <option value="metadata_completed">Metadata Completed</option><option value="pr_package_draft">PR Package Draft</option><option value="pr_package_revision">PR Package Revision</option>
-                  <option value="final_export">Final Export</option><option value="contact_sheet">Contact Sheet</option><option value="event_documents">Event Documents</option><option value="other">Other</option>
+                  <option value="">{t('studio.tasks.submission.selectType')}</option>
+                  <option value="media_selection">{t('studio.tasks.submission.types.mediaSelection')}</option><option value="edited_images">{t('studio.tasks.submission.types.editedImages')}</option><option value="edited_videos">{t('studio.tasks.submission.types.editedVideos')}</option>
+                  <option value="metadata_completed">{t('studio.tasks.submission.types.metadataCompleted')}</option><option value="pr_package_draft">{t('studio.tasks.submission.types.prPackageDraft')}</option><option value="pr_package_revision">{t('studio.tasks.submission.types.prPackageRevision')}</option>
+                  <option value="final_export">{t('studio.tasks.submission.types.finalExport')}</option><option value="contact_sheet">{t('studio.tasks.submission.types.contactSheet')}</option><option value="event_documents">{t('studio.tasks.submission.types.eventDocuments')}</option><option value="other">{t('studio.enums.other')}</option>
                 </select>
               </label>
               <label>
-                <span>Submission scope</span>
+                <span>{t('studio.tasks.submission.scope')}</span>
                 <select required value={submission.submissionScope} onChange={(event) => setSubmission((current) => ({ ...current, submissionScope: event.target.value }))}>
-                  <option value="single_category">Single Category</option><option value="multiple_categories">Multiple Categories</option><option value="complete_event_delivery">Complete Event Delivery</option>
+                  <option value="single_category">{t('studio.tasks.submission.scopes.singleCategory')}</option><option value="multiple_categories">{t('studio.tasks.submission.scopes.multipleCategories')}</option><option value="complete_event_delivery">{t('studio.tasks.submission.scopes.completeEventDelivery')}</option>
                 </select>
               </label>
               <label>
-                <span>Version label</span>
-                <input required list="studio-version-label-suggestions" value={submission.versionLabel} onChange={(event) => setSubmission((current) => ({ ...current, versionLabel: event.target.value }))} placeholder="Select or type a version label" />
+                <span>{t('studio.tasks.submission.versionLabel')}</span>
+                <input required list="studio-version-label-suggestions" value={submission.versionLabel} onChange={(event) => setSubmission((current) => ({ ...current, versionLabel: event.target.value }))} placeholder={t('studio.tasks.submission.versionPlaceholder')} />
                 <datalist id="studio-version-label-suggestions">
                   {versionLabelSuggestions.map((label) => <option key={label} value={label} />)}
                 </datalist>
-                <small className="studio-muted">Choose a suggested label or enter a custom one.</small>
+                <small className="studio-muted">{t('studio.tasks.submission.versionHelp')}</small>
               </label>
-              <label><span>Change type</span><select value={submission.changeType} onChange={(event) => setSubmission((current) => ({ ...current, changeType: event.target.value }))}><option value="initial_submission">Initial Submission</option><option value="correction">Correction</option><option value="retouch">Retouch</option><option value="replacement">Replacement</option><option value="revision">Revision</option><option value="final_version">Final Version</option><option value="export_version">Export Version</option></select></label>
+              <label><span>{t('studio.tasks.submission.changeType')}</span><select value={submission.changeType} onChange={(event) => setSubmission((current) => ({ ...current, changeType: event.target.value }))}><option value="initial_submission">{t('studio.tasks.submission.changeTypes.initialSubmission')}</option><option value="correction">{t('studio.tasks.submission.changeTypes.correction')}</option><option value="retouch">{t('studio.tasks.submission.changeTypes.retouch')}</option><option value="replacement">{t('studio.tasks.submission.changeTypes.replacement')}</option><option value="revision">{t('studio.tasks.submission.changeTypes.revision')}</option><option value="final_version">{t('studio.tasks.submission.changeTypes.finalVersion')}</option><option value="export_version">{t('studio.tasks.submission.changeTypes.exportVersion')}</option></select></label>
               <label>
-                <span>Completed files</span>
+                <span>{t('studio.tasks.submission.completedFiles')}</span>
                 <input type="file" multiple required accept="image/*,video/*,.pdf,.zip,.doc,.docx" onChange={(event) => setSubmission((current) => ({ ...current, files: Array.from(event.target.files || []).map((file) => ({ file, categoryId: current.categoryIds[0] || '' })) }))} />
               </label>
             </div>
-            <fieldset className="studio-category-selector"><legend>Event Area / Content Category</legend><p className="studio-muted">Select one or more categories. Every uploaded file needs one primary category.</p><div className="studio-category-selector__options">{eventAreaCategories.map((category) => <label key={category.id} className="studio-category-option"><input type="checkbox" checked={submission.categoryIds.includes(String(category.id))} onChange={(event) => setSubmission((current) => { const id = String(category.id); const categoryIds = event.target.checked ? [...current.categoryIds, id] : current.categoryIds.filter((item) => item !== id); return { ...current, categoryIds, files: current.files.map((item) => item.categoryId === id && !event.target.checked ? { ...item, categoryId: categoryIds[0] || '' } : item) }; })} /><span>{category.name}</span></label>)}</div></fieldset>
-            {submission.files.length ? <div className="studio-file-categorization"><strong>File categorization</strong>{submission.files.map((item, index) => <div key={`${item.file.name}-${index}`} className="studio-file-categorization__row"><span>{item.file.name} <small>({Math.ceil(item.file.size / 1024)} KB)</small></span><select required value={item.categoryId} onChange={(event) => setSubmission((current) => ({ ...current, files: current.files.map((currentItem, currentIndex) => currentIndex === index ? { ...currentItem, categoryId: event.target.value } : currentItem) }))}><option value="">Choose primary category</option>{eventAreaCategories.filter((category) => submission.categoryIds.includes(String(category.id))).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><button type="button" onClick={() => setSubmission((current) => ({ ...current, files: current.files.filter((_, currentIndex) => currentIndex !== index) }))}>Remove</button></div>)}</div> : null}
-            {destinations.length ? <section className="studio-destination-preview"><strong>OneDrive destination preview</strong>{destinations.map((destination) => <p key={destination.categoryId}><b>{destination.category}:</b> {destination.path}</p>)}</section> : null}
+            <fieldset className="studio-category-selector"><legend>{t('studio.tasks.submission.categoryLegend')}</legend><p className="studio-muted">{t('studio.tasks.submission.categoryHelp')}</p><div className="studio-category-selector__options">{eventAreaCategories.map((category) => <label key={category.id} className="studio-category-option"><input type="checkbox" checked={submission.categoryIds.includes(String(category.id))} onChange={(event) => setSubmission((current) => { const id = String(category.id); const categoryIds = event.target.checked ? [...current.categoryIds, id] : current.categoryIds.filter((item) => item !== id); return { ...current, categoryIds, files: current.files.map((item) => item.categoryId === id && !event.target.checked ? { ...item, categoryId: categoryIds[0] || '' } : item) }; })} /><span>{category.name}</span></label>)}</div></fieldset>
+            {submission.files.length ? <div className="studio-file-categorization"><strong>{t('studio.tasks.submission.fileCategorization')}</strong>{submission.files.map((item, index) => <div key={`${item.file.name}-${index}`} className="studio-file-categorization__row"><span>{item.file.name} <small>({t('studio.common.kilobytes', { value: formatNumber(Math.ceil(item.file.size / 1024), locale) })})</small></span><select required value={item.categoryId} onChange={(event) => setSubmission((current) => ({ ...current, files: current.files.map((currentItem, currentIndex) => currentIndex === index ? { ...currentItem, categoryId: event.target.value } : currentItem) }))}><option value="">{t('studio.tasks.submission.choosePrimaryCategory')}</option>{eventAreaCategories.filter((category) => submission.categoryIds.includes(String(category.id))).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><button type="button" onClick={() => setSubmission((current) => ({ ...current, files: current.files.filter((_, currentIndex) => currentIndex !== index) }))}>{t('studio.common.remove')}</button></div>)}</div> : null}
+            {destinations.length ? <section className="studio-destination-preview"><strong>{t('studio.tasks.submission.destinationPreview')}</strong>{destinations.map((destination) => <p key={destination.categoryId}><b>{destination.category}:</b> <bdi>{destination.path}</bdi></p>)}</section> : null}
             <label>
-              <span>Submission notes</span>
-              <textarea value={submission.notes} onChange={(event) => setSubmission((current) => ({ ...current, notes: event.target.value }))} placeholder="Describe the completed work, editing choices, missing items, categories included and anything the reviewer should verify." />
+              <span>{t('studio.tasks.submission.notes')}</span>
+              <textarea value={submission.notes} onChange={(event) => setSubmission((current) => ({ ...current, notes: event.target.value }))} placeholder={t('studio.tasks.submission.notesPlaceholder')} />
             </label>
             <div className="studio-actions">
-              <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Submitting files…' : 'Submit for review'}</button>
+              <button className="primary-button" type="submit" disabled={submitting}>{t(submitting ? 'studio.tasks.submission.submitting' : 'studio.tasks.submission.submit')}</button>
               {submissionMessage ? <span className="studio-feedback studio-feedback--success">{submissionMessage}</span> : null}
               {submissionError ? <span className="studio-feedback studio-feedback--error">{submissionError}</span> : null}
             </div>
@@ -486,10 +521,10 @@ function StudioTasksPage() {
       ) : null}
 
       {referencePreview ? (
-        <div className="studio-reference-preview" role="dialog" aria-modal="true" aria-label={`Preview ${referencePreview.fileName || 'manager reference'}`} onClick={() => setReferencePreview(null)}>
+        <div className="studio-reference-preview" role="dialog" aria-modal="true" aria-label={t('studio.tasks.references.previewLabel', { fileName: referencePreview.fileName || t('studio.tasks.references.managerReference') })} onClick={() => setReferencePreview(null)}>
           <div className="studio-reference-preview__content" onClick={(event) => event.stopPropagation()}>
-            <div><strong>{referencePreview.fileName || 'Manager reference'}</strong><button type="button" onClick={() => setReferencePreview(null)}>Close</button></div>
-            {isImageFile(referencePreview) ? <img src={referencePreview.fileUrl || referencePreview.url} alt={referencePreview.fileName || 'Manager reference'} /> : <a className="primary-button" href={referencePreview.fileUrl || referencePreview.url} download={referencePreview.fileName || true}>Download file</a>}
+            <div><strong>{referencePreview.fileName || t('studio.tasks.references.managerReference')}</strong><button type="button" onClick={() => setReferencePreview(null)}>{t('studio.common.close')}</button></div>
+            {isImageFile(referencePreview) ? <img src={referencePreview.fileUrl || referencePreview.url} alt={referencePreview.fileName || t('studio.tasks.references.managerReference')} /> : <a className="primary-button" href={referencePreview.fileUrl || referencePreview.url} download={referencePreview.fileName || true}>{t('studio.common.downloadFile')}</a>}
           </div>
         </div>
       ) : null}
@@ -498,6 +533,8 @@ function StudioTasksPage() {
 }
 
 function StudioMediaPage({ mode = 'library' }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const { data, loading, error, refresh } = useStudioResource(
     mode === 'archive' ? 'studio/archive' : mode === 'trash' ? 'studio/trash' : 'studio/media',
     mode === 'library' ? { assets: [], pagination: {} } : []
@@ -508,13 +545,13 @@ function StudioMediaPage({ mode = 'library' }) {
   const rows = assets.filter((asset) => !search || [asset.originalFileName, asset.clientName, asset.eventName, asset.photographer].some((value) => String(value || '').toLowerCase().includes(search.toLowerCase())));
 
   async function archive(asset) {
-    if (!window.confirm(`Archive ${asset.originalFileName}?`)) return;
+    if (!window.confirm(t('studio.media.confirmArchive', { fileName: asset.originalFileName }))) return;
     await postPortalResource(`studio/media/${asset.id}/archive`, { reason: 'Archived from Studio portal' });
     await refresh();
   }
 
   async function trash(asset) {
-    if (!window.confirm(`Move ${asset.originalFileName} to Trash?`)) return;
+    if (!window.confirm(t('studio.media.confirmTrash', { fileName: asset.originalFileName }))) return;
     await deletePortalResource(`studio/media/${asset.id}`);
     await refresh();
   }
@@ -524,26 +561,26 @@ function StudioMediaPage({ mode = 'library' }) {
     await refresh();
   }
 
-  if (loading) return <LoadingState label="Loading media library" />;
-  if (error) return <EmptyState title="Unable to load media" message={error} />;
+  if (loading) return <LoadingState label={t('studio.media.loading')} />;
+  if (error) return <EmptyState title={t('studio.media.loadError')} message={error} />;
 
   return (
     <section className="studio-workspace studio-portal">
       <div className="studio-toolbar">
         <label>
-          <span>Search</span>
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="File, event, photographer" />
+          <span>{t('studio.common.search')}</span>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('studio.media.searchPlaceholder')} />
         </label>
         <div className="studio-queue-health">
-          <span>{rows.length} visible</span>
-          {data.pagination ? <span>{data.pagination.total || rows.length} total</span> : null}
+          <span>{t('studio.common.visibleCount', { count: formatNumber(rows.length, locale) })}</span>
+          {data.pagination ? <span>{t('studio.common.totalCount', { count: formatNumber(data.pagination.total || rows.length, locale) })}</span> : null}
         </div>
       </div>
       <div className="studio-media-grid studio-media-grid--library">
         {rows.map((asset) => (
           <article key={asset.id} className="studio-media-card">
             <button className="studio-media-card__preview" type="button" onClick={() => setSelected(asset)}>
-              <span>{asset.mediaType === 'video' ? 'Video' : 'Image'}</span>
+              <span>{t(asset.mediaType === 'video' ? 'studio.common.video' : 'studio.common.image')}</span>
             </button>
             <strong>{asset.originalFileName}</strong>
             <span>{asset.clientName} / {asset.eventName}</span>
@@ -552,10 +589,10 @@ function StudioMediaPage({ mode = 'library' }) {
               <StatusChip value={asset.approvalStatus} />
             </div>
             <div className="studio-row-actions">
-              {mode === 'library' ? <button type="button" onClick={() => setSelected(asset)}>Preview</button> : null}
-              {mode === 'library' ? <button type="button" onClick={() => archive(asset)}>Archive</button> : null}
-              {mode === 'library' ? <button type="button" onClick={() => trash(asset)}>Trash</button> : null}
-              {mode !== 'library' ? <button type="button" onClick={() => restore(asset)}>Restore</button> : null}
+              {mode === 'library' ? <button type="button" onClick={() => setSelected(asset)}>{t('studio.common.preview')}</button> : null}
+              {mode === 'library' ? <button type="button" onClick={() => archive(asset)}>{t('studio.media.archive')}</button> : null}
+              {mode === 'library' ? <button type="button" onClick={() => trash(asset)}>{t('studio.media.trash')}</button> : null}
+              {mode !== 'library' ? <button type="button" onClick={() => restore(asset)}>{t('studio.media.restore')}</button> : null}
             </div>
           </article>
         ))}
@@ -566,12 +603,14 @@ function StudioMediaPage({ mode = 'library' }) {
 }
 
 function MediaDetail({ asset, onClose, onRefresh }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const [caption, setCaption] = useState(asset.metadata?.find((item) => item.fieldKey === 'caption')?.fieldValue || '');
   const [message, setMessage] = useState('');
 
   async function saveMetadata() {
     await patchPortalResource(`studio/media/${asset.id}/metadata`, { fields: { caption } });
-    setMessage('Metadata saved.');
+    setMessage(t('studio.media.detail.metadataSaved'));
     await onRefresh();
   }
 
@@ -580,7 +619,7 @@ function MediaDetail({ asset, onClose, onRefresh }) {
       fileName: asset.originalFileName.replace(/(\.[^.]+)?$/, '-edit-v2$1'),
       changeDescription: 'Edited version registered from Studio portal'
     });
-    setMessage('New traceable version created.');
+    setMessage(t('studio.media.detail.versionCreated'));
     await onRefresh();
   }
 
@@ -589,36 +628,36 @@ function MediaDetail({ asset, onClose, onRefresh }) {
       <section className="studio-drawer portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Media detail</p>
+            <p className="eyebrow">{t('studio.media.detail.eyebrow')}</p>
             <h3>{asset.originalFileName}</h3>
           </div>
-          <button type="button" className="text-button" onClick={onClose}>Close</button>
+          <button type="button" className="text-button" onClick={onClose}>{t('studio.common.close')}</button>
         </div>
-        <div className="studio-detail-preview">{asset.mediaType === 'video' ? 'Video preview' : 'Image preview'}</div>
+        <div className="studio-detail-preview">{t(asset.mediaType === 'video' ? 'studio.media.detail.videoPreview' : 'studio.media.detail.imagePreview')}</div>
         <div className="studio-plane-properties__grid">
-          <div><span>Dimensions</span><strong>{asset.width || '-'} x {asset.height || '-'}</strong></div>
-          <div><span>Checksum</span><strong>{String(asset.checksum || '').slice(0, 12)}</strong></div>
-          <div><span>OneDrive</span><strong>{asset.oneDriveSyncStatus}</strong></div>
-          <div><span>Versions</span><strong>{asset.versions?.length || 0}</strong></div>
+          <div><span>{t('studio.media.detail.dimensions')}</span><strong>{t('studio.media.detail.dimensionValue', { width: asset.width ? formatNumber(asset.width, locale) : '—', height: asset.height ? formatNumber(asset.height, locale) : '—' })}</strong></div>
+          <div><span>{t('studio.media.detail.checksum')}</span><strong><bdi>{String(asset.checksum || '').slice(0, 12) || '—'}</bdi></strong></div>
+          <div><span>{t('studio.common.oneDrive')}</span><strong>{formatEnumLabel(t, asset.oneDriveSyncStatus)}</strong></div>
+          <div><span>{t('studio.media.detail.versions')}</span><strong>{formatNumber(asset.versions?.length, locale)}</strong></div>
         </div>
         <label className="studio-task-editor__field">
-          <span>Caption</span>
+          <span>{t('studio.media.detail.caption')}</span>
           <textarea value={caption} onChange={(event) => setCaption(event.target.value)} />
         </label>
-        <Panel eyebrow="Versions" title="Version timeline">
+        <Panel eyebrow={t('studio.media.detail.versions')} title={t('studio.media.detail.versionTimeline')}>
           <div className="studio-version-list">
             {(asset.versions || []).map((version) => (
               <article key={version.id} className="studio-version-card">
-                <strong>{formatLabel(version.versionType)} #{version.versionNumber}</strong>
-                <span>{version.oneDrivePath}</span>
+                <strong>{t('studio.media.detail.versionName', { type: formatEnumLabel(t, version.versionType), number: formatNumber(version.versionNumber, locale) })}</strong>
+                <span><bdi>{version.oneDrivePath}</bdi></span>
                 <StatusChip value={version.approvalStatus} />
               </article>
             ))}
           </div>
         </Panel>
         <div className="studio-actions">
-          <button className="primary-button" type="button" onClick={saveMetadata}>Save metadata</button>
-          <button type="button" onClick={createVersion}>Create edited version</button>
+          <button className="primary-button" type="button" onClick={saveMetadata}>{t('studio.media.detail.saveMetadata')}</button>
+          <button type="button" onClick={createVersion}>{t('studio.media.detail.createVersion')}</button>
           {message ? <span>{message}</span> : null}
         </div>
       </section>
@@ -627,6 +666,8 @@ function MediaDetail({ asset, onClose, onRefresh }) {
 }
 
 function UploadPage() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const { data: events } = useStudioResource('studio/events', []);
   const { data: uploads, refresh } = useStudioResource('studio/uploads', []);
   const [form, setForm] = useState({ eventId: '', name: '', photographer: '', assignedTo: '' });
@@ -644,7 +685,7 @@ function UploadPage() {
       files: files.map((file) => ({ name: file.name, type: file.type, size: file.size, lastModified: file.lastModified }))
     });
     setFiles([]);
-    setMessage('Batch registered locally. File bytes were not sent to OneDrive from this Studio form yet.');
+    setMessage(t('studio.uploads.registeredMessage'));
     await refresh();
   }
 
@@ -652,16 +693,16 @@ function UploadPage() {
     <section className="studio-workspace studio-portal">
       <form className="studio-form portal-panel" onSubmit={submit}>
         <div className="studio-form__grid">
-          <label><span>Event</span><select required value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })}>{events.map((item) => <option key={item.id} value={item.id}>{item.clientName} / {item.name}</option>)}</select></label>
-          <label><span>Batch name</span><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-          <label><span>Photographer</span><input value={form.photographer} onChange={(event) => setForm({ ...form, photographer: event.target.value })} /></label>
-          <label><span>Files</span><input multiple type="file" onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
+          <label><span>{t('studio.common.event')}</span><select required value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })}>{events.map((item) => <option key={item.id} value={item.id}>{t('studio.common.namePair', { first: item.clientName, second: item.name })}</option>)}</select></label>
+          <label><span>{t('studio.uploads.batchName')}</span><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+          <label><span>{t('studio.uploads.photographer')}</span><input value={form.photographer} onChange={(event) => setForm({ ...form, photographer: event.target.value })} /></label>
+          <label><span>{t('studio.common.files')}</span><input multiple type="file" onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
         </div>
         <div className="studio-upload-dropzone">
-          <strong>{files.length ? `${files.length} files selected for local registration` : 'Choose files to register in the Studio queue'}</strong>
-          <span>This screen records file names and workflow metadata only. Use the OneDrive/photographer upload flow to send actual file bytes to Microsoft storage.</span>
+          <strong>{files.length ? t('studio.uploads.filesSelected', { count: formatNumber(files.length, locale) }) : t('studio.uploads.chooseFiles')}</strong>
+          <span>{t('studio.uploads.localOnlyHelp')}</span>
         </div>
-        <div className="studio-actions"><button className="primary-button" type="submit">Register local batch</button>{message ? <span>{message}</span> : null}</div>
+        <div className="studio-actions"><button className="primary-button" type="submit">{t('studio.uploads.registerBatch')}</button>{message ? <span>{message}</span> : null}</div>
       </form>
       <UploadActivity uploads={uploads} onRefresh={refresh} />
     </section>
@@ -669,26 +710,40 @@ function UploadPage() {
 }
 
 function UploadActivity({ uploads, onRefresh }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
+
   async function retry(batch) {
     await postPortalResource(`studio/uploads/${batch.id}/retry`);
     await onRefresh();
   }
 
   return (
-    <Panel eyebrow="Activity" title="Upload processing queue">
+    <Panel eyebrow={t('uploads.activity')} title={t('uploads.processingQueue')}>
       <div className="studio-compact-list">
         {uploads.map((batch) => {
           const display = normalizeUploadBatchDisplay(batch);
+          const oneDriveStatus = t(`uploads.status.${display.oneDriveStatus}`, {
+            defaultValue: formatEnumLabel(t, display.oneDriveStatus)
+          });
+          const status = t(`uploads.status.${display.status}`, {
+            defaultValue: formatEnumLabel(t, display.status)
+          });
 
           return (
             <article key={batch.id} className="studio-list-card studio-list-card--wide">
               <div>
                 <strong>{batch.name}</strong>
-                <span>{batch.eventName} / {batch.uploaderName} / OneDrive: {formatLabel(display.oneDriveStatus)} / {formatDateTime(batch.startedAt)}</span>
+                <span>{t('uploads.batchDetails', {
+                  event: batch.eventName,
+                  uploader: batch.uploaderName,
+                  status: oneDriveStatus,
+                  date: batch.startedAt ? formatDateTime(batch.startedAt, locale, t('uploads.notRecorded')) : t('uploads.notRecorded')
+                })}</span>
               </div>
-              <div className="studio-progress-bar"><span style={{ width: `${display.progress}%` }} /></div>
-              <StatusChip value={display.status} />
-              {display.retryEnabled ? <button type="button" onClick={() => retry(batch)}>Retry failed</button> : <span className="studio-muted">No OneDrive upload</span>}
+              <div className="studio-progress-bar" aria-label={t('studio.common.progressValue', { value: formatNumber(display.progress, locale) })}><span style={{ width: `${display.progress}%` }} /></div>
+              <StatusChip value={display.status} label={status} />
+              {display.retryEnabled ? <button type="button" onClick={() => retry(batch)}>{t('uploads.retryFailed')}</button> : <span className="studio-muted">{t('uploads.noOneDriveUpload')}</span>}
             </article>
           );
         })}
@@ -698,9 +753,10 @@ function UploadActivity({ uploads, onRefresh }) {
 }
 
 function UploadActivityPage() {
+  const { t } = useTranslation();
   const { data: uploads, loading, error, refresh } = useStudioResource('studio/uploads', []);
-  if (loading) return <LoadingState label="Loading upload activity" />;
-  if (error) return <EmptyState title="Unable to load upload activity" message={error} />;
+  if (loading) return <LoadingState label={t('uploads.loading')} />;
+  if (error) return <EmptyState title={t('uploads.loadError')} message={error} />;
   return (
     <section className="studio-workspace studio-portal">
       <UploadActivity uploads={uploads} onRefresh={refresh} />
@@ -709,25 +765,27 @@ function UploadActivityPage() {
 }
 
 function PackagesPage({ mode = 'pr' }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const { user } = useAuth();
   const { data: packages, loading, error, refresh } = useStudioResource('studio/pr-packages', []);
   const [message, setMessage] = useState('');
 
   async function submitReview(pkg) {
     await postPortalResource(`studio/pr-packages/${pkg.id}/submit-review`, { comment: 'Submitted from Studio portal' });
-    setMessage('Package submitted for Studio review.');
+    setMessage(t('studio.packages.submitted'));
     await refresh();
   }
 
   async function publish(pkg) {
-    if (!window.confirm(`Publish ${pkg.name} to Account Manager?`)) return;
+    if (!window.confirm(t('studio.packages.confirmPublish', { packageName: pkg.name }))) return;
     await postPortalResource(`studio/pr-packages/${pkg.id}/publish`, { studioMessage: 'Approved package ready for account manager review.' });
-    setMessage('Package published as an immutable version.');
+    setMessage(t('studio.packages.published'));
     await refresh();
   }
 
-  if (loading) return <LoadingState label="Loading PR packages" />;
-  if (error) return <EmptyState title="Unable to load packages" message={error} />;
+  if (loading) return <LoadingState label={t('studio.packages.loading')} />;
+  if (error) return <EmptyState title={t('studio.packages.loadError')} message={error} />;
 
   const rows = mode === 'publish' ? packages.filter((item) => ['studio_approved', 'published_to_account_manager', 'republished'].includes(item.status)) : packages;
 
@@ -738,19 +796,19 @@ function PackagesPage({ mode = 'pr' }) {
         {rows.map((pkg) => (
           <article key={pkg.id} className="portal-panel studio-package-card">
             <div className="studio-drawer__header">
-              <div><p className="eyebrow">{pkg.clientName} / {pkg.eventName}</p><h3>{pkg.name}</h3></div>
+              <div><p className="eyebrow">{t('studio.common.namePair', { first: pkg.clientName, second: pkg.eventName })}</p><h3>{pkg.name}</h3></div>
               <StatusChip value={pkg.status} />
             </div>
-            <p>{pkg.description || 'No package description.'}</p>
+            <p>{pkg.description || t('studio.packages.noDescription')}</p>
             <div className="studio-plane-properties__grid">
-              <div><span>Items</span><strong>{pkg.items?.length || 0}</strong></div>
-              <div><span>Version</span><strong>{pkg.currentVersion?.versionNumber || 1}</strong></div>
-              <div><span>Account Manager</span><strong>{pkg.accountManagerName}</strong></div>
-              <div><span>Deadline</span><strong>{formatDate(pkg.deadline)}</strong></div>
+              <div><span>{t('studio.packages.items')}</span><strong>{formatNumber(pkg.items?.length, locale)}</strong></div>
+              <div><span>{t('studio.packages.version')}</span><strong>{formatNumber(pkg.currentVersion?.versionNumber || 1, locale)}</strong></div>
+              <div><span>{t('studio.packages.accountManager')}</span><strong>{pkg.accountManagerName}</strong></div>
+              <div><span>{t('studio.common.deadline')}</span><strong>{formatDate(pkg.deadline, locale, t('studio.common.noDate'))}</strong></div>
             </div>
             <div className="studio-row-actions">
-              {pkg.status === 'draft' || pkg.status === 'in_preparation' ? <button type="button" onClick={() => submitReview(pkg)}>Submit review</button> : null}
-              {mode === 'publish' && user?.role === 'studio_admin' ? <button className="primary-button" type="button" onClick={() => publish(pkg)}>Publish</button> : null}
+              {pkg.status === 'draft' || pkg.status === 'in_preparation' ? <button type="button" onClick={() => submitReview(pkg)}>{t('studio.packages.submitReview')}</button> : null}
+              {mode === 'publish' && user?.role === 'studio_admin' ? <button className="primary-button" type="button" onClick={() => publish(pkg)}>{t('studio.packages.publish')}</button> : null}
             </div>
           </article>
         ))}
@@ -760,6 +818,8 @@ function PackagesPage({ mode = 'pr' }) {
 }
 
 function ReviewsPage() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const { user } = useAuth();
   const { data: reviews, loading, error, refresh } = useStudioResource('studio/reviews', []);
   const [comment, setComment] = useState('');
@@ -770,23 +830,23 @@ function ReviewsPage() {
     await refresh();
   }
 
-  if (loading) return <LoadingState label="Loading review requests" />;
-  if (error) return <EmptyState title="Unable to load reviews" message={error} />;
+  if (loading) return <LoadingState label={t('studio.reviews.loading')} />;
+  if (error) return <EmptyState title={t('studio.reviews.loadError')} message={error} />;
 
   return (
     <section className="studio-workspace studio-portal">
       <div className="studio-package-grid">
         {reviews.map((review) => (
           <article key={review.id} className="portal-panel studio-package-card">
-            <div className="studio-drawer__header"><div><p className="eyebrow">Review request</p><h3>{review.packageName}</h3></div><StatusChip value={review.status} /></div>
-            <p>{review.generalComment || 'No review comment.'}</p>
-            <span>Requested by {review.requestedByName} / Due {formatDate(review.deadline)}</span>
+            <div className="studio-drawer__header"><div><p className="eyebrow">{t('studio.reviews.eyebrow')}</p><h3>{review.packageName}</h3></div><StatusChip value={review.status} /></div>
+            <p>{review.generalComment || t('studio.reviews.noComment')}</p>
+            <span>{t('studio.reviews.requestedByDue', { name: review.requestedByName, date: formatDate(review.deadline, locale, t('studio.common.noDate')) })}</span>
             {user?.role === 'studio_admin' ? (
               <div className="studio-mini-form">
-                <label><span>Review comment</span><textarea value={comment} onChange={(event) => setComment(event.target.value)} /></label>
+                <label><span>{t('studio.reviews.comment')}</span><textarea value={comment} onChange={(event) => setComment(event.target.value)} /></label>
                 <div className="studio-row-actions">
-                  <button className="primary-button" type="button" onClick={() => complete(review, 'approve')}>Approve</button>
-                  <button type="button" onClick={() => complete(review, 'request_changes')}>Request changes</button>
+                  <button className="primary-button" type="button" onClick={() => complete(review, 'approve')}>{t('studio.reviews.approve')}</button>
+                  <button type="button" onClick={() => complete(review, 'request_changes')}>{t('studio.reviews.requestChanges')}</button>
                 </div>
               </div>
             ) : null}
@@ -798,6 +858,8 @@ function ReviewsPage() {
 }
 
 function NotesPage() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const { data: notes, loading, error, refresh } = useStudioResource('studio/notes', []);
   const [content, setContent] = useState('');
 
@@ -813,21 +875,21 @@ function NotesPage() {
     await refresh();
   }
 
-  if (loading) return <LoadingState label="Loading internal notes" />;
-  if (error) return <EmptyState title="Unable to load notes" message={error} />;
+  if (loading) return <LoadingState label={t('studio.notes.loading')} />;
+  if (error) return <EmptyState title={t('studio.notes.loadError')} message={error} />;
 
   return (
     <section className="studio-workspace studio-portal">
       <form className="studio-mini-form portal-panel" onSubmit={addNote}>
-        <label><span>Private Studio note</span><textarea required value={content} onChange={(event) => setContent(event.target.value)} placeholder="Add an internal note. Private notes are not exposed to Account Manager APIs." /></label>
-        <button className="primary-button" type="submit">Add note</button>
+        <label><span>{t('studio.notes.privateNote')}</span><textarea required value={content} onChange={(event) => setContent(event.target.value)} placeholder={t('studio.notes.placeholder')} /></label>
+        <button className="primary-button" type="submit">{t('studio.notes.add')}</button>
       </form>
       <div className="studio-compact-list">
         {notes.map((note) => (
           <article key={note.id} className="studio-list-card studio-list-card--wide">
-            <div><strong>{note.content}</strong><span>{note.authorName} / {formatDateTime(note.createdAt)} / {formatLabel(note.visibility)}</span></div>
+            <div><strong>{note.content}</strong><span>{t('studio.notes.details', { author: note.authorName, date: formatDateTime(note.createdAt, locale, t('studio.common.notRecorded')), visibility: formatEnumLabel(t, note.visibility) })}</span></div>
             <StatusChip value={note.resolved ? 'completed' : note.priority} />
-            <button type="button" onClick={() => resolve(note)}>{note.resolved ? 'Reopen' : 'Resolve'}</button>
+            <button type="button" onClick={() => resolve(note)}>{t(note.resolved ? 'studio.notes.reopen' : 'studio.notes.resolve')}</button>
           </article>
         ))}
       </div>
@@ -836,6 +898,8 @@ function NotesPage() {
 }
 
 function NotificationsPage() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const { data: notifications, loading, error, refresh } = useStudioResource('studio/notifications', []);
 
   async function markAll() {
@@ -848,18 +912,18 @@ function NotificationsPage() {
     await refresh();
   }
 
-  if (loading) return <LoadingState label="Loading notifications" />;
-  if (error) return <EmptyState title="Unable to load notifications" message={error} />;
+  if (loading) return <LoadingState label={t('studio.notifications.loading')} />;
+  if (error) return <EmptyState title={t('studio.notifications.loadError')} message={error} />;
 
   return (
     <section className="studio-workspace studio-portal">
-      <Panel eyebrow="Inbox" title="Studio notifications" actions={<button type="button" onClick={markAll}>Mark all read</button>}>
+      <Panel eyebrow={t('studio.notifications.eyebrow')} title={t('studio.notifications.title')} actions={<button type="button" onClick={markAll}>{t('studio.notifications.markAllRead')}</button>}>
         <div className="studio-compact-list">
           {notifications.map((notification) => (
             <article key={notification.id} className={`studio-list-card studio-list-card--wide ${notification.readAt ? '' : 'studio-list-card--unread'}`}>
-              <div><strong>{notification.title}</strong><span>{notification.message} / {formatDateTime(notification.createdAt)}</span></div>
+              <div><strong>{notification.title}</strong><span>{t('studio.notifications.details', { message: notification.message, date: formatDateTime(notification.createdAt, locale, t('studio.common.notRecorded')) })}</span></div>
               <StatusChip value={notification.type} />
-              {!notification.readAt ? <button type="button" onClick={() => markOne(notification)}>Mark read</button> : null}
+              {!notification.readAt ? <button type="button" onClick={() => markOne(notification)}>{t('studio.notifications.markRead')}</button> : null}
             </article>
           ))}
         </div>

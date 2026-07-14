@@ -2,14 +2,16 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider.jsx';
 import { canAccessPortal, getDashboardPath } from '@departments/registry.js';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
+import { useTranslation } from 'react-i18next';
 
 export function ProtectedRoute({ allowedRole, allowedRoles, config, children }) {
+  const { t } = useTranslation();
   const { user, loading } = useAuth();
   const location = useLocation();
   const roles = allowedRoles || (allowedRole ? [allowedRole] : []);
 
   if (loading) {
-    return <LoadingState label="Checking access" />;
+    return <LoadingState label={t('access.checking')} />;
   }
 
   if (!user) {
@@ -28,10 +30,11 @@ export function ProtectedRoute({ allowedRole, allowedRoles, config, children }) 
 }
 
 export function RoleRedirect() {
+  const { t } = useTranslation();
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <LoadingState label="Loading portal" />;
+    return <LoadingState label={t('access.loadingPortal')} />;
   }
 
   if (!user) {

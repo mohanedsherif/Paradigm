@@ -7,6 +7,7 @@ import {
   mediaSyncJobsSeed,
   mediaTagsSeed
 } from '../data/mediaWorkspaceSeed.js';
+import { EVENT_CATEGORIES } from '../config/eventCategories.js';
 import { hashPassword, isPasswordHashed } from './password.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -27,6 +28,11 @@ const tableNames = [
   'studies',
   'clients',
   'events',
+  'categories',
+  'event_categories',
+  'event_assignments',
+  'event_brief_attachments',
+  'storage_operations',
   'photo_update_requests',
   'approval_history',
   'event_references',
@@ -219,6 +225,15 @@ function defaultDatabase() {
       { id: 'event-001', clientId: 'client-001', name: 'Desert Ceremony', date: '2026-05-14', accountManagerUserId: 6 },
       { id: 'event-002', clientId: 'client-002', name: 'Harbor Launch', date: '2026-03-09', accountManagerUserId: 7 }
     ],
+    categories: EVENT_CATEGORIES.map((category) => ({
+      ...category,
+      createdAt: now,
+      updatedAt: now
+    })),
+    event_categories: [],
+    event_assignments: [],
+    event_brief_attachments: [],
+    storage_operations: [],
     photo_update_requests: [
       { id: 'photo-update-001', assetId: 'asset-002', eventId: 'event-001', requestedByUserId: 6, status: 'pending', reason: 'Client requested a portrait replacement.' }
     ],
@@ -338,6 +353,11 @@ function defaultDatabase() {
         studies: 1,
         clients: 1,
         events: 1,
+        categories: 1,
+        event_categories: 1,
+        event_assignments: 1,
+        event_brief_attachments: 1,
+        storage_operations: 1,
         photo_update_requests: 1,
         approval_history: 1,
         event_references: 1,
@@ -418,6 +438,27 @@ function ensureDatabase() {
   if (!db._meta) {
     db._meta = { nextIds: {} };
     changed = true;
+  }
+
+  if (!db._meta.nextIds || typeof db._meta.nextIds !== 'object') {
+    db._meta.nextIds = {};
+    changed = true;
+  }
+
+  const categorySeededAt = new Date().toISOString();
+  for (const category of EVENT_CATEGORIES) {
+    const exists = db.categories.some((current) => (
+      current.id === category.id || current.code === category.code
+    ));
+
+    if (!exists) {
+      db.categories.push({
+        ...category,
+        createdAt: categorySeededAt,
+        updatedAt: categorySeededAt
+      });
+      changed = true;
+    }
   }
 
   for (const table of tableNames) {

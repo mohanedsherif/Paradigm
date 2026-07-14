@@ -1951,7 +1951,7 @@
   cursor: pointer;
 }
 
-/* Always expose appearance and language controls in the desktop header. */
+/* Always expose the language control in the desktop header. */
 .portal-user .preference-control { display: inline-grid; }
 .portal-user { flex-wrap: wrap; justify-content: flex-end; }
 .portal-user .preference-control select { min-width: 112px; }
@@ -1970,8 +1970,7 @@
 :root[data-theme="dark"] .portal-main h3,
 :root[data-theme="dark"] .portal-main strong { color: var(--text); }
 
-/* User-selectable semantic theme layer and direction-safe shared controls. */
-:root[data-theme="light"] { color-scheme: light; --bg:#f5f3ee; --bg-soft:#ebe8e0; --surface:rgba(255,254,250,.94); --surface-strong:rgba(255,254,250,.98); --surface-muted:rgba(15,118,110,.08); --surface-hover:rgba(226,232,240,.84); --border:rgba(30,41,59,.16); --border-strong:rgba(30,41,59,.3); --text:#10243f; --muted:#5e6d80; --muted-strong:#34465d; --primary:#008f83; --primary-deep:#006d65; --primary-soft:rgba(0,143,131,.12); --indigo:#e3e8f1; --indigo-soft:rgba(30,41,59,.08); --success:#008f83; --warning:#ad6500; --danger:#c52d4b; --shadow-xl:0 28px 70px rgba(15,23,42,.18); --shadow-lg:0 18px 42px rgba(15,23,42,.14); --shadow-md:0 10px 24px rgba(15,23,42,.1); }
+/* Direction-safe shared controls. */
 .preference-control { display:inline-grid; gap:3px; color:var(--muted); font-size:.72rem; font-weight:700; }.preference-control select { min-height:34px; max-width:150px; padding-inline:8px; border:1px solid var(--border); border-radius:8px; background:var(--surface-strong); color:var(--text); }.auth-preferences { display:flex; flex-wrap:wrap; gap:10px; margin-block-end:18px; }.portal-user .preference-control { display:inline-grid; }
 .notification-menu { position:relative; }.notification-bell { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 10px; border:1px solid var(--border); border-radius:10px; background:var(--surface-strong); color:var(--text); font-weight:700; }.notification-bell b { display:inline-grid; place-items:center; min-width:20px; height:20px; padding-inline:5px; border-radius:999px; background:var(--danger); color:#fff; font-size:.68rem; }.notification-panel { position:absolute; z-index:60; inset-inline-end:0; top:calc(100% + 8px); width:min(420px,calc(100vw - 28px)); max-height:min(70vh,580px); overflow:auto; padding:12px; border:1px solid var(--border-strong); border-radius:12px; background:var(--surface-strong); box-shadow:var(--shadow-xl); }.notification-panel>header { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:4px 4px 10px; }.notification-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:10px 4px; border-top:1px solid var(--border); }.notification-item--unread { border-inline-start:3px solid var(--primary); padding-inline-start:9px; }.notification-item>button { display:grid; gap:4px; border:0; background:none; color:var(--text); text-align:start; cursor:pointer; }.notification-item small { color:var(--muted); }.notification-item em { color:var(--warning); font-size:.7rem; font-style:normal; font-weight:800; }.notification-item>div { display:grid; align-content:start; gap:4px; }.notification-item>div button { border:0; background:none; color:var(--primary); font:inherit; font-size:.72rem; cursor:pointer; }
 html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html[dir="rtl"] .portal-sidebar { left:auto; right:0; border-right:0; border-left:1px solid var(--border); } html[dir="rtl"] .portal-main { margin-left:0; margin-right:var(--sidebar-width); } html[dir="rtl"] .portal-nav a::before { left:auto; right:-10px; } html[dir="rtl"] .portal-menu-panel { padding-right:0; padding-left:2px; } html[dir="rtl"] .password-field input { padding-right:14px; padding-left:58px; } html[dir="rtl"] .password-toggle { right:auto; left:8px; } html[dir="rtl"] .studio-ticket-message p { direction:auto; text-align:start; }
@@ -2770,6 +2769,104 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
 
   .studio-detail-overlay .studio-drawer {
     max-height: calc(100vh - 20px);
+  }
+}
+
+/* Complete bidirectional layout support for the Arabic interface. */
+html[dir="rtl"] body,
+html[dir="rtl"] button,
+html[dir="rtl"] input,
+html[dir="rtl"] select,
+html[dir="rtl"] textarea {
+  font-family: "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+}
+
+html[dir="rtl"] :is(
+  h1, h2, h3, h4,
+  .portal-brand > div > strong,
+  .portal-topbar h1,
+  .studio-command-hero h3
+) {
+  font-family: "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+}
+
+html[dir="rtl"] :is(
+  .eyebrow,
+  .portal-nav-group__label,
+  .portal-nav-section > span,
+  .role-badge,
+  .studio-command-stat span,
+  .studio-focus-card span,
+  .portal-table th
+) {
+  letter-spacing: 0;
+}
+
+html[dir="rtl"] :is(
+  .studio-focus-card,
+  .studio-plane-group__item,
+  .studio-capacity-item,
+  .studio-task-reference,
+  .studio-done-task,
+  .studio-ticket-item,
+  .studio-folder-card,
+  .studio-employee-drop,
+  .studio-list-card,
+  .studio-panel,
+  .studio-table th,
+  .studio-table td,
+  .role-table th,
+  .role-table td,
+  .portal-panel,
+  .portal-card,
+  .portal-table th,
+  .portal-table td,
+  .portal-bento-card,
+  .asset-card,
+  .asset-card__main,
+  .asset-table th,
+  .asset-table td,
+  .empty-state
+) {
+  text-align: start;
+}
+
+html[dir="rtl"] .portal-collapse-button .portal-nav-icon {
+  transform: scaleX(-1);
+}
+
+html[dir="rtl"] .detail-metadata dd {
+  text-align: end;
+}
+
+html[dir="rtl"] .asset-card__check {
+  right: 14px;
+  left: auto;
+}
+
+html[dir="rtl"] .asset-card__overlay {
+  margin-right: auto;
+  margin-left: 0;
+}
+
+html[dir="rtl"] :is(input[type="email"], input[type="url"], code, pre, [dir="ltr"]) {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+
+html[dir="rtl"] bdi,
+html[dir="rtl"] [dir="auto"] {
+  unicode-bidi: isolate;
+}
+
+@media (max-width: 720px) {
+  html[dir="rtl"] .asset-table td {
+    grid-template-columns: minmax(0, 1fr) 108px;
+  }
+
+  html[dir="rtl"] .detail-metadata dd {
+    text-align: start;
   }
 }
 
@@ -3842,6 +3939,25 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
     min-height: 36px;
     padding-inline: 8px;
     white-space: nowrap;
+  }
+
+  .portal-mobile-tools {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .portal-mobile-tools .preference-control {
+    flex: 1 1 150px;
+  }
+
+  .portal-mobile-tools .preference-control select {
+    width: 100%;
+    max-width: none;
   }
 
   .portal-card-grid {
