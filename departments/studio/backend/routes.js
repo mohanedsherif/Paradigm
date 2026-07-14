@@ -269,8 +269,8 @@ router.get('/studio-admin/events', requireAnyRole(['studio_admin']), requirePerm
   data(res, listStudioAdminEvents());
 }));
 
-router.post('/studio-admin/events', requireAnyRole(['studio_admin']), requirePermission('studio.tasks.assign'), asyncHandler((req, res) => {
-  data(res, createStudioAdminEvent(req.body, req.user), 201);
+router.post('/studio-admin/events', requireAnyRole(['studio_admin']), requirePermission('studio.tasks.assign'), asyncHandler(async (req, res) => {
+  data(res, await createStudioAdminEvent(req.body, req.user), 201);
 }));
 
 router.get('/studio-admin/events/:eventId', requireAnyRole(['studio_admin']), requirePermission('studio.events.view_all'), asyncHandler((req, res) => {

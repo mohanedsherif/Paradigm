@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher, ThemeSwitcher } from '../components/PreferenceSwitchers.jsx';
 
 export function LoginPage({
   email,
@@ -9,16 +11,18 @@ export function LoginPage({
   onPasswordChange,
   onSubmit
 }) {
+  const { t } = useTranslation();
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
 
   return (
     <main className="auth-shell">
       <section className="auth-hero">
-        <p className="eyebrow">Paradigm Access</p>
-        <h1>Executive media operations, in one focused workspace.</h1>
+        <div className="auth-preferences"><LanguageSwitcher /><ThemeSwitcher /></div>
+        <p className="eyebrow">{t('auth.access')}</p>
+        <h1>{t('auth.headline')}</h1>
         <p className="lead">
-          Give every department its own protected portal for media, tasks, approvals, requests, and administration.
+          {t('auth.description')}
         </p>
 
         <div className="auth-hero__cards">
@@ -34,16 +38,16 @@ export function LoginPage({
 
       </section>
 
-      <section className="auth-panel" aria-label="Sign in form">
+      <section className="auth-panel" aria-label={t('auth.signIn')}>
         <div className="auth-panel__intro">
-          <p className="eyebrow">Welcome Back</p>
-          <h2>Employee Sign In</h2>
+          <p className="eyebrow">{t('auth.welcome')}</p>
+          <h2>{t('auth.signIn')}</h2>
           <p className="subtle-copy">Use your assigned employee account to continue into the matching portal.</p>
         </div>
 
         <form className="stack-form" onSubmit={onSubmit}>
           <label className="field">
-            <span>Email</span>
+            <span>{t('auth.email')}</span>
             <input
               autoComplete="email"
               type="email"
@@ -56,13 +60,13 @@ export function LoginPage({
 
           <label className="checkbox-field">
             <input name="rememberMe" type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
-            <span>Keep me signed in on this device</span>
+            <span>{t('auth.remember')}</span>
           </label>
 
           <p className="subtle-copy">Password recovery is managed by your System Admin.</p>
 
           <label className="field">
-            <span>Password</span>
+            <span>{t('auth.password')}</span>
             <div className="password-field">
               <input
                 autoComplete="current-password"
@@ -75,7 +79,7 @@ export function LoginPage({
               <button
                 className="password-toggle"
                 type="button"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((current) => !current)}
               >
@@ -99,7 +103,7 @@ export function LoginPage({
           {error ? <p className="message message--warning">{error}</p> : null}
 
           <button className="primary-button primary-button--full" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Signing in...' : 'Sign in'}
+            {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
           </button>
         </form>
       </section>

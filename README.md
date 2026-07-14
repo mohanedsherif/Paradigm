@@ -134,6 +134,12 @@ The Studio portal is available under `/studio/*` and uses the existing dark Para
 
 Development seed data is stored in `shared/backend/data/database.json` and is extended automatically when the backend loads. The OneDrive integration remains behind the existing Microsoft Graph connection; without credentials, Studio uploads are registered as workflow/storage metadata so the portal can be developed locally without returning provider tokens to the browser.
 
+## Appearance, language, and notifications
+
+Users can select Light, Dark, or System appearance and English or Arabic. Before sign-in, safe display choices are kept locally; after sign-in, `/api/me/preferences` is the source of truth. Arabic changes the document `lang` and `dir` attributes to provide RTL layout.
+
+Notifications are stored as recipient-scoped events and are rendered in the recipient's current language. The API supports list, unread count, read/unread, read-all, dismiss, and an authorization-checked open action. Run `npm run test:i18n` to verify that English and Arabic translation keys match.
+
 ## Paradigm OneDrive Storage
 
 The Microsoft 365 storage workflow uses app-only Microsoft Graph access to a Paradigm-owned SharePoint document library or OneDrive for Business drive. Photographers receive an application upload link, not a OneDrive share link or Microsoft token.

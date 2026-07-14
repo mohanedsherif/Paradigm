@@ -11,6 +11,7 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
     "build": "npm --prefix frontend run build",
+    "test:i18n": "npm --prefix frontend run test:i18n",
     "start": "npm --prefix backend run start",
     "storage:inspect": "node shared/backend/scripts/storage-cli.js inspect",
     "storage:validate": "node shared/backend/scripts/storage-cli.js validate",

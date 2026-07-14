@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import MagicBento from '../components/MagicBento.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
@@ -17,7 +17,6 @@ import { UserManagementPage } from '@departments/admin/frontend/pages/UserManage
 import { AssignedTasksPage } from './AssignedTasksPage.jsx';
 import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
 import { StudioAdminPage } from './StudioAdminPages.jsx';
-import { StudioTicketsPage } from './StudioCollaborationPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
 
 function normalizeRows(payload) {
@@ -381,13 +380,13 @@ export function PortalPage({ config }) {
     return <StudioAdminPage slug={slug} title={title} config={config} />;
   }
 
-  if (config.key === 'studio' && ['tickets', 'chat'].includes(slug)) {
-    return <StudioTicketsPage scope="studio" />;
+  if (config.key === 'studio' && ['metadata', 'upload', 'pr', 'reviews', 'tickets', 'notes', 'chat'].includes(slug)) {
+    return <Navigate to={slug === 'metadata' ? '/studio/media' : '/studio/tasks'} replace />;
   }
 
   if (
     config.key === 'studio'
-    && ['dashboard', 'tasks', 'media', 'upload', 'metadata', 'pr', 'publish', 'reviews', 'notes', 'uploads', 'notifications', 'archive', 'trash'].includes(slug)
+    && ['dashboard', 'tasks', 'media', 'publish', 'uploads', 'notifications', 'archive', 'trash'].includes(slug)
   ) {
     return <StudioPortalPage slug={slug} title={title} config={config} />;
   }

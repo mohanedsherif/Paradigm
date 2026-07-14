@@ -1,0 +1,18 @@
+import { Router } from 'express';
+import { requireAuth } from '../middleware/auth.middleware.js';
+import { getNotificationPreferences, getPreferences, updateNotificationPreferences, updatePreferences } from '../services/preferences.service.js';
+import { authorizeNotificationOpen, dismissNotification, listNotifications, markAllRead, markRead } from '../services/notification.service.js';
+const router = Router();
+const asyncHandler = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+router.get('/me/preferences', requireAuth, (req, res) => res.json({ data: getPreferences(req.user.id) }));
+router.patch('/me/preferences', requireAuth, asyncHandler((req, res) => res.json({ data: updatePreferences(req.user.id, req.body) })));
+router.get('/me/notification-preferences', requireAuth, (req, res) => res.json({ data: getNotificationPreferences(req.user.id) }));
+router.patch('/me/notification-preferences', requireAuth, asyncHandler((req, res) => res.json({ data: updateNotificationPreferences(req.user.id, req.body.preferences || req.body) })));
+router.get('/notifications', requireAuth, (req, res) => res.json({ data: listNotifications(req.user.id, req.query) }));
+router.get('/notifications/unread-count', requireAuth, (req, res) => res.json({ data: { unreadCount: listNotifications(req.user.id, { pageSize: 1 }).unreadCount } }));
+router.post('/notifications/:id/open', requireAuth, asyncHandler((req, res) => res.json({ data: authorizeNotificationOpen(req.params.id, req.user) })));
+router.post('/notifications/:id/read', requireAuth, asyncHandler((req, res) => res.json({ data: markRead(req.params.id, req.user.id, true) })));
+router.post('/notifications/:id/unread', requireAuth, asyncHandler((req, res) => res.json({ data: markRead(req.params.id, req.user.id, false) })));
+router.post('/notifications/read-all', requireAuth, asyncHandler((req, res) => res.json({ data: markAllRead(req.user.id) })));
+router.delete('/notifications/:id', requireAuth, asyncHandler((req, res) => res.json({ data: dismissNotification(req.params.id, req.user.id) })));
+export default router;

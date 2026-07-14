@@ -1939,13 +1939,43 @@
   display: grid;
   gap: 8px;
   overflow: hidden;
+  width: 100%;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: rgba(2, 6, 23, 0.34);
   color: var(--muted-strong);
+  font: inherit;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
 }
+
+/* Always expose appearance and language controls in the desktop header. */
+.portal-user .preference-control { display: inline-grid; }
+.portal-user { flex-wrap: wrap; justify-content: flex-end; }
+.portal-user .preference-control select { min-width: 112px; }
+
+/* Keep previously hard-coded Studio copy readable in dark mode. */
+:root[data-theme="dark"] .portal-main { color: var(--text); }
+:root[data-theme="dark"] .portal-main .studio-muted,
+:root[data-theme="dark"] .portal-main p,
+:root[data-theme="dark"] .portal-main td,
+:root[data-theme="dark"] .portal-main label,
+:root[data-theme="dark"] .portal-main input,
+:root[data-theme="dark"] .portal-main select,
+:root[data-theme="dark"] .portal-main textarea { color: var(--muted-strong); }
+:root[data-theme="dark"] .portal-main h1,
+:root[data-theme="dark"] .portal-main h2,
+:root[data-theme="dark"] .portal-main h3,
+:root[data-theme="dark"] .portal-main strong { color: var(--text); }
+
+/* User-selectable semantic theme layer and direction-safe shared controls. */
+:root[data-theme="light"] { color-scheme: light; --bg:#f5f3ee; --bg-soft:#ebe8e0; --surface:rgba(255,254,250,.94); --surface-strong:rgba(255,254,250,.98); --surface-muted:rgba(15,118,110,.08); --surface-hover:rgba(226,232,240,.84); --border:rgba(30,41,59,.16); --border-strong:rgba(30,41,59,.3); --text:#10243f; --muted:#5e6d80; --muted-strong:#34465d; --primary:#008f83; --primary-deep:#006d65; --primary-soft:rgba(0,143,131,.12); --indigo:#e3e8f1; --indigo-soft:rgba(30,41,59,.08); --success:#008f83; --warning:#ad6500; --danger:#c52d4b; --shadow-xl:0 28px 70px rgba(15,23,42,.18); --shadow-lg:0 18px 42px rgba(15,23,42,.14); --shadow-md:0 10px 24px rgba(15,23,42,.1); }
+.preference-control { display:inline-grid; gap:3px; color:var(--muted); font-size:.72rem; font-weight:700; }.preference-control select { min-height:34px; max-width:150px; padding-inline:8px; border:1px solid var(--border); border-radius:8px; background:var(--surface-strong); color:var(--text); }.auth-preferences { display:flex; flex-wrap:wrap; gap:10px; margin-block-end:18px; }.portal-user .preference-control { display:inline-grid; }
+.notification-menu { position:relative; }.notification-bell { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 10px; border:1px solid var(--border); border-radius:10px; background:var(--surface-strong); color:var(--text); font-weight:700; }.notification-bell b { display:inline-grid; place-items:center; min-width:20px; height:20px; padding-inline:5px; border-radius:999px; background:var(--danger); color:#fff; font-size:.68rem; }.notification-panel { position:absolute; z-index:60; inset-inline-end:0; top:calc(100% + 8px); width:min(420px,calc(100vw - 28px)); max-height:min(70vh,580px); overflow:auto; padding:12px; border:1px solid var(--border-strong); border-radius:12px; background:var(--surface-strong); box-shadow:var(--shadow-xl); }.notification-panel>header { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:4px 4px 10px; }.notification-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:10px 4px; border-top:1px solid var(--border); }.notification-item--unread { border-inline-start:3px solid var(--primary); padding-inline-start:9px; }.notification-item>button { display:grid; gap:4px; border:0; background:none; color:var(--text); text-align:start; cursor:pointer; }.notification-item small { color:var(--muted); }.notification-item em { color:var(--warning); font-size:.7rem; font-style:normal; font-weight:800; }.notification-item>div { display:grid; align-content:start; gap:4px; }.notification-item>div button { border:0; background:none; color:var(--primary); font:inherit; font-size:.72rem; cursor:pointer; }
+html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html[dir="rtl"] .portal-sidebar { left:auto; right:0; border-right:0; border-left:1px solid var(--border); } html[dir="rtl"] .portal-main { margin-left:0; margin-right:var(--sidebar-width); } html[dir="rtl"] .portal-nav a::before { left:auto; right:-10px; } html[dir="rtl"] .portal-menu-panel { padding-right:0; padding-left:2px; } html[dir="rtl"] .password-field input { padding-right:14px; padding-left:58px; } html[dir="rtl"] .password-toggle { right:auto; left:8px; } html[dir="rtl"] .studio-ticket-message p { direction:auto; text-align:start; }
+@media (max-width:1040px) { .portal-user .preference-control { display:inline-grid; } html[dir="rtl"] .portal-sidebar { right:auto; border-left:0; border-bottom:1px solid var(--border); } html[dir="rtl"] .portal-menu-panel { right:auto; left:24px; } html[dir="rtl"] .portal-nav a::before { right:-6px; } } @media (max-width:720px) { html[dir="rtl"] .portal-menu-panel { left:14px; } html[dir="rtl"] .portal-main { margin-right:0; } .notification-bell span:nth-child(2) { display:none; } } @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
 
 .studio-task-reference:hover {
   border-color: rgba(56, 189, 248, 0.6);
@@ -1972,6 +2002,31 @@
   color: #7dd3fc;
   font-weight: 800;
 }
+
+.studio-reference-preview {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(2, 6, 23, 0.82);
+}
+
+.studio-reference-preview__content {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 1080px);
+  max-height: calc(100vh - 48px);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface, #0f172a);
+}
+
+.studio-reference-preview__content > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.studio-reference-preview__content button { border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.studio-reference-preview__content img { display: block; max-width: 100%; max-height: calc(100vh - 145px); margin: auto; object-fit: contain; }
 
 .studio-kanban-card__header,
 .studio-kanban-card__footer,
@@ -2077,6 +2132,89 @@
 .studio-form--compact textarea {
   min-height: 88px;
 }
+
+.studio-folder-assignment {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.28);
+}
+
+.studio-folder-assignment__heading,
+.studio-folder-assignment__body {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.studio-folder-assignment__heading h4 { margin: 2px 0 0; }
+.studio-folder-assignment__heading p { max-width: 430px; margin: 0; color: var(--muted); font-size: 0.82rem; }
+
+.studio-folder-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  flex: 1;
+  gap: 10px;
+}
+
+/* The employee upload form uses the same event-folder visual language as the
+   admin assignment screen, while retaining native checkboxes for accessibility. */
+.studio-category-selector {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.28);
+}
+
+.studio-category-selector legend { padding: 0 6px; color: var(--text); font-weight: 800; }
+.studio-category-selector > p { margin: 0 0 12px; color: var(--muted); font-size: 0.82rem; }
+.studio-category-selector__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+.studio-category-option { position: relative; display: flex; align-items: center; min-height: 54px; gap: 9px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: rgba(15, 23, 42, 0.7); cursor: pointer; }
+.studio-category-option::before { content: '▰'; color: #f6c453; font-size: 1.3rem; line-height: 1; }
+.studio-category-option:has(input:checked) { border-color: color-mix(in srgb, var(--portal-accent) 65%, var(--border)); background: color-mix(in srgb, var(--portal-accent) 14%, rgba(15, 23, 42, 0.74)); }
+.studio-category-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.studio-category-option span { color: var(--text); font-size: 0.78rem; font-weight: 800; }
+
+.studio-folder-card,
+.studio-employee-drop {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+}
+
+.studio-folder-card {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 4px 8px;
+  padding: 10px;
+  background: rgba(15, 23, 42, 0.7);
+}
+
+.studio-folder-card:hover,
+.studio-folder-card--selected,
+.studio-employee-drop--selected {
+  border-color: color-mix(in srgb, var(--portal-accent) 65%, var(--border));
+  background: color-mix(in srgb, var(--portal-accent) 14%, rgba(15, 23, 42, 0.74));
+}
+
+.studio-folder-card__icon { color: #f6c453; font-size: 1.3rem; line-height: 1; }
+.studio-folder-card > span:not(.studio-folder-card__icon) { font-size: 0.82rem; font-weight: 800; }
+.studio-folder-card small { grid-column: 2; color: var(--muted); font-size: 0.68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.studio-employee-drop-list { display: grid; align-content: start; gap: 8px; width: min(100%, 240px); }
+.studio-employee-drop-list__label { color: var(--muted); font-size: 0.72rem; font-weight: 800; }
+.studio-employee-drop { display: flex; gap: 9px; align-items: center; padding: 9px; background: rgba(15, 23, 42, 0.5); }
+.studio-employee-drop__avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in srgb, var(--portal-accent) 30%, #0f172a); font-weight: 800; }
+.studio-employee-drop b,
+.studio-employee-drop small { display: block; }
+.studio-employee-drop b { font-size: 0.78rem; }
+.studio-employee-drop small { margin-top: 2px; color: var(--muted); font-size: 0.68rem; }
 
 .studio-actions,
 .studio-row-actions {

@@ -224,6 +224,7 @@ function StudioTasksPage() {
   const [submissionError, setSubmissionError] = useState('');
   const [submissionMessage, setSubmissionMessage] = useState('');
   const [destinations, setDestinations] = useState([]);
+  const [referencePreview, setReferencePreview] = useState(null);
 
   const rows = useMemo(() => tasks.filter((task) => (
     (!query || [task.title, task.clientName, task.eventName, task.description].some((value) => String(value || '').toLowerCase().includes(query.toLowerCase())))
@@ -422,11 +423,11 @@ function StudioTasksPage() {
             {selectedTask.referenceFiles?.length ? (
               <div className="studio-task-references">
                 {selectedTask.referenceFiles.map((file, index) => (
-                  <a key={`${file.fileName || 'file'}-${index}`} className="studio-task-reference" href={file.fileUrl || file.url} target="_blank" rel="noreferrer">
+                  <button key={`${file.fileName || 'file'}-${index}`} type="button" className="studio-task-reference" onClick={() => setReferencePreview(file)}>
                     {isImageFile(file) ? <img src={file.fileUrl || file.url} alt={file.fileName || 'Manager reference'} /> : <span className="studio-task-reference__file">{file.fileType || 'File'}</span>}
                     <strong>{file.fileName || `Reference file ${index + 1}`}</strong>
-                    <small>Open file</small>
-                  </a>
+                    <small>{isImageFile(file) ? 'Open preview' : 'Download file'}</small>
+                  </button>
                 ))}
               </div>
             ) : <p className="studio-muted">No images or files were attached by the manager.</p>}
@@ -468,7 +469,7 @@ function StudioTasksPage() {
                 <input type="file" multiple required accept="image/*,video/*,.pdf,.zip,.doc,.docx" onChange={(event) => setSubmission((current) => ({ ...current, files: Array.from(event.target.files || []).map((file) => ({ file, categoryId: current.categoryIds[0] || '' })) }))} />
               </label>
             </div>
-            <fieldset className="studio-category-selector"><legend>Event Area / Content Category</legend><p className="studio-muted">Select one or more categories. Every uploaded file needs one primary category.</p><div className="studio-category-selector__options">{eventAreaCategories.map((category) => <label key={category.id} className="studio-category-option"><input type="checkbox" checked={submission.categoryIds.includes(String(category.id))} onChange={(event) => setSubmission((current) => { const id = String(category.id); const categoryIds = event.target.checked ? [...current.categoryIds, id] : current.categoryIds.filter((item) => item !== id); return { ...current, categoryIds, files: current.files.map((item) => item.categoryId === id && !event.target.checked ? { ...item, categoryId: categoryIds[0] || '' } : item) }; })} /><span>{category.icon || '•'} {category.name}</span></label>)}</div></fieldset>
+            <fieldset className="studio-category-selector"><legend>Event Area / Content Category</legend><p className="studio-muted">Select one or more categories. Every uploaded file needs one primary category.</p><div className="studio-category-selector__options">{eventAreaCategories.map((category) => <label key={category.id} className="studio-category-option"><input type="checkbox" checked={submission.categoryIds.includes(String(category.id))} onChange={(event) => setSubmission((current) => { const id = String(category.id); const categoryIds = event.target.checked ? [...current.categoryIds, id] : current.categoryIds.filter((item) => item !== id); return { ...current, categoryIds, files: current.files.map((item) => item.categoryId === id && !event.target.checked ? { ...item, categoryId: categoryIds[0] || '' } : item) }; })} /><span>{category.name}</span></label>)}</div></fieldset>
             {submission.files.length ? <div className="studio-file-categorization"><strong>File categorization</strong>{submission.files.map((item, index) => <div key={`${item.file.name}-${index}`} className="studio-file-categorization__row"><span>{item.file.name} <small>({Math.ceil(item.file.size / 1024)} KB)</small></span><select required value={item.categoryId} onChange={(event) => setSubmission((current) => ({ ...current, files: current.files.map((currentItem, currentIndex) => currentIndex === index ? { ...currentItem, categoryId: event.target.value } : currentItem) }))}><option value="">Choose primary category</option>{eventAreaCategories.filter((category) => submission.categoryIds.includes(String(category.id))).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><button type="button" onClick={() => setSubmission((current) => ({ ...current, files: current.files.filter((_, currentIndex) => currentIndex !== index) }))}>Remove</button></div>)}</div> : null}
             {destinations.length ? <section className="studio-destination-preview"><strong>OneDrive destination preview</strong>{destinations.map((destination) => <p key={destination.categoryId}><b>{destination.category}:</b> {destination.path}</p>)}</section> : null}
             <label>
@@ -482,6 +483,15 @@ function StudioTasksPage() {
             </div>
           </form>
         </section>
+      ) : null}
+
+      {referencePreview ? (
+        <div className="studio-reference-preview" role="dialog" aria-modal="true" aria-label={`Preview ${referencePreview.fileName || 'manager reference'}`} onClick={() => setReferencePreview(null)}>
+          <div className="studio-reference-preview__content" onClick={(event) => event.stopPropagation()}>
+            <div><strong>{referencePreview.fileName || 'Manager reference'}</strong><button type="button" onClick={() => setReferencePreview(null)}>Close</button></div>
+            {isImageFile(referencePreview) ? <img src={referencePreview.fileUrl || referencePreview.url} alt={referencePreview.fileName || 'Manager reference'} /> : <a className="primary-button" href={referencePreview.fileUrl || referencePreview.url} download={referencePreview.fileName || true}>Download file</a>}
+          </div>
+        </div>
       ) : null}
     </section>
   );

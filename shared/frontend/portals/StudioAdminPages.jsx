@@ -179,6 +179,7 @@ function AssignTaskPage({ employees, refresh }) {
   const [message, setMessage] = useState('');
   const [events, setEvents] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [draggedItem, setDraggedItem] = useState(null);
   const studioEmployees = employees.filter((employee) => employee.role === 'studio');
 
   useEffect(() => {
@@ -194,6 +195,27 @@ function AssignTaskPage({ employees, refresh }) {
   useEffect(() => {
     if (!form.assignedTo && studioEmployees[0]?.id) setForm((current) => ({ ...current, assignedTo: studioEmployees[0].id }));
   }, [studioEmployees, form.assignedTo]);
+
+  function selectCategory(categoryId, assignedTo = '') {
+    setForm((current) => ({
+      ...current,
+      assignedTo: assignedTo || current.assignedTo,
+      requiredCategoryIds: current.requiredCategoryIds.includes(String(categoryId))
+        ? current.requiredCategoryIds.filter((id) => id !== String(categoryId))
+        : [...current.requiredCategoryIds, String(categoryId)]
+    }));
+  }
+
+  function assignFolderToEmployee(categoryId, employeeId) {
+    setForm((current) => ({
+      ...current,
+      assignedTo: String(employeeId),
+      requiredCategoryIds: current.requiredCategoryIds.includes(String(categoryId))
+        ? current.requiredCategoryIds
+        : [...current.requiredCategoryIds, String(categoryId)]
+    }));
+    setMessage(`Folder assigned to ${studioEmployees.find((employee) => String(employee.id) === String(employeeId))?.name || 'employee'}.`);
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -271,27 +293,49 @@ function AssignTaskPage({ employees, refresh }) {
           <input type="file" multiple onChange={(event) => setFiles(event.target.files)} />
         </label>
       </div>
-      <fieldset className="studio-category-selector">
-        <legend>Required image categories</legend>
-        <p className="studio-muted">One category creates a single-category task. Select several for a multi-category task.</p>
-        <div className="studio-category-selector__options">
-          {categories.map((category) => (
-            <label key={category.id} className="studio-category-option">
-              <input
-                type="checkbox"
-                checked={form.requiredCategoryIds.includes(String(category.id))}
-                onChange={(event) => setForm((current) => ({
-                  ...current,
-                  requiredCategoryIds: event.target.checked
-                    ? [...current.requiredCategoryIds, String(category.id)]
-                    : current.requiredCategoryIds.filter((id) => id !== String(category.id))
-                }))}
-              />
-              <span>{category.name}</span>
-            </label>
-          ))}
+      <section className="studio-folder-assignment" aria-label="Folder and employee assignment">
+        <div className="studio-folder-assignment__heading"><div><p className="eyebrow">Folder assignment</p><h4>Event folders</h4></div><p>Drag a folder onto an employee, or drag an employee onto a folder. Click folders to add them to this task.</p></div>
+        <div className="studio-folder-assignment__body">
+          <div className="studio-folder-list" aria-label="Event category folders">
+            {categories.map((category) => {
+              const selected = form.requiredCategoryIds.includes(String(category.id));
+              return <button
+                key={category.id}
+                type="button"
+                draggable
+                className={`studio-folder-card${selected ? ' studio-folder-card--selected' : ''}`}
+                onDragStart={() => setDraggedItem({ type: 'category', id: String(category.id) })}
+                onDragEnd={() => setDraggedItem(null)}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (draggedItem?.type === 'employee') assignFolderToEmployee(category.id, draggedItem.id);
+                  setDraggedItem(null);
+                }}
+                onClick={() => selectCategory(category.id)}
+              ><span className="studio-folder-card__icon" aria-hidden="true">▰</span><span>{category.name}</span><small>{selected ? 'Included' : category.oneDriveFolderName || category.folderName || 'Folder'}</small></button>;
+            })}
+          </div>
+          <div className="studio-employee-drop-list" aria-label="Studio employees">
+            <span className="studio-employee-drop-list__label">Drop folders on an employee</span>
+            {studioEmployees.map((employee) => <button
+              key={employee.id}
+              type="button"
+              draggable
+              className={`studio-employee-drop${String(form.assignedTo) === String(employee.id) ? ' studio-employee-drop--selected' : ''}`}
+              onDragStart={() => setDraggedItem({ type: 'employee', id: String(employee.id) })}
+              onDragEnd={() => setDraggedItem(null)}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (draggedItem?.type === 'category') assignFolderToEmployee(draggedItem.id, employee.id);
+                setDraggedItem(null);
+              }}
+              onClick={() => setForm((current) => ({ ...current, assignedTo: String(employee.id) }))}
+            ><span className="studio-employee-drop__avatar">{employee.name?.slice(0, 1) || 'S'}</span><span><b>{employee.name}</b><small>{String(form.assignedTo) === String(employee.id) ? 'Task assignee' : 'Drop folder here'}</small></span></button>)}
+          </div>
         </div>
-      </fieldset>
+      </section>
       <label>
         <span>Task description</span>
         <textarea required value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
@@ -326,11 +370,14 @@ function StudioEventsPage() {
     event.preventDefault();
     setMessage('');
     try {
-      if (editingId) await patchPortalResource(`studio-admin/events/${editingId}`, form);
-      else await postPortalResource('studio-admin/events', form);
+      const response = editingId
+        ? await patchPortalResource(`studio-admin/events/${editingId}`, form)
+        : await postPortalResource('studio-admin/events', form);
       setForm(emptyForm);
       setEditingId(null);
-      setMessage(editingId ? 'Event updated.' : 'Event created.');
+      setMessage(editingId ? 'Event updated.' : response?.data?.oneDriveFolderProvisionStatus === 'ready'
+        ? `Event created and ${response.data.oneDriveFolderPath} was prepared in OneDrive.`
+        : `Event created. OneDrive folders could not be prepared: ${response?.data?.oneDriveFolderProvisionError || 'check the OneDrive connection.'}`);
       await load();
     } catch (error) {
       setMessage(error.message);

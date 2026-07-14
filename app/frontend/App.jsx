@@ -7,6 +7,8 @@ import { AppShell } from '@shared/components/shared/AppShell.jsx';
 import { canAccessPath, departmentPortalConfigs, getDashboardPath } from '@departments/registry.js';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { PreferencesProvider } from './providers/PreferencesProvider.jsx';
+import { NotificationProvider } from './providers/NotificationProvider.jsx';
 
 const PortalPage = lazy(() => import('@shared/portals/PortalPage.jsx').then((module) => ({ default: module.PortalPage })));
 
@@ -132,7 +134,7 @@ export default function App() {
       <div className="app-content">
         <BrowserRouter>
           <AuthProvider>
-            <Routes>
+            <PreferencesProvider><NotificationProvider><Routes>
               <Route path="/" element={<RoleRedirect />} />
               <Route path="/login" element={<LoginRoute />} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
@@ -146,7 +148,7 @@ export default function App() {
               <>{PortalRoutes({ configKey: 'accountManagerAdmin' })}</>
               <>{PortalRoutes({ configKey: 'admin' })}</>
               <Route path="*" element={<RoleRedirect />} />
-            </Routes>
+            </Routes></NotificationProvider></PreferencesProvider>
           </AuthProvider>
         </BrowserRouter>
       </div>

@@ -4,6 +4,8 @@ import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { getPortalResource } from '@shared/services/api.js';
 import { ParadigmLogoLockup } from '../ParadigmLogoLockup.jsx';
 import { RoleBadge } from './RoleBadge.jsx';
+import { ThemeSwitcher, LanguageSwitcher } from '@app/components/PreferenceSwitchers.jsx';
+import { NotificationBell } from '@app/components/NotificationBell.jsx';
 
 function NavIcon({ label }) {
   const lower = label.toLowerCase();
@@ -255,6 +257,9 @@ export function AppShell({ config }) {
           </div>
           {primaryAction()}
           <div className="portal-user">
+            <NotificationBell />
+            <LanguageSwitcher />
+            <ThemeSwitcher />
             <div className="avatar">{user?.initials || 'U'}</div>
             <div>
               <strong>{user?.name}</strong>

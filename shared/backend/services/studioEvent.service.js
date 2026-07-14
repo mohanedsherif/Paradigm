@@ -1,5 +1,9 @@
 import { insertRows, listRows, updateRows } from './localDatabase.service.js';
 import { writeAuditLog } from './audit.service.js';
+import { listEventAreaCategories } from './studioSubmission.service.js';
+import { ensureEventWorkspaceFolderStructure } from './folderStructure.service.js';
+import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
+import { writeStorageAuditLog } from './storageAudit.service.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -43,9 +47,56 @@ export function getStudioAdminEvent(eventId) {
   return event;
 }
 
-export function createStudioAdminEvent(payload, actor) {
+async function provisionEventWorkspace(event, actor, { storageService = new OneDriveStorageService() } = {}) {
+  const inspection = await storageService.testConnection({ dryRun: false });
+  const workspace = await ensureEventWorkspaceFolderStructure(storageService, {
+    driveId: inspection.drive.id,
+    rootItemId: inspection.rootItem.id,
+    eventName: event.eventName,
+    eventDate: event.eventDate,
+    categories: listEventAreaCategories()
+  });
+
+  writeStorageAuditLog({
+    actorType: actor?.role || 'studio_admin',
+    actorId: actor?.id,
+    action: 'storage.event_workspace_provisioned',
+    eventId: event.id,
+    driveItemId: workspace.eventFolder.id,
+    metadata: { path: workspace.path, categoryCount: Object.keys(workspace.categoryFolders).length }
+  });
+
+  return {
+    oneDriveFolderPath: workspace.path,
+    oneDriveFolderId: workspace.eventFolder.id,
+    oneDriveFolderProvisionStatus: 'ready',
+    oneDriveFolderProvisionedAt: new Date().toISOString(),
+    oneDriveFolderProvisionError: ''
+  };
+}
+
+export async function createStudioAdminEvent(payload, actor) {
   const timestamp = new Date().toISOString();
-  const event = insertRows('events', { ...normalizeEvent(payload, {}, actor), department: 'studio', createdAt: timestamp }).data[0];
+  let event = insertRows('events', {
+    ...normalizeEvent(payload, {}, actor),
+    department: 'studio',
+    createdAt: timestamp,
+    oneDriveFolderProvisionStatus: 'pending'
+  }).data[0];
+
+  try {
+    event = updateRows('events', [{ column: 'id', value: event.id }], await provisionEventWorkspace(event, actor)).data[0];
+  } catch (error) {
+    event = updateRows('events', [{ column: 'id', value: event.id }], {
+      oneDriveFolderProvisionStatus: 'failed',
+      oneDriveFolderProvisionError: error.message,
+      oneDriveFolderProvisionedAt: null
+    }).data[0];
+    writeStorageAuditLog({
+      actorType: actor?.role || 'studio_admin', actorId: actor?.id, action: 'storage.event_workspace_provision_failed',
+      eventId: event.id, status: 'failed', metadata: { error: error.message }
+    });
+  }
   writeAuditLog({ actorUserId: actor.id, action: 'studio.event.create', resource: `events/${event.id}`, status: 'success', detail: `Created Studio event ${event.eventName}.` });
   return event;
 }

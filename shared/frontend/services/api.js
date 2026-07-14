@@ -54,6 +54,10 @@ async function requestJson(pathname, options = {}) {
     try {
       const errorPayload = await response.json();
       errorMessage = errorPayload.error || errorMessage;
+      const requestError = new Error(errorMessage);
+      requestError.code = errorPayload.code;
+      requestError.details = errorPayload.details;
+      throw requestError;
     } catch (_error) {
       // Ignore invalid error payloads and fall back to the status code.
     }
@@ -85,6 +89,12 @@ export function logout() {
     method: 'POST'
   });
 }
+
+export function getPreferences() { return requestJson('/api/me/preferences'); }
+export function patchPreferences(payload) { return requestJson('/api/me/preferences', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); }
+export function getNotifications(params = {}) { const query = new URLSearchParams(params).toString(); return requestJson(`/api/notifications${query ? `?${query}` : ''}`); }
+export function postNotificationAction(pathname) { return requestJson(`/api/notifications/${pathname}`, { method: 'POST' }); }
+export function deleteNotification(id) { return requestJson(`/api/notifications/${id}`, { method: 'DELETE' }); }
 
 export function getPortalDashboard(portal) {
   return requestJson(`/api/${portal}/dashboard`);

@@ -45,6 +45,16 @@ router.get('/account-manager/tasks', requireAnyRole(['account_manager']), requir
   data(res, getTasksForUser(req.user));
 }));
 
+router.get('/account-manager/team', requireAnyRole(['account_manager']), requirePermission('tasks.view_assigned'), asyncHandler((_req, res) => {
+  data(res, listAdminUsers()
+    .filter((user) => user.department === 'account_management' && user.role === 'account_manager' && !user.disabled)
+    .map(({ assignedClientIds = [], assignedEventIds = [], ...user }) => ({
+      ...user,
+      assignedClients: assignedClientIds.length,
+      assignedEvents: assignedEventIds.length
+    })));
+}));
+
 router.get('/account-manager/packages', requireAnyRole(['account_manager']), requirePermission('media.view_assigned'), asyncHandler((req, res) => {
   data(res, listAccountManagerStudioPackages(req.user));
 }));

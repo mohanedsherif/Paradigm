@@ -8,6 +8,7 @@ import integrationsRoutes from '../../shared/backend/routes/integrations.routes.
 import mediaRoutes from '../../shared/backend/routes/media.routes.js';
 import messageRoutes from '../../shared/backend/routes/message.routes.js';
 import portalRoutes from '../../shared/backend/routes/portal.routes.js';
+import preferencesRoutes from '../../shared/backend/routes/preferences.routes.js';
 import storageRoutes from '../../shared/backend/routes/storage.routes.js';
 import { getOneDriveCallback } from '../../shared/backend/controllers/oneDrive.controller.js';
 import { requireAnyRole, requireAuth } from '../../shared/backend/middleware/auth.middleware.js';
@@ -54,6 +55,7 @@ function asyncHandler(handler) {
 app.use('/api', healthRoutes);
 app.use('/api', messageRoutes);
 app.use('/api', authRoutes);
+app.use('/api', preferencesRoutes);
 app.get('/api/integrations/onedrive/callback', asyncHandler(getOneDriveCallback));
 app.use('/api', storageRoutes);
 app.use('/api', portalRoutes);

@@ -1,4 +1,5 @@
 import { insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { createNotification } from './notification.service.js';
 
 const TASK_STATUSES = new Set([
   'pending',
@@ -385,6 +386,9 @@ export function createStudioTicketMessage(ticketId, payload, actor) {
     createdAt: nowIso()
   });
 
+  [...new Set([ticket.createdByUserId, ticket.assignedEmployeeId, ...(ticket.participants || [])].filter(Boolean))]
+    .filter((userId) => Number(userId) !== Number(actor.id))
+    .forEach((userId) => createNotification({ userId, type: 'NEW_TASK_MESSAGE', translationKey: 'notifications.newTaskMessage', translationParamsJson: { taskNumber: ticket.ticketNumber || ticket.id }, resourceType: 'ticket', resourceId: ticket.id, priority: 'NORMAL', eventKey: `ticket-message:${ticket.id}:${Date.now()}:${userId}` }));
   updateRows('studio_tickets', [{ column: 'id', value: ticket.id }], { updatedAt: nowIso() });
   return enrichTicket(getTicketById(ticket.id), actor);
 }
@@ -482,6 +486,8 @@ export function createStudioAdminTask(payload, actor) {
     assignedEmployeeId: employee.id,
     createdAt: timestamp
   }));
+
+  createNotification({ userId: employee.id, type: 'TASK_ASSIGNED', translationKey: 'notifications.taskAssigned', translationParamsJson: { taskNumber: task.id, eventName: event.eventName || event.name || '' }, resourceType: 'task', resourceId: task.id, priority: 'IMPORTANT', eventKey: `task-assigned:${task.id}:${employee.id}` });
 
   createStudioActivityLog(task.id, actor, 'Task assigned', `Task assigned to ${getUserLabel(task.assignedTo)}.`);
   return enrichTask(task);
