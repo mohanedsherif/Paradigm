@@ -1,6 +1,17 @@
 import crypto from 'crypto';
 import { insertRows, listRows, updateRows } from './localDatabase.service.js';
 import { writeAuditLog } from './audit.service.js';
+import { createNotification } from './notification.service.js';
+import { findWorkflowTransitionPath } from './accountManagerWorkflow.service.js';
+import {
+  buildEditablePackageRevision,
+  buildEditablePackageRevisionItem,
+  canAccessAccountManagerPackage,
+  canPerformAccountManagerPackageReview,
+  packageMediaEligibility,
+  verifyDriveItemBinding
+} from './workflowSecurity.policy.js';
+import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 
 const PACKAGE_TRANSITIONS = {
   draft: ['in_preparation', 'ready_for_studio_review', 'archived', 'cancelled'],
@@ -143,6 +154,70 @@ function getPackageForActor(packageId, actor) {
   return prPackage;
 }
 
+function packageVersions(packageId) {
+  return listRows('studio_pr_package_versions').data
+    .filter((version) => String(version.packageId) === String(packageId))
+    .sort((left, right) => Number(left.versionNumber) - Number(right.versionNumber));
+}
+
+function packageVersionItems(packageVersionId) {
+  return listRows('studio_pr_package_items').data
+    .filter((item) => String(item.packageVersionId) === String(packageVersionId))
+    .sort((left, right) => Number(left.position) - Number(right.position));
+}
+
+function assertPackageVersionCanBePublished(prPackage, currentVersion) {
+  if (!currentVersion || String(currentVersion.packageId) !== String(prPackage.id)) {
+    throw createError('Package version was not found.', 409);
+  }
+  if (currentVersion.immutable) {
+    throw createError('Published package versions cannot be modified or published again.', 409);
+  }
+
+  const items = packageVersionItems(currentVersion.id);
+  if (items.length === 0) throw createError('Package must contain at least one media item.', 409);
+
+  for (const item of items) {
+    const mediaVersion = listRows('studio_media_versions', {
+      filters: [{ column: 'id', value: item.mediaVersionId }],
+      single: true
+    }).data;
+    const media = mediaVersion
+      ? listRows('studio_media_assets', {
+          filters: [{ column: 'id', value: mediaVersion.mediaAssetId }],
+          single: true
+        }).data
+      : null;
+    const eligibility = packageMediaEligibility(prPackage, mediaVersion, media);
+    if (!eligibility.eligible) {
+      throw createError(`Package item ${item.id} does not reference approved media for this event.`, 409);
+    }
+  }
+
+  return items;
+}
+
+function createEditablePackageRevision(prPackage, publishedVersion, actor, timestamp) {
+  if (!publishedVersion?.immutable) {
+    throw createError('Only an immutable published version can be revised.', 409);
+  }
+
+  const versions = packageVersions(prPackage.id);
+  const nextVersionNumber = Math.max(0, ...versions.map((version) => Number(version.versionNumber) || 0)) + 1;
+  const revision = insertRows('studio_pr_package_versions', buildEditablePackageRevision(publishedVersion, {
+    versionNumber: nextVersionNumber,
+    actorId: actor.id,
+    createdById: prPackage.studioOwnerId || actor.id,
+    timestamp
+  })).data[0];
+
+  for (const item of packageVersionItems(publishedVersion.id)) {
+    insertRows('studio_pr_package_items', buildEditablePackageRevisionItem(item, revision.id));
+  }
+
+  return revision;
+}
+
 function audit(actor, action, entityType, entityId, detail, metadata = {}) {
   writeAuditLog({
     actorUserId: actor?.id || null,
@@ -155,6 +230,10 @@ function audit(actor, action, entityType, entityId, detail, metadata = {}) {
 }
 
 function ensureStudioPortalSeed() {
+  // Portal reads must be side-effect free in every normal environment. Demo
+  // records are available only when a developer explicitly opts in.
+  if (String(process.env.PARADIGM_ENABLE_DEMO_SEED || '').toLowerCase() !== 'true') return;
+
   if (listRows('studio_media_assets').data.length > 0) {
     const hasPublishedPackage = listRows('studio_pr_packages').data.some((item) => (
       ['published_to_account_manager', 'viewed_by_account_manager', 'republished', 'approved_by_account_manager'].includes(item.status)
@@ -742,10 +821,60 @@ export function bulkUpdateStudioMetadata(payload, actor) {
   return { updatedCount: updated.length, assets: updated };
 }
 
-export function createStudioMediaVersion(mediaId, payload, actor) {
+export async function createStudioMediaVersion(mediaId, payload, actor, {
+  storageService = new OneDriveStorageService()
+} = {}) {
   const media = getMediaForActor(mediaId, actor);
   const currentVersions = listRows('studio_media_versions').data.filter((version) => String(version.mediaAssetId) === String(media.id));
-  const parent = currentVersions.find((version) => String(version.id) === String(media.currentVersionId)) || currentVersions.at(-1);
+  const requestedParent = payload.parentVersionId
+    ? currentVersions.find((version) => String(version.id) === String(payload.parentVersionId))
+    : null;
+  if (payload.parentVersionId && !requestedParent) throw createError('Parent media version not found.', 404);
+  const parent = requestedParent || currentVersions.find((version) => String(version.id) === String(media.currentVersionId)) || currentVersions.at(-1);
+  const eventFolders = listRows('event_storage_folders', { filters: [{ column: 'event_id', value: media.eventId }], single: true }).data;
+  const driveId = String(payload.oneDriveDriveId || eventFolders?.drive_id || '').trim();
+  const itemId = String(payload.oneDriveItemId || '').trim();
+  const parentItemId = String(payload.oneDriveParentItemId || '').trim();
+  if (!driveId || !itemId || !parentItemId) {
+    throw createError('A drive ID, item ID, and parent item ID are required for a new media version.', 400);
+  }
+  if (eventFolders?.drive_id && String(eventFolders.drive_id) !== driveId) {
+    throw createError('Media version storage does not belong to this event.', 403);
+  }
+  const allowedParentIds = new Set([
+    eventFolders?.studio_folder_item_id,
+    eventFolders?.approved_folder_item_id,
+    eventFolders?.deliverables_folder_item_id,
+    media.oneDriveParentItemId,
+    media.parentItemId,
+    parent?.oneDriveParentItemId,
+    parent?.parentItemId
+  ].filter(Boolean).map(String));
+  if (!allowedParentIds.has(parentItemId)) {
+    throw createError('Media version storage folder is not authorized for this event.', 403);
+  }
+  const fileName = sanitizeName(payload.fileName || media.originalFileName);
+  if (!fileName) throw createError('A valid media file name is required.', 400);
+  let providerItem;
+  try {
+    providerItem = await storageService.getItem(driveId, itemId);
+  } catch (_error) {
+    throw createError('The media provider item could not be verified.', 409);
+  }
+  const verification = verifyDriveItemBinding(providerItem, {
+    driveId,
+    itemId,
+    parentItemId,
+    name: fileName,
+    size: providerItem?.size,
+    sha256: payload.checksum
+  });
+  if (!verification.valid || providerItem?.malware) {
+    throw createError('The media provider item does not match the authorized version destination.', 409);
+  }
+  if (payload.isFinal && !isStudioManager(actor)) {
+    throw createError('Only a Studio Manager can mark a media version final.', 403);
+  }
   const versionNumber = currentVersions.length + 1;
   const timestamp = nowIso();
 
@@ -758,18 +887,22 @@ export function createStudioMediaVersion(mediaId, payload, actor) {
     versionNumber,
     versionType: payload.versionType || `edit_v${versionNumber - 1}`,
     parentVersionId: parent?.id || null,
-    oneDriveDriveId: payload.oneDriveDriveId || parent?.oneDriveDriveId || '',
-    oneDriveItemId: payload.oneDriveItemId || '',
+    oneDriveDriveId: driveId,
+    oneDriveItemId: itemId,
+    oneDriveParentItemId: parentItemId,
     oneDrivePath: storagePath({
       client: clientName(media.clientId),
       event: eventName(media.eventId),
       eventDate: payload.eventDate || media.captureDate,
       folder: payload.isFinal ? '05_Final' : '03_Edited',
-      fileName: payload.fileName || media.originalFileName
+      fileName
     }),
-    fileName: payload.fileName || media.originalFileName,
-    fileSize: payload.fileSize || parent?.fileSize || media.fileSize,
-    checksum: payload.checksum || checksumForFile(payload),
+    fileName,
+    fileSize: Number(providerItem.size),
+    checksum: verification.remoteSha256 || payload.checksum || '',
+    storageVerificationStatus: 'verified',
+    storageVerifiedAt: timestamp,
+    providerETag: providerItem.eTag || '',
     width: payload.width || media.width,
     height: payload.height || media.height,
     duration: payload.duration || media.duration,
@@ -791,6 +924,124 @@ export function createStudioMediaVersion(mediaId, payload, actor) {
 
   audit(actor, 'studio.media.version_create', 'studio_media_assets', media.id, `Created version ${version.versionNumber}.`);
   return getStudioMediaDetail(media.id, actor);
+}
+
+function studioPhotoUpdateItem(requestId, itemId, actor) {
+  const request = listRows('photo_update_requests', { filters: [{ column: 'id', value: requestId }], single: true }).data;
+  const item = listRows('photo_update_items', { filters: [{ column: 'id', value: itemId }], single: true }).data;
+  if (!request || !item || String(item.photoUpdateRequestId) !== String(request.id)) {
+    throw createError('Photo update item not found.', 404);
+  }
+  const originalVersion = listRows('studio_media_versions', { filters: [{ column: 'id', value: item.mediaVersionId }], single: true }).data;
+  if (!originalVersion) throw createError('Photo update source version not found.', 404);
+  const media = getMediaForActor(originalVersion.mediaAssetId, actor);
+  if (String(media.eventId) !== String(request.eventId)) throw createError('Photo update item not found.', 404);
+  return { request, item, originalVersion, media };
+}
+
+function transitionStudioPhotoUpdate(request, targetStatus) {
+  const path = findWorkflowTransitionPath('photo_update', normalizeStatus(request.status || 'submitted'), targetStatus);
+  if (!path) throw createError(`Photo update cannot move from ${request.status} to ${targetStatus}.`, 409);
+  let current = request;
+  for (const status of path) {
+    current = updateRows('photo_update_requests', [{ column: 'id', value: request.id }], { status, updatedAt: nowIso() }).data[0];
+  }
+  return current;
+}
+
+function studioPhotoUpdateDto(request, actor) {
+  const items = listRows('photo_update_items').data
+    .filter((item) => String(item.photoUpdateRequestId) === String(request.id))
+    .flatMap((item) => {
+      const version = listRows('studio_media_versions', { filters: [{ column: 'id', value: item.mediaVersionId }], single: true }).data;
+      if (!version) return [];
+      const media = listRows('studio_media_assets', { filters: [{ column: 'id', value: version.mediaAssetId }], single: true }).data;
+      if (!media || !mediaVisibleTo(actor, media)) return [];
+      return [{
+        id: item.id,
+        mediaVersionId: item.mediaVersionId,
+        replacementVersionId: item.replacementVersionId || null,
+        fileName: version.fileName || media.originalFileName || 'Media item',
+        reason: item.reason || '',
+        annotationJson: item.annotationJson || null,
+        status: item.status || 'open',
+        mediaAssetId: media.id
+      }];
+    });
+  return {
+    id: request.id,
+    requestNumber: request.requestNumber || `PUR-${request.id}`,
+    eventId: request.eventId,
+    eventName: eventName(request.eventId),
+    reason: request.reason || '',
+    instructions: request.instructions || '',
+    priority: request.priority || 'normal',
+    deadline: request.deadline || '',
+    status: normalizeStatus(request.status),
+    items,
+    createdAt: request.createdAt || request.created_at,
+    updatedAt: request.updatedAt || request.updated_at || null
+  };
+}
+
+export function listStudioPhotoUpdates(actor) {
+  return listRows('photo_update_requests').data
+    .filter((request) => !['draft', 'cancelled', 'archived'].includes(normalizeStatus(request.status)))
+    .map((request) => studioPhotoUpdateDto(request, actor))
+    .filter((request) => request.items.length > 0)
+    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+}
+
+export async function fulfillStudioPhotoUpdateItem(requestId, itemId, payload = {}, actor, options = {}) {
+  const { request, item, originalVersion, media } = studioPhotoUpdateItem(requestId, itemId, actor);
+  const currentStatus = normalizeStatus(request.status || 'submitted');
+  if (!['submitted', 'accepted', 'in_progress', 'changes_requested'].includes(currentStatus)) {
+    throw createError(`Photo update cannot be fulfilled from ${currentStatus}.`, 409);
+  }
+  const fileName = sanitizeName(payload.fileName || media.originalFileName);
+  if (!fileName) throw createError('Replacement file name is required.', 400);
+  const detail = await createStudioMediaVersion(media.id, {
+    ...payload,
+    fileName,
+    parentVersionId: item.replacementVersionId || originalVersion.id,
+    versionType: 'photo_update',
+    changeDescription: payload.changeDescription || request.instructions || item.reason || 'Photo update replacement',
+    isFinal: false
+  }, actor, options);
+  const replacementVersion = detail.currentVersion;
+  if (!replacementVersion || String(replacementVersion.id) === String(originalVersion.id)) {
+    throw createError('Replacement media version was not created.', 409);
+  }
+  const timestamp = nowIso();
+  updateRows('photo_update_items', [{ column: 'id', value: item.id }], {
+    replacementVersionId: replacementVersion.id,
+    status: 'ready_for_review',
+    updatedAt: timestamp
+  });
+  const remaining = listRows('photo_update_items').data.filter((candidate) => (
+    String(candidate.photoUpdateRequestId) === String(request.id)
+    && String(candidate.id) !== String(item.id)
+    && !candidate.replacementVersionId
+  ));
+  const updatedRequest = transitionStudioPhotoUpdate(request, remaining.length ? 'in_progress' : 'ready_for_review');
+  audit(actor, 'studio.photo_update.version_create', 'photo_update_requests', request.id, 'Created a replacement media version for photo-update review.', {
+    photoUpdateItemId: item.id,
+    sourceVersionId: originalVersion.id,
+    replacementVersionId: replacementVersion.id
+  });
+  if (!remaining.length) {
+    createNotification({
+      userId: request.createdBy ?? request.requestedByUserId,
+      type: 'PHOTO_UPDATE_READY_FOR_REVIEW',
+      translationKey: 'notifications.photoUpdateReadyForReview',
+      translationParamsJson: { requestNumber: request.requestNumber || `PUR-${request.id}` },
+      resourceType: 'photo_update',
+      resourceId: request.id,
+      priority: request.priority === 'urgent' ? 'URGENT' : 'IMPORTANT',
+      eventKey: `photo-update-ready:${request.id}:${replacementVersion.id}`
+    });
+  }
+  return studioPhotoUpdateDto(updatedRequest, actor);
 }
 
 export function archiveStudioMedia(mediaId, payload, actor) {
@@ -927,10 +1178,14 @@ export function transitionStudioPackage(packageId, nextStatus, actor, payload = 
 
   const timestamp = nowIso();
   const currentVersion = listRows('studio_pr_package_versions', { filters: [{ column: 'id', value: prPackage.currentVersionId }], single: true }).data;
+  if (!currentVersion || String(currentVersion.packageId) !== String(prPackage.id)) {
+    throw createError('Package version was not found.', 409);
+  }
   const packagePatch = { status: normalizedStatus, updatedAt: timestamp };
   const versionPatch = { status: normalizedStatus };
 
   if (normalizedStatus === 'ready_for_studio_review') {
+    if (currentVersion.immutable) throw createError('Published package versions cannot be submitted for review.', 409);
     versionPatch.submittedAt = timestamp;
     insertRows('studio_review_requests', {
       packageVersionId: currentVersion.id,
@@ -945,23 +1200,57 @@ export function transitionStudioPackage(packageId, nextStatus, actor, payload = 
     });
   }
 
-  if (normalizedStatus === 'studio_approved') versionPatch.approvedAt = timestamp;
+  if (normalizedStatus === 'studio_approved') {
+    if (currentVersion.immutable) throw createError('Published package versions cannot be approved again.', 409);
+    versionPatch.approvedAt = timestamp;
+  }
 
   if (normalizedStatus === 'published_to_account_manager') {
     if (prPackage.status !== 'studio_approved') throw createError('Package must be Studio approved before publishing.', 409);
     if (!prPackage.accountManagerId) throw createError('Select an Account Manager before publishing.', 409);
-    const itemCount = listRows('studio_pr_package_items').data.filter((item) => String(item.packageVersionId) === String(currentVersion.id)).length;
-    if (itemCount === 0) throw createError('Package must contain at least one media item.', 409);
+    assertPackageVersionCanBePublished(prPackage, currentVersion);
+    const isRevision = packageVersions(prPackage.id).some((version) => (
+      String(version.id) !== String(currentVersion.id)
+      && version.immutable
+      && version.publishedAt
+    ));
+    const publishedStatus = isRevision ? 'republished' : 'published_to_account_manager';
+    versionPatch.status = publishedStatus;
     versionPatch.publishedAt = timestamp;
     versionPatch.immutable = true;
+    if (payload.studioMessage !== undefined) versionPatch.studioMessage = String(payload.studioMessage || '').trim();
+    packagePatch.status = publishedStatus;
     packagePatch.secureToken = crypto.randomBytes(24).toString('hex');
     packagePatch.publishedBy = actor.id;
     packagePatch.publishedAt = timestamp;
+    packagePatch.firstViewedAt = null;
+    packagePatch.lastViewedAt = null;
+    packagePatch.approvedAt = null;
+    packagePatch.changesRequestedAt = null;
   }
 
-  updateRows('studio_pr_package_versions', [{ column: 'id', value: currentVersion.id }], versionPatch);
+  if (!currentVersion.immutable) {
+    updateRows('studio_pr_package_versions', [{ column: 'id', value: currentVersion.id }], versionPatch);
+  }
   const updated = updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], packagePatch).data[0];
   audit(actor, 'studio.package.transition', 'studio_pr_packages', prPackage.id, `Moved package to ${normalizedStatus}.`);
+  if (normalizedStatus === 'published_to_account_manager') {
+    const isRevision = packagePatch.status === 'republished';
+    createNotification({
+      userId: prPackage.accountManagerId,
+      type: isRevision ? 'PACKAGE_REVISION_READY' : 'PACKAGE_PUBLISHED',
+      translationKey: isRevision ? 'notifications.packageRevisionReady' : 'notifications.packagePublished',
+      translationParamsJson: {
+        packageName: prPackage.name,
+        versionNumber: currentVersion.versionNumber,
+        eventName: eventName(prPackage.eventId)
+      },
+      resourceType: 'package',
+      resourceId: prPackage.id,
+      priority: 'IMPORTANT',
+      eventKey: `package-published:${prPackage.id}:version:${currentVersion.id}`
+    });
+  }
   return packageDetails(updated, actor);
 }
 
@@ -1079,12 +1368,29 @@ export function listStudioTrash(actor) {
 }
 
 function accountManagerCanAccessPackage(actor, prPackage) {
-  if (actor?.role === 'super_admin' || actor?.role === 'account_manager_admin') return true;
-  if (String(prPackage.accountManagerId) === String(actor?.id)) return true;
-  return toArray(actor?.assignedEventIds).map(String).includes(String(prPackage.eventId));
+  return canAccessAccountManagerPackage(actor, prPackage);
+}
+
+function accountManagerMediaAccessPath(mediaVersionId, action) {
+  return `/api/account-manager/media/${encodeURIComponent(`published:${mediaVersionId}`)}/${action}`;
+}
+
+function accountManagerPackageExpired(prPackage) {
+  const expiresAt = Date.parse(prPackage?.expiresAt || '');
+  return Number.isFinite(expiresAt) && expiresAt <= Date.now();
+}
+
+function assertAccountManagerPackageNotExpired(prPackage) {
+  if (!accountManagerPackageExpired(prPackage)) return;
+  const error = createError('This published package has expired.', 410);
+  error.code = 'PACKAGE_EXPIRED';
+  throw error;
 }
 
 function accountManagerPackageDetails(prPackage) {
+  const packageExpired = accountManagerPackageExpired(prPackage);
+  const allowPreview = !packageExpired && prPackage.allowPreview !== false;
+  const allowDownload = !packageExpired && prPackage.allowDownload === true;
   const versions = listRows('studio_pr_package_versions').data
     .filter((version) => String(version.packageId) === String(prPackage.id) && version.immutable)
     .sort((a, b) => Number(a.versionNumber) - Number(b.versionNumber));
@@ -1098,6 +1404,8 @@ function accountManagerPackageDetails(prPackage) {
         const media = version ? listRows('studio_media_assets', { filters: [{ column: 'id', value: version.mediaAssetId }], single: true }).data : null;
         return {
           id: item.id,
+          mediaVersionId: version?.id || item.mediaVersionId,
+          publicMediaId: version ? `published:${version.id}` : null,
           position: item.position,
           selectionType: item.selectionType,
           caption: item.caption,
@@ -1106,23 +1414,31 @@ function accountManagerPackageDetails(prPackage) {
           approvalStatus: item.approvalStatus,
           fileName: version?.fileName || media?.originalFileName || 'Media item',
           mediaType: media?.mediaType || 'image',
-          approvalState: version?.approvalStatus || 'approved'
+          approvalState: version?.approvalStatus || 'approved',
+          allowPreview,
+          allowDownload,
+          previewUrl: version && allowPreview ? accountManagerMediaAccessPath(version.id, 'preview') : null,
+          downloadUrl: version && allowDownload ? accountManagerMediaAccessPath(version.id, 'download') : null
         };
       })
     : [];
 
   return {
     id: prPackage.id,
+    packageNumber: prPackage.packageNumber || prPackage.number || `PKG-${prPackage.id}`,
     name: prPackage.name,
     clientName: clientName(prPackage.clientId),
     eventName: eventName(prPackage.eventId),
     version: currentVersion?.versionNumber || null,
-    status: prPackage.status,
+    status: packageExpired ? 'expired' : prPackage.status,
     publishedAt: prPackage.publishedAt || currentVersion?.publishedAt || null,
     studioMessage: currentVersion?.studioMessage || '',
-    allowDownload: prPackage.allowDownload ?? true,
-    allowPreview: prPackage.allowPreview ?? true,
+    allowDownload,
+    allowPreview,
+    individualReviewEnabled: prPackage.individualReviewEnabled === true,
     expiresAt: prPackage.expiresAt || null,
+    firstViewedAt: prPackage.firstViewedAt || null,
+    lastViewedAt: prPackage.lastViewedAt || null,
     items,
     versions: versions.map((version) => ({
       id: version.id,
@@ -1151,23 +1467,48 @@ export function getAccountManagerStudioPackage(packageId, actor) {
   if (!['published_to_account_manager', 'viewed_by_account_manager', 'changes_requested_by_account_manager', 'republished', 'approved_by_account_manager', 'delivered'].includes(prPackage.status)) {
     throw createError('Package not found.', 404);
   }
+  return accountManagerPackageDetails(prPackage);
+}
 
-  if (!prPackage.firstViewedAt) {
-    updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], {
-      status: prPackage.status === 'published_to_account_manager' ? 'viewed_by_account_manager' : prPackage.status,
-      firstViewedAt: nowIso(),
-      lastViewedAt: nowIso()
-    });
-  } else {
-    updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], { lastViewedAt: nowIso() });
+export function recordAccountManagerPackageView(packageId, actor) {
+  const prPackage = listRows('studio_pr_packages', { filters: [{ column: 'id', value: packageId }], single: true }).data;
+  if (!prPackage || !accountManagerCanAccessPackage(actor, prPackage)) throw createError('Package not found.', 404);
+  if (!['published_to_account_manager', 'viewed_by_account_manager', 'changes_requested_by_account_manager', 'republished', 'approved_by_account_manager', 'delivered'].includes(prPackage.status)) {
+    throw createError('Package not found.', 404);
   }
-
-  return accountManagerPackageDetails({ ...prPackage, lastViewedAt: nowIso() });
+  const timestamp = nowIso();
+  const firstView = !prPackage.firstViewedAt;
+  const updated = updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], {
+    status: firstView && (prPackage.status === 'published_to_account_manager' || prPackage.status === 'republished')
+      ? 'viewed_by_account_manager'
+      : prPackage.status,
+    firstViewedAt: prPackage.firstViewedAt || timestamp,
+    lastViewedAt: timestamp,
+    updatedAt: timestamp
+  }).data[0];
+  audit(
+    actor,
+    'account_manager.package.view',
+    'studio_pr_packages',
+    prPackage.id,
+    'Account Manager opened a published package.',
+    { firstView }
+  );
+  return accountManagerPackageDetails(updated);
 }
 
 export function approveAccountManagerStudioPackage(packageId, actor) {
   const prPackage = listRows('studio_pr_packages', { filters: [{ column: 'id', value: packageId }], single: true }).data;
   if (!prPackage || !accountManagerCanAccessPackage(actor, prPackage)) throw createError('Package not found.', 404);
+  assertAccountManagerPackageNotExpired(prPackage);
+  if (!canPerformAccountManagerPackageReview(prPackage.status)) {
+    throw createError(`Package cannot be approved from ${prPackage.status}.`, 409);
+  }
+  const publishedVersion = listRows('studio_pr_package_versions', {
+    filters: [{ column: 'id', value: prPackage.currentVersionId }],
+    single: true
+  }).data;
+  if (!publishedVersion?.immutable) throw createError('Only a published immutable package version can be approved.', 409);
   const updated = updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], {
     status: 'approved_by_account_manager',
     approvedAt: nowIso(),
@@ -1177,18 +1518,43 @@ export function approveAccountManagerStudioPackage(packageId, actor) {
   return accountManagerPackageDetails(updated);
 }
 
-export function requestAccountManagerStudioChanges(packageId, payload, actor) {
+export function requestAccountManagerStudioChanges(packageId, payload = {}, actor) {
   const prPackage = listRows('studio_pr_packages', { filters: [{ column: 'id', value: packageId }], single: true }).data;
   if (!prPackage || !accountManagerCanAccessPackage(actor, prPackage)) throw createError('Package not found.', 404);
+  assertAccountManagerPackageNotExpired(prPackage);
+  if (!canPerformAccountManagerPackageReview(prPackage.status)) {
+    throw createError(`Package changes cannot be requested from ${prPackage.status}.`, 409);
+  }
   const timestamp = nowIso();
+  const publishedVersion = listRows('studio_pr_package_versions', {
+    filters: [{ column: 'id', value: prPackage.currentVersionId }],
+    single: true
+  }).data;
+  if (!publishedVersion?.immutable) throw createError('Only a published immutable package version can be revised.', 409);
+
+  if (payload.mediaAssetId) {
+    const packageContainsAsset = packageVersionItems(publishedVersion.id).some((item) => {
+      const mediaVersion = listRows('studio_media_versions', {
+        filters: [{ column: 'id', value: item.mediaVersionId }],
+        single: true
+      }).data;
+      return String(mediaVersion?.mediaAssetId) === String(payload.mediaAssetId);
+    });
+    if (!packageContainsAsset) throw createError('Package media item not found.', 404);
+  }
+
+  const revision = createEditablePackageRevision(prPackage, publishedVersion, actor, timestamp);
   const updated = updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], {
     status: 'changes_requested_by_account_manager',
+    currentVersionId: revision.id,
     changesRequestedAt: timestamp,
     updatedAt: timestamp
   }).data[0];
   insertRows('studio_review_comments', {
     reviewRequestId: null,
     packageId: prPackage.id,
+    packageVersionId: publishedVersion.id,
+    revisionVersionId: revision.id,
     mediaAssetId: payload.mediaAssetId || null,
     authorId: actor.id,
     comment: String(payload.comment || 'Changes requested by Account Manager.').trim(),

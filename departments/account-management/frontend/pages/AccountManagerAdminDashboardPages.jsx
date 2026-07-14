@@ -1,0 +1,22 @@
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { accountManagerAdminApi } from '../services/accountManagerAdminApi.js';
+import { AdminPage, AdminResourceState, AdminSection, AdminSummaryCards, AdminTable, useAdminResource } from '../components/AccountManagerAdminUi.jsx';
+
+const summaryItems = (t, summary = {}) => [
+  ['activeAccountManagers', summary.accountManagers], ['activeClients', summary.activeClients], ['activeEvents', summary.activeEvents], ['activeTasks', summary.activeTasks], ['overdueTasks', summary.overdueTasks, true], ['openStudioRequests', summary.openStudioRequests], ['packagesWaitingReview', summary.packagesWaitingReview], ['openPhotoUpdates', summary.openPhotoUpdates], ['failedUploads', summary.failedUploads, true], ['proposalsInProgress', summary.proposalsInProgress], ['unresolvedFeedback', summary.unresolvedFeedback], ['completedTasks', summary.completedTasks],
+].map(([key, value, urgent]) => ({ label: t(`accountManagerAdmin.labels.${key}`), value, urgent }));
+
+export function AccountManagerAdminDashboardPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const resource = useAdminResource(() => accountManagerAdminApi.dashboard({ forceRefresh: true }), 'admin-dashboard');
+  return <AdminPage title={t('accountManagerAdmin.pages.dashboard')} description={t('accountManagerAdmin.descriptions.dashboard')}><AdminResourceState resource={resource}>{resource.data ? <><AdminSummaryCards items={summaryItems(t, resource.data.summary)} /><div className="admin-dashboard-grid"><AdminSection title={t('accountManagerAdmin.labels.attention')} description={resource.data.attention?.length ? undefined : t('accountManagerAdmin.labels.noAttention')}><AdminTable rows={resource.data.attention || []} columns={[{ key: 'type', label: t('accountManagerAdmin.labels.priority') }, { key: 'title', label: t('accountManagerAdmin.labels.title') }]} onOpen={(row) => navigate(row.href)} caption={t('accountManagerAdmin.labels.attention')} /></AdminSection><AdminSection title={t('accountManagerAdmin.labels.teamWorkload')}><div className="admin-workload-grid">{(resource.data.teamWorkload || []).map((member) => <button className="admin-workload-card" type="button" key={member.id} onClick={() => navigate(`/account-manager-admin/team/${member.id}`)}><strong>{member.name}</strong><span>{t(`accountManagerAdmin.workload.${member.state}`)}</span><progress max="100" value={Math.min(100, member.percent || 0)} aria-label={`${member.name}: ${member.percent || 0}%`} /><small>{member.activeTasks} {t('accountManagerAdmin.labels.activeTasks')} · {member.overdueTasks} {t('accountManagerAdmin.labels.overdueTasks')}</small></button>)}</div></AdminSection></div></> : null}</AdminResourceState></AdminPage>;
+}
+
+export function AccountManagerAdminProgressPage() {
+  const { t } = useTranslation();
+  const resource = useAdminResource(() => accountManagerAdminApi.progress({}), 'admin-progress');
+  const performance = resource.data?.performance || {};
+  return <AdminPage title={t('accountManagerAdmin.pages.progress')} description={t('accountManagerAdmin.descriptions.progress')}><AdminResourceState resource={resource}>{resource.data ? <><AdminSummaryCards items={summaryItems(t, resource.data.summary)} /><AdminSection title={t('accountManagerAdmin.pages.progress')} description={t('accountManagerAdmin.descriptions.progress')}><div className="admin-performance-grid">{Object.entries(performance).map(([key, value]) => <article key={key}><strong>{String(key).replaceAll(/([A-Z])/g, ' $1')}</strong><progress max="100" value={value} aria-label={`${key}: ${value}%`} /><span>{value}%</span></article>)}</div><p className="admin-chart-summary">{t('accountManagerAdmin.labels.activeTasks')}: {resource.data.summary.activeTasks}. {t('accountManagerAdmin.labels.completedTasks')}: {resource.data.summary.completedTasks}. {t('accountManagerAdmin.labels.overdueTasks')}: {resource.data.summary.overdueTasks}.</p></AdminSection><AdminSection title={t('accountManagerAdmin.labels.teamWorkload')}><AdminTable rows={resource.data.teamWorkload || []} columns={[{ key: 'name', label: t('accountManagerAdmin.labels.assignee') }, { key: 'state', label: t('accountManagerAdmin.labels.workload') }, { key: 'percent', label: '%' }, { key: 'activeTasks', label: t('accountManagerAdmin.labels.activeTasks') }, { key: 'overdueTasks', label: t('accountManagerAdmin.labels.overdueTasks') }]} /></AdminSection></> : null}</AdminResourceState></AdminPage>;
+}

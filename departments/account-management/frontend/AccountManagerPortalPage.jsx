@@ -1,0 +1,47 @@
+import { Navigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
+import { AccountManagerDashboardPage, AccountManagerTaskDetailPage, AccountManagerTasksPage } from './pages/DashboardTasksPages.jsx';
+import { AccountManagerClientDetailPage, AccountManagerClientsEventsPage, AccountManagerEventWorkspacePage } from './pages/ClientsEventsPages.jsx';
+import { AccountManagerFeedbackPage, AccountManagerMediaPage, AccountManagerPackageDetailPage, AccountManagerPackagesPage, AccountManagerPhotoUpdatesPage } from './pages/MediaDeliveryPages.jsx';
+import { AccountManagerPhotographerTasksPage, AccountManagerPhotographerUploadsPage, AccountManagerStudioRequestsPage } from './pages/RequestPhotographyPages.jsx';
+import { AccountManagerNotificationsPage, AccountManagerProposalsPage, AccountManagerRequestsPage, AccountManagerTeamPage } from './pages/CommercialTrackingPages.jsx';
+
+function legacyRedirect(segment) {
+  const redirects = {
+    'clients-events': '/account-manager/clients',
+    'event-media': '/account-manager/media',
+    studies: '/account-manager/proposals',
+    comments: '/account-manager/feedback',
+  };
+  return redirects[segment] || null;
+}
+
+export function AccountManagerPortalPage() {
+  const { t } = useTranslation();
+  const wildcard = useParams()['*'] || 'dashboard';
+  const segments = wildcard.split('/').filter(Boolean);
+  const [section = 'dashboard', resourceId, extra] = segments;
+  const redirect = legacyRedirect(section);
+  if (redirect) return <Navigate to={redirect} replace />;
+  if (extra || segments.length > 2) return <EmptyState title={t('accountManager.states.notFound')} message={t('accountManager.states.notFoundMessage')} />;
+
+  switch (section) {
+    case 'dashboard': return <AccountManagerDashboardPage />;
+    case 'tasks': return resourceId ? <AccountManagerTaskDetailPage taskId={resourceId} /> : <AccountManagerTasksPage />;
+    case 'clients': return resourceId ? <AccountManagerClientDetailPage clientId={resourceId} /> : <AccountManagerClientsEventsPage />;
+    case 'events': return resourceId ? <AccountManagerEventWorkspacePage eventId={resourceId} /> : <Navigate to="/account-manager/clients" replace />;
+    case 'media': return <AccountManagerMediaPage mediaId={resourceId} />;
+    case 'packages': return resourceId ? <AccountManagerPackageDetailPage packageId={resourceId} /> : <AccountManagerPackagesPage />;
+    case 'studio-requests': return <AccountManagerStudioRequestsPage requestId={resourceId !== 'new' ? resourceId : undefined} create={resourceId === 'new'} />;
+    case 'feedback': return <AccountManagerFeedbackPage feedbackId={resourceId} />;
+    case 'photo-updates': return <AccountManagerPhotoUpdatesPage requestId={resourceId !== 'new' ? resourceId : undefined} create={resourceId === 'new'} />;
+    case 'photographer-uploads': return <AccountManagerPhotographerUploadsPage batchId={resourceId} />;
+    case 'photographer-tasks': return <AccountManagerPhotographerTasksPage taskId={resourceId} />;
+    case 'proposals': return <AccountManagerProposalsPage proposalId={resourceId} />;
+    case 'requests': return <AccountManagerRequestsPage />;
+    case 'notifications': return <AccountManagerNotificationsPage />;
+    case 'team': return <AccountManagerTeamPage userId={resourceId} />;
+    default: return <EmptyState title={t('accountManager.states.notFound')} message={t('accountManager.states.notFoundMessage')} />;
+  }
+}

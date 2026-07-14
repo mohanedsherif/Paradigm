@@ -1,0 +1,122 @@
+import {
+  getNotifications,
+  getPortalResource,
+  patchPortalResource,
+  postNotificationAction,
+  postPortalResource,
+} from '@shared/services/api.js';
+
+const prefix = 'account-manager';
+
+function unwrap(response) {
+  return response?.data ?? response ?? null;
+}
+
+function withQuery(path, params = {}) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+  });
+  const serialized = query.toString();
+  return `${path}${serialized ? `?${serialized}` : ''}`;
+}
+
+async function get(path, params, options) {
+  return unwrap(await getPortalResource(withQuery(`${prefix}/${path}`, params), options));
+}
+
+async function post(path, payload) {
+  return unwrap(await postPortalResource(`${prefix}/${path}`, payload));
+}
+
+async function patch(path, payload) {
+  return unwrap(await patchPortalResource(`${prefix}/${path}`, payload));
+}
+
+export const accountManagerApi = {
+  getDashboard: (options = {}) => get('dashboard', {}, options),
+  getNavigationSummary: (options = {}) => get('navigation-summary', {}, options),
+
+  listTasks: (params = {}) => get('tasks', params),
+  getTask: (taskId) => get(`tasks/${encodeURIComponent(taskId)}`),
+  updateTask: (taskId, payload) => patch(`tasks/${encodeURIComponent(taskId)}`, payload),
+  completeTask: (taskId) => post(`tasks/${encodeURIComponent(taskId)}/complete`, {}),
+  reopenTask: (taskId) => post(`tasks/${encodeURIComponent(taskId)}/reopen`, {}),
+
+  listClients: (params = {}) => get('clients', params),
+  getClient: (clientId) => get(`clients/${encodeURIComponent(clientId)}`),
+  listEvents: (params = {}) => get('events', params),
+  createEvent: (payload) => post('events', payload),
+  getEvent: (eventId) => get(`events/${encodeURIComponent(eventId)}`),
+  updateEvent: (eventId, payload) => patch(`events/${encodeURIComponent(eventId)}`, payload),
+  getEventWorkspace: (eventId) => get(`events/${encodeURIComponent(eventId)}/workspace`),
+
+  listMedia: (params = {}) => get('media', params),
+  getMedia: (mediaId) => get(`media/${encodeURIComponent(mediaId)}`),
+
+  listPackages: (params = {}) => get('packages', params),
+  getPackage: (packageId) => get(`packages/${encodeURIComponent(packageId)}`),
+  markPackageViewed: (packageId) => post(`packages/${encodeURIComponent(packageId)}/view`, {}),
+  approvePackage: (packageId) => post(`packages/${encodeURIComponent(packageId)}/approve`, {}),
+  requestPackageChanges: (packageId, payload) => post(`packages/${encodeURIComponent(packageId)}/request-changes`, payload),
+  approvePackageItem: (packageId, itemId) => post(`packages/${encodeURIComponent(packageId)}/items/${encodeURIComponent(itemId)}/approve`, {}),
+  rejectPackageItem: (packageId, itemId, payload) => post(`packages/${encodeURIComponent(packageId)}/items/${encodeURIComponent(itemId)}/reject`, payload),
+  addPackageItemFeedback: (packageId, itemId, payload) => post(`packages/${encodeURIComponent(packageId)}/items/${encodeURIComponent(itemId)}/feedback`, payload),
+
+  listStudioRequests: (params = {}) => get('studio-requests', params),
+  createStudioRequest: (payload) => post('studio-requests', payload),
+  getStudioRequest: (requestId) => get(`studio-requests/${encodeURIComponent(requestId)}`),
+  updateStudioRequest: (requestId, payload) => patch(`studio-requests/${encodeURIComponent(requestId)}`, payload),
+  submitStudioRequest: (requestId) => post(`studio-requests/${encodeURIComponent(requestId)}/submit`, {}),
+  listStudioRequestMessages: (requestId) => get(`studio-requests/${encodeURIComponent(requestId)}/messages`),
+  addStudioRequestMessage: (requestId, payload) => post(`studio-requests/${encodeURIComponent(requestId)}/messages`, payload),
+
+  listFeedback: (params = {}) => get('feedback', params),
+  getFeedback: (feedbackId) => get(`feedback/${encodeURIComponent(feedbackId)}`),
+  createFeedback: (payload) => post('feedback', payload),
+  updateFeedback: (feedbackId, payload) => patch(`feedback/${encodeURIComponent(feedbackId)}`, payload),
+  reopenFeedback: (feedbackId) => post(`feedback/${encodeURIComponent(feedbackId)}/reopen`, {}),
+
+  listPhotoUpdates: (params = {}) => get('photo-updates', params),
+  createPhotoUpdate: (payload) => post('photo-updates', payload),
+  getPhotoUpdate: (requestId) => get(`photo-updates/${encodeURIComponent(requestId)}`),
+  updatePhotoUpdate: (requestId, payload) => patch(`photo-updates/${encodeURIComponent(requestId)}`, payload),
+
+  createPhotographerUploadLink: (payload) => post('photographer-uploads', payload),
+  getPhotographerUploadBatch: (batchId) => get(`photographer-uploads/${encodeURIComponent(batchId)}`),
+  retryPhotographerUploadBatch: (batchId) => post(`photographer-uploads/${encodeURIComponent(batchId)}/retry`, {}),
+
+  listPhotographerTasks: (params = {}) => get('photographer-tasks', params),
+  createPhotographerTask: (payload) => post('photographer-tasks', payload),
+  getPhotographerTask: (taskId) => get(`photographer-tasks/${encodeURIComponent(taskId)}`),
+  updatePhotographerTask: (taskId, payload) => patch(`photographer-tasks/${encodeURIComponent(taskId)}`, payload),
+  listPhotographerTaskMessages: (taskId) => get(`photographer-tasks/${encodeURIComponent(taskId)}/messages`),
+  addPhotographerTaskMessage: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/messages`, payload),
+
+  listProposals: (params = {}) => get('proposals', params),
+  createProposal: (payload) => post('proposals', payload),
+  getProposal: (proposalId) => get(`proposals/${encodeURIComponent(proposalId)}`),
+  updateProposal: (proposalId, payload) => patch(`proposals/${encodeURIComponent(proposalId)}`, payload),
+  addProposalMedia: (proposalId, payload) => post(`proposals/${encodeURIComponent(proposalId)}/media`, payload),
+
+  listRequests: (params = {}) => get('requests', params),
+  listTeam: (params = {}) => get('team', params),
+  getTeamMember: (userId) => get(`team/${encodeURIComponent(userId)}`),
+  updateTeamMemberAvailability: (userId, payload) => patch(`team/${encodeURIComponent(userId)}/availability`, payload),
+
+  async listNotifications(params = {}) {
+    return unwrap(await getNotifications(params));
+  },
+  async openNotification(notificationId) {
+    return unwrap(await postNotificationAction(`${encodeURIComponent(notificationId)}/open`));
+  },
+};
+
+export function asAccountManagerList(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.items)) return payload.items;
+  if (Array.isArray(payload?.rows)) return payload.rows;
+  if (Array.isArray(payload?.assets)) return payload.assets;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+}

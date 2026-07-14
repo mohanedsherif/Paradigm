@@ -23,6 +23,12 @@ function data(res, payload, status = 200) {
   res.status(status).json({ data: payload });
 }
 
+function preventPublicResponseCaching(res) {
+  res.set('Cache-Control', 'no-store, max-age=0');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
+}
+
 export function getStorageConfig(_req, res) {
   data(res, storageConfigSummary());
 }
@@ -67,25 +73,31 @@ export function getPhotographerUploadRequestProgress(req, res) {
 }
 
 export function getPublicPhotographerUploadContext(req, res) {
+  preventPublicResponseCaching(res);
   data(res, getPublicUploadContext(req.params.publicToken));
 }
 
 export async function postPublicPhotographerUploadFile(req, res) {
+  preventPublicResponseCaching(res);
   data(res, await initializePublicUploadFile(req.params.publicToken, req.body || {}), 201);
 }
 
 export function patchPublicPhotographerUploadProgress(req, res) {
+  preventPublicResponseCaching(res);
   data(res, reportPublicUploadProgress(req.params.publicToken, req.params.mediaFileId, req.body || {}));
 }
 
 export async function postPublicPhotographerUploadComplete(req, res) {
+  preventPublicResponseCaching(res);
   data(res, await completePublicUploadFile(req.params.publicToken, req.params.mediaFileId, req.body || {}));
 }
 
 export async function postPublicPhotographerUploadSmallFile(req, res) {
+  preventPublicResponseCaching(res);
   data(res, await uploadSmallFileViaBackend(req.params.publicToken, req.params.mediaFileId, req.body?.contentBase64 || ''));
 }
 
 export function postPublicPhotographerSubmit(req, res) {
+  preventPublicResponseCaching(res);
   data(res, finalizePublicSubmission(req.params.publicToken), 201);
 }

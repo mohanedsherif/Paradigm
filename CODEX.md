@@ -155,3 +155,10 @@ At narrower widths, portal navigation moves into the upper-right menu. If the na
 - Run `npm run build` after frontend changes.
 - If `frontend/dist` is checked in or served by the backend, a build will regenerate hashed bundle filenames.
 - Use `rg` for code searches.
+
+## Design Tokens and Theming
+
+- Keep visual tokens centralized in `app/frontend/styles.css`. Use existing semantic variables such as `--bg`, `--surface`, `--border`, `--text`, `--muted`, `--primary`, and the status tokens instead of adding per-component color literals.
+- Both `:root[data-theme="dark"]` and `:root[data-theme="light"]` must be considered for every visual change. Do not introduce a color that only works in one theme.
+- Prefer semantic CSS and logical properties (`padding-inline`, `margin-inline`, `inset-inline-start`, `text-align: start`) so English/LTR and Arabic/RTL remain equivalent.
+- If a new repeated visual value is necessary, add it as a semantic token first and document its intended use in `docs/design-tokens.md`.

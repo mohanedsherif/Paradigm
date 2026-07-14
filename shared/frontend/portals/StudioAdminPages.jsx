@@ -80,6 +80,17 @@ function useStudioAdminData() {
     refresh();
   }, []);
 
+  // Employee status changes happen in a separate portal. Keep the admin queue
+  // current so a completed task appears in Done Tasks without a page reload.
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      getPortalResource('studio-admin/tasks')
+        .then((response) => setData(response.data))
+        .catch(() => {});
+    }, 10000);
+    return () => window.clearInterval(interval);
+  }, []);
+
   return { ...data, loading, error, refresh };
 }
 
@@ -413,7 +424,9 @@ function TeamTasksPage({ tasks, employees, refresh }) {
   const [selectedMode, setSelectedMode] = useState('view');
   const [loadingTask, setLoadingTask] = useState(false);
   // Keep active work at the top of the queue and completed work at the bottom.
-  const rows = filterTasks(tasks, filters).sort((left, right) => {
+  const rows = filterTasks(tasks, filters)
+    .filter((task) => filters.status === 'done' || !['approved', 'completed'].includes(task.status))
+    .sort((left, right) => {
     const leftDone = ['approved', 'completed'].includes(left.status);
     const rightDone = ['approved', 'completed'].includes(right.status);
     return Number(leftDone) - Number(rightDone);

@@ -3,6 +3,9 @@ dist
 frontend/dist
 backend/dist
 backend/data
+shared/backend/data/database.json
+shared/backend/data/*.local.json
+shared/backend/data/*.test.json
 .env
 .env.local
 .DS_Store

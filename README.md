@@ -132,7 +132,43 @@ The Studio portal is available under `/studio/*` and uses the existing dark Para
 - PR package review and publish status transitions
 - Private Studio notes that are not exposed through Account Manager APIs
 
-Development seed data is stored in `shared/backend/data/database.json` and is extended automatically when the backend loads. The OneDrive integration remains behind the existing Microsoft Graph connection; without credentials, Studio uploads are registered as workflow/storage metadata so the portal can be developed locally without returning provider tokens to the browser.
+Development/demo workflow seeding is opt-in through
+`PARADIGM_ENABLE_DEMO_SEED=true`; normal read requests do not publish or mutate
+Studio data. The OneDrive integration remains behind the existing Microsoft
+Graph connection; without credentials, Studio uploads are registered as
+workflow/storage metadata so the portal can be developed locally without
+returning provider tokens to the browser.
+
+## Account Manager Portal
+
+The Account Manager portal is available under `/account-manager/*`. It includes
+the pinned workflow-grouped navigation, assigned Clients & Events, event
+workspaces, published package review, resource-scoped feedback and Studio
+requests, photographer upload links/tasks, photo updates, proposals, request
+tracking, notifications, and permission-controlled team management.
+
+The Account Manager dashboard uses one scoped aggregate endpoint for the
+authenticated profile, portfolio metrics, urgency-sorted attention items,
+operational trend data, current responsibility, milestone-based active work,
+and workflow distribution. Its responsive grid uses accessible SVG charts,
+active/attention/completed work views, session-preserved filters, and direct
+links into the authorized event, package, request, upload, or update workflow.
+
+Backend resource policies restrict ordinary Account Managers to assigned
+clients/events, owned requests, and packages explicitly published to them.
+Published package versions and photographer originals are preserved; revisions
+create new workflow/version records. Studio-internal messages, notes, drafts,
+OneDrive credentials, and configuration are never part of Account Manager
+responses. See [the Account Manager architecture and security guide](docs/account-manager-portal.md).
+
+Run `npm run test:account-manager` for the isolated authorization, assignment,
+publishing, media-access, Studio-ticket privacy, photo-version, proposal, upload,
+session, and workflow policy regression suite.
+
+The separate Account Manager Admin portal at `/account-manager-admin/*` adds
+department-wide workload, task lifecycle, assignments, safe workflow monitoring,
+one-way announcements, reports, notifications, and scoped activity logs. See
+[the Account Manager Admin guide](docs/account-manager-admin-portal.md).
 
 ## Appearance, language, and notifications
 
@@ -187,6 +223,10 @@ Commands that contact Microsoft Graph require real Microsoft credentials. `stora
 
 ## Build for Production
 
+For the full release procedure—including every portal, persistent data,
+authentication, OneDrive, Railway, verification, updates, and rollback—use the
+[Paradigm KMS Production Publishing Guide](docs/production-publishing.md).
+
 ```bash
 npm run build
 ```
@@ -222,7 +262,7 @@ Railway works best when this project is in a GitHub repository.
 
 ### 3. Railway will use these commands
 
-This repo now includes [railway.json](/Users/mohab/Desktop/dev/paradigm/railway.json:1), so Railway will use:
+This repo includes [railway.json](railway.json), so Railway will use:
 
 ```bash
 npm ci && npm run build

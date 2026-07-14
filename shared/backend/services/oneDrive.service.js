@@ -38,6 +38,22 @@ function getAuthorizeEndpoint() {
 }
 
 function getConnectionRecord() {
+  const row = getSetting(CONNECTION_SETTING_KEY);
+  if (!row?.value) return null;
+  const storageStatus = getSensitiveStorageStatus(row.value);
+
+  // Legacy plaintext OAuth records are never usable at runtime. If an
+  // encryption key is configured, migrate the record before returning it;
+  // otherwise report the integration as disconnected until an administrator
+  // configures the key and runs the migration/reconnect flow.
+  if (storageStatus.needsMigration) {
+    if (!storageStatus.encryptionConfigured) return null;
+    const connection = readJsonSetting(CONNECTION_SETTING_KEY);
+    if (!connection) return null;
+    setSetting(CONNECTION_SETTING_KEY, connection, { sensitive: true });
+    return connection;
+  }
+
   return readJsonSetting(CONNECTION_SETTING_KEY, { sensitive: true });
 }
 

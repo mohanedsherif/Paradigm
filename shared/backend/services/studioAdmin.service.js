@@ -1,5 +1,11 @@
 import { insertRows, listRows, updateRows } from './localDatabase.service.js';
 import { createNotification } from './notification.service.js';
+import {
+  isAccountManagerSharedTicket,
+  mirrorStudioTicketMessageToAccountManager,
+  studioTicketMessageVisibility,
+  syncStudioRequestStatusFromTicket
+} from './studioRequestTicketBridge.service.js';
 
 const TASK_STATUSES = new Set([
   'pending',
@@ -147,15 +153,12 @@ function getTicketById(ticketId) {
 function canAccessTicket(ticket, actor) {
   if (!ticket || !actor) return false;
   if (['super_admin', 'studio_admin'].includes(actor.role)) return true;
+  if (['account_manager', 'account_manager_admin'].includes(actor.role)) return false;
 
   const participantIds = new Set((ticket.participants || []).map((id) => Number(id)));
   if (Number(ticket.createdByUserId) === Number(actor.id)) return true;
   if (Number(ticket.assignedEmployeeId) === Number(actor.id)) return true;
   if (participantIds.has(Number(actor.id))) return true;
-
-  if (actor.role === 'account_manager' && ticket.sharedWithAccountManager) {
-    return (actor.assignedEventIds || []).some((eventId) => String(eventId) === String(ticket.relatedResourceId));
-  }
 
   return false;
 }
@@ -194,6 +197,7 @@ function createTicketSystemMessage(ticketId, actor, body) {
     senderUserId: actor.id,
     body,
     messageType: 'system',
+    visibility: studioTicketMessageVisibility.internal,
     attachments: [],
     replyToMessageId: null,
     editedAt: null,
@@ -374,20 +378,42 @@ export function createStudioTicketMessage(ticketId, payload, actor) {
   const body = String(payload.body || '').trim();
   if (!body) throw createError('Message body is required.');
 
-  insertRows('studio_ticket_messages', {
+  const visibility = payload.visibility === studioTicketMessageVisibility.sharedWithAccountManager
+    ? studioTicketMessageVisibility.sharedWithAccountManager
+    : studioTicketMessageVisibility.internal;
+  if (visibility === studioTicketMessageVisibility.sharedWithAccountManager && !isAccountManagerSharedTicket(ticket)) {
+    const error = createError('This ticket is not linked to an Account Manager Studio request.', 409);
+    error.code = 'TICKET_NOT_SHARED_WITH_ACCOUNT_MANAGER';
+    throw error;
+  }
+  if (payload.replyToMessageId) {
+    const reply = listRows('studio_ticket_messages', { filters: [{ column: 'id', value: payload.replyToMessageId }], single: true }).data;
+    if (!reply || String(reply.ticketId) !== String(ticket.id)) throw createError('Reply message not found.', 404);
+  }
+
+  const message = insertRows('studio_ticket_messages', {
     ticketId: ticket.id,
     senderUserId: actor.id,
     body,
     messageType: 'employee',
+    visibility,
     attachments: Array.isArray(payload.attachments) ? payload.attachments : [],
     replyToMessageId: payload.replyToMessageId || null,
     editedAt: null,
     readBy: [actor.id],
     createdAt: nowIso()
-  });
+  }).data[0];
+
+  if (visibility === studioTicketMessageVisibility.sharedWithAccountManager) {
+    mirrorStudioTicketMessageToAccountManager(ticket, message, payload, actor);
+  }
 
   [...new Set([ticket.createdByUserId, ticket.assignedEmployeeId, ...(ticket.participants || [])].filter(Boolean))]
     .filter((userId) => Number(userId) !== Number(actor.id))
+    .filter((userId) => {
+      const user = listRows('users', { filters: [{ column: 'id', value: Number(userId) }], single: true }).data;
+      return !['account_manager', 'account_manager_admin'].includes(user?.role);
+    })
     .forEach((userId) => createNotification({ userId, type: 'NEW_TASK_MESSAGE', translationKey: 'notifications.newTaskMessage', translationParamsJson: { taskNumber: ticket.ticketNumber || ticket.id }, resourceType: 'ticket', resourceId: ticket.id, priority: 'NORMAL', eventKey: `ticket-message:${ticket.id}:${Date.now()}:${userId}` }));
   updateRows('studio_tickets', [{ column: 'id', value: ticket.id }], { updatedAt: nowIso() });
   return enrichTicket(getTicketById(ticket.id), actor);
@@ -428,6 +454,7 @@ export function updateStudioTicket(ticketId, payload, actor) {
   patch.updatedAt = nowIso();
   const updated = updateRows('studio_tickets', [{ column: 'id', value: current.id }], patch).data[0];
   systemMessages.forEach((message) => createTicketSystemMessage(current.id, actor, message));
+  if (patch.status) syncStudioRequestStatusFromTicket(updated, actor);
   return enrichTicket(updated, actor);
 }
 

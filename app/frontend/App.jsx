@@ -11,6 +11,7 @@ import { PreferencesProvider } from './providers/PreferencesProvider.jsx';
 import { NotificationProvider } from './providers/NotificationProvider.jsx';
 
 const PortalPage = lazy(() => import('@shared/portals/PortalPage.jsx').then((module) => ({ default: module.PortalPage })));
+const PublicPhotographerUploadPage = lazy(() => import('@departments/account-management/frontend/pages/PublicPhotographerUploadPage.jsx'));
 
 function LoginRoute() {
   const { user, loading, login } = useAuth();
@@ -137,6 +138,7 @@ export default function App() {
             <PreferencesProvider><NotificationProvider><Routes>
               <Route path="/" element={<RoleRedirect />} />
               <Route path="/login" element={<LoginRoute />} />
+              <Route path="/photographer-upload/:publicToken" element={<Suspense fallback={<LoadingState label="Loading secure upload" />}><PublicPhotographerUploadPage /></Suspense>} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
               <Route path="/access-denied" element={<UnauthorizedPage />} />
               <Route path="/session-expired" element={<SessionExpiredPage />} />

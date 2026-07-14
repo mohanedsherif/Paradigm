@@ -12,7 +12,9 @@ import { hashPassword, isPasswordHashed } from './password.service.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const dataDir = path.resolve(__dirname, '../data');
-const databaseFile = path.join(dataDir, 'database.json');
+const databaseFile = process.env.PARADIGM_DATABASE_FILE
+  ? path.resolve(process.env.PARADIGM_DATABASE_FILE)
+  : path.join(dataDir, 'database.json');
 let databaseCache = null;
 let databaseCacheMtimeMs = 0;
 let databaseCacheSize = 0;
@@ -75,7 +77,20 @@ const tableNames = [
   'graph_upload_sessions',
   'storage_sync_state',
   'storage_audit_logs',
-  'storage_events'
+  'storage_events',
+  'account_manager_assignments',
+  'account_manager_task_status_history',
+  'account_manager_announcements',
+  'account_manager_announcement_recipients',
+  'studio_requests',
+  'studio_request_categories',
+  'shared_request_messages',
+  'package_feedback',
+  'photo_update_items',
+  'photographer_tasks',
+  'photographer_task_messages',
+  'proposals',
+  'proposal_media_items'
 ];
 
 function defaultDatabase() {
@@ -220,7 +235,7 @@ function defaultDatabase() {
       { id: 'event-002', clientId: 'client-002', name: 'Harbor Launch', date: '2026-03-09', accountManagerUserId: 7 }
     ],
     photo_update_requests: [
-      { id: 'photo-update-001', assetId: 'asset-002', eventId: 'event-001', requestedByUserId: 6, status: 'pending', reason: 'Client requested a portrait replacement.' }
+      { id: 'photo-update-001', assetId: 'asset-002', eventId: 'event-001', requestedByUserId: 6, status: 'submitted', reason: 'Client requested a portrait replacement.' }
     ],
     approval_history: [],
     event_references: [],
@@ -326,6 +341,19 @@ function defaultDatabase() {
     storage_sync_state: [],
     storage_audit_logs: [],
     storage_events: [],
+    account_manager_assignments: [],
+    account_manager_task_status_history: [],
+    account_manager_announcements: [],
+    account_manager_announcement_recipients: [],
+    studio_requests: [],
+    studio_request_categories: [],
+    shared_request_messages: [],
+    package_feedback: [],
+    photo_update_items: [],
+    photographer_tasks: [],
+    photographer_task_messages: [],
+    proposals: [],
+    proposal_media_items: [],
     storage: {},
     _meta: {
       nextIds: {
@@ -386,14 +414,27 @@ function defaultDatabase() {
         graph_upload_sessions: 1,
         storage_sync_state: 1,
         storage_audit_logs: 1,
-        storage_events: 1
+        storage_events: 1,
+        account_manager_assignments: 1,
+        account_manager_task_status_history: 1,
+        account_manager_announcements: 1,
+        account_manager_announcement_recipients: 1,
+        studio_requests: 1,
+        studio_request_categories: 1,
+        shared_request_messages: 1,
+        package_feedback: 1,
+        photo_update_items: 1,
+        photographer_tasks: 1,
+        photographer_task_messages: 1,
+        proposals: 1,
+        proposal_media_items: 1
       }
     }
   };
 }
 
 function ensureDatabase() {
-  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(path.dirname(databaseFile), { recursive: true });
 
   if (!fs.existsSync(databaseFile)) {
     writeDatabase(defaultDatabase());
@@ -529,7 +570,7 @@ function readDatabase() {
 }
 
 function writeDatabase(db) {
-  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(path.dirname(databaseFile), { recursive: true });
   fs.writeFileSync(databaseFile, JSON.stringify(db, null, 2));
   const stats = fs.statSync(databaseFile);
   databaseCache = db;
@@ -538,7 +579,7 @@ function writeDatabase(db) {
 }
 
 function ensureDataDirOnly() {
-  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(path.dirname(databaseFile), { recursive: true });
   if (!fs.existsSync(databaseFile)) {
     fs.writeFileSync(databaseFile, JSON.stringify(defaultDatabase(), null, 2));
   }

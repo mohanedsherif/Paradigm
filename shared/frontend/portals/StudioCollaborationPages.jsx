@@ -128,6 +128,7 @@ export function StudioTicketsPage({ scope = 'studio' }) {
   const [error, setError] = useState('');
   const [selectedTicketId, setSelectedTicketId] = useState(null);
   const [body, setBody] = useState('');
+  const [shareReplyWithAccountManager, setShareReplyWithAccountManager] = useState(false);
   const [sending, setSending] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newTicket, setNewTicket] = useState({
@@ -174,12 +175,16 @@ export function StudioTicketsPage({ scope = 'studio' }) {
 
     try {
       const response = await postPortalResource(`${endpoint}/${selectedTicketId}/messages`, {
-        body
+        body,
+        ...(selectedTicket?.sharedWithAccountManager && shareReplyWithAccountManager
+          ? { visibility: 'shared_with_account_manager' }
+          : {})
       });
       setTickets((current) => (current || []).map((ticket) => (
         String(ticket.id) === String(response.data.id) ? response.data : ticket
       )));
       setBody('');
+      setShareReplyWithAccountManager(false);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -278,7 +283,10 @@ export function StudioTicketsPage({ scope = 'studio' }) {
               key={ticket.id}
               type="button"
               className={`studio-ticket-item ${String(ticket.id) === String(selectedTicketId) ? 'studio-ticket-item--active' : ''}`}
-              onClick={() => setSelectedTicketId(ticket.id)}
+              onClick={() => {
+                setSelectedTicketId(ticket.id);
+                setShareReplyWithAccountManager(false);
+              }}
             >
               <span>{ticket.ticketNumber} / {ticket.priority}</span>
               <strong>{ticket.title}</strong>
@@ -319,7 +327,12 @@ export function StudioTicketsPage({ scope = 'studio' }) {
             <article key={message.id} className={`studio-ticket-message ${message.isMine ? 'studio-ticket-message--mine' : ''} ${message.messageType === 'system' ? 'studio-ticket-message--system' : ''}`}>
               <div className="studio-ticket-message__meta">
                 <strong>{message.senderName}</strong>
-                <span>{formatTime(message.createdAt)}</span>
+                <span>
+                  {selectedTicket?.sharedWithAccountManager && message.messageType !== 'system'
+                    ? `${message.visibility === 'shared_with_account_manager' ? 'Shared with Account Manager' : 'Studio internal'} / `
+                    : ''}
+                  {formatTime(message.createdAt)}
+                </span>
               </div>
               <p>{message.body}</p>
             </article>
@@ -338,6 +351,17 @@ export function StudioTicketsPage({ scope = 'studio' }) {
               disabled={!selectedTicket}
             />
           </label>
+          {selectedTicket?.sharedWithAccountManager ? (
+            <label className="studio-ticket-share-control">
+              <input
+                type="checkbox"
+                checked={shareReplyWithAccountManager}
+                onChange={(event) => setShareReplyWithAccountManager(event.target.checked)}
+              />
+              <span>Share this reply with the Account Manager</span>
+              <small>Off by default. Unshared replies remain Studio internal.</small>
+            </label>
+          ) : null}
           <div className="studio-actions">
             {error ? <span>{error}</span> : null}
             <button className="primary-button" type="submit" disabled={sending || !selectedTicket || !body.trim()}>

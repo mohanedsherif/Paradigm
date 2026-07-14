@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import MagicBento from '../components/MagicBento.jsx';
@@ -18,6 +18,9 @@ import { AssignedTasksPage } from './AssignedTasksPage.jsx';
 import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
 import { StudioAdminPage } from './StudioAdminPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
+
+const AccountManagerPortalPage = lazy(() => import('@departments/account-management/frontend/AccountManagerPortalPage.jsx').then((module) => ({ default: module.AccountManagerPortalPage })));
+const AccountManagerAdminPortalPage = lazy(() => import('@departments/account-management/frontend/AccountManagerAdminPortalPage.jsx').then((module) => ({ default: module.AccountManagerAdminPortalPage })));
 
 function normalizeRows(payload) {
   if (!payload) return [];
@@ -356,6 +359,14 @@ export function PortalPage({ config }) {
   const slug = params['*'] || 'dashboard';
   const title = config.pages[slug] || config.pages.dashboard;
 
+  if (config.key === 'accountManager') {
+    return <AccountManagerPortalPage />;
+  }
+
+  if (config.key === 'accountManagerAdmin') {
+    return <AccountManagerAdminPortalPage />;
+  }
+
   if (config.key === 'admin' && slug === 'roles') {
     return <RoleManagementPage />;
   }
@@ -393,10 +404,6 @@ export function PortalPage({ config }) {
 
   if (config.key === 'marketing' && slug === 'tasks') {
     return <AssignedTasksPage title={title} endpoint="marketing/tasks" />;
-  }
-
-  if (config.key === 'accountManager' && slug === 'tasks') {
-    return <AssignedTasksPage title={title} endpoint="account-manager/tasks" />;
   }
 
   if (slug === 'dashboard') {

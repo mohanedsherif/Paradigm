@@ -568,6 +568,12 @@ function StudioMediaPage({ mode = 'library' }) {
 function MediaDetail({ asset, onClose, onRefresh }) {
   const [caption, setCaption] = useState(asset.metadata?.find((item) => item.fieldKey === 'caption')?.fieldValue || '');
   const [message, setMessage] = useState('');
+  const [versionForm, setVersionForm] = useState({
+    fileName: asset.originalFileName.replace(/(\.[^.]+)?$/, '-edit-v2$1'),
+    oneDriveDriveId: '',
+    oneDriveItemId: '',
+    oneDriveParentItemId: ''
+  });
 
   async function saveMetadata() {
     await patchPortalResource(`studio/media/${asset.id}/metadata`, { fields: { caption } });
@@ -577,7 +583,7 @@ function MediaDetail({ asset, onClose, onRefresh }) {
 
   async function createVersion() {
     await postPortalResource(`studio/media/${asset.id}/versions`, {
-      fileName: asset.originalFileName.replace(/(\.[^.]+)?$/, '-edit-v2$1'),
+      ...versionForm,
       changeDescription: 'Edited version registered from Studio portal'
     });
     setMessage('New traceable version created.');
@@ -614,6 +620,12 @@ function MediaDetail({ asset, onClose, onRefresh }) {
                 <StatusChip value={version.approvalStatus} />
               </article>
             ))}
+          </div>
+          <div className="studio-mini-form">
+            <label><span>New version file name</span><input value={versionForm.fileName} onChange={(event) => setVersionForm({ ...versionForm, fileName: event.target.value })} /></label>
+            <label><span>OneDrive drive ID</span><input value={versionForm.oneDriveDriveId} onChange={(event) => setVersionForm({ ...versionForm, oneDriveDriveId: event.target.value })} /></label>
+            <label><span>OneDrive item ID</span><input value={versionForm.oneDriveItemId} onChange={(event) => setVersionForm({ ...versionForm, oneDriveItemId: event.target.value })} /></label>
+            <label><span>OneDrive parent item ID</span><input value={versionForm.oneDriveParentItemId} onChange={(event) => setVersionForm({ ...versionForm, oneDriveParentItemId: event.target.value })} /></label>
           </div>
         </Panel>
         <div className="studio-actions">
@@ -762,7 +774,15 @@ function PackagesPage({ mode = 'pr' }) {
 function ReviewsPage() {
   const { user } = useAuth();
   const { data: reviews, loading, error, refresh } = useStudioResource('studio/reviews', []);
+  const {
+    data: photoUpdates,
+    loading: photoUpdatesLoading,
+    error: photoUpdatesError,
+    refresh: refreshPhotoUpdates
+  } = useStudioResource('studio/photo-updates', []);
   const [comment, setComment] = useState('');
+  const [replacementForms, setReplacementForms] = useState({});
+  const [replacementMessage, setReplacementMessage] = useState('');
 
   async function complete(review, action) {
     await postPortalResource(`studio/reviews/${review.id}/complete`, { action, comment });
@@ -770,11 +790,63 @@ function ReviewsPage() {
     await refresh();
   }
 
-  if (loading) return <LoadingState label="Loading review requests" />;
-  if (error) return <EmptyState title="Unable to load reviews" message={error} />;
+  function replacementForm(item) {
+    return replacementForms[item.id] || {
+      fileName: item.fileName || '',
+      oneDriveDriveId: '',
+      oneDriveItemId: '',
+      oneDriveParentItemId: '',
+      changeDescription: item.reason || ''
+    };
+  }
+
+  function updateReplacementForm(item, patch) {
+    setReplacementForms((current) => ({ ...current, [item.id]: { ...replacementForm(item), ...patch } }));
+  }
+
+  async function createReplacement(photoUpdate, item) {
+    await postPortalResource(`studio/photo-updates/${photoUpdate.id}/items/${item.id}/versions`, replacementForm(item));
+    setReplacementMessage(`Replacement version created for ${item.fileName}.`);
+    await refreshPhotoUpdates();
+  }
+
+  if (loading || photoUpdatesLoading) return <LoadingState label="Loading review requests" />;
+  if (error || photoUpdatesError) return <EmptyState title="Unable to load reviews" message={error || photoUpdatesError} />;
 
   return (
     <section className="studio-workspace studio-portal">
+      <Panel eyebrow="Account Manager requests" title="Photo update work">
+        {replacementMessage ? <div className="studio-feedback studio-feedback--success">{replacementMessage}</div> : null}
+        {!photoUpdates.length ? <p className="studio-muted">No photo updates are ready for Studio work.</p> : (
+          <div className="studio-package-grid">
+            {photoUpdates.map((photoUpdate) => (
+              <article key={photoUpdate.id} className="portal-panel studio-package-card">
+                <div className="studio-drawer__header">
+                  <div><p className="eyebrow">{photoUpdate.requestNumber} / {photoUpdate.eventName}</p><h3>{photoUpdate.reason || 'Photo update'}</h3></div>
+                  <StatusChip value={photoUpdate.status} />
+                </div>
+                <p>{photoUpdate.instructions || 'No instructions.'}</p>
+                {(photoUpdate.items || []).map((item) => {
+                  const form = replacementForm(item);
+                  return (
+                    <div className="studio-mini-form" key={item.id}>
+                      <strong>{item.fileName}</strong>
+                      <span>{item.reason}</span>
+                      {item.replacementVersionId ? <StatusChip value={item.status} /> : null}
+                      <label><span>Replacement file name</span><input value={form.fileName} onChange={(event) => updateReplacementForm(item, { fileName: event.target.value })} /></label>
+                      <label><span>OneDrive drive ID</span><input value={form.oneDriveDriveId} onChange={(event) => updateReplacementForm(item, { oneDriveDriveId: event.target.value })} /></label>
+                      <label><span>OneDrive item ID</span><input value={form.oneDriveItemId} onChange={(event) => updateReplacementForm(item, { oneDriveItemId: event.target.value })} /></label>
+                      <label><span>OneDrive parent item ID</span><input value={form.oneDriveParentItemId} onChange={(event) => updateReplacementForm(item, { oneDriveParentItemId: event.target.value })} /></label>
+                      <label><span>Change description</span><textarea value={form.changeDescription} onChange={(event) => updateReplacementForm(item, { changeDescription: event.target.value })} /></label>
+                      <button className="primary-button" type="button" onClick={() => createReplacement(photoUpdate, item)}>Create replacement version</button>
+                    </div>
+                  );
+                })}
+              </article>
+            ))}
+          </div>
+        )}
+      </Panel>
       <div className="studio-package-grid">
         {reviews.map((review) => (
           <article key={review.id} className="portal-panel studio-package-card">

@@ -26,6 +26,11 @@ export function getAuthToken() {
 
 export function setAuthToken(token) {
   authToken = token || '';
+  // Portal responses are scoped to the authenticated user, even when the
+  // browser session is carried by an HttpOnly cookie rather than this token.
+  // Clearing on every auth transition prevents a subsequent user from
+  // receiving the previous user's cached private response for the same path.
+  portalResponseCache.clear();
 }
 
 async function requestJson(pathname, options = {}) {
@@ -44,31 +49,35 @@ async function requestJson(pathname, options = {}) {
     if (response.status === 401) {
       setAuthToken('');
 
-      if (typeof window !== 'undefined' && !['/login', '/session-expired'].includes(window.location.pathname)) {
+      const isPublicPhotographerUpload = typeof window !== 'undefined'
+        && window.location.pathname.startsWith('/photographer-upload/');
+      if (typeof window !== 'undefined' && !isPublicPhotographerUpload && !['/login', '/session-expired'].includes(window.location.pathname)) {
         window.location.assign('/session-expired');
       }
     }
 
     let errorMessage = `Request failed: ${response.status}`;
 
+    let errorPayload = null;
     try {
-      const errorPayload = await response.json();
-      errorMessage = errorPayload.error || errorMessage;
-      const requestError = new Error(errorMessage);
-      requestError.code = errorPayload.code;
-      requestError.details = errorPayload.details;
-      throw requestError;
+      errorPayload = await response.json();
     } catch (_error) {
       // Ignore invalid error payloads and fall back to the status code.
     }
 
-    throw new Error(errorMessage);
+    errorMessage = errorPayload?.error || errorMessage;
+    const requestError = new Error(errorMessage);
+    requestError.code = errorPayload?.code || `HTTP_${response.status}`;
+    requestError.details = errorPayload?.details;
+    requestError.status = response.status;
+    throw requestError;
   }
 
   return response.json();
 }
 
 export function login(email, password, rememberMe = false) {
+  invalidatePortalCache();
   return requestJson('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -85,6 +94,7 @@ export function getCurrentUser() {
 }
 
 export function logout() {
+  invalidatePortalCache();
   return requestJson('/api/auth/logout', {
     method: 'POST'
   });

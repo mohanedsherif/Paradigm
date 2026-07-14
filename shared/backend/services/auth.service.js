@@ -6,6 +6,7 @@ import { verifyPassword } from './password.service.js';
 import { env } from '../config/env.js';
 
 const loginAttempts = new Map();
+let legacySessionsPurged = false;
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -52,6 +53,38 @@ function findUserById(userId) {
   }).data;
 }
 
+function digestSessionToken(token) {
+  return crypto.createHash('sha256').update(String(token || '')).digest('hex');
+}
+
+function purgeLegacyPlaintextSessions() {
+  if (legacySessionsPurged) return;
+  legacySessionsPurged = true;
+  const legacySessions = listRows('sessions').data.filter((session) => session.token && !session.tokenHash);
+  for (const session of legacySessions) {
+    deleteRows('sessions', [{ column: 'id', value: session.id }]);
+  }
+  if (legacySessions.length) {
+    writeAuditLog({
+      action: 'auth.legacy_sessions_invalidated',
+      resource: 'auth/sessions',
+      status: 'warning',
+      detail: `Invalidated ${legacySessions.length} legacy plaintext session(s).`
+    });
+  }
+}
+
+function findSessionForToken(token) {
+  if (!token) return null;
+  const tokenHash = digestSessionToken(token);
+  const expected = Buffer.from(tokenHash);
+  return listRows('sessions').data.find((session) => {
+    if (!session.tokenHash) return false;
+    const stored = Buffer.from(String(session.tokenHash));
+    return stored.length === expected.length && crypto.timingSafeEqual(stored, expected);
+  }) || null;
+}
+
 export function getBearerToken(req) {
   const header = req.get('authorization') || '';
   const match = /^Bearer\s+(.+)$/i.exec(header);
@@ -86,6 +119,7 @@ function clearLoginFailures(identifier, ipAddress) {
 }
 
 export function login(identifier, password, ipAddress, rememberMe = false) {
+  purgeLegacyPlaintextSessions();
   const normalizedIdentifier = String(identifier || '').trim();
   if (!normalizedIdentifier || typeof password !== 'string' || !password) {
     throw createError('Email and password are required.', 400);
@@ -125,7 +159,7 @@ export function login(identifier, password, ipAddress, rememberMe = false) {
   const now = new Date();
   const ttlMs = rememberMe ? env.auth.rememberSessionTtlMs : env.auth.sessionTtlMs;
   const session = insertRows('sessions', {
-    token,
+    tokenHash: digestSessionToken(token),
     userId: user.id,
     createdAt: now.toISOString(),
     lastSeenAt: now.toISOString(),
@@ -141,13 +175,13 @@ export function login(identifier, password, ipAddress, rememberMe = false) {
     detail: 'User logged in.'
   });
 
-  return { token: session.token, user: toSafeUser(user), expiresInMs: ttlMs };
+  return { token, user: toSafeUser(user), expiresInMs: ttlMs };
 }
 
 export function logout(token, userId = null) {
-  if (token) {
-    deleteRows('sessions', [{ column: 'token', value: token }]);
-  }
+  purgeLegacyPlaintextSessions();
+  const session = findSessionForToken(token);
+  if (session) deleteRows('sessions', [{ column: 'id', value: session.id }]);
 
   writeAuditLog({
     actorUserId: userId,
@@ -160,15 +194,13 @@ export function logout(token, userId = null) {
 
 export function getUserForToken(token) {
   if (!token) return null;
+  purgeLegacyPlaintextSessions();
 
-  const session = listRows('sessions', {
-    filters: [{ column: 'token', value: token }],
-    single: true
-  }).data;
+  const session = findSessionForToken(token);
 
   if (!session) return null;
   if (session.expiresAt && new Date(session.expiresAt).getTime() <= Date.now()) {
-    deleteRows('sessions', [{ column: 'token', value: token }]);
+    deleteRows('sessions', [{ column: 'id', value: session.id }]);
     return null;
   }
   const user = findUserById(session.userId);
@@ -179,8 +211,10 @@ export function getUserForToken(token) {
 export function refreshSession(token) {
   const user = getUserForToken(token);
   if (!user) return null;
+  const session = findSessionForToken(token);
+  if (!session) return null;
   const now = new Date();
-  updateRows('sessions', [{ column: 'token', value: token }], {
+  updateRows('sessions', [{ column: 'id', value: session.id }], {
     lastSeenAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + env.auth.sessionTtlMs).toISOString()
   });

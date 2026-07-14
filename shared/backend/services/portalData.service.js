@@ -387,7 +387,7 @@ export function createRequest(payload, actor, type = 'studio_request') {
     type,
     department: actor.department,
     requestedByUserId: actor.id,
-    status: 'pending',
+    status: 'submitted',
     detail: payload.detail || ''
   }).data[0];
 }
@@ -446,7 +446,7 @@ export function createPhotoUpdateRequest(payload, actor) {
 }
 
 export function decidePhotoUpdateRequest(requestId, decision, actor) {
-  const status = decision === 'approve' ? 'approved' : 'rejected';
+  const status = decision === 'approve' ? 'accepted' : 'cancelled';
   const updated = updateRows('photo_update_requests', [{ column: 'id', value: requestId }], {
     status,
     decidedByUserId: actor.id,

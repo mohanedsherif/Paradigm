@@ -14,9 +14,11 @@ import { getOneDriveCallback } from '../../shared/backend/controllers/oneDrive.c
 import { requireAnyRole, requireAuth } from '../../shared/backend/middleware/auth.middleware.js';
 import { errorHandler } from '../../shared/backend/middleware/error.middleware.js';
 import { notFound } from '../../shared/backend/middleware/notFound.middleware.js';
+import { requestContextMiddleware } from '../../shared/backend/middleware/requestContext.middleware.js';
 import { env } from '../../shared/backend/config/env.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const allowedOrigins = new Set([
   env.frontendUrl,
   'http://localhost:5173',
@@ -25,13 +27,22 @@ const allowedOrigins = new Set([
   'http://127.0.0.1:5174'
 ]);
 
-app.use(express.json({ limit: '350mb' }));
 app.use((req, res, next) => {
   const origin = req.get('origin');
+
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
   if (origin && allowedOrigins.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
+  }
+
+  if (origin && !allowedOrigins.has(origin)) {
+    res.status(403).json({ code: 'ORIGIN_NOT_ALLOWED', error: 'This request origin is not allowed.' });
+    return;
   }
 
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -45,6 +56,8 @@ app.use((req, res, next) => {
 
   next();
 });
+app.use(requestContextMiddleware);
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '20mb' }));
 
 function asyncHandler(handler) {
   return (req, res, next) => {

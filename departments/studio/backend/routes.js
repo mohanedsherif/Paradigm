@@ -42,11 +42,13 @@ import {
   getStudioNavigationSummary,
   getStudioMediaDetail,
   getStudioWorkload,
+  fulfillStudioPhotoUpdateItem,
   listStudioArchive,
   listStudioEvents,
   listStudioMedia,
   listStudioNotes,
   listStudioNotifications,
+  listStudioPhotoUpdates,
   listStudioPackages,
   listStudioReviews,
   listStudioTrash,
@@ -185,8 +187,16 @@ router.post('/studio/media/bulk-metadata', requireAnyRole(studioRoles), requireP
   data(res, bulkUpdateStudioMetadata(req.body, req.user));
 }));
 
-router.post('/studio/media/:id/versions', requireAnyRole(studioRoles), requirePermission('studio.media.version_create'), asyncHandler((req, res) => {
-  data(res, createStudioMediaVersion(req.params.id, req.body, req.user), 201);
+router.post('/studio/media/:id/versions', requireAnyRole(studioRoles), requirePermission('studio.media.version_create'), asyncHandler(async (req, res) => {
+  data(res, await createStudioMediaVersion(req.params.id, req.body, req.user), 201);
+}));
+
+router.get('/studio/photo-updates', requireAnyRole(studioRoles), requirePermission('studio.reviews.view'), asyncHandler((req, res) => {
+  data(res, listStudioPhotoUpdates(req.user));
+}));
+
+router.post('/studio/photo-updates/:requestId/items/:itemId/versions', requireAnyRole(studioRoles), requirePermission('studio.media.version_create'), asyncHandler(async (req, res) => {
+  data(res, await fulfillStudioPhotoUpdateItem(req.params.requestId, req.params.itemId, req.body || {}, req.user), 201);
 }));
 
 router.post('/studio/media/:id/archive', requireAnyRole(studioRoles), requirePermission('media.edit'), asyncHandler((req, res) => {

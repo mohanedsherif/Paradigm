@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { getPortalResource } from '@shared/services/api.js';
@@ -7,8 +8,8 @@ import { RoleBadge } from './RoleBadge.jsx';
 import { ThemeSwitcher, LanguageSwitcher } from '@app/components/PreferenceSwitchers.jsx';
 import { NotificationBell } from '@app/components/NotificationBell.jsx';
 
-function NavIcon({ label }) {
-  const lower = label.toLowerCase();
+function NavIcon({ label, icon: preferredIcon }) {
+  const lower = `${preferredIcon || ''} ${label}`.toLowerCase();
   const icon = lower.includes('dashboard') ? 'grid'
     : lower.includes('team') || lower.includes('task') ? 'tasks'
       : lower.includes('ticket') ? 'ticket'
@@ -52,8 +53,60 @@ function NavIcon({ label }) {
   );
 }
 
+function normalizeNavigation(nav) {
+  if (nav.some((entry) => Array.isArray(entry.items))) {
+    return nav.map((section) => ({ ...section, items: section.items.map((item) => ({ ...item, section })) }));
+  }
+
+  return Object.values(nav.reduce((groups, entry) => {
+    const [label, route, section = 'Navigation', permission, labelKey, sectionLabelKey] = entry;
+    const key = sectionLabelKey || section;
+    groups[key] ||= { id: key, label: section, labelKey: sectionLabelKey, items: [] };
+    groups[key].items.push({ id: route, label, route, permission, labelKey, routeMatcher: (pathname) => pathname === route || pathname.startsWith(`${route}/`) });
+    return groups;
+  }, {}));
+}
+
+function AccountPanel({ user, collapsed, mobile, navigate, logout, t, config }) {
+  const role = user?.roleLabel || user?.role || t('accountManager.profile.accountManager');
+  const availability = user?.availability || (user?.disabled ? 'unavailable' : 'available');
+  const status = t(`accountManager.status.${String(availability).toUpperCase()}`, { defaultValue: availability });
+  const profileTitle = `${user?.name || ''}\n${role}\n${user?.email || ''}`;
+
+  if (config.key !== 'accountManager') return (
+    <div className={`portal-account-panel ${mobile ? 'portal-mobile-account' : 'portal-desktop-account'}`} title={collapsed ? profileTitle : undefined}>
+      <div className="avatar" aria-hidden="true">{user?.initials || 'U'}</div>
+      <div className="portal-account-copy"><strong>{user?.name}</strong><span className="portal-account-role">{role}</span><span className="portal-account-email" title={user?.email}>{user?.email}</span></div>
+      <button className="text-button" type="button" onClick={logout}>{t('common.logout')}</button>
+    </div>
+  );
+
+  return (
+    <div className={`portal-account-panel ${mobile ? 'portal-mobile-account' : 'portal-desktop-account'}`} title={collapsed ? profileTitle : undefined}>
+      <div className="avatar" aria-hidden="true">{user?.initials || 'U'}</div>
+      <div className="portal-account-copy">
+        <strong>{user?.name}</strong>
+        <span className="portal-account-role">{role}</span>
+        <span className="portal-account-email" title={user?.email}>{user?.email}</span>
+        <span className="portal-account-status"><i aria-hidden="true" />{status}</span>
+      </div>
+      <details className="portal-profile-menu">
+        <summary aria-label={t('accountManager.profile.openMenu')} title={t('accountManager.profile.openMenu')}>•••</summary>
+        <div className="portal-profile-menu__panel">
+          <button type="button" onClick={() => navigate(`/${config.prefix}/dashboard#profile`)}>{t('accountManager.profile.viewProfile')}</button>
+          <div className="portal-profile-menu__preference"><span>{t('common.language')}</span><LanguageSwitcher /></div>
+          <div className="portal-profile-menu__preference"><span>{t('common.theme')}</span><ThemeSwitcher /></div>
+          <button type="button" onClick={() => navigate(`/${config.prefix}/notifications`)}>{t('accountManager.profile.notificationPreferences')}</button>
+          <button className="portal-profile-menu__logout" type="button" onClick={logout}>{t('common.logout')}</button>
+        </div>
+      </details>
+    </div>
+  );
+}
+
 export function AppShell({ config }) {
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const sidebarStorageKey = useMemo(
@@ -66,12 +119,20 @@ export function AppShell({ config }) {
   const shellRef = useRef(null);
   const menuButtonRef = useRef(null);
   const drawerRef = useRef(null);
-  const currentNav = config.nav.find((item) => item[1] === location.pathname) || config.nav[0];
-  const navGroups = useMemo(() => config.nav.reduce((groups, item) => {
-    const section = item[2] || 'Navigation';
-    (groups[section] ||= []).push(item);
-    return groups;
-  }, {}), [config.nav]);
+  const navGroups = useMemo(() => normalizeNavigation(config.nav), [config.nav]);
+  const visibleGroups = useMemo(() => {
+    const permissions = new Set(user?.permissions || []);
+    return navGroups.map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.hidden && (!item.permission || permissions.has('*') || permissions.has(item.permission)))
+    })).filter((section) => section.items.length);
+  }, [navGroups, user?.permissions]);
+  const visibleNav = useMemo(() => visibleGroups.flatMap((section) => section.items), [visibleGroups]);
+  const currentNav = [...visibleNav]
+    .sort((left, right) => right.route.length - left.route.length)
+    .find((item) => (item.routeMatcher || ((pathname) => pathname === item.route || pathname.startsWith(`${item.route}/`)))(location.pathname)) || null;
+  const portalTitle = config.titleKey ? t(config.titleKey, { defaultValue: config.title }) : config.title;
+  const navLabel = (item) => item?.labelKey ? t(item.labelKey, { defaultValue: item.label }) : item?.label;
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem(sidebarStorageKey) === 'true');
@@ -86,7 +147,9 @@ export function AppShell({ config }) {
       ? 'studio-admin/navigation-summary'
       : config.key === 'studio'
         ? 'studio/navigation-summary'
-        : null;
+        : config.key === 'accountManager'
+          ? 'account-manager/navigation-summary'
+          : config.navigationSummaryEndpoint || null;
     if (!endpoint) return undefined;
     let cancelled = false;
     const refresh = () => getPortalResource(endpoint, { forceRefresh: true })
@@ -136,7 +199,18 @@ export function AppShell({ config }) {
     };
   }, [mobileMenuOpen]);
 
-  function badgeFor(label) {
+  function badgeFor(item) {
+    const label = item.label;
+    const path = item.route;
+    const count = (...values) => values.reduce((sum, value) => sum + (Number(value) || 0), 0);
+    if (item.badge) {
+      const value = count(...item.badge.keys.map((key) => navigationSummary[key]));
+      if (!value) return null;
+      const urgent = count(...(item.badge.urgentKeys || []).map((key) => navigationSummary[key])) > 0;
+      const badgeLabel = t(item.badge.labelKey, { count: value, defaultValue: `${value} items require attention` });
+      const accessibleLabel = urgent ? `${t('accountManager.badges.urgent')}: ${badgeLabel}` : badgeLabel;
+      return <em className={`portal-nav-badge ${urgent ? 'portal-nav-badge--urgent' : ''}`} aria-label={accessibleLabel} title={accessibleLabel}>{value > 99 ? '99+' : value}</em>;
+    }
     const map = config.key === 'studioAdmin' ? {
       'Team Tasks': { value: navigationSummary.activeTasks, urgent: navigationSummary.overdueTasks },
       'Review Queue': { value: navigationSummary.mediaWaitingReview + navigationSummary.revisionRequests, urgent: navigationSummary.revisionRequests },
@@ -145,6 +219,15 @@ export function AppShell({ config }) {
       'Upload Activity': { value: navigationSummary.failedUploads, warning: navigationSummary.failedUploads },
       'OneDrive Status': { value: navigationSummary.oneDriveErrors, warning: navigationSummary.oneDriveErrors },
       Announcements: { value: navigationSummary.scheduledAnnouncements }
+    } : config.key === 'accountManager' ? {
+      '/account-manager/tasks': { value: navigationSummary.activeTasks, urgent: navigationSummary.overdueTasks },
+      '/account-manager/packages': { value: count(navigationSummary.newPublishedPackages, navigationSummary.packagesWaitingReview), urgent: navigationSummary.packagesWaitingReview },
+      '/account-manager/studio-requests': { value: count(navigationSummary.activeStudioRequests, navigationSummary.studioRequestsNeedInfo), urgent: navigationSummary.studioRequestsNeedInfo },
+      '/account-manager/photo-updates': { value: count(navigationSummary.openPhotoUpdates, navigationSummary.photoUpdatesWaitingConfirmation), urgent: navigationSummary.photoUpdatesWaitingConfirmation },
+      '/account-manager/feedback': { value: count(navigationSummary.unresolvedFeedback, navigationSummary.newFeedbackResponses), urgent: navigationSummary.unresolvedFeedback },
+      '/account-manager/photographer-tasks': { value: navigationSummary.activePhotographerTasks, urgent: navigationSummary.overduePhotographerTasks },
+      '/account-manager/requests': { value: navigationSummary.unreadRequestActivity },
+      '/account-manager/notifications': { value: navigationSummary.unreadNotifications }
     } : {
       'My Tasks': { value: navigationSummary.activeTasks, urgent: navigationSummary.overdueTasks },
       'Review Requests': { value: navigationSummary.reviewRequests, urgent: navigationSummary.reviewRequests },
@@ -153,13 +236,19 @@ export function AppShell({ config }) {
       Notifications: { value: navigationSummary.unreadNotifications },
       Trash: { value: navigationSummary.trashItems }
     };
-    if (config.key !== 'studio' && config.key !== 'studioAdmin') return null;
-    const badge = map[label];
+    if (!['studio', 'studioAdmin', 'accountManager'].includes(config.key)) return null;
+    const badge = config.key === 'accountManager' ? map[path] : map[label];
     if (!badge?.value) return null;
     return <em className={`portal-nav-badge ${badge.urgent ? 'portal-nav-badge--urgent' : ''} ${badge.warning ? 'portal-nav-badge--warning' : ''}`}>{badge.value > 99 ? '99+' : badge.value}</em>;
   }
 
   function primaryAction() {
+    if (config.key === 'accountManager' && location.pathname === '/account-manager/dashboard') {
+      const permissions = new Set(user?.permissions || []);
+      if (permissions.has('*') || permissions.has('account_manager.studio_requests.create') || permissions.has('requests.create_studio')) {
+        return <button className="primary-button portal-header-action" type="button" onClick={() => navigate('/account-manager/studio-requests/new')}>{t('accountManager.actions.createStudioRequest')}</button>;
+      }
+    }
     const actions = {
       media: ['Upload Media', '/studio/upload'],
       upload: ['View Upload Activity', '/studio/uploads'],
@@ -167,26 +256,26 @@ export function AppShell({ config }) {
       pr: ['Create Package', '/studio/pr'],
       tickets: ['Create Ticket', '/studio/tickets']
     };
-    const action = config.key === 'studio' ? actions[currentNav?.[1]?.split('/').pop()] : null;
+    const action = config.key === 'studio' ? actions[currentNav?.route?.split('/').pop()] : null;
     return action ? <button className="primary-button portal-header-action" type="button" onClick={() => navigate(action[1])}>{action[0]}</button> : null;
   }
 
   return (
     <div
       ref={shellRef}
-      className={`portal-shell ${collapsed ? 'portal-shell--collapsed' : ''} ${mobileMenuOpen ? 'portal-shell--mobile-menu-open' : ''}`}
+      className={`portal-shell portal-shell--${config.key} ${collapsed ? 'portal-shell--collapsed' : ''} ${mobileMenuOpen ? 'portal-shell--mobile-menu-open' : ''}`}
       style={{ '--portal-accent': config.accent }}
     >
       <aside className="portal-sidebar">
         <div className="portal-brand">
           <div>
             <ParadigmLogoLockup compact className="portal-brand__logo" />
-            <strong>{config.title}</strong>
+            <strong>{portalTitle}</strong>
           </div>
           <button
             className="portal-collapse-button"
             type="button"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={t(collapsed ? 'common.expandSidebar' : 'common.collapseSidebar')}
             onClick={() => setCollapsed((current) => !current)}
           >
             <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
@@ -197,7 +286,7 @@ export function AppShell({ config }) {
             ref={menuButtonRef}
             className="portal-mobile-menu-button"
             type="button"
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-label={t(mobileMenuOpen ? 'common.closeNavigation' : 'common.openNavigation')}
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen((current) => !current)}
           >
@@ -206,54 +295,31 @@ export function AppShell({ config }) {
             <span />
           </button>
         </div>
-        <div ref={drawerRef} className="portal-menu-panel" role={mobileMenuOpen ? 'dialog' : undefined} aria-modal={mobileMenuOpen || undefined} aria-label="Studio navigation">
-          <div className="portal-nav-section"><span>Workspace navigation</span><strong>{config.title}</strong></div>
-          <button className="portal-drawer-close" type="button" onClick={() => setMobileMenuOpen(false)}>Close menu</button>
-          <nav className="portal-nav" aria-label={`${config.title} navigation`}>
-            {Object.entries(navGroups).map(([section, items]) => <div className="portal-nav-group" key={section}>
-              <span className="portal-nav-group__label">{section}</span>
-              {items.map(([label, path]) => (
-                <NavLink key={path} to={path} onClick={() => setMobileMenuOpen(false)} title={collapsed ? label : undefined}>
-                  <span><NavIcon label={label} /></span>
-                  <div className="portal-nav-copy"><b>{label}</b>{badgeFor(label)}</div>
+        <div ref={drawerRef} className="portal-menu-panel" role={mobileMenuOpen ? 'dialog' : undefined} aria-modal={mobileMenuOpen || undefined} aria-label={`${portalTitle} navigation`}>
+          <div className="portal-nav-section"><span>{t('navigation.workspace')}</span><strong>{portalTitle}</strong></div>
+          <button className="portal-drawer-close" type="button" onClick={() => setMobileMenuOpen(false)}>{t('common.close')}</button>
+          <nav className="portal-nav" aria-label={`${portalTitle} navigation`}>
+            {visibleGroups.map((section) => <div className="portal-nav-group" key={section.id} aria-labelledby={`portal-nav-section-${section.id}`}>
+              <span className="portal-nav-group__label" id={`portal-nav-section-${section.id}`}>{section.labelKey ? t(section.labelKey, { defaultValue: section.label }) : section.label}</span>
+              {section.items.map((item) => (
+                <NavLink key={item.route} to={item.route} className={currentNav?.id === item.id ? 'active' : undefined} aria-current={currentNav?.id === item.id ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)} title={collapsed ? navLabel(item) : undefined}>
+                  <span><NavIcon label={item.label} icon={item.icon} /></span>
+                  <div className="portal-nav-copy"><b>{navLabel(item)}</b>{badgeFor(item)}</div>
                 </NavLink>
               ))}
             </div>)}
           </nav>
-          <div className="portal-account-panel portal-mobile-account">
-            <div className="avatar">{user?.initials || 'U'}</div>
-            <div>
-              <strong>{user?.name}</strong>
-              <span>{user?.email}</span>
-            </div>
-            <button className="text-button" type="button" onClick={logout}>
-              Log out
-            </button>
-          </div>
+          <AccountPanel user={user} mobile navigate={navigate} logout={logout} t={t} config={config} />
         </div>
-        <div className="portal-account-panel portal-desktop-account">
-          <div className="avatar">{user?.initials || 'U'}</div>
-          <div>
-            <strong>{user?.name}</strong>
-            <span>{user?.email}</span>
-          </div>
-          <button className="text-button" type="button" onClick={logout} title="Log out">
-            <span className={collapsed ? 'sr-only' : ''}>Log out</span>
-            {collapsed ? (
-              <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
-                <path d="M10 17l5-5-5-5M15 12H3M21 4v16" />
-              </svg>
-            ) : null}
-          </button>
-        </div>
+        <AccountPanel user={user} collapsed={collapsed} navigate={navigate} logout={logout} t={t} config={config} />
       </aside>
 
       <main className="portal-main">
         <header className="portal-topbar">
           <div>
-            <p className="eyebrow">{config.title}</p>
-            <h1>{currentNav?.[0] || config.title}</h1>
-            <p className="portal-breadcrumbs">Studio <span>/</span> {currentNav?.[0] || config.title}</p>
+            <p className="eyebrow">{portalTitle}</p>
+            <h1>{navLabel(currentNav) || portalTitle}</h1>
+            <p className="portal-breadcrumbs">{portalTitle} <span>/</span> {navLabel(currentNav) || portalTitle}</p>
           </div>
           {primaryAction()}
           <div className="portal-user">
@@ -267,7 +333,7 @@ export function AppShell({ config }) {
             </div>
             <RoleBadge role={user?.role} />
             <button className="text-button" type="button" onClick={logout}>
-              Log out
+              {t('common.logout')}
             </button>
           </div>
         </header>
