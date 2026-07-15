@@ -10,7 +10,7 @@ server.on('error', (error) => {
     console.error(
       `Port ${env.port} is already in use on ${env.host}. Stop the existing process or start this server with a different PORT value.`
     );
-    console.error(`Examples: lsof -nP -iTCP:${env.port} -sTCP:LISTEN, PORT=3002 npm run dev`);
+    console.error(`Examples: lsof -nP -iTCP:${env.port} -sTCP:LISTEN, PORT=3001 npm run dev`);
     process.exit(1);
   }
 

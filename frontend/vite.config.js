@@ -19,7 +19,7 @@ export default defineConfig({
       allow: [repoRoot]
     },
     proxy: {
-      '/api': 'http://localhost:3002'
+      '/api': 'http://localhost:3001'
     }
   }
 });

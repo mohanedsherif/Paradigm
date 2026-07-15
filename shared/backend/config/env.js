@@ -56,7 +56,7 @@ loadEnvFiles();
 export const env = {
   // Keep the default aligned with the Vite development proxy and local API client.
   // Hosted platforms provide PORT explicitly.
-  port: Number(process.env.PORT) || 3002,
+  port: Number(process.env.PORT) || 3001,
   host: process.env.HOST || '0.0.0.0',
   frontendDist: path.resolve(__dirname, '../../../frontend/dist'),
   frontendUrl: process.env.FRONTEND_URL || 'https://paradigm-frontend-production.up.railway.app',

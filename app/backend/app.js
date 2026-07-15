@@ -27,20 +27,33 @@ const allowedOrigins = new Set([
   'http://127.0.0.1:5174'
 ]);
 
+function isAllowedOrigin(origin, req) {
+  if (!origin) return true;
+  if (allowedOrigins.has(origin)) return true;
+
+  try {
+    const originUrl = new URL(origin);
+    return originUrl.host === req.get('host');
+  } catch {
+    return false;
+  }
+}
+
 app.use((req, res, next) => {
   const origin = req.get('origin');
+  const originAllowed = isAllowedOrigin(origin, req);
 
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
-  if (origin && allowedOrigins.has(origin)) {
+  if (origin && originAllowed) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
   }
 
-  if (origin && !allowedOrigins.has(origin)) {
+  if (origin && !originAllowed && req.path.startsWith('/api')) {
     res.status(403).json({ code: 'ORIGIN_NOT_ALLOWED', error: 'This request origin is not allowed.' });
     return;
   }
