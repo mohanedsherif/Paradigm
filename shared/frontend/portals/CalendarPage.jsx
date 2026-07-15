@@ -278,6 +278,11 @@ export function CalendarPage({ config, title = 'Calendar' }) {
     [personalCalendarEvents, taskEvents]
   );
 
+  const sharedEvents = useMemo(
+    () => [...taskEvents].sort(sortEvents),
+    [taskEvents]
+  );
+
   const assignees = useMemo(() => {
     const map = new Map();
     taskEvents.forEach((event) => {
@@ -292,11 +297,12 @@ export function CalendarPage({ config, title = 'Calendar' }) {
     return [...map.values()].sort((left, right) => left.name.localeCompare(right.name));
   }, [personalCalendarEvents.length, taskEvents]);
 
-  const visibleEvents = useMemo(() => (
-    selectedAssignee === 'all'
-      ? allEvents
-      : allEvents.filter((event) => event.assignee.id === selectedAssignee)
-  ), [allEvents, selectedAssignee]);
+  const visibleEvents = useMemo(() => {
+    if (selectedAssignee === 'all') return sharedEvents;
+    if (selectedAssignee === 'personal') return personalCalendarEvents;
+
+    return sharedEvents.filter((event) => event.assignee.id === selectedAssignee);
+  }, [personalCalendarEvents, selectedAssignee, sharedEvents]);
 
   const eventsByDate = useMemo(() => visibleEvents.reduce((map, event) => {
     map[event.dateKey] ||= [];
@@ -453,7 +459,7 @@ export function CalendarPage({ config, title = 'Calendar' }) {
         </div>
         <div className="calendar-hero__stats">
           <span><strong>{taskEvents.length}</strong> assigned tasks</span>
-          <span><strong>{personalCalendarEvents.length}</strong> personal blocks</span>
+          <span><strong>{personalCalendarEvents.length}</strong> private blocks</span>
           <span><strong>{assignees.length}</strong> people</span>
         </div>
       </div>
@@ -468,7 +474,7 @@ export function CalendarPage({ config, title = 'Calendar' }) {
           </div>
           <button className={`calendar-person ${selectedAssignee === 'all' ? 'calendar-person--active' : ''}`} type="button" onClick={() => setSelectedAssignee('all')}>
             <span className="calendar-person__avatar">All</span>
-            <span><strong>Everyone</strong><small>{allEvents.length} scheduled items</small></span>
+            <span><strong>Everyone</strong><small>{sharedEvents.length} shared items</small></span>
           </button>
           {assignees.map((assignee) => (
             <button className={`calendar-person ${selectedAssignee === assignee.id ? 'calendar-person--active' : ''}`} type="button" key={assignee.id} onClick={() => setSelectedAssignee(assignee.id)}>
@@ -479,7 +485,7 @@ export function CalendarPage({ config, title = 'Calendar' }) {
 
           <form className="calendar-personal-form" onSubmit={addPersonalEvent}>
             <div className="calendar-section-heading">
-              <span>My Time</span>
+              <span>My Private Time</span>
               <strong>+</strong>
             </div>
             <label>
