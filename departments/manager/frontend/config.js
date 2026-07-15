@@ -9,6 +9,7 @@ export const managerDepartmentConfigs = {
     accent: '#fbbf24',
     nav: [
       ['Dashboard', '/manager/dashboard'],
+      ['Calendar', '/manager/calendar'],
       ['Departments Overview', '/manager/departments'],
       ['All Tasks', '/manager/tasks'],
       ['Assign Task', '/manager/assign-task'],
@@ -19,6 +20,7 @@ export const managerDepartmentConfigs = {
     ],
     pages: {
       dashboard: 'Manager Dashboard',
+      calendar: 'Calendar',
       departments: 'Departments Overview',
       tasks: 'All Tasks',
       'assign-task': 'Assign Task',

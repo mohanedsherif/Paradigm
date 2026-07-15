@@ -164,6 +164,15 @@
       "createdAt": "2026-07-15T09:41:30.511Z",
       "lastSeenAt": "2026-07-15T09:41:30.511Z",
       "expiresAt": "2026-07-15T17:41:30.511Z"
+    },
+    {
+      "id": 63,
+      "created_at": "2026-07-15T11:50:13.816Z",
+      "tokenHash": "c7e6d255075d602d097e1f462674c1be7ccaa6a80031f89f95547142beb3390e",
+      "userId": 1,
+      "createdAt": "2026-07-15T11:50:13.816Z",
+      "lastSeenAt": "2026-07-15T11:50:13.816Z",
+      "expiresAt": "2026-07-15T19:50:13.816Z"
     }
   ],
   "departments": [
@@ -205,11 +214,11 @@
       "assigneeUserId": 2,
       "status": "completed",
       "priority": "high",
-      "dueDate": "2026-07-15",
-      "updatedAt": "2026-07-12T09:18:59.811Z",
+      "dueDate": "2026-07-07",
+      "updatedAt": "2026-07-15T11:49:04.778Z",
       "timerStartedAt": null,
       "trackedSeconds": 27,
-      "updated_at": "2026-07-12T09:18:59.816Z",
+      "updated_at": "2026-07-15T11:49:04.778Z",
       "startedAt": "2026-07-08T12:11:36.276Z",
       "progressPercentage": 100,
       "description": "",
@@ -217,47 +226,18 @@
       "clientName": "",
       "assignedTo": 2,
       "assignedBy": 3,
-      "deadline": "2026-07-15",
+      "deadline": "2026-07-07",
       "currentVersionId": 1,
       "finalVersionId": 1,
       "notes": "",
       "brief": "",
       "requiredOutputType": "photos",
       "referenceFiles": [],
-      "completedAt": "2026-07-12T08:48:24.382Z"
-    },
-    {
-      "id": "task-002",
-      "title": "Assign winter campaign metadata pass",
-      "department": "studio",
-      "assigneeRole": "studio",
-      "assigneeUserId": 3,
-      "status": "assigned",
-      "priority": "medium",
-      "dueDate": "2026-07-12",
-      "description": "",
-      "eventName": "",
+      "completedAt": "2026-07-12T08:48:24.382Z",
       "eventId": null,
       "eventLocation": "",
-      "clientName": "",
-      "assignedTo": 3,
-      "assignedBy": 3,
-      "deadline": "2026-07-12",
-      "progressPercentage": 0,
-      "currentVersionId": null,
-      "finalVersionId": null,
-      "notes": "",
-      "brief": "",
-      "requiredOutputType": "photos",
-      "referenceFiles": [],
       "requiredCategoryIds": [],
-      "taskCategoryMode": "single_category",
-      "startedAt": null,
-      "completedAt": null,
-      "timerStartedAt": null,
-      "trackedSeconds": 0,
-      "updatedAt": "2026-07-15T09:43:16.535Z",
-      "updated_at": "2026-07-15T09:43:16.535Z"
+      "taskCategoryMode": "single_category"
     },
     {
       "id": "task-003",
@@ -325,7 +305,7 @@
       "assignedTo": 8,
       "assignedBy": 3,
       "priority": "high",
-      "deadline": "",
+      "deadline": "2026-07-14",
       "status": "completed",
       "progressPercentage": 100,
       "currentVersionId": 3,
@@ -348,10 +328,14 @@
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 8,
-      "dueDate": "",
-      "updatedAt": "2026-07-14T07:11:39.077Z",
+      "dueDate": "2026-07-14",
+      "updatedAt": "2026-07-15T11:46:36.895Z",
       "createdAt": "2026-07-13T08:08:52.344Z",
-      "updated_at": "2026-07-14T07:11:39.077Z"
+      "updated_at": "2026-07-15T11:46:36.895Z",
+      "eventId": null,
+      "eventLocation": "",
+      "requiredCategoryIds": [],
+      "taskCategoryMode": "single_category"
     },
     {
       "id": 3,
@@ -365,7 +349,7 @@
       "assignedTo": 8,
       "assignedBy": 3,
       "priority": "medium",
-      "deadline": "2026-07-16",
+      "deadline": "2026-07-15",
       "status": "completed",
       "progressPercentage": 100,
       "currentVersionId": null,
@@ -392,10 +376,10 @@
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 8,
-      "dueDate": "2026-07-16",
-      "updatedAt": "2026-07-15T09:56:32.514Z",
+      "dueDate": "2026-07-15",
+      "updatedAt": "2026-07-15T11:46:38.691Z",
       "createdAt": "2026-07-14T07:05:49.336Z",
-      "updated_at": "2026-07-15T09:56:32.515Z"
+      "updated_at": "2026-07-15T11:46:38.692Z"
     }
   ],
   "comments": [],
@@ -19472,6 +19456,22 @@
       "ipAddress": "127.0.0.1",
       "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
       "occurredAt": "2026-07-15T11:11:50.259Z"
+    },
+    {
+      "id": 1327,
+      "created_at": "2026-07-15T11:50:13.848Z",
+      "actorUserId": 1,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "e3136784-129e-4eaa-85e0-85cacf418e08",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T11:50:13.848Z"
     }
   ],
   "folders": [
@@ -19837,7 +19837,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 63,
+      "sessions": 64,
       "departments": 1,
       "tasks": 4,
       "comments": 1,
@@ -19853,14 +19853,14 @@
       "catering_services": 1,
       "app_settings": 8,
       "notifications": 4,
-      "audit_log": 1327,
+      "audit_log": 1328,
       "folders": 1,
       "assets": 1,
       "tags": 1,
       "sync_jobs": 2,
       "studio_task_versions": 4,
       "studio_media_files": 2,
-      "studio_activity_logs": 33,
+      "studio_activity_logs": 39,
       "studio_chat_channels": 3,
       "studio_chat_messages": 2,
       "studio_tickets": 2,
@@ -20255,15 +20255,6 @@
       "createdAt": "2026-07-14T07:11:42.367Z"
     },
     {
-      "id": 31,
-      "created_at": "2026-07-15T09:43:16.623Z",
-      "taskId": "task-002",
-      "userId": 3,
-      "action": "Task updated",
-      "description": "Task \"Assign winter campaign metadata pass\" was updated.",
-      "createdAt": "2026-07-15T09:43:16.623Z"
-    },
-    {
       "id": 32,
       "created_at": "2026-07-15T09:56:32.582Z",
       "taskId": 3,
@@ -20271,6 +20262,60 @@
       "action": "Task completed",
       "description": "Test was marked complete.",
       "createdAt": "2026-07-15T09:56:32.581Z"
+    },
+    {
+      "id": 33,
+      "created_at": "2026-07-15T11:46:23.428Z",
+      "taskId": "task-001",
+      "userId": 3,
+      "action": "Task completed",
+      "description": "Prepare Desert Ceremony PR set was marked complete.",
+      "createdAt": "2026-07-15T11:46:23.426Z"
+    },
+    {
+      "id": 34,
+      "created_at": "2026-07-15T11:46:28.185Z",
+      "taskId": 2,
+      "userId": 3,
+      "action": "Task completed",
+      "description": "valeo was marked complete.",
+      "createdAt": "2026-07-15T11:46:28.185Z"
+    },
+    {
+      "id": 35,
+      "created_at": "2026-07-15T11:46:29.336Z",
+      "taskId": 2,
+      "userId": 3,
+      "action": "Task completed",
+      "description": "valeo was marked complete.",
+      "createdAt": "2026-07-15T11:46:29.336Z"
+    },
+    {
+      "id": 36,
+      "created_at": "2026-07-15T11:46:37.012Z",
+      "taskId": 2,
+      "userId": 3,
+      "action": "Task completed",
+      "description": "valeo was marked complete.",
+      "createdAt": "2026-07-15T11:46:37.012Z"
+    },
+    {
+      "id": 37,
+      "created_at": "2026-07-15T11:46:38.749Z",
+      "taskId": 3,
+      "userId": 3,
+      "action": "Task completed",
+      "description": "Test was marked complete.",
+      "createdAt": "2026-07-15T11:46:38.749Z"
+    },
+    {
+      "id": 38,
+      "created_at": "2026-07-15T11:49:04.833Z",
+      "taskId": "task-001",
+      "userId": 3,
+      "action": "Task completed",
+      "description": "Prepare Desert Ceremony PR set was marked complete.",
+      "createdAt": "2026-07-15T11:49:04.832Z"
     }
   ],
   "studio_chat_channels": [
@@ -21294,14 +21339,14 @@
       "id": 3,
       "created_at": "2026-07-14T10:39:27.688Z",
       "userId": 1,
-      "themePreference": "LIGHT",
+      "themePreference": "DARK",
       "languagePreference": "en",
       "timezone": "Africa/Cairo",
       "dateFormatPreference": "locale",
       "notificationSoundEnabled": true,
       "createdAt": "2026-07-14T10:39:27.688Z",
-      "updatedAt": "2026-07-15T08:24:25.872Z",
-      "updated_at": "2026-07-15T08:24:25.872Z"
+      "updatedAt": "2026-07-15T11:50:18.988Z",
+      "updated_at": "2026-07-15T11:50:18.988Z"
     },
     {
       "id": 4,
@@ -21326,8 +21371,8 @@
       "dateFormatPreference": "locale",
       "notificationSoundEnabled": true,
       "createdAt": "2026-07-14T11:36:34.500Z",
-      "updatedAt": "2026-07-15T11:10:53.881Z",
-      "updated_at": "2026-07-15T11:10:53.881Z"
+      "updatedAt": "2026-07-15T11:42:58.937Z",
+      "updated_at": "2026-07-15T11:42:58.937Z"
     },
     {
       "id": 6,

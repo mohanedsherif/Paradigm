@@ -16,6 +16,7 @@ export const accountManagerNavigation = [
     id: 'overview', label: 'Overview', labelKey: 'accountManager.groups.overview', items: [
       item('dashboard', 'Dashboard', '/account-manager/dashboard', 'account_manager.dashboard.view', { icon: 'dashboard' }),
       item('tasks', 'My Tasks', '/account-manager/tasks', 'account_manager.tasks.view', { icon: 'tasks', badge: { keys: ['activeTasks'], urgentKeys: ['overdueTasks'], labelKey: 'accountManager.badges.tasks' } }),
+      item('calendar', 'Calendar', '/account-manager/calendar', 'account_manager.tasks.view', { icon: 'calendar' }),
     ]
   },
   {
@@ -94,6 +95,7 @@ export const accountManagerAdminNavigation = [
   { id: 'overview', label: 'Overview', labelKey: 'accountManagerAdmin.groups.overview', items: [
     adminItem('dashboard', 'Dashboard', '/account-manager-admin/dashboard', 'account_manager_admin.dashboard.view', { icon: 'dashboard' }),
     adminItem('progress', 'Department Progress', '/account-manager-admin/progress', 'account_manager_admin.progress.view', { icon: 'chart' }),
+    adminItem('calendar', 'Calendar', '/account-manager-admin/calendar', 'account_manager_admin.tasks.view_all', { icon: 'calendar' }),
   ] },
   { id: 'team', label: 'Team', labelKey: 'accountManagerAdmin.groups.team', items: [
     adminItem('tasks', 'Team Tasks', '/account-manager-admin/tasks', 'account_manager_admin.tasks.view_all', { icon: 'tasks', badge: { keys: ['activeTeamTasks'], urgentKeys: ['overdueTeamTasks'], labelKey: 'accountManagerAdmin.badges.teamTasks' } }),
@@ -141,6 +143,7 @@ export const accountManagementDepartmentConfigs = {
     nav: accountManagerNavigation,
     pages: {
       dashboard: 'Account Manager Dashboard',
+      calendar: 'Calendar',
       tasks: 'My Account Manager Tasks',
       clients: 'My Clients and Events',
       events: 'Event Workspace',
@@ -171,6 +174,7 @@ export const accountManagementDepartmentConfigs = {
     pages: {
       dashboard: 'Account Manager Admin Dashboard',
       progress: 'Account Management Department Progress',
+      calendar: 'Calendar',
       team: 'Team Management',
       tasks: 'Team Tasks',
       'tasks/assign': 'Assign Account Manager Task',
@@ -195,6 +199,7 @@ export const accountManagementDepartmentConfigs = {
 
 export const accountManagementResourceEndpoints = {
   'accountManager:tasks': 'account-manager/tasks',
+  'accountManager:calendar': 'account-manager/tasks',
   'accountManager:clients': 'account-manager/clients',
   'accountManager:events': 'account-manager/events',
   'accountManager:media': 'account-manager/media',
@@ -208,6 +213,7 @@ export const accountManagementResourceEndpoints = {
   'accountManager:team': 'account-manager/team',
   'accountManagerAdmin:team': 'account-manager-admin/team',
   'accountManagerAdmin:tasks': 'account-manager-admin/tasks',
+  'accountManagerAdmin:calendar': 'account-manager-admin/tasks',
   'accountManagerAdmin:progress': 'account-manager-admin/progress',
   'accountManagerAdmin:assignments': 'account-manager-admin/assignments',
   'accountManagerAdmin:clients': 'account-manager-admin/clients',
@@ -231,6 +237,7 @@ export const accountManagementResourceEndpoints = {
 export const accountManagementPagePermissions = {
   'accountManager:dashboard': 'account_manager.dashboard.view',
   'accountManager:tasks': 'account_manager.tasks.view',
+  'accountManager:calendar': 'account_manager.tasks.view',
   'accountManager:clients': 'account_manager.clients.view_assigned',
   'accountManager:events': 'account_manager.events.view_assigned',
   'accountManager:media': 'account_manager.media.view_published',
@@ -246,6 +253,7 @@ export const accountManagementPagePermissions = {
   'accountManagerAdmin:dashboard': 'account_manager_admin.dashboard.view',
   'accountManagerAdmin:progress': 'account_manager_admin.progress.view',
   'accountManagerAdmin:tasks': 'account_manager_admin.tasks.view_all',
+  'accountManagerAdmin:calendar': 'account_manager_admin.tasks.view_all',
   'accountManagerAdmin:tasks/assign': 'account_manager_admin.tasks.create',
   'accountManagerAdmin:team': 'account_manager_admin.team.view',
   'accountManagerAdmin:assignments': 'account_manager_admin.clients.assign',

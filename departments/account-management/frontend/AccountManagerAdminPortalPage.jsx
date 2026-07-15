@@ -4,6 +4,8 @@ import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
 import { AccountManagerAdminDashboardPage, AccountManagerAdminProgressPage } from './pages/AccountManagerAdminDashboardPages.jsx';
 import { AccountManagerAdminAssignmentsPage, AccountManagerAdminAssignTaskPage, AccountManagerAdminTaskDetailPage, AccountManagerAdminTasksPage, AccountManagerAdminTeamPage } from './pages/AccountManagerAdminTeamPages.jsx';
 import { AccountManagerAdminAnnouncementsPage, AccountManagerAdminMonitoringPage, AccountManagerAdminNotificationsPage, AccountManagerAdminReportsPage } from './pages/AccountManagerAdminMonitoringPages.jsx';
+import { CalendarPage } from '@shared/portals/CalendarPage.jsx';
+import { departmentPortalConfigs } from '@departments/registry.js';
 
 export function AccountManagerAdminPortalPage() {
   const { t } = useTranslation();
@@ -13,6 +15,7 @@ export function AccountManagerAdminPortalPage() {
   switch (section) {
     case 'dashboard': return <AccountManagerAdminDashboardPage />;
     case 'progress': return <AccountManagerAdminProgressPage />;
+    case 'calendar': return <CalendarPage config={{ ...departmentPortalConfigs.accountManagerAdmin, key: 'accountManagerAdmin' }} title={departmentPortalConfigs.accountManagerAdmin.pages.calendar} />;
     case 'tasks': return resourceId === 'assign' ? <AccountManagerAdminAssignTaskPage /> : resourceId ? <AccountManagerAdminTaskDetailPage taskId={resourceId} /> : <AccountManagerAdminTasksPage />;
     case 'team': return <AccountManagerAdminTeamPage userId={resourceId} />;
     case 'assignments': return <AccountManagerAdminAssignmentsPage />;

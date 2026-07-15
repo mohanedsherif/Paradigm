@@ -9,6 +9,7 @@ export const adminDepartmentConfigs = {
     accent: '#22d3ee',
     nav: [
       ['Dashboard', '/admin/dashboard'],
+      ['Calendar', '/admin/calendar'],
       ['User Management', '/admin/users'],
       ['Task Management', '/admin/tasks'],
       ['Role Management', '/admin/roles'],
@@ -25,6 +26,7 @@ export const adminDepartmentConfigs = {
     ],
     pages: {
       dashboard: 'Admin Dashboard',
+      calendar: 'Calendar',
       users: 'User Management',
       tasks: 'Task Management',
       roles: 'Role Management',

@@ -1512,11 +1512,30 @@ function buildAreaPath(points, key, baseKey, maxValue) {
 }
 
 function buildStudioManagerChart(tasks, locale) {
-  const end = startOfLocalDay(new Date());
-  const start = addLocalDays(end, -29);
-  const previousStart = addLocalDays(start, -30);
+  const signalDates = tasks
+    .flatMap((task) => [
+      getTaskLatestDate(task),
+      getTaskCompletedDate(task),
+      getTaskDeadlineDate(task)
+    ])
+    .filter(Boolean)
+    .sort((left, right) => left - right);
+  const fallbackEnd = startOfLocalDay(new Date());
+  const activityStart = signalDates[0] ? startOfLocalDay(signalDates[0]) : addLocalDays(fallbackEnd, -7);
+  const lastSignalDate = signalDates[signalDates.length - 1];
+  const activityEnd = lastSignalDate ? startOfLocalDay(lastSignalDate) : fallbackEnd;
+  const paddedStart = addLocalDays(activityStart, -1);
+  const paddedSpanDays = Math.max(1, Math.round((activityEnd - paddedStart) / 86400000) + 1);
+  const end = activityEnd;
+  const start = paddedSpanDays > 14
+    ? addLocalDays(end, -13)
+    : paddedSpanDays < 8
+      ? addLocalDays(end, -7)
+      : paddedStart;
+  const bucketCount = Math.max(2, Math.round((end - start) / 86400000) + 1);
+  const previousStart = addLocalDays(start, -bucketCount);
   const previousEnd = addLocalDays(start, -1);
-  const buckets = Array.from({ length: 30 }, (_, index) => {
+  const buckets = Array.from({ length: bucketCount }, (_, index) => {
     const date = addLocalDays(start, index);
     const active = countActiveOnDate(tasks, date, start);
     const review = countReviewOnDate(tasks, date, start);
@@ -1541,7 +1560,7 @@ function buildStudioManagerChart(tasks, locale) {
   const axisValues = [axisMax, axisMax * 0.75, axisMax * 0.5, axisMax * 0.25, 0];
   const axisLabels = buckets
     .map((bucket, index) => ({ bucket, index }))
-    .filter(({ index }) => index === 0 || index === buckets.length - 1 || index % 2 === 1)
+    .filter(({ index }) => index === 0 || index === buckets.length - 1 || index % 2 === 0)
     .map(({ bucket, index }) => ({
       label: index === 0 ? formatCompactDate(bucket.date, locale) : formatCompactDate(bucket.date, locale),
       x: buckets.length <= 1 ? 0 : (index / (buckets.length - 1)) * 1480
@@ -1553,6 +1572,7 @@ function buildStudioManagerChart(tasks, locale) {
     previousStart,
     previousEnd,
     buckets,
+    bucketCount,
     axisMax,
     axisValues,
     axisLabels,
@@ -1663,6 +1683,36 @@ function StudioAdminDashboardPage({ tasks, employees, config }) {
   const latestTasks = [...tasks].sort((left, right) => (
     String(right.latestUpdate || right.updatedAt || right.createdAt || '').localeCompare(String(left.latestUpdate || left.updatedAt || left.createdAt || ''))
   ));
+  const managerBoardColumns = [
+    {
+      key: 'urgent',
+      title: 'Needs Manager',
+      note: 'Overdue or changes requested',
+      tasks: [...overdueTasks, ...tasks.filter((task) => task.status === 'changes_requested' && !overdueTasks.some((overdueTask) => overdueTask.id === task.id))]
+    },
+    {
+      key: 'review',
+      title: 'Approve Next',
+      note: 'Ready for manager review',
+      tasks: reviewTasks
+    },
+    {
+      key: 'active',
+      title: 'In Production',
+      note: 'Assigned and moving',
+      tasks: activeTasks.filter((task) => ['assigned', 'pending', 'open', 'in_progress'].includes(task.status))
+    },
+    {
+      key: 'done',
+      title: 'Delivered',
+      note: 'Recently completed',
+      tasks: completedTasks
+    }
+  ];
+  const peakBucket = chart.buckets.reduce((peak, bucket) => (
+    bucket.deliveredTop > peak.deliveredTop ? bucket : peak
+  ), chart.buckets[0]);
+  const quietDays = chart.buckets.filter((bucket) => bucket.deliveredTop === 0).length;
 
   const metricCards = [
     { label: 'Production Load', value: formatNumber(activeTasks.length, locale), trend: activeTrend.label, tone: activeTrend.tone, copy: 'Open work across event edits, media requests, review fixes, and publication handoff.' },
@@ -1678,8 +1728,8 @@ function StudioAdminDashboardPage({ tasks, employees, config }) {
         <h1>Studio Manager Dashboard</h1>
         <div className="dashboard-replica__actions" aria-label="Dashboard controls">
           <span>{formatDashboardRange(chart.start, chart.end, locale)}</span>
-          <button type="button" aria-label="Refresh studio data" onClick={() => window.location.reload()}>Refresh</button>
-          <button type="button" aria-label="View manager worklist" onClick={() => document.querySelector('.replica-table-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Filter</button>
+          <button className="replica-action-button" type="button" aria-label="Refresh studio data" onClick={() => window.location.reload()}>Refresh</button>
+          <button className="replica-action-button" type="button" aria-label="View manager worklist" onClick={() => document.querySelector('.replica-table-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Worklist</button>
         </div>
       </header>
 
@@ -1695,6 +1745,28 @@ function StudioAdminDashboardPage({ tasks, employees, config }) {
           ))}
         </div>
         <StudioAdminAreaChart chart={chart} />
+        <div className="replica-hero-insights">
+          <article>
+            <span>Chart Window</span>
+            <strong>{formatNumber(chart.bucketCount, locale)} days</strong>
+            <small>Matched to real studio activity</small>
+          </article>
+          <article>
+            <span>Peak Day</span>
+            <strong>{formatCompactDate(peakBucket?.date || chart.end, locale)}</strong>
+            <small>{formatNumber(peakBucket?.deliveredTop || 0, locale)} total signals</small>
+          </article>
+          <article>
+            <span>Quiet Days</span>
+            <strong>{formatNumber(quietDays, locale)}</strong>
+            <small>No active delivery movement</small>
+          </article>
+          <article>
+            <span>Risk Signal</span>
+            <strong>{formatNumber(overdueTasks.length, locale)}</strong>
+            <small>{overdueTasks.length ? 'Needs manager action' : 'No overdue work'}</small>
+          </article>
+        </div>
       </section>
 
       <section className="replica-summary-grid">
@@ -1732,6 +1804,40 @@ function StudioAdminDashboardPage({ tasks, employees, config }) {
         </article>
       </section>
 
+      <section className="replica-card manager-info-board">
+        <div className="replica-section-head">
+          <div>
+            <h2>Manager Information Board</h2>
+            <span>Quick view for what needs a decision, approval, production follow-up, or delivery check.</span>
+          </div>
+          <button type="button" onClick={() => document.querySelector('.replica-table-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Open worklist</button>
+        </div>
+        <div className="manager-info-board__columns">
+          {managerBoardColumns.map((column) => (
+            <section className={`manager-info-column manager-info-column--${column.key}`} key={column.key}>
+              <header>
+                <div>
+                  <span>{column.title}</span>
+                  <small>{column.note}</small>
+                </div>
+                <strong>{formatNumber(column.tasks.length, locale)}</strong>
+              </header>
+              <div className="manager-info-column__tasks">
+                {(column.tasks.length ? column.tasks.slice(0, 4) : [{ id: `${column.key}-empty`, title: 'No items in this lane', assignedEmployee: 'Studio is clear', status: 'completed' }]).map((task) => (
+                  <article className="manager-info-task" key={task.id}>
+                    <div>
+                      <strong>{task.title}</strong>
+                      <span>{task.assignedEmployee || task.employeeName || task.clientName || 'Unassigned'}</span>
+                    </div>
+                    <small>{formatDate(task.deadline, t, locale)}</small>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      </section>
+
       <section className="replica-lower-grid">
         <article className="replica-card replica-activity-card">
           <div className="replica-section-head">
@@ -1743,13 +1849,6 @@ function StudioAdminDashboardPage({ tasks, employees, config }) {
             {(latestTasks.slice(0, 2).length ? latestTasks.slice(0, 2) : [{ id: 'empty-1', title: 'New event media package', assignedEmployee: 'Studio team', status: 'in_progress' }, { id: 'empty-2', title: 'Client gallery review', assignedEmployee: 'Creative desk', status: 'ready_for_review' }]).map((task, index) => (
               <div className={`replica-timeline-item replica-timeline-item--${index === 0 ? 'blue' : 'amber'}`} key={task.id}>
                 <p><strong>{task.assignedEmployee || task.employeeName || 'Studio team'}</strong> updated <strong>{task.title}</strong></p>
-                {index === 1 ? (
-                  <div className="replica-album-row">
-                    {['RAW', 'EDIT', 'QA', 'PUB'].map((album, albumIndex) => (
-                      <span className={`replica-album replica-album--${albumIndex + 1}`} key={album}>{album}</span>
-                    ))}
-                  </div>
-                ) : null}
                 <small>{formatStatusLabel(task.status, t)} / 1h ago</small>
               </div>
             ))}

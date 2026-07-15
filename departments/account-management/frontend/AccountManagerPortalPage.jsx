@@ -6,6 +6,8 @@ import { AccountManagerClientDetailPage, AccountManagerClientsEventsPage, Accoun
 import { AccountManagerFeedbackPage, AccountManagerMediaPage, AccountManagerPackageDetailPage, AccountManagerPackagesPage, AccountManagerPhotoUpdatesPage } from './pages/MediaDeliveryPages.jsx';
 import { AccountManagerPhotographerTasksPage, AccountManagerPhotographerUploadsPage, AccountManagerStudioRequestsPage } from './pages/RequestPhotographyPages.jsx';
 import { AccountManagerNotificationsPage, AccountManagerProposalsPage, AccountManagerRequestsPage, AccountManagerTeamPage } from './pages/CommercialTrackingPages.jsx';
+import { CalendarPage } from '@shared/portals/CalendarPage.jsx';
+import { departmentPortalConfigs } from '@departments/registry.js';
 
 function legacyRedirect(segment) {
   const redirects = {
@@ -28,6 +30,7 @@ export function AccountManagerPortalPage() {
 
   switch (section) {
     case 'dashboard': return <AccountManagerDashboardPage />;
+    case 'calendar': return <CalendarPage config={{ ...departmentPortalConfigs.accountManager, key: 'accountManager' }} title={departmentPortalConfigs.accountManager.pages.calendar} />;
     case 'tasks': return resourceId ? <AccountManagerTaskDetailPage taskId={resourceId} /> : <AccountManagerTasksPage />;
     case 'clients': return resourceId ? <AccountManagerClientDetailPage clientId={resourceId} /> : <AccountManagerClientsEventsPage />;
     case 'events': return resourceId ? <AccountManagerEventWorkspacePage eventId={resourceId} /> : <Navigate to="/account-manager/clients" replace />;

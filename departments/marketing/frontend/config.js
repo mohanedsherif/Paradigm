@@ -9,6 +9,7 @@ export const marketingDepartmentConfigs = {
     accent: '#f472b6',
     nav: [
       ['Dashboard', '/marketing/dashboard'],
+      ['Calendar', '/marketing/calendar'],
       ['Marketing Media Library', '/marketing/media'],
       ['Upload Marketing Media', '/marketing/upload'],
       ['Edit Metadata', '/marketing/metadata'],
@@ -20,6 +21,7 @@ export const marketingDepartmentConfigs = {
     ],
     pages: {
       dashboard: 'Marketing Dashboard',
+      calendar: 'Calendar',
       media: 'Marketing Media Library',
       upload: 'Upload Marketing Media',
       metadata: 'Edit Metadata',

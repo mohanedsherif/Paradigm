@@ -12,6 +12,7 @@ import { MicrosoftIntegrationPage } from '@departments/admin/frontend/pages/Micr
 import { RoleManagementPage } from '@departments/admin/frontend/pages/RoleManagementPage.jsx';
 import { UserManagementPage } from '@departments/admin/frontend/pages/UserManagementPage.jsx';
 import { AssignedTasksPage } from './AssignedTasksPage.jsx';
+import { CalendarPage } from './CalendarPage.jsx';
 import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
 import { StudioAdminPage } from './StudioAdminPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
@@ -252,6 +253,10 @@ export function PortalPage({ config }) {
 
   if (config.key === 'admin' && slug === 'microsoft') {
     return <MicrosoftIntegrationPage />;
+  }
+
+  if (slug === 'calendar') {
+    return <CalendarPage config={config} title={title} />;
   }
 
   if (config.key === 'studioAdmin') {

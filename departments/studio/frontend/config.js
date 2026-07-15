@@ -10,6 +10,7 @@ export const studioDepartmentConfigs = {
     nav: [
       ['Dashboard', '/studio/dashboard', 'Workspace'],
       ['My Tasks', '/studio/tasks', 'Workspace'],
+      ['Calendar', '/studio/calendar', 'Workspace'],
       ['Media Library', '/studio/media', 'Media workflow'],
       ['Publish', '/studio/publish', 'Media workflow'],
       ['Upload Activity', '/studio/uploads', 'Activity'],
@@ -20,6 +21,7 @@ export const studioDepartmentConfigs = {
     pages: {
       dashboard: 'Studio Dashboard',
       tasks: 'My Tasks',
+      calendar: 'Calendar',
       media: 'Media Library',
       publish: 'Publish to Account Manager',
       uploads: 'Upload Activity',
@@ -39,6 +41,7 @@ export const studioDepartmentConfigs = {
     nav: [
       ['Dashboard', '/studio-admin/dashboard', 'Overview'],
       ['Studio Progress', '/studio-admin/progress', 'Overview'],
+      ['Calendar', '/studio-admin/calendar', 'Overview'],
       ['Events', '/studio-admin/events', 'Team'],
       ['Team Tasks', '/studio-admin/tasks', 'Team'],
       ['Team Management', '/studio-admin/team', 'Team'],
@@ -53,6 +56,7 @@ export const studioDepartmentConfigs = {
     ],
     pages: {
       dashboard: 'Studio Manager Dashboard',
+      calendar: 'Calendar',
       events: 'Studio Event Management',
       tasks: 'Studio Team Tasks',
       team: 'Studio Team Management',
