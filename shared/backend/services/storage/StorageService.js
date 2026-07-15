@@ -1,7 +1,9 @@
 export class StorageService {
   async testConnection() { throw new Error('StorageService.testConnection is not implemented.'); }
+  async ensureRootFolder() { throw new Error('StorageService.ensureRootFolder is not implemented.'); }
   async getDrive() { throw new Error('StorageService.getDrive is not implemented.'); }
   async getItem() { throw new Error('StorageService.getItem is not implemented.'); }
+  async getFolderChildren() { throw new Error('StorageService.getFolderChildren is not implemented.'); }
   async findChildFolder() { throw new Error('StorageService.findChildFolder is not implemented.'); }
   async createFolder() { throw new Error('StorageService.createFolder is not implemented.'); }
   async ensureFolder() { throw new Error('StorageService.ensureFolder is not implemented.'); }

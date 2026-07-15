@@ -1,18 +1,34 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { DataTable } from '../components/shared/DataTable.jsx';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { getPortalResource } from '../services/api.js';
 
-function formatLabel(value) {
-  return String(value || '').replaceAll('_', ' ').replace(/\b\w/g, (char) => char.toUpperCase()) || '-';
+function normalizeTranslationKey(value) {
+  return String(value || '').trim().toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
 }
 
-function formatDate(value) {
-  return value ? String(value).slice(0, 10) : '-';
+function formatEnumLabel(t, group, value) {
+  if (!value) return '—';
+  return t(`assignedTasks.enums.${group}.${normalizeTranslationKey(value)}`, {
+    defaultValue: String(value).replaceAll('_', ' ')
+  });
+}
+
+function formatDate(value, locale) {
+  if (!value) return '—';
+  const plainDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+  const date = plainDate
+    ? new Date(Number(plainDate[1]), Number(plainDate[2]) - 1, Number(plainDate[3]))
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(locale).format(date);
 }
 
 export function AssignedTasksPage({ title, endpoint }) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -48,47 +64,47 @@ export function AssignedTasksPage({ title, endpoint }) {
   const rows = useMemo(
     () => tasks.map((task) => ({
       ...task,
-      statusLabel: formatLabel(task.status),
-      priorityLabel: formatLabel(task.priority),
-      dueDateLabel: formatDate(task.dueDate),
-      departmentLabel: formatLabel(task.department)
+      statusLabel: formatEnumLabel(t, 'status', task.status),
+      priorityLabel: formatEnumLabel(t, 'priority', task.priority),
+      dueDateLabel: formatDate(task.dueDate, locale),
+      departmentLabel: formatEnumLabel(t, 'department', task.department)
     })),
-    [tasks]
+    [locale, t, tasks]
   );
 
   const columns = useMemo(() => [
-    { key: 'title', label: 'Task' },
+    { key: 'title', label: t('assignedTasks.columns.task') },
     {
       key: 'description',
-      label: 'Description',
-      render: (task) => <span className="table-wrap">{task.description || '-'}</span>
+      label: t('assignedTasks.columns.description'),
+      render: (task) => <span className="table-wrap">{task.description || '—'}</span>
     },
-    { key: 'statusLabel', label: 'Status' },
-    { key: 'priorityLabel', label: 'Priority' },
-    { key: 'dueDateLabel', label: 'Due Date' },
-    { key: 'departmentLabel', label: 'Department' }
-  ], []);
+    { key: 'statusLabel', label: t('assignedTasks.columns.status') },
+    { key: 'priorityLabel', label: t('assignedTasks.columns.priority') },
+    { key: 'dueDateLabel', label: t('assignedTasks.columns.dueDate') },
+    { key: 'departmentLabel', label: t('assignedTasks.columns.department') }
+  ], [t]);
 
-  if (loading) return <LoadingState label={`Loading ${title}`} />;
-  if (error) return <EmptyState title="Unable to load tasks" message={error} />;
+  if (loading) return <LoadingState label={t('assignedTasks.loading', { title })} />;
+  if (error) return <EmptyState title={t('assignedTasks.loadError')} message={error} />;
 
   return (
     <section className="portal-page">
       <div className="portal-page__intro portal-page__intro--glass">
-        <p className="eyebrow">Assigned Work</p>
-        <h2>{title}</h2>
+        <p className="eyebrow">{t('assignedTasks.eyebrow')}</p>
+        <h2>{t('assignedTasks.title', { defaultValue: title })}</h2>
       </div>
 
       <section className="portal-card-grid studio-employee-summary">
-        <article className="portal-card"><span>Total tasks</span><strong>{summary.total}</strong></article>
-        <article className="portal-card"><span>Open</span><strong>{summary.open}</strong></article>
-        <article className="portal-card"><span>In progress</span><strong>{summary.inProgress}</strong></article>
-        <article className="portal-card"><span>Completed</span><strong>{summary.completed}</strong></article>
+        <article className="portal-card"><span>{t('assignedTasks.summary.total')}</span><strong>{new Intl.NumberFormat(locale).format(summary.total)}</strong></article>
+        <article className="portal-card"><span>{t('assignedTasks.summary.open')}</span><strong>{new Intl.NumberFormat(locale).format(summary.open)}</strong></article>
+        <article className="portal-card"><span>{t('assignedTasks.summary.inProgress')}</span><strong>{new Intl.NumberFormat(locale).format(summary.inProgress)}</strong></article>
+        <article className="portal-card"><span>{t('assignedTasks.summary.completed')}</span><strong>{new Intl.NumberFormat(locale).format(summary.completed)}</strong></article>
       </section>
 
       <section className="portal-panel">
         {!rows.length ? (
-          <EmptyState title="No tasks assigned" message="When an admin assigns work to you, it will appear here." />
+          <EmptyState title={t('assignedTasks.empty.title')} message={t('assignedTasks.empty.message')} />
         ) : (
           <DataTable columns={columns} rows={rows} />
         )}

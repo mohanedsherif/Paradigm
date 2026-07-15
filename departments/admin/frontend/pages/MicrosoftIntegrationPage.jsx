@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getPortalResource, patchPortalResource } from '@shared/services/api.js';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
@@ -15,17 +16,28 @@ function createEmptyForm() {
   };
 }
 
-function statusLabel(value) {
-  return value ? 'Ready' : 'Needs setup';
-}
+const missingFieldKeys = {
+  'Azure Client ID': 'clientId',
+  'Azure Tenant ID': 'tenantId',
+  'Client Secret': 'clientSecret',
+  'Redirect URI': 'redirectUri',
+  'Graph Base URL': 'graphBaseUrl',
+  'Delegated Scopes': 'scopes',
+  'Mail Sender': 'mailSender'
+};
 
 export function MicrosoftIntegrationPage() {
+  const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [settings, setSettings] = useState(null);
   const [form, setForm] = useState(createEmptyForm());
+  const listFormatter = useMemo(() => new Intl.ListFormat(i18n.resolvedLanguage || i18n.language, {
+    style: 'long',
+    type: 'conjunction'
+  }), [i18n.language, i18n.resolvedLanguage]);
 
   useEffect(() => {
     load();
@@ -48,8 +60,8 @@ export function MicrosoftIntegrationPage() {
         scopes: next.scopes || 'Files.ReadWrite.All offline_access User.Read',
         mailSender: next.mailSender || ''
       });
-    } catch (requestError) {
-      setError(requestError.message);
+    } catch (_requestError) {
+      setError('admin.microsoft.errors.load');
     } finally {
       setLoading(false);
     }
@@ -79,31 +91,36 @@ export function MicrosoftIntegrationPage() {
       const next = response.data || {};
       setSettings(next);
       setForm((current) => ({ ...current, clientSecret: '' }));
-      setMessage('Microsoft settings saved successfully.');
-    } catch (requestError) {
-      setError(requestError.message);
+      setMessage('admin.microsoft.saved');
+    } catch (_requestError) {
+      setError('admin.microsoft.errors.save');
     } finally {
       setSaving(false);
     }
   }
 
   const checks = useMemo(() => ([
-    ['OneDrive config', statusLabel(settings?.readyForOneDrive)],
-    ['Task email config', statusLabel(settings?.readyForMail)],
-    ['Stored client secret', settings?.hasClientSecret ? 'Saved' : 'Missing']
-  ]), [settings]);
+    [t('admin.microsoft.checks.oneDrive'), t(settings?.readyForOneDrive ? 'admin.microsoft.status.ready' : 'admin.microsoft.status.needsSetup')],
+    [t('admin.microsoft.checks.taskEmail'), t(settings?.readyForMail ? 'admin.microsoft.status.ready' : 'admin.microsoft.status.needsSetup')],
+    [t('admin.microsoft.checks.clientSecret'), t(settings?.hasClientSecret ? 'admin.microsoft.status.saved' : 'admin.microsoft.status.missing')]
+  ]), [settings, t]);
 
-  if (loading) return <LoadingState label="Loading Microsoft integration" />;
-  if (error && !settings) return <EmptyState title="Unable to load Microsoft integration" message={error} />;
+  const missingFields = useMemo(() => listFormatter.format((settings?.missing || []).map((field) => {
+    const key = missingFieldKeys[field];
+    return key ? t(`admin.microsoft.missingFieldNames.${key}`) : field;
+  })), [listFormatter, settings?.missing, t]);
+
+  if (loading) return <LoadingState label={t('admin.microsoft.loading')} />;
+  if (error && !settings) return <EmptyState title={t('admin.microsoft.loadError')} message={t(error)} />;
 
   return (
     <section className="portal-page microsoft-integration-page">
       <div className="portal-page__intro portal-page__intro--glass">
-        <p className="eyebrow">Microsoft Graph</p>
-        <h2>Microsoft Integration</h2>
+        <p className="eyebrow">{t('admin.microsoft.eyebrow')}</p>
+        <h2>{t('admin.microsoft.title')}</h2>
       </div>
 
-      <section className="role-stats-grid" aria-label="Microsoft integration summary">
+      <section className="role-stats-grid" aria-label={t('admin.microsoft.summary')}>
         {checks.map(([label, value]) => (
           <article className="role-stat-card" key={label}>
             <span>{label}</span>
@@ -113,66 +130,67 @@ export function MicrosoftIntegrationPage() {
       </section>
 
       <section className="security-strip">
-        <span>Store Azure values from the website instead of editing `.env`.</span>
-        <span>These settings are saved in the local app database under `app_settings`.</span>
-        <span>New task assignments use this configuration for Microsoft email delivery.</span>
+        <span>{t('admin.microsoft.guidance.website')}</span>
+        <span>{t('admin.microsoft.guidance.database')}</span>
+        <span>{t('admin.microsoft.guidance.email')}</span>
       </section>
 
       {settings?.missing?.length ? (
         <section className="security-note">
-          <strong>Missing setup fields</strong>
-          <p>{settings.missing.join(', ')}</p>
+          <strong>{t('admin.microsoft.missingFields')}</strong>
+          <p>{missingFields}</p>
         </section>
       ) : null}
 
       <form className="portal-panel admin-task-form" onSubmit={handleSubmit}>
         <div className="portal-section-heading">
           <div>
-            <p className="eyebrow">Azure App Settings</p>
-            <h3>Configure Microsoft Graph from the website</h3>
+            <p className="eyebrow">{t('admin.microsoft.form.eyebrow')}</p>
+            <h3>{t('admin.microsoft.form.title')}</h3>
           </div>
         </div>
 
         <div className="role-form-grid">
           <label>
-            <span>Azure Client ID</span>
-            <input value={form.clientId} onChange={(event) => setForm((current) => ({ ...current, clientId: event.target.value }))} />
+            <span>{t('admin.microsoft.form.clientId')}</span>
+            <input value={form.clientId} onChange={(event) => setForm((current) => ({ ...current, clientId: event.target.value }))} dir="ltr" />
           </label>
           <label>
-            <span>Azure Tenant ID</span>
-            <input value={form.tenantId} onChange={(event) => setForm((current) => ({ ...current, tenantId: event.target.value }))} />
+            <span>{t('admin.microsoft.form.tenantId')}</span>
+            <input value={form.tenantId} onChange={(event) => setForm((current) => ({ ...current, tenantId: event.target.value }))} dir="ltr" />
           </label>
           <label>
-            <span>Client Secret</span>
+            <span>{t('admin.microsoft.form.clientSecret')}</span>
             <input
               type="password"
               value={form.clientSecret}
               onChange={(event) => setForm((current) => ({ ...current, clientSecret: event.target.value }))}
-              placeholder={settings?.hasClientSecret ? 'Saved. Enter a new value only to replace it.' : 'Paste Azure client secret'}
+              placeholder={t(settings?.hasClientSecret ? 'admin.microsoft.form.secretSavedPlaceholder' : 'admin.microsoft.form.secretPlaceholder')}
+              dir="ltr"
             />
           </label>
           <label>
-            <span>Mail Sender</span>
-            <input value={form.mailSender} onChange={(event) => setForm((current) => ({ ...current, mailSender: event.target.value }))} placeholder="admin@paradigm.it" />
+            <span>{t('admin.microsoft.form.mailSender')}</span>
+            <input value={form.mailSender} onChange={(event) => setForm((current) => ({ ...current, mailSender: event.target.value }))} placeholder="admin@paradigm.it" dir="ltr" />
           </label>
           <label>
-            <span>Redirect URI</span>
-            <input value={form.redirectUri} onChange={(event) => setForm((current) => ({ ...current, redirectUri: event.target.value }))} placeholder="http://localhost:3002/api/integrations/onedrive/callback" />
+            <span>{t('admin.microsoft.form.redirectUri')}</span>
+            <input value={form.redirectUri} onChange={(event) => setForm((current) => ({ ...current, redirectUri: event.target.value }))} placeholder="http://localhost:3002/api/integrations/onedrive/callback" dir="ltr" />
           </label>
           <label>
-            <span>Graph Base URL</span>
-            <input value={form.graphBaseUrl} onChange={(event) => setForm((current) => ({ ...current, graphBaseUrl: event.target.value }))} />
+            <span>{t('admin.microsoft.form.graphBaseUrl')}</span>
+            <input value={form.graphBaseUrl} onChange={(event) => setForm((current) => ({ ...current, graphBaseUrl: event.target.value }))} dir="ltr" />
           </label>
           <label className="microsoft-integration-page__scopes">
-            <span>Delegated Scopes</span>
-            <input value={form.scopes} onChange={(event) => setForm((current) => ({ ...current, scopes: event.target.value }))} />
+            <span>{t('admin.microsoft.form.scopes')}</span>
+            <input value={form.scopes} onChange={(event) => setForm((current) => ({ ...current, scopes: event.target.value }))} dir="ltr" />
           </label>
         </div>
 
         <div className="admin-task-form__footer">
-          <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Microsoft Settings'}</button>
-          {message ? <p className="admin-task-feedback admin-task-feedback--success">{message}</p> : null}
-          {error ? <p className="admin-task-feedback admin-task-feedback--error">{error}</p> : null}
+          <button className="primary-button" type="submit" disabled={saving}>{saving ? t('admin.common.saving') : t('admin.microsoft.form.save')}</button>
+          {message ? <p className="admin-task-feedback admin-task-feedback--success">{t(message)}</p> : null}
+          {error ? <p className="admin-task-feedback admin-task-feedback--error">{t(error)}</p> : null}
         </div>
       </form>
     </section>

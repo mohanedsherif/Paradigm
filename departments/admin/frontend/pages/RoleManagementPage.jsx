@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import {
   deletePortalResource,
@@ -8,17 +9,22 @@ import {
 } from '@shared/services/api.js';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
-import { allPermissionOptions, permissionModule as basePermissionModule, permissionModules as basePermissionModules } from '../permissionCatalog.js';
+import {
+  allPermissionOptions,
+  permissionModule as basePermissionModule,
+  permissionModules as basePermissionModules,
+  permissionModuleTranslationKey
+} from '../permissionCatalog.js';
 
 const permissionModules = {
   ...basePermissionModules,
-  security: 'System Settings',
-  integrations: 'System Settings',
-  notifications: 'System Settings',
-  email_templates: 'System Settings',
-  system: 'System Settings',
-  photo_updates: 'Approvals',
-  '*': 'System Settings'
+  security: 'systemSettings',
+  integrations: 'systemSettings',
+  notifications: 'systemSettings',
+  email_templates: 'systemSettings',
+  system: 'systemSettings',
+  photo_updates: 'approvals',
+  '*': 'systemSettings'
 };
 
 const systemRoleKeys = new Set([
@@ -32,19 +38,40 @@ const systemRoleKeys = new Set([
 ]);
 
 const moduleOptions = [
-  'All modules',
-  'Media',
-  'Users',
-  'Tasks',
-  'Departments',
-  'Clients',
-  'Events',
-  'System Settings'
+  'media',
+  'users',
+  'tasks',
+  'departments',
+  'clients',
+  'events',
+  'systemSettings'
 ];
 
 function permissionModule(permission) {
-  if (permission === '*') return 'System Settings';
+  if (permission === '*') return 'systemSettings';
   return permissionModules[permission.split('.')[0]] || basePermissionModule(permission);
+}
+
+function roleLabel(role, t) {
+  return role.isSystem
+    ? t(`admin.enums.roles.${role.key}`, { defaultValue: role.label })
+    : role.label;
+}
+
+function portalLabel(portal, t) {
+  return t(`admin.enums.portals.${portal}`, { defaultValue: portal });
+}
+
+const roleErrorKeys = {
+  'Role key is required.': 'admin.roles.errors.keyRequired',
+  'Role key can only contain lowercase letters, numbers, and underscores.': 'admin.roles.errors.keyInvalid',
+  'Role key already exists.': 'admin.roles.errors.keyExists',
+  'Custom role not found.': 'admin.roles.errors.notFound',
+  'System roles are protected and cannot be deleted.': 'admin.roles.errors.protected'
+};
+
+function roleErrorKey(error, fallbackKey) {
+  return roleErrorKeys[error?.message] || fallbackKey;
 }
 
 function expandPermissions(role, roleMap, seen = new Set()) {
@@ -69,81 +96,83 @@ function normalizeRoles(payload = {}) {
     inherits: role.inherits || [],
     isSystem: systemRoleKeys.has(key),
     status: role.status || 'active',
-    updatedAt: role.updatedAt || '2026-07-07',
+    updatedAt: role.updatedAt || '',
     updatedBy: role.updatedBy || 'admin@paradigm.it'
   }));
 }
 
-function RoleStatsCards({ roles }) {
+function RoleStatsCards({ roles, t, numberFormatter }) {
   const totalPermissions = new Set(roles.flatMap((role) => role.permissions)).size;
   const activePortals = new Set(roles.map((role) => role.portal)).size;
   const stats = [
-    ['Total Roles', roles.length],
-    ['System Roles', roles.filter((role) => role.isSystem).length],
-    ['Custom Roles', roles.filter((role) => !role.isSystem).length],
-    ['Total Permissions', totalPermissions],
-    ['Active Portals', activePortals]
+    [t('admin.roles.stats.total'), roles.length],
+    [t('admin.roles.stats.system'), roles.filter((role) => role.isSystem).length],
+    [t('admin.roles.stats.custom'), roles.filter((role) => !role.isSystem).length],
+    [t('admin.roles.stats.permissions'), totalPermissions],
+    [t('admin.roles.stats.portals'), activePortals]
   ];
 
   return (
-    <section className="role-stats-grid" aria-label="Role management summary">
+    <section className="role-stats-grid" aria-label={t('admin.roles.stats.summary')}>
       {stats.map(([label, value]) => (
         <article className="role-stat-card" key={label}>
           <span>{label}</span>
-          <strong>{value}</strong>
+          <strong>{numberFormatter.format(value)}</strong>
         </article>
       ))}
     </section>
   );
 }
 
-function RoleFilters({ filters, setFilters, roles }) {
-  const portals = ['All portals', ...new Set(roles.map((role) => role.portal))];
+function RoleFilters({ filters, setFilters, roles, t }) {
+  const portals = [...new Set(roles.map((role) => role.portal))];
 
   return (
     <section className="role-toolbar">
       <label className="role-search">
-        <span>Search roles</span>
+        <span>{t('admin.roles.filters.search')}</span>
         <input
           type="search"
           value={filters.search}
           onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
-          placeholder="Search by role name, key, or portal"
+          placeholder={t('admin.roles.filters.searchPlaceholder')}
         />
       </label>
       <label>
-        <span>Portal</span>
+        <span>{t('admin.roles.filters.portal')}</span>
         <select value={filters.portal} onChange={(event) => setFilters((current) => ({ ...current, portal: event.target.value }))}>
-          {portals.map((portal) => <option key={portal}>{portal}</option>)}
+          <option value="all">{t('admin.roles.filters.allPortals')}</option>
+          {portals.map((portal) => <option key={portal} value={portal}>{portalLabel(portal, t)}</option>)}
         </select>
       </label>
       <label>
-        <span>Type</span>
+        <span>{t('admin.roles.filters.type')}</span>
         <select value={filters.type} onChange={(event) => setFilters((current) => ({ ...current, type: event.target.value }))}>
-          <option>All roles</option>
-          <option>System roles</option>
-          <option>Custom roles</option>
+          <option value="all">{t('admin.roles.filters.allRoles')}</option>
+          <option value="system">{t('admin.roles.filters.systemRoles')}</option>
+          <option value="custom">{t('admin.roles.filters.customRoles')}</option>
         </select>
       </label>
       <label>
-        <span>Status</span>
+        <span>{t('admin.roles.filters.status')}</span>
         <select value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}>
-          <option>All statuses</option>
-          <option>active</option>
-          <option>disabled</option>
+          <option value="all">{t('admin.roles.filters.allStatuses')}</option>
+          <option value="active">{t('admin.enums.statuses.active')}</option>
+          <option value="disabled">{t('admin.enums.statuses.disabled')}</option>
         </select>
       </label>
       <label>
-        <span>Permission module</span>
+        <span>{t('admin.roles.filters.module')}</span>
         <select value={filters.module} onChange={(event) => setFilters((current) => ({ ...current, module: event.target.value }))}>
-          {moduleOptions.map((module) => <option key={module}>{module}</option>)}
+          <option value="all">{t('admin.roles.filters.allModules')}</option>
+          {moduleOptions.map((module) => <option key={module} value={module}>{t(permissionModuleTranslationKey(module))}</option>)}
         </select>
       </label>
     </section>
   );
 }
 
-function PermissionBadges({ permissions }) {
+function PermissionBadges({ permissions, t }) {
   const grouped = permissions.reduce((groups, permission) => {
     const module = permissionModule(permission);
     groups[module] = groups[module] || [];
@@ -155,10 +184,10 @@ function PermissionBadges({ permissions }) {
     <div className="permission-groups">
       {Object.entries(grouped).map(([module, modulePermissions]) => (
         <section className="permission-group" key={module}>
-          <h4>{module}</h4>
+          <h4>{t(permissionModuleTranslationKey(module))}</h4>
           <div className="permission-badges">
             {modulePermissions.map((permission) => (
-              <span className="permission-badge" key={permission}>{permission}</span>
+              <span className="permission-badge" key={permission}><bdi dir="ltr">{permission}</bdi></span>
             ))}
           </div>
         </section>
@@ -167,22 +196,22 @@ function PermissionBadges({ permissions }) {
   );
 }
 
-function RoleActionMenu({ role, onView, onEdit, onDuplicate, onManage, onDelete, onCopy }) {
+function RoleActionMenu({ role, onView, onEdit, onDuplicate, onManage, onDelete, onCopy, t }) {
   return (
     <div className="role-actions">
-      <button type="button" onClick={() => onView(role)}>View</button>
-      <button type="button" onClick={() => onEdit(role)}>Edit</button>
-      <button type="button" onClick={() => onDuplicate(role)}>Duplicate</button>
-      <button type="button" onClick={() => onManage(role)}>Permissions</button>
-      <button type="button" onClick={() => onCopy(role.key)}>Copy key</button>
-      <button type="button" disabled={role.isSystem} title={role.isSystem ? 'System roles are protected' : 'Delete role'} onClick={() => onDelete(role)}>
-        {role.isSystem ? 'Locked' : 'Delete'}
+      <button type="button" onClick={() => onView(role)}>{t('admin.roles.actions.view')}</button>
+      <button type="button" onClick={() => onEdit(role)}>{t('admin.roles.actions.edit')}</button>
+      <button type="button" onClick={() => onDuplicate(role)}>{t('admin.roles.actions.duplicate')}</button>
+      <button type="button" onClick={() => onManage(role)}>{t('admin.roles.actions.permissions')}</button>
+      <button type="button" onClick={() => onCopy(role.key)}>{t('admin.roles.actions.copyKey')}</button>
+      <button type="button" disabled={role.isSystem} title={t(role.isSystem ? 'admin.roles.actions.protectedTitle' : 'admin.roles.actions.deleteTitle')} onClick={() => onDelete(role)}>
+        {t(role.isSystem ? 'admin.roles.actions.locked' : 'admin.roles.actions.delete')}
       </button>
     </div>
   );
 }
 
-function RoleTable({ roles, loading, error, onRetry, actions }) {
+function RoleTable({ roles, loading, error, onRetry, actions, t, numberFormatter }) {
   if (loading) {
     return (
       <div className="role-table-shell">
@@ -194,9 +223,9 @@ function RoleTable({ roles, loading, error, onRetry, actions }) {
   if (error) {
     return (
       <div className="role-empty-state role-empty-state--error">
-        <strong>Unable to load roles</strong>
-        <p>{error}</p>
-        <button className="secondary-button" type="button" onClick={onRetry}>Retry</button>
+        <strong>{t('admin.roles.table.loadError')}</strong>
+        <p>{t(error)}</p>
+        <button className="secondary-button" type="button" onClick={onRetry}>{t('admin.common.retry')}</button>
       </div>
     );
   }
@@ -204,9 +233,9 @@ function RoleTable({ roles, loading, error, onRetry, actions }) {
   if (!roles.length) {
     return (
       <div className="role-empty-state">
-        <strong>No roles found</strong>
-        <p>Try clearing filters or create a custom role for a new portal workflow.</p>
-        <button className="secondary-button" type="button" onClick={onRetry}>Retry</button>
+        <strong>{t('admin.roles.table.emptyTitle')}</strong>
+        <p>{t('admin.roles.table.emptyMessage')}</p>
+        <button className="secondary-button" type="button" onClick={onRetry}>{t('admin.common.retry')}</button>
       </div>
     );
   }
@@ -216,27 +245,29 @@ function RoleTable({ roles, loading, error, onRetry, actions }) {
       <table className="role-table">
         <thead>
           <tr>
-            <th>Role Name</th>
-            <th>Role Key</th>
-            <th>Portal</th>
-            <th>Dashboard Path</th>
-            <th>Permissions Count</th>
-            <th>System Role</th>
-            <th>Status</th>
-            <th>Actions</th>
+            <th>{t('admin.roles.table.roleName')}</th>
+            <th>{t('admin.roles.table.roleKey')}</th>
+            <th>{t('admin.roles.table.portal')}</th>
+            <th>{t('admin.roles.table.dashboardPath')}</th>
+            <th>{t('admin.roles.table.permissionCount')}</th>
+            <th>{t('admin.roles.table.systemRole')}</th>
+            <th>{t('admin.roles.table.status')}</th>
+            <th>{t('admin.roles.table.actions')}</th>
           </tr>
         </thead>
         <tbody>
           {roles.map((role) => (
             <tr key={role.key}>
-              <td><strong>{role.label}</strong></td>
-              <td><code>{role.key}</code></td>
-              <td>{role.portal}</td>
-              <td><code>{role.dashboardPath}</code></td>
-              <td>{role.permissions.includes('*') ? 'Full access' : `${role.permissions.length} permissions`}</td>
-              <td>{role.isSystem ? <span className="role-lock">Core role</span> : 'No'}</td>
-              <td><span className={`role-status role-status--${role.status}`}>{role.status}</span></td>
-              <td><RoleActionMenu role={role} {...actions} /></td>
+              <td><strong><bdi dir="auto">{roleLabel(role, t)}</bdi></strong></td>
+              <td><code dir="ltr">{role.key}</code></td>
+              <td>{portalLabel(role.portal, t)}</td>
+              <td><code dir="ltr">{role.dashboardPath}</code></td>
+              <td>{role.permissions.includes('*')
+                ? t('admin.roles.table.fullAccess')
+                : t('admin.roles.table.permissionCount', { count: role.permissions.length, formattedCount: numberFormatter.format(role.permissions.length) })}</td>
+              <td>{role.isSystem ? <span className="role-lock">{t('admin.roles.table.coreRole')}</span> : t('admin.roles.table.no')}</td>
+              <td><span className={`role-status role-status--${role.status}`}>{t(`admin.enums.statuses.${role.status}`, { defaultValue: role.status })}</span></td>
+              <td><RoleActionMenu role={role} {...actions} t={t} /></td>
             </tr>
           ))}
         </tbody>
@@ -245,37 +276,37 @@ function RoleTable({ roles, loading, error, onRetry, actions }) {
   );
 }
 
-function RoleDetailsDrawer({ role, mode, onClose }) {
+function RoleDetailsDrawer({ role, mode, onClose, t, formatDate }) {
   if (!role) return null;
 
   return (
     <div className="role-drawer-backdrop" onClick={onClose}>
-      <aside className="role-drawer" aria-label="Role details" onClick={(event) => event.stopPropagation()}>
+      <aside className="role-drawer" aria-label={t('admin.roles.drawer.details')} onClick={(event) => event.stopPropagation()}>
         <header>
           <div>
-            <p className="eyebrow">{mode === 'permissions' ? 'Manage Permissions' : 'Role Details'}</p>
-            <h2>{role.label}</h2>
+            <p className="eyebrow">{t(mode === 'permissions' ? 'admin.roles.drawer.managePermissions' : 'admin.roles.drawer.details')}</p>
+            <h2><bdi dir="auto">{roleLabel(role, t)}</bdi></h2>
           </div>
-          <button className="icon-button" type="button" aria-label="Close role details" onClick={onClose}>x</button>
+          <button className="icon-button" type="button" aria-label={t('admin.roles.drawer.close')} onClick={onClose}>×</button>
         </header>
         <dl className="role-detail-list">
-          <div><dt>Role key</dt><dd><code>{role.key}</code></dd></div>
-          <div><dt>Portal</dt><dd>{role.portal}</dd></div>
-          <div><dt>Dashboard path</dt><dd><code>{role.dashboardPath}</code></dd></div>
-          <div><dt>Last updated</dt><dd>{role.updatedAt}</dd></div>
-          <div><dt>Updated by</dt><dd>{role.updatedBy}</dd></div>
+          <div><dt>{t('admin.roles.drawer.roleKey')}</dt><dd><code dir="ltr">{role.key}</code></dd></div>
+          <div><dt>{t('admin.roles.drawer.portal')}</dt><dd>{portalLabel(role.portal, t)}</dd></div>
+          <div><dt>{t('admin.roles.drawer.dashboardPath')}</dt><dd><code dir="ltr">{role.dashboardPath}</code></dd></div>
+          <div><dt>{t('admin.roles.drawer.lastUpdated')}</dt><dd>{formatDate(role.updatedAt)}</dd></div>
+          <div><dt>{t('admin.roles.drawer.updatedBy')}</dt><dd><bdi dir="ltr">{role.updatedBy}</bdi></dd></div>
         </dl>
-        <PermissionBadges permissions={role.permissions} />
+        <PermissionBadges permissions={role.permissions} t={t} />
         <div className="security-note">
-          <strong>Security note</strong>
-          <p>Permission changes may affect user access immediately. Core roles can be edited by Super Admin, but not deleted.</p>
+          <strong>{t('admin.roles.drawer.securityTitle')}</strong>
+          <p>{t('admin.roles.drawer.securityMessage')}</p>
         </div>
       </aside>
     </div>
   );
 }
 
-function RoleFormModal({ role, onClose, onSave }) {
+function RoleFormModal({ role, onClose, onSave, t }) {
   const isEditing = Boolean(role);
   const [form, setForm] = useState(role || {
     label: '',
@@ -313,31 +344,31 @@ function RoleFormModal({ role, onClose, onSave }) {
       >
         <header>
           <div>
-            <p className="eyebrow">{isEditing ? 'Edit Role' : 'Create Role'}</p>
-            <h2>{isEditing ? form.label : 'New role'}</h2>
+            <p className="eyebrow">{t(isEditing ? 'admin.roles.form.edit' : 'admin.roles.form.create')}</p>
+            <h2><bdi dir="auto">{isEditing ? roleLabel(form, t) : t('admin.roles.form.newRole')}</bdi></h2>
           </div>
-          <button className="icon-button" type="button" aria-label="Close role form" onClick={onClose}>x</button>
+          <button className="icon-button" type="button" aria-label={t('admin.roles.form.close')} onClick={onClose}>×</button>
         </header>
         <div className="role-form-grid">
-          <label><span>Role Name</span><input value={form.label} onChange={(event) => setForm((current) => ({ ...current, label: event.target.value }))} required /></label>
-          <label><span>Role Key</span><input value={form.key} onChange={(event) => setForm((current) => ({ ...current, key: event.target.value }))} required disabled={isEditing && form.isSystem} /></label>
-          <label><span>Portal</span><input value={form.portal} onChange={(event) => setForm((current) => ({ ...current, portal: event.target.value }))} required /></label>
-          <label><span>Dashboard Path</span><input value={form.dashboardPath} onChange={(event) => setForm((current) => ({ ...current, dashboardPath: event.target.value }))} required /></label>
-          <label><span>Status</span><select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}><option>active</option><option>disabled</option></select></label>
-          <label className="role-toggle"><input type="checkbox" checked={form.isSystem} disabled onChange={() => {}} /><span>System role</span></label>
+          <label><span>{t('admin.roles.form.roleName')}</span><input value={form.label} onChange={(event) => setForm((current) => ({ ...current, label: event.target.value }))} required dir="auto" /></label>
+          <label><span>{t('admin.roles.form.roleKey')}</span><input value={form.key} onChange={(event) => setForm((current) => ({ ...current, key: event.target.value }))} required disabled={isEditing && form.isSystem} dir="ltr" /></label>
+          <label><span>{t('admin.roles.form.portal')}</span><input value={form.portal} onChange={(event) => setForm((current) => ({ ...current, portal: event.target.value }))} required dir="ltr" /></label>
+          <label><span>{t('admin.roles.form.dashboardPath')}</span><input value={form.dashboardPath} onChange={(event) => setForm((current) => ({ ...current, dashboardPath: event.target.value }))} required dir="ltr" /></label>
+          <label><span>{t('admin.roles.form.status')}</span><select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}><option value="active">{t('admin.enums.statuses.active')}</option><option value="disabled">{t('admin.enums.statuses.disabled')}</option></select></label>
+          <label className="role-toggle"><input type="checkbox" checked={form.isSystem} disabled onChange={() => {}} /><span>{t('admin.roles.form.systemRole')}</span></label>
         </div>
         <section className="role-permission-checklist">
-          <h3>Permissions checklist</h3>
+          <h3>{t('admin.roles.form.checklist')}</h3>
           {allPermissionOptions.map((permission) => (
             <label key={permission}>
               <input type="checkbox" checked={form.permissions.includes(permission)} onChange={() => togglePermission(permission)} />
-              <span>{permission}</span>
+              <span><bdi dir="ltr">{permission}</bdi></span>
             </label>
           ))}
         </section>
         <footer>
-          <button className="secondary-button" type="button" onClick={onClose}>Cancel</button>
-          <button className="primary-button" type="submit">{isEditing ? 'Save role' : 'Create role'}</button>
+          <button className="secondary-button" type="button" onClick={onClose}>{t('admin.common.cancel')}</button>
+          <button className="primary-button" type="submit">{t(isEditing ? 'admin.roles.form.save' : 'admin.roles.form.create')}</button>
         </footer>
       </form>
     </div>
@@ -345,6 +376,7 @@ function RoleFormModal({ role, onClose, onSave }) {
 }
 
 export function RoleManagementPage() {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -356,11 +388,21 @@ export function RoleManagementPage() {
   const [actionError, setActionError] = useState('');
   const [filters, setFilters] = useState({
     search: '',
-    portal: 'All portals',
-    type: 'All roles',
-    status: 'All statuses',
-    module: 'All modules'
+    portal: 'all',
+    type: 'all',
+    status: 'all',
+    module: 'all'
   });
+  const numberFormatter = useMemo(() => new Intl.NumberFormat(i18n.resolvedLanguage || i18n.language), [i18n.language, i18n.resolvedLanguage]);
+  const dateFormatter = useMemo(() => new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, {
+    dateStyle: 'medium'
+  }), [i18n.language, i18n.resolvedLanguage]);
+
+  function formatDate(value) {
+    if (!value) return t('admin.common.notAvailable');
+    const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+    return Number.isNaN(date.getTime()) ? value : dateFormatter.format(date);
+  }
 
   async function loadRoles() {
     setLoading(true);
@@ -368,8 +410,8 @@ export function RoleManagementPage() {
     try {
       const response = await getPortalResource('admin/roles');
       setRoles(normalizeRoles(response.data));
-    } catch (requestError) {
-      setError(requestError.message);
+    } catch (_requestError) {
+      setError('admin.roles.errors.load');
     } finally {
       setLoading(false);
     }
@@ -383,12 +425,12 @@ export function RoleManagementPage() {
     const search = filters.search.trim().toLowerCase();
     return roles.filter((role) => {
       const matchesSearch = !search || [role.label, role.key, role.portal].join(' ').toLowerCase().includes(search);
-      const matchesPortal = filters.portal === 'All portals' || role.portal === filters.portal;
-      const matchesType = filters.type === 'All roles'
-        || (filters.type === 'System roles' && role.isSystem)
-        || (filters.type === 'Custom roles' && !role.isSystem);
-      const matchesStatus = filters.status === 'All statuses' || role.status === filters.status;
-      const matchesModule = filters.module === 'All modules' || role.permissions.some((permission) => permissionModule(permission) === filters.module);
+      const matchesPortal = filters.portal === 'all' || role.portal === filters.portal;
+      const matchesType = filters.type === 'all'
+        || (filters.type === 'system' && role.isSystem)
+        || (filters.type === 'custom' && !role.isSystem);
+      const matchesStatus = filters.status === 'all' || role.status === filters.status;
+      const matchesModule = filters.module === 'all' || role.permissions.some((permission) => permissionModule(permission) === filters.module);
       return matchesSearch && matchesPortal && matchesType && matchesStatus && matchesModule;
     });
   }, [filters, roles]);
@@ -410,7 +452,7 @@ export function RoleManagementPage() {
       setShowForm(false);
       setFormRole(null);
     } catch (requestError) {
-      setActionError(requestError.message);
+      setActionError(roleErrorKey(requestError, 'admin.roles.errors.save'));
     }
   }
 
@@ -421,7 +463,7 @@ export function RoleManagementPage() {
       setShowForm(true);
     },
     onDuplicate: (role) => {
-      setFormRole({ ...role, key: `${role.key}_copy`, label: `${role.label} Copy`, isSystem: false });
+      setFormRole({ ...role, key: `${role.key}_copy`, label: t('admin.roles.copySuffix', { name: roleLabel(role, t) }), isSystem: false });
       setShowForm(true);
     },
     onManage: (role) => openDrawer(role, 'permissions'),
@@ -432,7 +474,7 @@ export function RoleManagementPage() {
         await deletePortalResource(`admin/roles/${encodeURIComponent(role.key)}`);
         await loadRoles();
       } catch (requestError) {
-        setActionError(requestError.message);
+        setActionError(roleErrorKey(requestError, 'admin.roles.errors.delete'));
       }
     },
     onCopy: (key) => navigator.clipboard?.writeText(key)
@@ -442,38 +484,38 @@ export function RoleManagementPage() {
     <section className="role-management-page">
       <div className="role-hero">
         <div>
-          <p className="eyebrow">Super Admin Controls</p>
-          <h2>Role Management</h2>
-          <p>Review system roles, audit permission coverage, and prepare custom access profiles for new workflows.</p>
+          <p className="eyebrow">{t('admin.roles.eyebrow')}</p>
+          <h2>{t('admin.roles.title')}</h2>
+          <p>{t('admin.roles.description')}</p>
         </div>
         <button className="primary-button" type="button" onClick={() => { setFormRole(null); setShowForm(true); }}>
-          + Create Role
+          <span aria-hidden="true">＋</span> {t('admin.roles.create')}
         </button>
       </div>
 
-      <RoleStatsCards roles={roles} />
+      <RoleStatsCards roles={roles} t={t} numberFormatter={numberFormatter} />
 
       <div className="security-strip">
-        <span>Last updated: 2026-07-07</span>
-        <span>Updated by: {user?.email || 'admin@paradigm.it'}</span>
-        <span>Core roles cannot be deleted</span>
-        <span>Permission changes may affect access immediately</span>
+        <span>{t('admin.roles.security.lastUpdated', { date: formatDate(roles.map((role) => role.updatedAt).filter(Boolean).sort().at(-1)) })}</span>
+        <span>{t('admin.common.updatedByLabel')}: <bdi dir="ltr">{user?.email || 'admin@paradigm.it'}</bdi></span>
+        <span>{t('admin.roles.security.coreProtected')}</span>
+        <span>{t('admin.roles.security.immediate')}</span>
       </div>
 
-      <RoleFilters filters={filters} setFilters={setFilters} roles={roles} />
+      <RoleFilters filters={filters} setFilters={setFilters} roles={roles} t={t} />
 
       {actionError ? (
         <div className="role-action-error">
-          <strong>Action failed</strong>
-          <span>{actionError}</span>
-          <button type="button" onClick={() => setActionError('')}>Dismiss</button>
+          <strong>{t('admin.common.actionFailed')}</strong>
+          <span>{t(actionError)}</span>
+          <button type="button" onClick={() => setActionError('')}>{t('admin.common.dismiss')}</button>
         </div>
       ) : null}
 
-      <RoleTable roles={filteredRoles} loading={loading} error={error} onRetry={loadRoles} actions={actions} />
+      <RoleTable roles={filteredRoles} loading={loading} error={error} onRetry={loadRoles} actions={actions} t={t} numberFormatter={numberFormatter} />
 
-      <RoleDetailsDrawer role={drawerRole} mode={drawerMode} onClose={() => setDrawerRole(null)} />
-      {showForm ? <RoleFormModal role={formRole} onClose={() => { setShowForm(false); setFormRole(null); }} onSave={saveRole} /> : null}
+      <RoleDetailsDrawer role={drawerRole} mode={drawerMode} onClose={() => setDrawerRole(null)} t={t} formatDate={formatDate} />
+      {showForm ? <RoleFormModal role={formRole} onClose={() => { setShowForm(false); setFormRole(null); }} onSave={saveRole} t={t} /> : null}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LanguageSwitcher, ThemeSwitcher } from '../components/PreferenceSwitchers.jsx';
+import { LanguageSwitcher } from '../components/PreferenceSwitchers.jsx';
 
 export function LoginPage({
   email,
@@ -18,7 +18,7 @@ export function LoginPage({
   return (
     <main className="auth-shell">
       <section className="auth-hero">
-        <div className="auth-preferences"><LanguageSwitcher /><ThemeSwitcher /></div>
+        <div className="auth-preferences"><LanguageSwitcher /></div>
         <p className="eyebrow">{t('auth.access')}</p>
         <h1>{t('auth.headline')}</h1>
         <p className="lead">
@@ -27,12 +27,12 @@ export function LoginPage({
 
         <div className="auth-hero__cards">
           <article>
-            <strong>Operational clarity</strong>
-            <p>Track what is ready, what needs review, and what deserves featured placement at a glance.</p>
+            <strong>{t('auth.operationalClarity')}</strong>
+            <p>{t('auth.operationalClarityDescription')}</p>
           </article>
           <article>
-            <strong>Team rhythm</strong>
-            <p>Built for internal teams managing live events, campaign references, and final delivery handoff.</p>
+            <strong>{t('auth.teamRhythm')}</strong>
+            <p>{t('auth.teamRhythmDescription')}</p>
           </article>
         </div>
 
@@ -42,7 +42,7 @@ export function LoginPage({
         <div className="auth-panel__intro">
           <p className="eyebrow">{t('auth.welcome')}</p>
           <h2>{t('auth.signIn')}</h2>
-          <p className="subtle-copy">Use your assigned employee account to continue into the matching portal.</p>
+          <p className="subtle-copy">{t('auth.accountInstruction')}</p>
         </div>
 
         <form className="stack-form" onSubmit={onSubmit}>
@@ -53,7 +53,7 @@ export function LoginPage({
               type="email"
               value={email}
               onChange={(event) => onEmailChange(event.target.value)}
-              placeholder="name@paradigm.example"
+              placeholder={t('auth.emailPlaceholder')}
               required
             />
           </label>
@@ -63,7 +63,7 @@ export function LoginPage({
             <span>{t('auth.remember')}</span>
           </label>
 
-          <p className="subtle-copy">Password recovery is managed by your System Admin.</p>
+          <p className="subtle-copy">{t('auth.passwordRecovery')}</p>
 
           <label className="field">
             <span>{t('auth.password')}</span>
@@ -73,7 +73,8 @@ export function LoginPage({
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(event) => onPasswordChange(event.target.value)}
-                placeholder="Enter your password"
+                placeholder={t('auth.passwordPlaceholder')}
+                dir="ltr"
                 required
               />
               <button

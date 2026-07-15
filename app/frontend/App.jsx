@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@shared/auth/AuthProvider.jsx';
 import { ProtectedRoute, RoleRedirect } from '@shared/auth/ProtectedRoute.jsx';
@@ -13,7 +14,16 @@ import { NotificationProvider } from './providers/NotificationProvider.jsx';
 const PortalPage = lazy(() => import('@shared/portals/PortalPage.jsx').then((module) => ({ default: module.PortalPage })));
 const PublicPhotographerUploadPage = lazy(() => import('@departments/account-management/frontend/pages/PublicPhotographerUploadPage.jsx'));
 
+const loginErrorKeys = {
+  'Email and password are required.': 'auth.errors.required',
+  'Invalid email or password.': 'auth.errors.invalidCredentials',
+  'Too many sign-in attempts. Please try again later.': 'auth.errors.tooManyAttempts',
+  'This account is disabled. Contact your administrator.': 'auth.errors.disabled',
+  'This account does not have an active role. Contact your administrator.': 'auth.errors.inactiveRole'
+};
+
 function LoginRoute() {
+  const { t } = useTranslation();
   const { user, loading, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -22,7 +32,7 @@ function LoginRoute() {
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (loading) return <LoadingState label="Checking session" />;
+  if (loading) return <LoadingState label={t('auth.checking')} />;
   if (user) return <Navigate to={getDashboardPath(user)} replace />;
 
   async function handleLogin(event) {
@@ -39,7 +49,7 @@ function LoginRoute() {
       ) ? previousPath : canonicalDashboard;
       navigate(destination, { replace: true });
     } catch (requestError) {
-      setError(requestError.message);
+      setError(t(loginErrorKeys[requestError.message] || 'apiErrors.generic'));
     } finally {
       setIsSubmitting(false);
     }
@@ -59,19 +69,20 @@ function LoginRoute() {
 }
 
 function UnauthorizedPage() {
+  const { t } = useTranslation();
   const { user, loading } = useAuth();
   const navigate = useNavigate();
 
-  if (loading) return <LoadingState label="Checking access" />;
+  if (loading) return <LoadingState label={t('access.checking')} />;
   if (!user) return <Navigate to="/login" replace />;
 
   return (
     <main className="portal-center">
       <section className="unauthorized-card">
-        <p className="eyebrow">Unauthorized</p>
-        <h1>You do not have permission to access this page.</h1>
+        <p className="eyebrow">{t('access.unauthorized')}</p>
+        <h1>{t('access.unauthorizedMessage')}</h1>
         <button className="primary-button" type="button" onClick={() => navigate(getDashboardPath(user), { replace: true })}>
-          Go to my dashboard
+          {t('access.goToDashboard')}
         </button>
       </section>
     </main>
@@ -79,18 +90,19 @@ function UnauthorizedPage() {
 }
 
 function SessionExpiredPage() {
+  const { t } = useTranslation();
   return (
     <main className="portal-center">
       <section className="unauthorized-card">
-        <p className="eyebrow">Session Expired</p>
-        <h1>Your session has ended. Please sign in again.</h1>
-        <a className="primary-button" href="/login">Go to sign in</a>
+        <p className="eyebrow">{t('access.sessionExpired')}</p>
+        <h1>{t('access.sessionExpiredMessage')}</h1>
+        <a className="primary-button" href="/login">{t('access.goToSignIn')}</a>
       </section>
     </main>
   );
 }
 
-function PortalRoutes({ configKey }) {
+function PortalRoutes({ configKey, t }) {
   const config = { ...departmentPortalConfigs[configKey], key: configKey };
 
   return (
@@ -106,7 +118,7 @@ function PortalRoutes({ configKey }) {
       <Route
         path="*"
         element={(
-          <Suspense fallback={<LoadingState label="Loading workspace" />}>
+          <Suspense fallback={<LoadingState label={t('common.loadingWorkspace')} />}>
             <PortalPage config={config} />
           </Suspense>
         )}
@@ -116,6 +128,7 @@ function PortalRoutes({ configKey }) {
 }
 
 export default function App() {
+  const { t } = useTranslation();
   return (
     <div className="app-frame">
       <SideRays
@@ -142,13 +155,13 @@ export default function App() {
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
               <Route path="/access-denied" element={<UnauthorizedPage />} />
               <Route path="/session-expired" element={<SessionExpiredPage />} />
-              <>{PortalRoutes({ configKey: 'studio' })}</>
-              <>{PortalRoutes({ configKey: 'studioAdmin' })}</>
-              <>{PortalRoutes({ configKey: 'manager' })}</>
-              <>{PortalRoutes({ configKey: 'marketing' })}</>
-              <>{PortalRoutes({ configKey: 'accountManager' })}</>
-              <>{PortalRoutes({ configKey: 'accountManagerAdmin' })}</>
-              <>{PortalRoutes({ configKey: 'admin' })}</>
+              <>{PortalRoutes({ configKey: 'studio', t })}</>
+              <>{PortalRoutes({ configKey: 'studioAdmin', t })}</>
+              <>{PortalRoutes({ configKey: 'manager', t })}</>
+              <>{PortalRoutes({ configKey: 'marketing', t })}</>
+              <>{PortalRoutes({ configKey: 'accountManager', t })}</>
+              <>{PortalRoutes({ configKey: 'accountManagerAdmin', t })}</>
+              <>{PortalRoutes({ configKey: 'admin', t })}</>
               <Route path="*" element={<RoleRedirect />} />
             </Routes></NotificationProvider></PreferencesProvider>
           </AuthProvider>

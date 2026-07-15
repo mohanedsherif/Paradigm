@@ -223,6 +223,7 @@ function StudioTasksPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
   const [submissionMessage, setSubmissionMessage] = useState('');
+  const [submissionResult, setSubmissionResult] = useState(null);
   const [destinations, setDestinations] = useState([]);
   const [referencePreview, setReferencePreview] = useState(null);
 
@@ -241,6 +242,7 @@ function StudioTasksPage() {
     setSubmission({ submissionType: '', submissionScope: 'single_category', categoryIds: [], versionLabel: '', changeType: 'initial_submission', notes: '', files: [], idempotencyKey: '' });
     setSubmissionError('');
     setSubmissionMessage('');
+    setSubmissionResult(null);
   }
 
   async function submitDeliverable(event) {
@@ -254,6 +256,7 @@ function StudioTasksPage() {
     setSubmitting(true);
     setSubmissionError('');
     setSubmissionMessage('');
+    setSubmissionResult(null);
     try {
       if (!submission.submissionType || !submission.categoryIds.length || submission.files.some((file) => !file.categoryId)) {
         setSubmissionError('Choose a submission type and primary category for every file before submitting.');
@@ -262,13 +265,14 @@ function StudioTasksPage() {
       const uploads = await readSubmissionFiles(submission.files.map((item) => item.file));
       const idempotencyKey = submission.idempotencyKey || window.crypto.randomUUID();
       setSubmission((current) => ({ ...current, idempotencyKey }));
-      await postPortalResource(`studio/tasks/${selectedTask.id}/submissions`, {
+      const result = await postPortalResource(`studio/tasks/${selectedTask.id}/submissions`, {
         ...submission,
         idempotencyKey,
         versionLabel: submission.versionLabel.trim(),
         notes: submission.notes.trim(),
         files: uploads.map((file, index) => ({ ...file, categoryId: submission.files[index].categoryId }))
       });
+      setSubmissionResult(result?.data || result || null);
       setSubmission((current) => ({ ...current, files: [], idempotencyKey: '' }));
       setSubmissionMessage('Work submitted to Studio Admin for review.');
       await refresh();
@@ -280,6 +284,9 @@ function StudioTasksPage() {
   }
 
   const selectedTask = tasks.find((task) => String(task.id) === String(selectedTaskId)) || null;
+  const canSubmit = !selectedTask
+    || user?.role === 'studio_admin'
+    || String(selectedTask.assignedTo ?? selectedTask.assigneeUserId ?? '') === String(user?.id ?? '');
   const versionLabelSuggestions = {
     media_selection: ['Initial Media Selection', 'Final Event Selection', 'Complete Event Selection'],
     edited_images: ['Edited Images V1', 'Final Image Edit', 'Retouched Event Images'],
@@ -477,10 +484,29 @@ function StudioTasksPage() {
               <textarea value={submission.notes} onChange={(event) => setSubmission((current) => ({ ...current, notes: event.target.value }))} placeholder="Describe the completed work, editing choices, missing items, categories included and anything the reviewer should verify." />
             </label>
             <div className="studio-actions">
-              <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Submitting files…' : 'Submit for review'}</button>
+              <button className="primary-button" type="submit" disabled={submitting || !canSubmit}>{submitting ? 'Submitting files…' : 'Submit for review'}</button>
+              {!canSubmit ? <span className="studio-feedback studio-feedback--warning">You are not the assignee for this task. Only the assigned employee or a Studio Admin can submit it.</span> : null}
+              {submitting ? <span className="studio-feedback studio-upload-progress"><span className="studio-upload-progress__bar" aria-hidden="true" /><span>{`Uploading ${submission.files.length} file(s) to OneDrive…`}</span></span> : null}
               {submissionMessage ? <span className="studio-feedback studio-feedback--success">{submissionMessage}</span> : null}
               {submissionError ? <span className="studio-feedback studio-feedback--error">{submissionError}</span> : null}
             </div>
+            {submissionResult?.files?.length ? (
+              <div className="studio-upload-results">
+                <strong>Upload results</strong>
+                <ul>
+                  {submissionResult.files.map((file, index) => {
+                    const done = file.uploadStatus === 'completed';
+                    return (
+                      <li key={`${file.generatedFileName || file.fileName || 'file'}-${index}`} className={done ? 'is-done' : 'is-failed'}>
+                        <span className="studio-upload-results__status" aria-hidden="true">{done ? '✓' : '×'}</span>
+                        <span className="studio-upload-results__name">{file.originalFileName || file.fileName}</span>
+                        <span className="studio-upload-results__meta">{done ? <bdi>{file.oneDrivePath}</bdi> : 'Upload failed'}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
           </form>
         </section>
       ) : null}

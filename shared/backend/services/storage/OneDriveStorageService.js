@@ -6,6 +6,7 @@ import {
   ensureFolderTree,
   findChildByName,
   getItemById,
+  listChildren,
   getTemporaryDownloadReference,
   getThumbnailSets,
   inspectStorage,
@@ -25,8 +26,10 @@ export class OneDriveStorageService extends StorageService {
   }
 
   async testConnection({ dryRun = true } = {}) { return inspectStorage({ fetchImpl: this.fetchImpl, dryRun }); }
+  async ensureRootFolder({ dryRun = false } = {}) { return inspectStorage({ fetchImpl: this.fetchImpl, dryRun }); }
   async getDrive() { return resolveDrive({ fetchImpl: this.fetchImpl }); }
   async getItem(driveId, itemId) { return getItemById(driveId, itemId, { fetchImpl: this.fetchImpl }); }
+  async getFolderChildren(driveId, parentItemId) { return listChildren(driveId, parentItemId, { fetchImpl: this.fetchImpl }); }
   async findChildFolder(driveId, parentItemId, name) {
     const item = await findChildByName(driveId, parentItemId, name, { fetchImpl: this.fetchImpl });
     return item?.folder ? item : null;
@@ -78,7 +81,7 @@ export class OneDriveStorageService extends StorageService {
   async getThumbnail(driveId, itemId) { return getThumbnailSets(driveId, itemId, { fetchImpl: this.fetchImpl }); }
   async getPreview(driveId, itemId) { return getTemporaryDownloadReference(driveId, itemId, { fetchImpl: this.fetchImpl }); }
   async verifyItemExists(driveId, itemId) { try { return { exists: true, item: toDriveItemSummary(await this.getItem(driveId, itemId)) }; } catch (error) { if (error.status === 404) return { exists: false, item: null }; throw error; } }
-  async moveItem(driveId, itemId, parentItemId, name) { return graphRequest(itemPath(driveId, itemId), { fetchImpl: this.fetchImpl, method: 'PATCH', body: JSON.stringify({ parentReference: { id: parentItemId }, ...(name ? { name } : {}) }) }); }
+  async moveItem(driveId, itemId, parentItemId, name) { return toDriveItemSummary(await graphRequest(itemPath(driveId, itemId), { fetchImpl: this.fetchImpl, method: 'PATCH', body: JSON.stringify({ parentReference: { id: parentItemId }, ...(name ? { name } : {}) }) })); }
   async copyItem(driveId, itemId, parentItemId, name) { return graphRequest(`${itemPath(driveId, itemId)}/copy`, { fetchImpl: this.fetchImpl, method: 'POST', body: JSON.stringify({ parentReference: { id: parentItemId }, ...(name ? { name } : {}) }) }); }
   async deleteItem(driveId, itemId) { await graphRequest(itemPath(driveId, itemId), { fetchImpl: this.fetchImpl, method: 'DELETE' }); return { deleted: true }; }
   async listChanges(driveId, scopeItemId = 'root', cursor = '') { return graphRequest(cursor || `${itemPath(driveId, scopeItemId)}/delta`, { fetchImpl: this.fetchImpl }); }

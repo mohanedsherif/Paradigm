@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { roleLabels } from '@departments/registry.js';
+import { useTranslation } from 'react-i18next';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
@@ -10,24 +10,40 @@ const priorities = ['low', 'normal', 'medium', 'high', 'urgent'];
 const statuses = ['pending', 'assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'approved', 'completed', 'cancelled'];
 const outputTypes = ['photos', 'video', 'reel', 'proposal media', 'design', 'other'];
 
-function formatLabel(value) {
-  return String(value || '').replaceAll('_', ' ') || 'None';
+function getLocale(i18n) {
+  return i18n.resolvedLanguage?.startsWith('ar') ? 'ar-EG' : 'en';
 }
 
-function formatStatusLabel(value) {
-  if (value === 'completed') return 'Done';
-  if (value === 'done') return 'Done';
-  return formatLabel(value);
+function enumKey(value) {
+  return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 }
 
-function formatDate(value) {
-  if (!value) return 'No deadline';
-  return new Date(value).toLocaleDateString();
+function formatLabel(value, t, fallbackKey = 'none') {
+  if (!value) return t(`studioAdmin.enums.${fallbackKey}`);
+  const fallback = String(value).replaceAll('_', ' ');
+  return t(`studioAdmin.enums.${enumKey(value)}`, { defaultValue: fallback });
 }
 
-function formatDateTime(value) {
-  if (!value) return 'No activity yet';
-  return new Date(value).toLocaleString();
+function formatStatusLabel(value, t) {
+  return formatLabel(['completed', 'done'].includes(value) ? 'done' : value, t);
+}
+
+function formatNumber(value, locale, options) {
+  return new Intl.NumberFormat(locale, options).format(Number(value || 0));
+}
+
+function formatPercent(value, locale) {
+  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(Number(value || 0) / 100);
+}
+
+function formatDate(value, t, locale, fallbackKey = 'noDeadline') {
+  if (!value) return t(`studioAdmin.common.${fallbackKey}`);
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
+}
+
+function formatDateTime(value, t, locale) {
+  if (!value) return t('studioAdmin.common.noActivityYet');
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }
 
 function isPastDate(value) {
@@ -40,12 +56,17 @@ function isPastDate(value) {
   return date < today;
 }
 
-function formatDuration(totalSeconds) {
+function formatDuration(totalSeconds, t, locale) {
   const safeSeconds = Math.max(Number(totalSeconds || 0), 0);
   const hours = Math.floor(safeSeconds / 3600);
   const minutes = Math.floor((safeSeconds % 3600) / 60);
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
+  if (hours > 0) {
+    return t('studioAdmin.common.duration.hoursMinutes', {
+      hours: formatNumber(hours, locale),
+      minutes: formatNumber(minutes, locale)
+    });
+  }
+  return t('studioAdmin.common.duration.minutes', { minutes: formatNumber(minutes, locale) });
 }
 
 function readFiles(files) {
@@ -95,62 +116,58 @@ function useStudioAdminData() {
 }
 
 function StudioStatusBadge({ value }) {
-  return <span className={`studio-chip studio-chip--${String(value || '').replaceAll('_', '-')}`}>{formatStatusLabel(value)}</span>;
+  const { t } = useTranslation();
+  return <span className={`studio-chip studio-chip--${String(value || '').replaceAll('_', '-')}`}>{formatStatusLabel(value, t)}</span>;
 }
 
-function formatDeadlineStateLabel(value) {
-  const labels = {
-    finished_before_deadline: 'Finished before deadline',
-    finished_after_deadline: 'Finished after deadline',
-    overdue_open: 'Open after deadline',
-    within_deadline: 'Within deadline',
-    no_deadline: 'No deadline'
-  };
-  return labels[value] || formatLabel(value);
+function formatDeadlineStateLabel(value, t) {
+  return t(`studioAdmin.deadlineStates.${enumKey(value)}`, { defaultValue: formatLabel(value, t) });
 }
 
 function DeadlineStateBadge({ value }) {
-  return <span className={`studio-chip studio-chip--deadline-${String(value || '').replaceAll('_', '-')}`}>{formatDeadlineStateLabel(value)}</span>;
+  const { t } = useTranslation();
+  return <span className={`studio-chip studio-chip--deadline-${String(value || '').replaceAll('_', '-')}`}>{formatDeadlineStateLabel(value, t)}</span>;
 }
 
 function StudioFilters({ filters, onChange, tasks, employees }) {
+  const { t } = useTranslation();
   const clients = [...new Set(tasks.map((task) => task.clientName).filter(Boolean))];
   const events = [...new Set(tasks.map((task) => task.eventName).filter(Boolean))];
 
   return (
     <div className="studio-toolbar">
       <label>
-        <span>Status</span>
+        <span>{t('studioAdmin.common.status')}</span>
         <select value={filters.status} onChange={(event) => onChange({ ...filters, status: event.target.value })}>
-          <option value="">All statuses</option>
-          {statuses.map((status) => <option key={status} value={status}>{formatStatusLabel(status)}</option>)}
+          <option value="">{t('studioAdmin.filters.allStatuses')}</option>
+          {statuses.map((status) => <option key={status} value={status}>{formatStatusLabel(status, t)}</option>)}
         </select>
       </label>
       <label>
-        <span>Employee</span>
+        <span>{t('studioAdmin.common.employee')}</span>
         <select value={filters.assignedTo} onChange={(event) => onChange({ ...filters, assignedTo: event.target.value })}>
-          <option value="">All employees</option>
+          <option value="">{t('studioAdmin.filters.allEmployees')}</option>
           {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
         </select>
       </label>
       <label>
-        <span>Priority</span>
+        <span>{t('studioAdmin.common.priority')}</span>
         <select value={filters.priority} onChange={(event) => onChange({ ...filters, priority: event.target.value })}>
-          <option value="">All priorities</option>
-          {priorities.map((priority) => <option key={priority} value={priority}>{formatLabel(priority)}</option>)}
+          <option value="">{t('studioAdmin.filters.allPriorities')}</option>
+          {priorities.map((priority) => <option key={priority} value={priority}>{formatLabel(priority, t)}</option>)}
         </select>
       </label>
       <label>
-        <span>Client</span>
+        <span>{t('studioAdmin.common.client')}</span>
         <select value={filters.clientName} onChange={(event) => onChange({ ...filters, clientName: event.target.value })}>
-          <option value="">All clients</option>
+          <option value="">{t('studioAdmin.filters.allClients')}</option>
           {clients.map((client) => <option key={client} value={client}>{client}</option>)}
         </select>
       </label>
       <label>
-        <span>Event</span>
+        <span>{t('studioAdmin.common.event')}</span>
         <select value={filters.eventName} onChange={(event) => onChange({ ...filters, eventName: event.target.value })}>
-          <option value="">All events</option>
+          <option value="">{t('studioAdmin.filters.allEvents')}</option>
           {events.map((eventName) => <option key={eventName} value={eventName}>{eventName}</option>)}
         </select>
       </label>
@@ -173,6 +190,8 @@ function filterTasks(tasks, filters) {
 }
 
 function AssignTaskPage({ employees, refresh }) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const [form, setForm] = useState({
     title: '',
     eventId: '',
@@ -225,7 +244,9 @@ function AssignTaskPage({ employees, refresh }) {
         ? current.requiredCategoryIds
         : [...current.requiredCategoryIds, String(categoryId)]
     }));
-    setMessage(`Folder assigned to ${studioEmployees.find((employee) => String(employee.id) === String(employeeId))?.name || 'employee'}.`);
+    setMessage(t('studioAdmin.assignment.folderAssigned', {
+      employee: studioEmployees.find((employee) => String(employee.id) === String(employeeId))?.name || t('studioAdmin.common.employeeLower')
+    }));
   }
 
   async function handleSubmit(event) {
@@ -249,7 +270,7 @@ function AssignTaskPage({ employees, refresh }) {
         notes: ''
       });
       setFiles([]);
-      setMessage('Task assigned successfully.');
+      setMessage(t('studioAdmin.assignment.success'));
       refresh();
     } catch (error) {
       setMessage(error.message);
@@ -262,52 +283,52 @@ function AssignTaskPage({ employees, refresh }) {
     <form className="studio-form studio-form--compact portal-panel portal-panel--compact" onSubmit={handleSubmit}>
       <div className="studio-form__grid">
         <label>
-          <span>Task title</span>
+          <span>{t('studioAdmin.assignment.taskTitle')}</span>
           <input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
         </label>
         <label>
-          <span>Event</span>
+          <span>{t('studioAdmin.common.event')}</span>
           <select required value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })}>
-            <option value="">Select event</option>
-            {events.map((studioEvent) => <option key={studioEvent.id} value={studioEvent.id}>{studioEvent.eventName || studioEvent.name} — {studioEvent.location || 'No location'} — {studioEvent.eventDate || studioEvent.date}</option>)}
+            <option value="">{t('studioAdmin.assignment.selectEvent')}</option>
+            {events.map((studioEvent) => <option key={studioEvent.id} value={studioEvent.id}>{studioEvent.eventName || studioEvent.name} — {studioEvent.location || t('studioAdmin.common.noLocation')} — {formatDate(studioEvent.eventDate || studioEvent.date, t, locale, 'noDate')}</option>)}
           </select>
         </label>
         <label>
-          <span>Quick brief</span>
-          <input value={form.brief} onChange={(event) => setForm({ ...form, brief: event.target.value })} placeholder="Hero shortlist for social reel delivery" />
+          <span>{t('studioAdmin.assignment.quickBrief')}</span>
+          <input value={form.brief} onChange={(event) => setForm({ ...form, brief: event.target.value })} placeholder={t('studioAdmin.assignment.quickBriefPlaceholder')} />
         </label>
         <label>
-          <span>Assign to employee</span>
+          <span>{t('studioAdmin.assignment.assignTo')}</span>
           <select required value={form.assignedTo} onChange={(event) => setForm({ ...form, assignedTo: event.target.value })}>
-            <option value="">Select employee</option>
+            <option value="">{t('studioAdmin.assignment.selectEmployee')}</option>
             {studioEmployees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
           </select>
         </label>
         <label>
-          <span>Priority</span>
+          <span>{t('studioAdmin.common.priority')}</span>
           <select value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}>
-            {priorities.map((priority) => <option key={priority} value={priority}>{formatLabel(priority)}</option>)}
+            {priorities.map((priority) => <option key={priority} value={priority}>{formatLabel(priority, t)}</option>)}
           </select>
         </label>
         <label>
-          <span>Deadline</span>
+          <span>{t('studioAdmin.common.deadline')}</span>
           <input type="date" value={form.deadline} onChange={(event) => setForm({ ...form, deadline: event.target.value })} />
         </label>
         <label>
-          <span>Required output type</span>
+          <span>{t('studioAdmin.assignment.outputType')}</span>
           <select value={form.requiredOutputType} onChange={(event) => setForm({ ...form, requiredOutputType: event.target.value })}>
-            {outputTypes.map((type) => <option key={type} value={type}>{formatLabel(type)}</option>)}
+            {outputTypes.map((type) => <option key={type} value={type}>{formatLabel(type, t)}</option>)}
           </select>
         </label>
         <label>
-          <span>Optional reference files</span>
+          <span>{t('studioAdmin.assignment.referenceFiles')}</span>
           <input type="file" multiple onChange={(event) => setFiles(event.target.files)} />
         </label>
       </div>
-      <section className="studio-folder-assignment" aria-label="Folder and employee assignment">
-        <div className="studio-folder-assignment__heading"><div><p className="eyebrow">Folder assignment</p><h4>Event folders</h4></div><p>Drag a folder onto an employee, or drag an employee onto a folder. Click folders to add them to this task.</p></div>
+      <section className="studio-folder-assignment" aria-label={t('studioAdmin.assignment.folderEmployeeAria')}>
+        <div className="studio-folder-assignment__heading"><div><p className="eyebrow">{t('studioAdmin.assignment.folderAssignment')}</p><h4>{t('studioAdmin.assignment.eventFolders')}</h4></div><p>{t('studioAdmin.assignment.folderInstructions')}</p></div>
         <div className="studio-folder-assignment__body">
-          <div className="studio-folder-list" aria-label="Event category folders">
+          <div className="studio-folder-list" aria-label={t('studioAdmin.assignment.categoryFoldersAria')}>
             {categories.map((category) => {
               const selected = form.requiredCategoryIds.includes(String(category.id));
               return <button
@@ -324,11 +345,11 @@ function AssignTaskPage({ employees, refresh }) {
                   setDraggedItem(null);
                 }}
                 onClick={() => selectCategory(category.id)}
-              ><span className="studio-folder-card__icon" aria-hidden="true">▰</span><span>{category.name}</span><small>{selected ? 'Included' : category.oneDriveFolderName || category.folderName || 'Folder'}</small></button>;
+              ><span className="studio-folder-card__icon" aria-hidden="true">▰</span><span>{category.name}</span><small>{selected ? t('studioAdmin.assignment.included') : category.oneDriveFolderName || category.folderName || t('studioAdmin.assignment.folder')}</small></button>;
             })}
           </div>
-          <div className="studio-employee-drop-list" aria-label="Studio employees">
-            <span className="studio-employee-drop-list__label">Drop folders on an employee</span>
+          <div className="studio-employee-drop-list" aria-label={t('studioAdmin.assignment.studioEmployeesAria')}>
+            <span className="studio-employee-drop-list__label">{t('studioAdmin.assignment.dropFolders')}</span>
             {studioEmployees.map((employee) => <button
               key={employee.id}
               type="button"
@@ -343,20 +364,20 @@ function AssignTaskPage({ employees, refresh }) {
                 setDraggedItem(null);
               }}
               onClick={() => setForm((current) => ({ ...current, assignedTo: String(employee.id) }))}
-            ><span className="studio-employee-drop__avatar">{employee.name?.slice(0, 1) || 'S'}</span><span><b>{employee.name}</b><small>{String(form.assignedTo) === String(employee.id) ? 'Task assignee' : 'Drop folder here'}</small></span></button>)}
+            ><span className="studio-employee-drop__avatar">{employee.name?.slice(0, 1) || 'S'}</span><span><b>{employee.name}</b><small>{String(form.assignedTo) === String(employee.id) ? t('studioAdmin.assignment.taskAssignee') : t('studioAdmin.assignment.dropFolderHere')}</small></span></button>)}
           </div>
         </div>
       </section>
       <label>
-        <span>Task description</span>
+        <span>{t('studioAdmin.assignment.taskDescription')}</span>
         <textarea required value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
       </label>
       <label>
-        <span>Notes</span>
+        <span>{t('studioAdmin.common.notes')}</span>
         <textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
       </label>
       <div className="studio-actions">
-        <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Assigning...' : 'Submit task'}</button>
+        <button className="primary-button" type="submit" disabled={saving}>{saving ? t('studioAdmin.assignment.assigning') : t('studioAdmin.assignment.submit')}</button>
         {message ? <span>{message}</span> : null}
       </div>
     </form>
@@ -364,6 +385,8 @@ function AssignTaskPage({ employees, refresh }) {
 }
 
 function StudioEventsPage() {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const emptyForm = { eventName: '', eventDate: '', location: '', clientName: '', description: '', accountManagerReference: '', status: 'active' };
   const [events, setEvents] = useState([]);
   const [form, setForm] = useState(emptyForm);
@@ -386,38 +409,40 @@ function StudioEventsPage() {
         : await postPortalResource('studio-admin/events', form);
       setForm(emptyForm);
       setEditingId(null);
-      setMessage(editingId ? 'Event updated.' : response?.data?.oneDriveFolderProvisionStatus === 'ready'
-        ? `Event created and ${response.data.oneDriveFolderPath} was prepared in OneDrive.`
-        : `Event created. OneDrive folders could not be prepared: ${response?.data?.oneDriveFolderProvisionError || 'check the OneDrive connection.'}`);
+      setMessage(editingId ? t('studioAdmin.events.updated') : response?.data?.oneDriveFolderProvisionStatus === 'ready'
+        ? t('studioAdmin.events.createdWithFolder', { path: response.data.oneDriveFolderPath })
+        : t('studioAdmin.events.createdFolderFailed', { error: response?.data?.oneDriveFolderProvisionError || t('studioAdmin.events.checkConnection') }));
       await load();
     } catch (error) {
       setMessage(error.message);
     }
   }
 
-  if (loading) return <LoadingState label="Loading Studio events" />;
+  if (loading) return <LoadingState label={t('studioAdmin.events.loading')} />;
 
   return <div className="studio-workspace">
     <form className="studio-form studio-form--compact portal-panel" onSubmit={save}>
-      <div className="section-intro"><p className="eyebrow">Event intake</p><h3>{editingId ? 'Edit Studio event' : 'Create Studio event'}</h3><p>Event name, date, and location are controlled by Studio Admin and are read-only for employees.</p></div>
+      <div className="section-intro"><p className="eyebrow">{t('studioAdmin.events.eyebrow')}</p><h3>{editingId ? t('studioAdmin.events.editTitle') : t('studioAdmin.events.createTitle')}</h3><p>{t('studioAdmin.events.description')}</p></div>
       <div className="studio-form__grid">
-        <label><span>Event name</span><input required value={form.eventName} onChange={(event) => setForm({ ...form, eventName: event.target.value })} /></label>
-        <label><span>Event date</span><input required type="date" value={form.eventDate} onChange={(event) => setForm({ ...form, eventDate: event.target.value })} /></label>
-        <label><span>Location</span><input required value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} placeholder="New Cairo" /></label>
-        <label><span>Client name</span><input value={form.clientName} onChange={(event) => setForm({ ...form, clientName: event.target.value })} /></label>
-        <label><span>Account Manager reference</span><input value={form.accountManagerReference} onChange={(event) => setForm({ ...form, accountManagerReference: event.target.value })} /></label>
-        <label><span>Status</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">Active</option><option value="completed">Completed</option><option value="archived">Archived</option></select></label>
+        <label><span>{t('studioAdmin.events.name')}</span><input required value={form.eventName} onChange={(event) => setForm({ ...form, eventName: event.target.value })} /></label>
+        <label><span>{t('studioAdmin.events.date')}</span><input required type="date" value={form.eventDate} onChange={(event) => setForm({ ...form, eventDate: event.target.value })} /></label>
+        <label><span>{t('studioAdmin.events.location')}</span><input required value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} placeholder={t('studioAdmin.events.locationPlaceholder')} /></label>
+        <label><span>{t('studioAdmin.events.clientName')}</span><input value={form.clientName} onChange={(event) => setForm({ ...form, clientName: event.target.value })} /></label>
+        <label><span>{t('studioAdmin.events.accountManagerReference')}</span><input value={form.accountManagerReference} onChange={(event) => setForm({ ...form, accountManagerReference: event.target.value })} /></label>
+        <label><span>{t('studioAdmin.common.status')}</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">{formatLabel('active', t)}</option><option value="completed">{formatLabel('completed', t)}</option><option value="archived">{formatLabel('archived', t)}</option></select></label>
       </div>
-      <label><span>Description</span><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
-      <div className="studio-actions"><button className="primary-button" type="submit">{editingId ? 'Save event' : 'Create event'}</button>{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm); }}>Cancel</button> : null}{message ? <span>{message}</span> : null}</div>
+      <label><span>{t('studioAdmin.common.description')}</span><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+      <div className="studio-actions"><button className="primary-button" type="submit">{editingId ? t('studioAdmin.events.save') : t('studioAdmin.events.create')}</button>{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm); }}>{t('studioAdmin.common.cancel')}</button> : null}{message ? <span>{message}</span> : null}</div>
     </form>
     <div className="studio-compact-list">
-      {events.map((studioEvent) => <article key={studioEvent.id} className="studio-list-card studio-list-card--wide"><div><strong>{studioEvent.eventName || studioEvent.name}</strong><span>{studioEvent.location} / {formatDate(studioEvent.eventDate || studioEvent.date)} / {studioEvent.clientName || 'No client'}</span></div><StudioStatusBadge value={studioEvent.status || 'active'} /><button type="button" onClick={() => { setEditingId(studioEvent.id); setForm({ eventName: studioEvent.eventName || studioEvent.name || '', eventDate: studioEvent.eventDate || studioEvent.date || '', location: studioEvent.location || '', clientName: studioEvent.clientName || '', description: studioEvent.description || '', accountManagerReference: studioEvent.accountManagerReference || '', status: studioEvent.status || 'active' }); }}>Edit</button></article>)}
+      {events.map((studioEvent) => <article key={studioEvent.id} className="studio-list-card studio-list-card--wide"><div><strong>{studioEvent.eventName || studioEvent.name}</strong><span>{studioEvent.location} / {formatDate(studioEvent.eventDate || studioEvent.date, t, locale, 'noDate')} / {studioEvent.clientName || t('studioAdmin.common.noClient')}</span></div><StudioStatusBadge value={studioEvent.status || 'active'} /><button type="button" onClick={() => { setEditingId(studioEvent.id); setForm({ eventName: studioEvent.eventName || studioEvent.name || '', eventDate: studioEvent.eventDate || studioEvent.date || '', location: studioEvent.location || '', clientName: studioEvent.clientName || '', description: studioEvent.description || '', accountManagerReference: studioEvent.accountManagerReference || '', status: studioEvent.status || 'active' }); }}>{t('studioAdmin.common.edit')}</button></article>)}
     </div>
   </div>;
 }
 
 function TeamTasksPage({ tasks, employees, refresh }) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const [filters, setFilters] = useState({ status: '', assignedTo: '', priority: '', clientName: '', eventName: '' });
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
@@ -454,16 +479,16 @@ function TeamTasksPage({ tasks, employees, refresh }) {
     .sort((a, b) => b.activeCount - a.activeCount)
     .slice(0, 4);
   const summaryCards = [
-    ['Visible work', rows.length, 'Filtered task load'],
-    ['Awaiting review', reviewRows.length, 'Ready for manager sign-off'],
-    ['Overdue open', overdueRows.length, 'Past deadline and unfinished'],
-    ['Tracked time', formatDuration(totalTrackedSeconds), 'Across visible work']
+    [t('studioAdmin.tasks.summary.visibleWork'), formatNumber(rows.length, locale), t('studioAdmin.tasks.summary.filteredLoad')],
+    [t('studioAdmin.tasks.summary.awaitingReview'), formatNumber(reviewRows.length, locale), t('studioAdmin.tasks.summary.readyForSignOff')],
+    [t('studioAdmin.tasks.summary.overdueOpen'), formatNumber(overdueRows.length, locale), t('studioAdmin.tasks.summary.pastDeadline')],
+    [t('studioAdmin.tasks.summary.trackedTime'), formatDuration(totalTrackedSeconds, t, locale), t('studioAdmin.tasks.summary.acrossVisible')]
   ];
   const focusCards = [
-    ['Review queue', reviewRows.length, 'ready_for_review'],
-    ['Blocked / fixes', blockedRows.length, 'changes_requested'],
-    ['High priority', rows.filter((task) => ['high', 'urgent'].includes(task.priority)).length, 'high'],
-    ['Average progress', `${avgProgress}%`, null]
+    [t('studioAdmin.tasks.reviewQueue'), formatNumber(reviewRows.length, locale), 'ready_for_review'],
+    [t('studioAdmin.tasks.blockedFixes'), formatNumber(blockedRows.length, locale), 'changes_requested'],
+    [t('studioAdmin.tasks.highPriority'), formatNumber(rows.filter((task) => ['high', 'urgent'].includes(task.priority)).length, locale), 'high'],
+    [t('studioAdmin.tasks.averageProgress'), formatPercent(avgProgress, locale), null]
   ];
 
   useEffect(() => {
@@ -503,9 +528,9 @@ function TeamTasksPage({ tasks, employees, refresh }) {
     <div className="studio-workspace studio-workspace--plane">
       <section className="studio-command-hero">
         <div>
-          <p className="eyebrow">Manager command center</p>
-          <h3>Studio team tasks</h3>
-          <p className="studio-muted">Track ownership, spot late work, review submitted versions, and redirect the team from one production surface.</p>
+          <p className="eyebrow">{t('studioAdmin.tasks.eyebrow')}</p>
+          <h3>{t('studioAdmin.tasks.title')}</h3>
+          <p className="studio-muted">{t('studioAdmin.tasks.description')}</p>
         </div>
         <div className="studio-command-hero__stats">
           {summaryCards.map(([label, value, helper]) => (
@@ -524,8 +549,8 @@ function TeamTasksPage({ tasks, employees, refresh }) {
         <aside className="studio-plane-sidebar portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Control room</p>
-              <h3>Manager focus</h3>
+              <p className="eyebrow">{t('studioAdmin.tasks.controlRoom')}</p>
+              <h3>{t('studioAdmin.tasks.managerFocus')}</h3>
             </div>
           </div>
           <div className="studio-focus-grid">
@@ -550,62 +575,62 @@ function TeamTasksPage({ tasks, employees, refresh }) {
           </div>
           <div className="studio-plane-sidebar__groups">
             <div className="studio-plane-group">
-              <strong>Views</strong>
+              <strong>{t('studioAdmin.tasks.views')}</strong>
               <button
                 type="button"
                 className={`studio-plane-group__item ${!filters.status ? 'studio-plane-group__item--active' : ''}`}
                 onClick={() => setFilters((current) => ({ ...current, status: '' }))}
               >
-                All work items
+                {t('studioAdmin.tasks.allWorkItems')}
               </button>
               <button
                 type="button"
                 className={`studio-plane-group__item ${['assigned', 'pending'].includes(filters.status) ? 'studio-plane-group__item--active' : ''}`}
                 onClick={() => setFilters((current) => ({ ...current, status: 'assigned' }))}
               >
-                Backlog
+                {t('studioAdmin.tasks.backlog')}
               </button>
               <button
                 type="button"
                 className={`studio-plane-group__item ${filters.status === 'ready_for_review' ? 'studio-plane-group__item--active' : ''}`}
                 onClick={() => setFilters((current) => ({ ...current, status: 'ready_for_review' }))}
               >
-                Review queue
+                {t('studioAdmin.tasks.reviewQueue')}
               </button>
               <button
                 type="button"
                 className={`studio-plane-group__item ${filters.status === 'done' ? 'studio-plane-group__item--active' : ''}`}
                 onClick={() => setFilters((current) => ({ ...current, status: 'done' }))}
               >
-                Done ({doneRows.length})
+                {t('studioAdmin.tasks.doneCount', { count: formatNumber(doneRows.length, locale) })}
               </button>
             </div>
             <div className="studio-plane-group">
-              <strong>Quick focus</strong>
+              <strong>{t('studioAdmin.tasks.quickFocus')}</strong>
               <button
                 type="button"
                 className={`studio-plane-group__item ${filters.priority === 'high' ? 'studio-plane-group__item--active' : ''}`}
                 onClick={() => setFilters((current) => ({ ...current, priority: current.priority === 'high' ? '' : 'high' }))}
               >
-                High priority
+                {t('studioAdmin.tasks.highPriority')}
               </button>
               <button
                 type="button"
                 className="studio-plane-group__item"
                 onClick={() => setFilters((current) => ({ ...current, eventName: '', clientName: '' }))}
               >
-                Clear client/event
+                {t('studioAdmin.tasks.clearClientEvent')}
               </button>
               <button
                 type="button"
                 className={`studio-plane-group__item ${selectedMode === 'reassign' ? 'studio-plane-group__item--active' : ''}`}
                 onClick={() => selectedTaskSummary && openTask(selectedTaskSummary.id, 'reassign')}
               >
-                Reassignments
+                {t('studioAdmin.tasks.reassignments')}
               </button>
             </div>
             <div className="studio-plane-group">
-              <strong>Capacity</strong>
+              <strong>{t('studioAdmin.tasks.capacity')}</strong>
               <div className="studio-capacity-list">
                 {busyEmployees.map((employee) => (
                   <button
@@ -617,7 +642,7 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                     <span className="avatar studio-capacity-item__avatar">{getInitials(employee.name)}</span>
                     <span>
                       <strong>{employee.name}</strong>
-                      <small>{employee.activeCount} active items</small>
+                      <small>{t('studioAdmin.tasks.activeItems', { count: formatNumber(employee.activeCount, locale) })}</small>
                     </span>
                   </button>
                 ))}
@@ -629,22 +654,22 @@ function TeamTasksPage({ tasks, employees, refresh }) {
         <section className="studio-plane-main portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Production queue</p>
-              <h3>{filters.status ? formatStatusLabel(filters.status) : 'All studio work items'}</h3>
+              <p className="eyebrow">{t('studioAdmin.tasks.productionQueue')}</p>
+              <h3>{filters.status ? formatStatusLabel(filters.status, t) : t('studioAdmin.tasks.allStudioWorkItems')}</h3>
             </div>
             <div className="studio-queue-health">
-              <span>{rows.length} visible</span>
-              <span>{reviewRows.length} review</span>
-              <span>{overdueRows.length} overdue</span>
+              <span>{t('studioAdmin.tasks.visibleCount', { count: formatNumber(rows.length, locale) })}</span>
+              <span>{t('studioAdmin.tasks.reviewCount', { count: formatNumber(reviewRows.length, locale) })}</span>
+              <span>{t('studioAdmin.tasks.overdueCount', { count: formatNumber(overdueRows.length, locale) })}</span>
             </div>
           </div>
           <div className="studio-plane-list">
             <div className="studio-plane-list__header">
-              <span>ID</span>
-              <span>Title</span>
-              <span>State</span>
-              <span>Priority</span>
-              <span>Assignee</span>
+              <span>{t('studioAdmin.common.id')}</span>
+              <span>{t('studioAdmin.common.title')}</span>
+              <span>{t('studioAdmin.common.state')}</span>
+              <span>{t('studioAdmin.common.priority')}</span>
+              <span>{t('studioAdmin.common.assignee')}</span>
               <span />
             </div>
             {rows.length ? rows.map((task) => (
@@ -664,12 +689,12 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                 <span className="studio-plane-row__id">{String(task.id).toUpperCase()}</span>
                 <div className="studio-plane-row__title">
                   <strong>{task.title}</strong>
-                  <small>{task.clientName || 'Internal'} / {task.eventName || 'No event'}</small>
+                  <small>{task.clientName || t('studioAdmin.common.internal')} / {task.eventName || t('studioAdmin.common.noEvent')}</small>
                   <div className="studio-plane-row__signals">
                     <span className="studio-plane-row__meta-tag">{task.currentVersionLabel}</span>
-                    <span className="studio-plane-row__meta-tag">Updated {formatDate(task.latestUpdate)}</span>
+                    <span className="studio-plane-row__meta-tag">{t('studioAdmin.tasks.updated', { date: formatDate(task.latestUpdate, t, locale, 'noDate') })}</span>
                     {isPastDate(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status) ? (
-                      <span className="studio-chip studio-chip--changes-requested">Overdue</span>
+                      <span className="studio-chip studio-chip--changes-requested">{t('studioAdmin.enums.overdue')}</span>
                     ) : null}
                   </div>
                   <div className="studio-progress-bar studio-progress-bar--row">
@@ -678,49 +703,49 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                 </div>
                 <StudioStatusBadge value={task.status} />
                 <StudioPriorityBadge value={task.priority || 'medium'} />
-                <span>{task.assignedEmployee || 'Unassigned'}</span>
+                <span>{task.assignedEmployee || t('studioAdmin.common.unassigned')}</span>
                 <div className="studio-row-actions">
-                  <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'edit'); }}>Edit</button>
-                  <button type="button" aria-label="Reassign task" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'reassign'); }}>Move</button>
-                  <button type="button" aria-label="Request update" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'request-update'); }}>Update</button>
+                  <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'edit'); }}>{t('studioAdmin.common.edit')}</button>
+                  <button type="button" aria-label={t('studioAdmin.tasks.reassignTaskAria')} onClick={(event) => { event.stopPropagation(); openTask(task.id, 'reassign'); }}>{t('studioAdmin.tasks.move')}</button>
+                  <button type="button" aria-label={t('studioAdmin.tasks.requestUpdateAria')} onClick={(event) => { event.stopPropagation(); openTask(task.id, 'request-update'); }}>{t('studioAdmin.tasks.update')}</button>
                 </div>
               </article>
             )) : (
-              <EmptyState title="No work items found" message="Try changing the filters or assign a new studio task." />
+              <EmptyState title={t('studioAdmin.tasks.noWorkItems')} message={t('studioAdmin.tasks.noWorkItemsDescription')} />
             )}
           </div>
         </section>
 
         <aside className="studio-plane-detail">
-          {loadingTask ? <LoadingState label="Loading work item" /> : null}
+          {loadingTask ? <LoadingState label={t('studioAdmin.tasks.loadingWorkItem')} /> : null}
           {selectedTaskSummary ? (
             <>
               <section className="portal-panel studio-plane-properties">
                 <div className="studio-drawer__header">
                   <div>
-                    <p className="eyebrow">Properties</p>
+                    <p className="eyebrow">{t('studioAdmin.tasks.properties')}</p>
                     <h3>{selectedTaskSummary.title}</h3>
                   </div>
                 </div>
                 <div className="studio-plane-properties__grid">
-                  <div><span>State</span><strong>{formatStatusLabel(selectedTaskSummary.status)}</strong></div>
-                  <div><span>Assignee</span><strong>{selectedTaskSummary.assignedEmployee || 'Unassigned'}</strong></div>
-                  <div><span>Priority</span><strong>{formatLabel(selectedTaskSummary.priority)}</strong></div>
-                  <div><span>Due date</span><strong>{formatDate(selectedTaskSummary.deadline)}</strong></div>
-                  <div><span>Progress</span><strong>{selectedTaskSummary.progressPercentage || 0}%</strong></div>
-                  <div><span>Tracked</span><strong>{formatDuration(selectedTaskSummary.trackedSeconds)}</strong></div>
+                  <div><span>{t('studioAdmin.common.state')}</span><strong>{formatStatusLabel(selectedTaskSummary.status, t)}</strong></div>
+                  <div><span>{t('studioAdmin.common.assignee')}</span><strong>{selectedTaskSummary.assignedEmployee || t('studioAdmin.common.unassigned')}</strong></div>
+                  <div><span>{t('studioAdmin.common.priority')}</span><strong>{formatLabel(selectedTaskSummary.priority, t)}</strong></div>
+                  <div><span>{t('studioAdmin.common.dueDate')}</span><strong>{formatDate(selectedTaskSummary.deadline, t, locale)}</strong></div>
+                  <div><span>{t('studioAdmin.common.progress')}</span><strong>{formatPercent(selectedTaskSummary.progressPercentage, locale)}</strong></div>
+                  <div><span>{t('studioAdmin.common.tracked')}</span><strong>{formatDuration(selectedTaskSummary.trackedSeconds, t, locale)}</strong></div>
                 </div>
                 <div className="studio-progress-bar studio-progress-bar--detail">
                   <span style={{ width: `${Math.max(0, Math.min(100, Number(selectedTaskSummary.progressPercentage || 0)))}%` }} />
                 </div>
                 <div className="studio-plane-properties__copy">
-                  <p><strong>Brief:</strong> {selectedTaskSummary.brief || 'No brief added yet.'}</p>
-                  <p><strong>Description:</strong> {selectedTaskSummary.description || 'No description yet.'}</p>
+                  <p><strong>{t('studioAdmin.common.brief')}:</strong> {selectedTaskSummary.brief || t('studioAdmin.common.noBrief')}</p>
+                  <p><strong>{t('studioAdmin.common.description')}:</strong> {selectedTaskSummary.description || t('studioAdmin.common.noDescription')}</p>
                 </div>
                 <div className="studio-version-list">
                   {(selectedTaskSummary.activityLogs || []).slice(0, 5).map((log) => (
                     <article key={log.id} className="studio-version-card">
-                      <strong>{log.action}</strong>
+                      <strong>{formatLabel(log.action, t)}</strong>
                       <span>{log.description}</span>
                     </article>
                   ))}
@@ -743,9 +768,9 @@ function TeamTasksPage({ tasks, employees, refresh }) {
             </>
           ) : (
             <section className="portal-panel">
-              <p className="eyebrow">Work item detail</p>
-              <h3>Select a task</h3>
-              <p className="studio-muted">Choose any row to inspect its properties, history, versions, reassignments, and update requests.</p>
+              <p className="eyebrow">{t('studioAdmin.tasks.workItemDetail')}</p>
+              <h3>{t('studioAdmin.tasks.selectTask')}</h3>
+              <p className="studio-muted">{t('studioAdmin.tasks.selectTaskDescription')}</p>
             </section>
           )}
         </aside>
@@ -754,12 +779,12 @@ function TeamTasksPage({ tasks, employees, refresh }) {
       <section className="portal-panel studio-done-tasks">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Completed work</p>
-            <h3>Done Tasks</h3>
-            <p className="studio-muted">Tasks move here automatically when they are marked done or approved.</p>
+            <p className="eyebrow">{t('studioAdmin.tasks.completedWork')}</p>
+            <h3>{t('studioAdmin.tasks.doneTasks')}</h3>
+            <p className="studio-muted">{t('studioAdmin.tasks.doneTasksDescription')}</p>
           </div>
           <button type="button" className="text-button" onClick={() => setFilters((current) => ({ ...current, status: 'done' }))}>
-            Show in queue ({doneRows.length})
+            {t('studioAdmin.tasks.showInQueue', { count: formatNumber(doneRows.length, locale) })}
           </button>
         </div>
         {doneRows.length ? (
@@ -769,19 +794,21 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                 <span className="studio-done-task__check" aria-hidden="true">✓</span>
                 <span>
                   <strong>{task.title}</strong>
-                  <small>{task.assignedEmployee || 'Unassigned'} · {task.completedAt ? `Done ${formatDate(task.completedAt)}` : 'Approved'}</small>
+                  <small>{task.assignedEmployee || t('studioAdmin.common.unassigned')} · {task.completedAt ? t('studioAdmin.tasks.doneOn', { date: formatDate(task.completedAt, t, locale) }) : formatStatusLabel('approved', t)}</small>
                 </span>
                 <StudioStatusBadge value={task.status} />
               </button>
             ))}
           </div>
-        ) : <EmptyState title="No done tasks yet" message="Completed tasks will appear here automatically." />}
+        ) : <EmptyState title={t('studioAdmin.tasks.noDoneTasks')} message={t('studioAdmin.tasks.noDoneTasksDescription')} />}
       </section>
     </div>
   );
 }
 
 function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const [form, setForm] = useState({ ...task });
   const [versionFiles, setVersionFiles] = useState([]);
   const [versionNotes, setVersionNotes] = useState('');
@@ -818,7 +845,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
     });
     await refresh();
     await onRefreshTask(task.id, 'edit');
-    setMessage('Task edited and sent again to employee.');
+    setMessage(t('studioAdmin.detail.editSuccess'));
   }
 
   async function submitVersion(event) {
@@ -839,7 +866,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
     });
     await refresh();
     await onRefreshTask(task.id, 'reassign');
-    setMessage('Task reassigned with weak-point note.');
+    setMessage(t('studioAdmin.detail.reassignSuccess'));
     setReassignReason('');
   }
 
@@ -847,11 +874,11 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
     event.preventDefault();
     await patchPortalResource(`studio-admin/tasks/${task.id}`, {
       status: 'changes_requested',
-      notes: `${form.notes || ''}\nWeak point / update request: ${updateReason.trim()}`.trim()
+      notes: `${form.notes || ''}\n${t('studioAdmin.detail.updateRequestNote', { reason: updateReason.trim() })}`.trim()
     });
     await refresh();
     await onRefreshTask(task.id, 'request-update');
-    setMessage('Update request sent back to employee.');
+    setMessage(t('studioAdmin.detail.updateSuccess'));
     setUpdateReason('');
   }
 
@@ -859,7 +886,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
     await patchPortalResource(`studio-admin/tasks/${task.id}`, { status: 'completed' });
     await refresh();
     await onRefreshTask(task.id, 'view');
-    setMessage('Task moved to Done.');
+    setMessage(t('studioAdmin.detail.doneSuccess'));
   }
 
   const readOnly = mode === 'view';
@@ -871,24 +898,24 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
   const summaryCards = (
     <div className="studio-task-detail-grid">
       <div className="portal-card">
-        <span>Status</span>
-        <strong>{formatStatusLabel(task.status)}</strong>
+        <span>{t('studioAdmin.common.status')}</span>
+        <strong>{formatStatusLabel(task.status, t)}</strong>
         <p>{task.currentVersionLabel}</p>
       </div>
       <div className="portal-card">
-        <span>Tracked Time</span>
-        <strong>{formatDuration(task.trackedSeconds || 0)}</strong>
-        <p>{task.isTimerRunning ? 'Timer currently running' : 'Timer not running'}</p>
+        <span>{t('studioAdmin.common.trackedTime')}</span>
+        <strong>{formatDuration(task.trackedSeconds || 0, t, locale)}</strong>
+        <p>{task.isTimerRunning ? t('studioAdmin.detail.timerRunning') : t('studioAdmin.detail.timerStopped')}</p>
       </div>
       <div className="portal-card">
-        <span>Started</span>
-        <strong>{task.startedAt ? formatDate(task.startedAt) : 'Not started'}</strong>
-        <p>{task.completedAt ? `Done ${formatDate(task.completedAt)}` : 'Still active'}</p>
+        <span>{t('studioAdmin.detail.started')}</span>
+        <strong>{task.startedAt ? formatDate(task.startedAt, t, locale) : t('studioAdmin.detail.notStarted')}</strong>
+        <p>{task.completedAt ? t('studioAdmin.tasks.doneOn', { date: formatDate(task.completedAt, t, locale) }) : t('studioAdmin.detail.stillActive')}</p>
       </div>
       <div className="portal-card">
-        <span>Assigned</span>
-        <strong>{task.assignedEmployee || 'Unassigned'}</strong>
-        <p>{task.clientName && task.eventName ? `${task.clientName} / ${task.eventName}` : task.clientName || task.eventName || 'No client or event'}</p>
+        <span>{t('studioAdmin.detail.assigned')}</span>
+        <strong>{task.assignedEmployee || t('studioAdmin.common.unassigned')}</strong>
+        <p>{task.clientName && task.eventName ? `${task.clientName} / ${task.eventName}` : task.clientName || task.eventName || t('studioAdmin.common.noClientOrEvent')}</p>
       </div>
     </div>
   );
@@ -898,17 +925,17 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
       <div className="studio-drawer__header">
         <div>
           <p className="eyebrow">
-            {mode === 'view' ? 'Request details' : null}
-            {mode === 'edit' ? 'Edit request' : null}
-            {mode === 'reassign' ? 'Reassign task' : null}
-            {mode === 'request-update' ? 'Request employee update' : null}
+            {mode === 'view' ? t('studioAdmin.detail.requestDetails') : null}
+            {mode === 'edit' ? t('studioAdmin.detail.editRequest') : null}
+            {mode === 'reassign' ? t('studioAdmin.detail.reassignTask') : null}
+            {mode === 'request-update' ? t('studioAdmin.detail.requestEmployeeUpdate') : null}
           </p>
           <h3>{task.title}</h3>
         </div>
         <div className="studio-actions">
-          {readOnly ? <button type="button" onClick={() => onRefreshTask(task.id, 'edit')}>Edit task</button> : null}
-          {readOnly && !isDone ? <button className="primary-button" type="button" onClick={markTaskDone}>Mark as done</button> : null}
-          <button type="button" className="text-button" onClick={onClose}>Close</button>
+          {readOnly ? <button type="button" onClick={() => onRefreshTask(task.id, 'edit')}>{t('studioAdmin.detail.editTask')}</button> : null}
+          {readOnly && !isDone ? <button className="primary-button" type="button" onClick={markTaskDone}>{t('studioAdmin.detail.markDone')}</button> : null}
+          <button type="button" className="text-button" onClick={onClose}>{t('studioAdmin.common.close')}</button>
         </div>
       </div>
       {summaryCards}
@@ -916,41 +943,41 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
         <div className="studio-task-editor">
           <div className="studio-form__grid studio-task-editor__grid">
             <label className="studio-task-editor__field studio-task-editor__field--wide">
-              <span>Title</span>
-              <div className="studio-task-editor__value">{form.title || 'Untitled task'}</div>
+              <span>{t('studioAdmin.common.title')}</span>
+              <div className="studio-task-editor__value">{form.title || t('studioAdmin.common.untitledTask')}</div>
             </label>
             <label className="studio-task-editor__field studio-task-editor__field--wide">
-              <span>Brief</span>
-              <div className="studio-task-editor__value">{form.brief || 'No brief added yet.'}</div>
+              <span>{t('studioAdmin.common.brief')}</span>
+              <div className="studio-task-editor__value">{form.brief || t('studioAdmin.common.noBrief')}</div>
             </label>
             <label className="studio-task-editor__field">
-              <span>Event</span>
-              <div className="studio-task-editor__value">{form.eventName || 'No event linked'}</div>
+              <span>{t('studioAdmin.common.event')}</span>
+              <div className="studio-task-editor__value">{form.eventName || t('studioAdmin.common.noEventLinked')}</div>
             </label>
             <label className="studio-task-editor__field">
-              <span>Client</span>
-              <div className="studio-task-editor__value">{form.clientName || 'No client linked'}</div>
+              <span>{t('studioAdmin.common.client')}</span>
+              <div className="studio-task-editor__value">{form.clientName || t('studioAdmin.common.noClientLinked')}</div>
             </label>
             <label className="studio-task-editor__field">
-              <span>Priority</span>
-              <div className="studio-task-editor__value">{formatLabel(form.priority)}</div>
+              <span>{t('studioAdmin.common.priority')}</span>
+              <div className="studio-task-editor__value">{formatLabel(form.priority, t)}</div>
             </label>
             <label className="studio-task-editor__field">
-              <span>Deadline</span>
-              <div className="studio-task-editor__value">{formatDate(form.deadline)}</div>
+              <span>{t('studioAdmin.common.deadline')}</span>
+              <div className="studio-task-editor__value">{formatDate(form.deadline, t, locale)}</div>
             </label>
           </div>
           <div className="studio-task-editor__stack">
             <label className="studio-task-editor__field">
-              <span>Description</span>
+              <span>{t('studioAdmin.common.description')}</span>
               <div className="studio-task-editor__value studio-task-editor__value--multiline">
-                {form.description || 'No description yet.'}
+                {form.description || t('studioAdmin.common.noDescription')}
               </div>
             </label>
             <label className="studio-task-editor__field">
-              <span>Notes</span>
+              <span>{t('studioAdmin.common.notes')}</span>
               <div className="studio-task-editor__value studio-task-editor__value--multiline">
-                {form.notes || 'No notes yet.'}
+                {form.notes || t('studioAdmin.common.noNotes')}
               </div>
             </label>
           </div>
@@ -960,35 +987,35 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
         <div className="studio-task-editor">
           <div className="studio-form__grid studio-task-editor__grid">
             <label className="studio-task-editor__field studio-task-editor__field--wide">
-              <span>Title</span>
+              <span>{t('studioAdmin.common.title')}</span>
               <input value={form.title || ''} onChange={(event) => setForm({ ...form, title: event.target.value })} />
             </label>
             <label className="studio-task-editor__field studio-task-editor__field--wide">
-              <span>Brief</span>
+              <span>{t('studioAdmin.common.brief')}</span>
               <input value={form.brief || ''} onChange={(event) => setForm({ ...form, brief: event.target.value })} />
             </label>
             <label className="studio-task-editor__field">
-              <span>Event</span>
+              <span>{t('studioAdmin.common.event')}</span>
               <input value={form.eventName || ''} onChange={(event) => setForm({ ...form, eventName: event.target.value })} />
             </label>
             <label className="studio-task-editor__field">
-              <span>Client</span>
+              <span>{t('studioAdmin.common.client')}</span>
               <input value={form.clientName || ''} onChange={(event) => setForm({ ...form, clientName: event.target.value })} />
             </label>
             <label className="studio-task-editor__field">
-              <span>Assigned employee</span>
+              <span>{t('studioAdmin.detail.assignedEmployee')}</span>
               <select value={form.assignedTo || ''} onChange={(event) => setForm({ ...form, assignedTo: event.target.value })}>
                 {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
               </select>
             </label>
             <label className="studio-task-editor__field">
-              <span>Status</span>
+              <span>{t('studioAdmin.common.status')}</span>
               <select value={form.status || 'assigned'} onChange={(event) => setForm({ ...form, status: event.target.value })}>
-                {statuses.map((status) => <option key={status} value={status}>{formatStatusLabel(status)}</option>)}
+                {statuses.map((status) => <option key={status} value={status}>{formatStatusLabel(status, t)}</option>)}
               </select>
             </label>
             <label className="studio-task-editor__field">
-              <span>Progress</span>
+              <span>{t('studioAdmin.common.progress')}</span>
               <input
                 type="number"
                 min="0"
@@ -1005,76 +1032,76 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
               />
             </label>
             <label className="studio-task-editor__field">
-              <span>Priority</span>
+              <span>{t('studioAdmin.common.priority')}</span>
               <select value={form.priority || 'medium'} onChange={(event) => setForm({ ...form, priority: event.target.value })}>
-                {priorities.map((priority) => <option key={priority} value={priority}>{formatLabel(priority)}</option>)}
+                {priorities.map((priority) => <option key={priority} value={priority}>{formatLabel(priority, t)}</option>)}
               </select>
             </label>
             <label className="studio-task-editor__field">
-              <span>Deadline</span>
+              <span>{t('studioAdmin.common.deadline')}</span>
               <input type="date" value={form.deadline || ''} onChange={(event) => setForm({ ...form, deadline: event.target.value })} />
             </label>
           </div>
           <div className="studio-task-editor__stack">
             <label className="studio-task-editor__field">
-              <span>Description</span>
+              <span>{t('studioAdmin.common.description')}</span>
               <textarea value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} />
             </label>
             <label className="studio-task-editor__field">
-              <span>Notes</span>
+              <span>{t('studioAdmin.common.notes')}</span>
               <textarea value={form.notes || ''} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
             </label>
           </div>
         </div>
       ) : null}
-      {isEditMode ? <button className="primary-button" type="button" onClick={saveTask}>Save and send again</button> : null}
+      {isEditMode ? <button className="primary-button" type="button" onClick={saveTask}>{t('studioAdmin.detail.saveAndSend')}</button> : null}
       {isReassignMode ? (
         <form className="studio-mini-form" onSubmit={submitReassign}>
           <div className="studio-form__grid">
             <label>
-              <span>Current employee</span>
-              <input readOnly value={task.assignedEmployee || 'Unassigned'} />
+              <span>{t('studioAdmin.detail.currentEmployee')}</span>
+              <input readOnly value={task.assignedEmployee || t('studioAdmin.common.unassigned')} />
             </label>
             <label>
-              <span>New employee</span>
+              <span>{t('studioAdmin.detail.newEmployee')}</span>
               <select value={form.assignedTo || ''} onChange={(event) => setForm({ ...form, assignedTo: event.target.value })}>
-                {!reassignOptions.length ? <option value="">No other studio employee available</option> : null}
-                {reassignOptions.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} ({roleLabels[employee.role] || formatLabel(employee.role)})</option>)}
+                {!reassignOptions.length ? <option value="">{t('studioAdmin.detail.noOtherEmployee')}</option> : null}
+                {reassignOptions.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} ({formatLabel(employee.role, t)})</option>)}
               </select>
             </label>
             <label>
-              <span>Current status</span>
-              <input readOnly value={formatStatusLabel(task.status)} />
+              <span>{t('studioAdmin.detail.currentStatus')}</span>
+              <input readOnly value={formatStatusLabel(task.status, t)} />
             </label>
             <label>
-              <span>New assignee role</span>
-              <input readOnly value={selectedEmployee ? `${formatLabel(selectedEmployee.department)} / ${roleLabels[selectedEmployee.role] || formatLabel(selectedEmployee.role)}` : 'No reassignment target available'} />
+              <span>{t('studioAdmin.detail.newAssigneeRole')}</span>
+              <input readOnly value={selectedEmployee ? `${formatLabel(selectedEmployee.department, t)} / ${formatLabel(selectedEmployee.role, t)}` : t('studioAdmin.detail.noReassignmentTarget')} />
             </label>
           </div>
           <label>
-            <span>Weak point / why reassign?</span>
-            <textarea required value={reassignReason} onChange={(event) => setReassignReason(event.target.value)} placeholder="Tell what is the weak point and why another employee should continue this task." />
+            <span>{t('studioAdmin.detail.reassignReason')}</span>
+            <textarea required value={reassignReason} onChange={(event) => setReassignReason(event.target.value)} placeholder={t('studioAdmin.detail.reassignReasonPlaceholder')} />
           </label>
-          <button className="primary-button" type="submit" disabled={!canSubmitReassign}>Confirm reassign</button>
+          <button className="primary-button" type="submit" disabled={!canSubmitReassign}>{t('studioAdmin.detail.confirmReassign')}</button>
         </form>
       ) : null}
       {isRequestUpdateMode ? (
         <form className="studio-mini-form" onSubmit={submitRequestUpdate}>
           <div className="studio-form__grid">
             <label>
-              <span>Employee</span>
-              <input readOnly value={task.assignedEmployee || 'Unassigned'} />
+              <span>{t('studioAdmin.common.employee')}</span>
+              <input readOnly value={task.assignedEmployee || t('studioAdmin.common.unassigned')} />
             </label>
             <label>
-              <span>Status to send back</span>
-              <input readOnly value="Changes Requested" />
+              <span>{t('studioAdmin.detail.statusToSendBack')}</span>
+              <input readOnly value={formatStatusLabel('changes_requested', t)} />
             </label>
           </div>
           <label>
-            <span>What should the employee fix?</span>
-            <textarea required value={updateReason} onChange={(event) => setUpdateReason(event.target.value)} placeholder="Explain the weak point and what should be updated, then send it back again to the employee." />
+            <span>{t('studioAdmin.detail.fixPrompt')}</span>
+            <textarea required value={updateReason} onChange={(event) => setUpdateReason(event.target.value)} placeholder={t('studioAdmin.detail.fixPlaceholder')} />
           </label>
-          <button className="primary-button" type="submit">Send update request</button>
+          <button className="primary-button" type="submit">{t('studioAdmin.detail.sendUpdateRequest')}</button>
         </form>
       ) : null}
       {message ? <span>{message}</span> : null}
@@ -1085,21 +1112,21 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
               <article key={version.id} className="studio-version-card">
                 <strong>{version.versionLabel}</strong>
                 <StudioStatusBadge value={version.status} />
-                <span>{version.isLatest ? 'Latest Version' : ''}</span>
-                <span>{version.isFinal ? 'Final Approved Version' : ''}</span>
+                <span>{version.isLatest ? t('studioAdmin.detail.latestVersion') : ''}</span>
+                <span>{version.isFinal ? t('studioAdmin.detail.finalApprovedVersion') : ''}</span>
               </article>
-            )) : <EmptyState title="No versions yet" message="Submitted versions will appear here without replacing old media." />}
+            )) : <EmptyState title={t('studioAdmin.detail.noVersions')} message={t('studioAdmin.detail.noVersionsDescription')} />}
           </div>
           <form className="studio-mini-form" onSubmit={submitVersion}>
             <label>
-              <span>Add submitted version files</span>
+              <span>{t('studioAdmin.detail.addVersionFiles')}</span>
               <input type="file" multiple onChange={(event) => setVersionFiles(event.target.files)} />
             </label>
             <label>
-              <span>Version notes</span>
+              <span>{t('studioAdmin.detail.versionNotes')}</span>
               <textarea value={versionNotes} onChange={(event) => setVersionNotes(event.target.value)} />
             </label>
-            <button className="primary-button" type="submit">Create version</button>
+            <button className="primary-button" type="submit">{t('studioAdmin.detail.createVersion')}</button>
           </form>
         </>
       ) : null}
@@ -1108,6 +1135,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
 }
 
 function ReassignTasksPage({ tasks, employees, refresh }) {
+  const { t } = useTranslation();
   const [taskId, setTaskId] = useState(tasks[0]?.id || '');
   const [assignedTo, setAssignedTo] = useState('');
   const [reason, setReason] = useState('');
@@ -1124,33 +1152,34 @@ function ReassignTasksPage({ tasks, employees, refresh }) {
     <form className="studio-form studio-form--compact portal-panel portal-panel--compact" onSubmit={submit}>
       <div className="studio-form__grid">
         <label>
-          <span>Select task</span>
+          <span>{t('studioAdmin.tasks.selectTask')}</span>
           <select value={taskId} onChange={(event) => setTaskId(event.target.value)}>
             {tasks.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>
         </label>
         <label>
-          <span>Current assigned employee</span>
+          <span>{t('studioAdmin.reassign.currentEmployee')}</span>
           <input readOnly value={task?.assignedEmployee || ''} />
         </label>
         <label>
-          <span>New employee</span>
+          <span>{t('studioAdmin.detail.newEmployee')}</span>
           <select required value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)}>
-            <option value="">Select employee</option>
+            <option value="">{t('studioAdmin.assignment.selectEmployee')}</option>
             {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
           </select>
         </label>
       </div>
       <label>
-        <span>Reassignment reason</span>
+        <span>{t('studioAdmin.reassign.reason')}</span>
         <textarea required value={reason} onChange={(event) => setReason(event.target.value)} />
       </label>
-      <button className="primary-button" type="submit">Reassign task</button>
+      <button className="primary-button" type="submit">{t('studioAdmin.detail.reassignTask')}</button>
     </form>
   );
 }
 
 function StudioMediaLibraryPage() {
+  const { t } = useTranslation();
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
 
@@ -1160,25 +1189,25 @@ function StudioMediaLibraryPage() {
       .catch((requestError) => setError(requestError.message));
   }, []);
 
-  if (error) return <EmptyState title="Unable to load media library" message={error} />;
-  if (!items) return <LoadingState label="Loading media library" />;
-  if (!items.length) return <EmptyState title="No approved media yet" message="Approved and final version files will appear here grouped by client, event, task, and version." />;
+  if (error) return <EmptyState title={t('studioAdmin.media.loadError')} message={error} />;
+  if (!items) return <LoadingState label={t('studioAdmin.media.loading')} />;
+  if (!items.length) return <EmptyState title={t('studioAdmin.media.empty')} message={t('studioAdmin.media.emptyDescription')} />;
 
   return (
     <div className="studio-media-grid">
       {items.map((item) => (
         <article key={item.id} className="studio-media-card">
-          <div className="studio-media-card__preview">{String(item.fileType || '').startsWith('image/') && item.fileUrl ? <img src={item.fileUrl} alt="" /> : <span>{item.fileType || 'file'}</span>}</div>
+          <div className="studio-media-card__preview">{String(item.fileType || '').startsWith('image/') && item.fileUrl ? <img src={item.fileUrl} alt="" /> : <span>{item.fileType || t('studioAdmin.enums.file')}</span>}</div>
           <strong>{item.fileName}</strong>
           <span>{item.clientName} / {item.eventName}</span>
           <span>{item.taskTitle} / {item.versionLabel}</span>
           <div className="studio-actions">
             <StudioStatusBadge value={item.status} />
-            {item.isFinal ? <span className="studio-chip studio-chip--completed">Final</span> : null}
+            {item.isFinal ? <span className="studio-chip studio-chip--completed">{t('studioAdmin.enums.final')}</span> : null}
           </div>
           <div className="studio-row-actions">
-            <a href={item.fileUrl} target="_blank" rel="noreferrer">View version</a>
-            <a href={item.fileUrl} download={item.fileName}>Download file</a>
+            <a href={item.fileUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.viewVersion')}</a>
+            <a href={item.fileUrl} download={item.fileName}>{t('studioAdmin.media.downloadFile')}</a>
           </div>
         </article>
       ))}
@@ -1187,11 +1216,11 @@ function StudioMediaLibraryPage() {
 }
 
 const studioBoardColumns = [
-  { key: 'open', label: 'Open' },
-  { key: 'in_progress', label: 'In Progress' },
-  { key: 'review', label: 'Review' },
-  { key: 'changes_requested', label: 'Changes Requested' },
-  { key: 'done', label: 'Done' }
+  { key: 'open', labelKey: 'open' },
+  { key: 'in_progress', labelKey: 'in_progress' },
+  { key: 'review', labelKey: 'review' },
+  { key: 'changes_requested', labelKey: 'changes_requested' },
+  { key: 'done', labelKey: 'done' }
 ];
 
 function getTaskBoardLane(task) {
@@ -1221,17 +1250,20 @@ function getInitials(name) {
 }
 
 function StudioPriorityBadge({ value }) {
-  return <span className={`studio-chip studio-chip--priority-${String(value || '').replaceAll('_', '-')}`}>{formatLabel(value)}</span>;
+  const { t } = useTranslation();
+  return <span className={`studio-chip studio-chip--priority-${String(value || '').replaceAll('_', '-')}`}>{formatLabel(value, t)}</span>;
 }
 
 function StudioProgressRing({ value = 0 }) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const safeValue = Math.max(0, Math.min(100, Number(value) || 0));
   const radius = 24;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - ((safeValue / 100) * circumference);
 
   return (
-    <div className="studio-progress-ring" aria-label={`${safeValue}% progress`}>
+    <div className="studio-progress-ring" aria-label={t('studioAdmin.progress.progressAria', { value: formatPercent(safeValue, locale) })}>
       <svg viewBox="0 0 64 64" aria-hidden="true">
         <circle cx="32" cy="32" r={radius} className="studio-progress-ring__track" />
         <circle
@@ -1242,22 +1274,25 @@ function StudioProgressRing({ value = 0 }) {
           style={{ strokeDasharray: circumference, strokeDashoffset: dashOffset }}
         />
       </svg>
-      <strong>{safeValue}%</strong>
+      <strong>{formatPercent(safeValue, locale)}</strong>
     </div>
   );
 }
 
 function StudioDashboardEmptyState() {
+  const { t } = useTranslation();
   return (
     <section className="portal-panel studio-dashboard-empty">
-      <p className="eyebrow">Getting started</p>
-      <h3>Start by assigning your first studio task</h3>
-      <p className="studio-muted">Once the team starts working, this dashboard will show workload, progress, deadlines, tracked hours, and what was finished on time.</p>
+      <p className="eyebrow">{t('studioAdmin.progress.gettingStarted')}</p>
+      <h3>{t('studioAdmin.progress.emptyTitle')}</h3>
+      <p className="studio-muted">{t('studioAdmin.progress.emptyDescription')}</p>
     </section>
   );
 }
 
 function StudioProgressPage({ employees }) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState('');
   const [operationsView, setOperationsView] = useState('board');
@@ -1306,20 +1341,20 @@ function StudioProgressPage({ employees }) {
       deadlineBreakdown,
       board,
       kpis: [
-        ['Total Tasks', safeOverview.total ?? tasks.length],
-        ['Active Employees', safeOverview.activeEmployees ?? employeeStats.filter((employee) => employee.totalTasks > 0).length],
-        ['Overdue', safeOverview.overdue ?? deadlineBreakdown.overdueOpen ?? 0],
-        ['Completion Rate', `${safeOverview.completionRate ?? 0}%`]
+        [t('studioAdmin.progress.totalTasks'), formatNumber(safeOverview.total ?? tasks.length, locale)],
+        [t('studioAdmin.progress.activeEmployees'), formatNumber(safeOverview.activeEmployees ?? employeeStats.filter((employee) => employee.totalTasks > 0).length, locale)],
+        [t('studioAdmin.enums.overdue'), formatNumber(safeOverview.overdue ?? deadlineBreakdown.overdueOpen ?? 0, locale)],
+        [t('studioAdmin.progress.completionRate'), formatPercent(safeOverview.completionRate ?? 0, locale)]
       ],
       optionalKpis: (safeOverview.completed ?? 0) >= 3 ? [
-        ['Avg Hours / Task', formatDuration(report.avgHoursPerTask ?? 0)],
-        ['Avg Hours / Done Task', formatDuration(report.avgHoursPerCompletedTask ?? 0)]
+        [t('studioAdmin.progress.avgHoursTask'), formatDuration(report.avgHoursPerTask ?? 0, t, locale)],
+        [t('studioAdmin.progress.avgHoursDoneTask'), formatDuration(report.avgHoursPerCompletedTask ?? 0, t, locale)]
       ] : []
     };
-  }, [overview]);
+  }, [locale, overview, t]);
 
-  if (error) return <EmptyState title="Unable to load progress" message={error} />;
-  if (!overview) return <LoadingState label="Loading studio progress" />;
+  if (error) return <EmptyState title={t('studioAdmin.progress.loadError')} message={error} />;
+  if (!overview) return <LoadingState label={t('studioAdmin.progress.loading')} />;
 
   async function moveTaskToLane(taskId, lane) {
     const task = dashboard.tasks.find((item) => String(item.id) === String(taskId));
@@ -1340,25 +1375,25 @@ function StudioProgressPage({ employees }) {
     <div className="studio-workspace">
       <section className="portal-panel studio-progress-hero">
         <div>
-          <p className="eyebrow">Creative production dashboard</p>
-          <h3>Studio team performance</h3>
-          <p className="studio-muted">A lightweight view of who is editing what, what needs review, and which work is slipping past deadline.</p>
+          <p className="eyebrow">{t('studioAdmin.progress.eyebrow')}</p>
+          <h3>{t('studioAdmin.progress.title')}</h3>
+          <p className="studio-muted">{t('studioAdmin.progress.description')}</p>
         </div>
         <div className="studio-progress-hero__stats">
           <article className="portal-card">
-            <span>Most active</span>
-            <strong>{dashboard.report.busiestEmployee?.name || dashboard.report.topPerformer?.name || 'No activity yet'}</strong>
-            <p>{dashboard.report.busiestEmployee ? `${dashboard.report.busiestEmployee.openTasks ?? 0} open tasks / ${formatDuration(dashboard.report.busiestEmployee.trackedSeconds ?? 0)} tracked` : 'Team activity will appear here.'}</p>
+            <span>{t('studioAdmin.progress.mostActive')}</span>
+            <strong>{dashboard.report.busiestEmployee?.name || dashboard.report.topPerformer?.name || t('studioAdmin.common.noActivityYet')}</strong>
+            <p>{dashboard.report.busiestEmployee ? t('studioAdmin.progress.activeDetail', { count: formatNumber(dashboard.report.busiestEmployee.openTasks ?? 0, locale), duration: formatDuration(dashboard.report.busiestEmployee.trackedSeconds ?? 0, t, locale) }) : t('studioAdmin.progress.activityPlaceholder')}</p>
           </article>
           <article className="portal-card">
-            <span>Done on time</span>
-            <strong>{dashboard.deadlineBreakdown.finishedBeforeDeadline ?? 0}</strong>
-            <p>{dashboard.deadlineBreakdown.finishedAfterDeadline ?? 0} tasks were finished after deadline.</p>
+            <span>{t('studioAdmin.progress.doneOnTime')}</span>
+            <strong>{formatNumber(dashboard.deadlineBreakdown.finishedBeforeDeadline ?? 0, locale)}</strong>
+            <p>{t('studioAdmin.progress.finishedLateDetail', { count: formatNumber(dashboard.deadlineBreakdown.finishedAfterDeadline ?? 0, locale) })}</p>
           </article>
           <article className="portal-card">
-            <span>Needs attention</span>
-            <strong>{dashboard.report.needsAttention?.name || 'No blockers'}</strong>
-            <p>{dashboard.report.needsAttention ? `${dashboard.report.needsAttention.changesRequestedTasks ?? 0} needs fixes / ${dashboard.report.needsAttention.overdueTasks ?? 0} overdue` : 'No employee currently blocked.'}</p>
+            <span>{t('studioAdmin.progress.needsAttention')}</span>
+            <strong>{dashboard.report.needsAttention?.name || t('studioAdmin.progress.noBlockers')}</strong>
+            <p>{dashboard.report.needsAttention ? t('studioAdmin.progress.attentionDetail', { fixes: formatNumber(dashboard.report.needsAttention.changesRequestedTasks ?? 0, locale), overdue: formatNumber(dashboard.report.needsAttention.overdueTasks ?? 0, locale) }) : t('studioAdmin.progress.noBlockedEmployee')}</p>
           </article>
         </div>
       </section>
@@ -1387,8 +1422,8 @@ function StudioProgressPage({ employees }) {
         <article className="portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Team</p>
-              <h3>Small-team workload</h3>
+              <p className="eyebrow">{t('studioAdmin.progress.team')}</p>
+              <h3>{t('studioAdmin.progress.teamWorkload')}</h3>
             </div>
           </div>
           {dashboard.employeeStats.length > 8 ? (
@@ -1396,21 +1431,21 @@ function StudioProgressPage({ employees }) {
               <table className="portal-table studio-table">
                 <thead>
                   <tr>
-                    <th>Employee</th>
-                    <th>Role</th>
-                    <th>Open</th>
-                    <th>Tracked</th>
-                    <th>Progress</th>
+                    <th>{t('studioAdmin.common.employee')}</th>
+                    <th>{t('studioAdmin.common.role')}</th>
+                    <th>{t('studioAdmin.enums.open')}</th>
+                    <th>{t('studioAdmin.common.tracked')}</th>
+                    <th>{t('studioAdmin.common.progress')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {dashboard.employeeStats.map((employee) => (
                     <tr key={employee.id}>
                       <td>{employee.name}</td>
-                      <td>{roleLabels[employee.role] || formatLabel(employee.role)}</td>
-                      <td>{employee.openTasks}</td>
-                      <td>{formatDuration(employee.trackedSeconds)}</td>
-                      <td>{employee.averageProgress}%</td>
+                      <td>{formatLabel(employee.role, t)}</td>
+                      <td>{formatNumber(employee.openTasks, locale)}</td>
+                      <td>{formatDuration(employee.trackedSeconds, t, locale)}</td>
+                      <td>{formatPercent(employee.averageProgress, locale)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1425,27 +1460,27 @@ function StudioProgressPage({ employees }) {
                       <div className="avatar studio-team-card__avatar">{getInitials(employee.name)}</div>
                       <div>
                         <strong>{employee.name}</strong>
-                        <span>{roleLabels[employee.role] || formatLabel(employee.role)}</span>
+                        <span>{formatLabel(employee.role, t)}</span>
                       </div>
                     </div>
                     <StudioProgressRing value={employee.averageProgress} />
                   </div>
                   <div className="studio-team-card__meta">
                     <div>
-                      <span>Open tasks</span>
-                      <strong>{employee.openTasks}</strong>
+                      <span>{t('studioAdmin.progress.openTasks')}</span>
+                      <strong>{formatNumber(employee.openTasks, locale)}</strong>
                     </div>
                     <div>
-                      <span>Tracked</span>
-                      <strong>{formatDuration(employee.trackedSeconds)}</strong>
+                      <span>{t('studioAdmin.common.tracked')}</span>
+                      <strong>{formatDuration(employee.trackedSeconds, t, locale)}</strong>
                     </div>
                     <div>
-                      <span>Review / fixes</span>
-                      <strong>{employee.readyForReviewTasks + employee.changesRequestedTasks}</strong>
+                      <span>{t('studioAdmin.progress.reviewFixes')}</span>
+                      <strong>{formatNumber(employee.readyForReviewTasks + employee.changesRequestedTasks, locale)}</strong>
                     </div>
                     <div>
-                      <span>Done on time</span>
-                      <strong>{employee.doneBeforeDeadline ?? 0}</strong>
+                      <span>{t('studioAdmin.progress.doneOnTime')}</span>
+                      <strong>{formatNumber(employee.doneBeforeDeadline ?? 0, locale)}</strong>
                     </div>
                   </div>
                 </article>
@@ -1457,26 +1492,26 @@ function StudioProgressPage({ employees }) {
         <article className="portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Deadline tracking</p>
-              <h3>One place for deadline discipline</h3>
+              <p className="eyebrow">{t('studioAdmin.progress.deadlineTracking')}</p>
+              <h3>{t('studioAdmin.progress.deadlineTitle')}</h3>
             </div>
           </div>
           <div className="portal-card-grid studio-progress-cards">
             <article className="portal-card">
-              <span>Finished before deadline</span>
-              <strong>{dashboard.deadlineBreakdown.finishedBeforeDeadline ?? 0}</strong>
+              <span>{t('studioAdmin.deadlineStates.finished_before_deadline')}</span>
+              <strong>{formatNumber(dashboard.deadlineBreakdown.finishedBeforeDeadline ?? 0, locale)}</strong>
             </article>
             <article className="portal-card">
-              <span>Finished after deadline</span>
-              <strong>{dashboard.deadlineBreakdown.finishedAfterDeadline ?? 0}</strong>
+              <span>{t('studioAdmin.deadlineStates.finished_after_deadline')}</span>
+              <strong>{formatNumber(dashboard.deadlineBreakdown.finishedAfterDeadline ?? 0, locale)}</strong>
             </article>
             <article className="portal-card">
-              <span>Tasks without deadline</span>
-              <strong>{dashboard.deadlineBreakdown.withoutDeadline ?? 0}</strong>
+              <span>{t('studioAdmin.progress.tasksWithoutDeadline')}</span>
+              <strong>{formatNumber(dashboard.deadlineBreakdown.withoutDeadline ?? 0, locale)}</strong>
             </article>
             <article className="portal-card">
-              <span>Overdue now</span>
-              <strong>{dashboard.deadlineBreakdown.overdueOpen ?? 0}</strong>
+              <span>{t('studioAdmin.progress.overdueNow')}</span>
+              <strong>{formatNumber(dashboard.deadlineBreakdown.overdueOpen ?? 0, locale)}</strong>
             </article>
           </div>
           <div className="studio-progress-deadline-list">
@@ -1496,13 +1531,13 @@ function StudioProgressPage({ employees }) {
       <section className="portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Operations board</p>
-            <h3>Studio workflow</h3>
-            <span className="studio-muted">Board first, table second. Drag cards between columns to update status.</span>
+            <p className="eyebrow">{t('studioAdmin.progress.operationsBoard')}</p>
+            <h3>{t('studioAdmin.progress.workflow')}</h3>
+            <span className="studio-muted">{t('studioAdmin.progress.boardDescription')}</span>
           </div>
-          <div className="studio-view-toggle" role="tablist" aria-label="Operations board view">
-            <button type="button" className={operationsView === 'board' ? 'primary-button' : ''} onClick={() => setOperationsView('board')}>Board</button>
-            <button type="button" className={operationsView === 'table' ? 'primary-button' : ''} onClick={() => setOperationsView('table')}>Table</button>
+          <div className="studio-view-toggle" role="tablist" aria-label={t('studioAdmin.progress.boardViewAria')}>
+            <button type="button" className={operationsView === 'board' ? 'primary-button' : ''} onClick={() => setOperationsView('board')}>{t('studioAdmin.progress.board')}</button>
+            <button type="button" className={operationsView === 'table' ? 'primary-button' : ''} onClick={() => setOperationsView('table')}>{t('studioAdmin.progress.table')}</button>
           </div>
         </div>
 
@@ -1522,8 +1557,8 @@ function StudioProgressPage({ employees }) {
               >
                 <header className="studio-kanban__column-header">
                   <div>
-                    <span>{column.label}</span>
-                    <strong>{dashboard.board[column.key].length}</strong>
+                    <span>{t(`studioAdmin.enums.${column.labelKey}`)}</span>
+                    <strong>{formatNumber(dashboard.board[column.key].length, locale)}</strong>
                   </div>
                 </header>
                 <div className="studio-kanban__cards">
@@ -1543,8 +1578,8 @@ function StudioProgressPage({ employees }) {
                         <StudioStatusBadge value={task.status} />
                       </div>
                       <div className="studio-kanban-card__meta">
-                        <span>{task.assignedEmployee || 'Unassigned'}</span>
-                        <span>{formatDuration(task.trackedSeconds)}</span>
+                        <span>{task.assignedEmployee || t('studioAdmin.common.unassigned')}</span>
+                        <span>{formatDuration(task.trackedSeconds, t, locale)}</span>
                       </div>
                       <div className="studio-kanban-card__footer">
                         <StudioPriorityBadge value={task.priority || 'medium'} />
@@ -1564,25 +1599,25 @@ function StudioProgressPage({ employees }) {
             <table className="portal-table studio-table">
               <thead>
                 <tr>
-                  <th>Task</th>
-                  <th>Employee</th>
-                  <th>Status</th>
-                  <th>Priority</th>
-                  <th>Tracked</th>
-                  <th>Deadline</th>
-                  <th>Progress</th>
+                  <th>{t('studioAdmin.common.task')}</th>
+                  <th>{t('studioAdmin.common.employee')}</th>
+                  <th>{t('studioAdmin.common.status')}</th>
+                  <th>{t('studioAdmin.common.priority')}</th>
+                  <th>{t('studioAdmin.common.tracked')}</th>
+                  <th>{t('studioAdmin.common.deadline')}</th>
+                  <th>{t('studioAdmin.common.progress')}</th>
                 </tr>
               </thead>
               <tbody>
                 {dashboard.tasks.map((task) => (
                   <tr key={task.id}>
                     <td><strong>{task.title}</strong></td>
-                    <td>{task.assignedEmployee || 'Unassigned'}</td>
+                    <td>{task.assignedEmployee || t('studioAdmin.common.unassigned')}</td>
                     <td><StudioStatusBadge value={task.status} /></td>
                     <td><StudioPriorityBadge value={task.priority || 'medium'} /></td>
-                    <td>{formatDuration(task.trackedSeconds)}</td>
-                    <td>{formatDate(task.deadline)}</td>
-                    <td>{task.progressPercentage || 0}%</td>
+                    <td>{formatDuration(task.trackedSeconds, t, locale)}</td>
+                    <td>{formatDate(task.deadline, t, locale)}</td>
+                    <td>{formatPercent(task.progressPercentage, locale)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1595,21 +1630,21 @@ function StudioProgressPage({ employees }) {
         <article className="portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Task hours</p>
-              <h3>Most worked tasks</h3>
+              <p className="eyebrow">{t('studioAdmin.progress.taskHours')}</p>
+              <h3>{t('studioAdmin.progress.mostWorkedTasks')}</h3>
             </div>
           </div>
           <div className="portal-table-wrap">
             <table className="portal-table studio-table">
               <thead>
                 <tr>
-                  <th>Task</th>
-                  <th>Employee</th>
-                  <th>Status</th>
-                  <th>Tracked</th>
-                  <th>Workload</th>
-                  <th>Progress</th>
-                  <th>Priority</th>
+                  <th>{t('studioAdmin.common.task')}</th>
+                  <th>{t('studioAdmin.common.employee')}</th>
+                  <th>{t('studioAdmin.common.status')}</th>
+                  <th>{t('studioAdmin.common.tracked')}</th>
+                  <th>{t('studioAdmin.progress.workload')}</th>
+                  <th>{t('studioAdmin.common.progress')}</th>
+                  <th>{t('studioAdmin.common.priority')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1618,14 +1653,14 @@ function StudioProgressPage({ employees }) {
                     <td><strong>{task.title}</strong></td>
                     <td>{task.assignedEmployee}</td>
                     <td><StudioStatusBadge value={task.status} /></td>
-                    <td>{formatDuration(task.trackedSeconds)}</td>
-                    <td>{task.trackedSeconds > 3600 ? 'Heavy' : task.trackedSeconds > 900 ? 'Medium' : 'Light'}</td>
-                    <td>{task.progressPercentage || 0}%</td>
+                    <td>{formatDuration(task.trackedSeconds, t, locale)}</td>
+                    <td>{formatLabel(task.trackedSeconds > 3600 ? 'heavy' : task.trackedSeconds > 900 ? 'medium' : 'light', t)}</td>
+                    <td>{formatPercent(task.progressPercentage, locale)}</td>
                     <td><StudioPriorityBadge value={dashboard.taskById[String(task.id)]?.priority || 'medium'} /></td>
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan="7">No task time data yet.</td>
+                    <td colSpan="7">{t('studioAdmin.progress.noTaskTime')}</td>
                   </tr>
                 )}
               </tbody>
@@ -1636,19 +1671,19 @@ function StudioProgressPage({ employees }) {
         <article className="portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Finished work</p>
-              <h3>Recent completions</h3>
+              <p className="eyebrow">{t('studioAdmin.progress.finishedWork')}</p>
+              <h3>{t('studioAdmin.progress.recentCompletions')}</h3>
             </div>
           </div>
           <div className="portal-table-wrap">
             <table className="portal-table studio-table">
               <thead>
                 <tr>
-                  <th>Task</th>
-                  <th>Employee</th>
-                  <th>Finished</th>
-                  <th>Tracked</th>
-                  <th>Deadline state</th>
+                  <th>{t('studioAdmin.common.task')}</th>
+                  <th>{t('studioAdmin.common.employee')}</th>
+                  <th>{t('studioAdmin.progress.finished')}</th>
+                  <th>{t('studioAdmin.common.tracked')}</th>
+                  <th>{t('studioAdmin.progress.deadlineState')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1656,13 +1691,13 @@ function StudioProgressPage({ employees }) {
                   <tr key={task.id}>
                     <td><strong>{task.title}</strong></td>
                     <td>{task.assignedEmployee}</td>
-                    <td>{formatDateTime(task.completedAt)}</td>
-                    <td>{formatDuration(task.trackedSeconds)}</td>
+                    <td>{formatDateTime(task.completedAt, t, locale)}</td>
+                    <td>{formatDuration(task.trackedSeconds, t, locale)}</td>
                     <td><DeadlineStateBadge value={task.deadlineState} /></td>
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan="5">No finished tasks yet.</td>
+                    <td colSpan="5">{t('studioAdmin.progress.noFinishedTasks')}</td>
                   </tr>
                 )}
               </tbody>
@@ -1675,20 +1710,20 @@ function StudioProgressPage({ employees }) {
         <section className="portal-panel">
           <div className="studio-drawer__header">
             <div>
-              <p className="eyebrow">Attention queue</p>
-              <h3>Only the tasks that need action now</h3>
+              <p className="eyebrow">{t('studioAdmin.progress.attentionQueue')}</p>
+              <h3>{t('studioAdmin.progress.attentionTitle')}</h3>
             </div>
           </div>
           <div className="portal-table-wrap">
             <table className="portal-table studio-table">
               <thead>
                 <tr>
-                  <th>Task</th>
-                  <th>Employee</th>
-                  <th>Status</th>
-                  <th>Reason</th>
-                  <th>Tracked</th>
-                  <th>Updated</th>
+                  <th>{t('studioAdmin.common.task')}</th>
+                  <th>{t('studioAdmin.common.employee')}</th>
+                  <th>{t('studioAdmin.common.status')}</th>
+                  <th>{t('studioAdmin.progress.reason')}</th>
+                  <th>{t('studioAdmin.common.tracked')}</th>
+                  <th>{t('studioAdmin.progress.updated')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1698,8 +1733,8 @@ function StudioProgressPage({ employees }) {
                     <td>{task.assignedEmployee}</td>
                     <td><StudioStatusBadge value={task.status} /></td>
                     <td>{task.reason}</td>
-                    <td>{formatDuration(task.trackedSeconds)}</td>
-                    <td>{formatDateTime(task.latestUpdate)}</td>
+                    <td>{formatDuration(task.trackedSeconds, t, locale)}</td>
+                    <td>{formatDateTime(task.latestUpdate, t, locale)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1712,6 +1747,7 @@ function StudioProgressPage({ employees }) {
 }
 
 function ReviewReadyMediaPage({ refresh }) {
+  const { t } = useTranslation();
   const [items, setItems] = useState(null);
   const [comments, setComments] = useState({});
   const [error, setError] = useState('');
@@ -1733,9 +1769,9 @@ function ReviewReadyMediaPage({ refresh }) {
     refresh();
   }
 
-  if (error) return <EmptyState title="Unable to load review queue" message={error} />;
-  if (!items) return <LoadingState label="Loading review ready media" />;
-  if (!items.length) return <EmptyState title="Nothing ready for review" message="Versions marked ready for review will appear here." />;
+  if (error) return <EmptyState title={t('studioAdmin.review.loadError')} message={error} />;
+  if (!items) return <LoadingState label={t('studioAdmin.review.loading')} />;
+  if (!items.length) return <EmptyState title={t('studioAdmin.review.empty')} message={t('studioAdmin.review.emptyDescription')} />;
 
   return (
     <div className="studio-review-list">
@@ -1757,14 +1793,14 @@ function ReviewReadyMediaPage({ refresh }) {
             ))}
           </div>
           <label>
-            <span>Review comment</span>
+            <span>{t('studioAdmin.review.comment')}</span>
             <textarea value={comments[version.id] || ''} onChange={(event) => setComments({ ...comments, [version.id]: event.target.value })} />
           </label>
           <div className="studio-actions">
-            <button type="button" onClick={() => act(version.taskId, version.id, 'approve')}>Approve version</button>
-            <button type="button" onClick={() => act(version.taskId, version.id, 'reject')}>Reject version</button>
-            <button type="button" onClick={() => act(version.taskId, version.id, 'changes')}>Request changes</button>
-            <button className="primary-button" type="button" onClick={() => act(version.taskId, version.id, 'final')}>Mark final</button>
+            <button type="button" onClick={() => act(version.taskId, version.id, 'approve')}>{t('studioAdmin.review.approve')}</button>
+            <button type="button" onClick={() => act(version.taskId, version.id, 'reject')}>{t('studioAdmin.review.reject')}</button>
+            <button type="button" onClick={() => act(version.taskId, version.id, 'changes')}>{t('studioAdmin.review.requestChanges')}</button>
+            <button className="primary-button" type="button" onClick={() => act(version.taskId, version.id, 'final')}>{t('studioAdmin.review.markFinal')}</button>
           </div>
         </article>
       ))}
@@ -1773,6 +1809,8 @@ function ReviewReadyMediaPage({ refresh }) {
 }
 
 function ActivityLogsPage({ tasks, employees }) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const [logs, setLogs] = useState(null);
   const [filters, setFilters] = useState({ taskId: '', userId: '', action: '', date: '' });
   const [error, setError] = useState('');
@@ -1791,35 +1829,35 @@ function ActivityLogsPage({ tasks, employees }) {
     && (!filters.date || String(log.createdAt || '').startsWith(filters.date))
   ));
 
-  if (error) return <EmptyState title="Unable to load activity logs" message={error} />;
-  if (!logs) return <LoadingState label="Loading activity logs" />;
+  if (error) return <EmptyState title={t('studioAdmin.logs.loadError')} message={error} />;
+  if (!logs) return <LoadingState label={t('studioAdmin.logs.loading')} />;
 
   return (
     <div className="studio-workspace">
       <div className="studio-toolbar">
         <label>
-          <span>Task</span>
+          <span>{t('studioAdmin.common.task')}</span>
           <select value={filters.taskId} onChange={(event) => setFilters({ ...filters, taskId: event.target.value })}>
-            <option value="">All tasks</option>
+            <option value="">{t('studioAdmin.logs.allTasks')}</option>
             {tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
           </select>
         </label>
         <label>
-          <span>User</span>
+          <span>{t('studioAdmin.common.user')}</span>
           <select value={filters.userId} onChange={(event) => setFilters({ ...filters, userId: event.target.value })}>
-            <option value="">All users</option>
+            <option value="">{t('studioAdmin.logs.allUsers')}</option>
             {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
           </select>
         </label>
         <label>
-          <span>Action</span>
+          <span>{t('studioAdmin.logs.action')}</span>
           <select value={filters.action} onChange={(event) => setFilters({ ...filters, action: event.target.value })}>
-            <option value="">All actions</option>
-            {actions.map((action) => <option key={action} value={action}>{action}</option>)}
+            <option value="">{t('studioAdmin.logs.allActions')}</option>
+            {actions.map((action) => <option key={action} value={action}>{formatLabel(action, t)}</option>)}
           </select>
         </label>
         <label>
-          <span>Date</span>
+          <span>{t('studioAdmin.logs.date')}</span>
           <input type="date" value={filters.date} onChange={(event) => setFilters({ ...filters, date: event.target.value })} />
         </label>
       </div>
@@ -1827,21 +1865,21 @@ function ActivityLogsPage({ tasks, employees }) {
         <table className="portal-table">
           <thead>
             <tr>
-              <th>Action</th>
-              <th>Description</th>
-              <th>Task</th>
-              <th>User</th>
-              <th>Date/time</th>
+              <th>{t('studioAdmin.logs.action')}</th>
+              <th>{t('studioAdmin.common.description')}</th>
+              <th>{t('studioAdmin.common.task')}</th>
+              <th>{t('studioAdmin.common.user')}</th>
+              <th>{t('studioAdmin.logs.dateTime')}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((log) => (
               <tr key={log.id}>
-                <td>{log.action}</td>
+                <td>{formatLabel(log.action, t)}</td>
                 <td>{log.description}</td>
                 <td>{log.taskTitle}</td>
                 <td>{log.userName}</td>
-                <td>{new Date(log.createdAt).toLocaleString()}</td>
+                <td>{formatDateTime(log.createdAt, t, locale)}</td>
               </tr>
             ))}
           </tbody>
@@ -1852,6 +1890,8 @@ function ActivityLogsPage({ tasks, employees }) {
 }
 
 function OneDriveStatusPage() {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState('');
   const [action, setAction] = useState({ busy: false, message: '' });
@@ -1867,7 +1907,11 @@ function OneDriveStatusPage() {
     try {
       const response = await postPortalResource(endpoint, {});
       const result = response.data;
-      const message = result.message || `Reconciliation finished: ${result.checked} checked, ${result.missing} missing, ${result.errors} errors.`;
+      const message = result.message || t('studioAdmin.storage.reconciliationResult', {
+        checked: formatNumber(result.checked, locale),
+        missing: formatNumber(result.missing, locale),
+        errors: formatNumber(result.errors, locale)
+      });
       setAction({ busy: false, message });
       await load();
     } catch (requestError) {
@@ -1875,8 +1919,8 @@ function OneDriveStatusPage() {
     }
   }
 
-  if (error) return <EmptyState title="Unable to load OneDrive status" message={error} />;
-  if (!status) return <LoadingState label="Loading OneDrive status" />;
+  if (error) return <EmptyState title={t('studioAdmin.storage.loadError')} message={error} />;
+  if (!status) return <LoadingState label={t('studioAdmin.storage.loading')} />;
   const config = status.applicationConfig;
   const totals = status.totals;
   const connectionAvailable = config.valid || status.delegatedConnection.connected;
@@ -1886,39 +1930,39 @@ function OneDriveStatusPage() {
       <section className="portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Microsoft Graph storage</p>
-            <h3>{config.valid ? 'Application storage is configured' : 'Storage needs configuration'}</h3>
-            <span className="studio-muted">Root: {config.rootFolderName || 'Unavailable'} · Mode: {config.authMode || 'Unavailable'}</span>
+            <p className="eyebrow">{t('studioAdmin.storage.eyebrow')}</p>
+            <h3>{config.valid ? t('studioAdmin.storage.configured') : t('studioAdmin.storage.needsConfiguration')}</h3>
+            <span className="studio-muted">{t('studioAdmin.storage.rootMode', { root: config.rootFolderName || t('studioAdmin.common.unavailable'), mode: config.authMode || t('studioAdmin.common.unavailable') })}</span>
           </div>
           <StudioStatusBadge value={config.valid ? 'completed' : 'changes_requested'} />
         </div>
         {!config.valid ? <p className="form-error">{config.error}</p> : null}
         <div className="studio-actions">
-          <button className="primary-button" type="button" disabled={action.busy || !connectionAvailable} onClick={() => run('studio-admin/storage/test', 'Testing Microsoft Graph connection…')}>Test connection</button>
-          <button type="button" disabled={action.busy || !status.delegatedConnection.connected} onClick={() => run('studio-admin/storage/bootstrap-connected', 'Creating or verifying the Studio folder structure…')}>Create / verify folders</button>
-          <button type="button" disabled={action.busy || !config.valid} onClick={() => run('studio-admin/storage/reconcile', 'Reconciling tracked OneDrive items…')}>Reconcile tracked items</button>
+          <button className="primary-button" type="button" disabled={action.busy || !connectionAvailable} onClick={() => run('studio-admin/storage/test', t('studioAdmin.storage.testing'))}>{t('studioAdmin.storage.testConnection')}</button>
+          <button type="button" disabled={action.busy || !status.delegatedConnection.connected} onClick={() => run('studio-admin/storage/bootstrap-connected', t('studioAdmin.storage.creatingFolders'))}>{t('studioAdmin.storage.createVerifyFolders')}</button>
+          <button type="button" disabled={action.busy || !config.valid} onClick={() => run('studio-admin/storage/reconcile', t('studioAdmin.storage.reconciling'))}>{t('studioAdmin.storage.reconcile')}</button>
         </div>
         {action.message ? <p className="studio-muted" role="status">{action.message}</p> : null}
       </section>
 
       <div className="portal-card-grid studio-progress-cards">
-        <article className="portal-card"><span>Stored files</span><strong>{totals.storedFiles}</strong></article>
-        <article className="portal-card"><span>Failed files</span><strong>{totals.failedFiles}</strong></article>
-        <article className="portal-card"><span>Active / retry sessions</span><strong>{totals.activeUploadSessions}</strong></article>
-        <article className="portal-card"><span>Expired sessions</span><strong>{totals.expiredUploadSessions}</strong></article>
-        <article className="portal-card"><span>Tracked folders</span><strong>{totals.trackedFolders}</strong></article>
-        <article className="portal-card"><span>Tracked items</span><strong>{totals.trackedItems}</strong></article>
+        <article className="portal-card"><span>{t('studioAdmin.storage.storedFiles')}</span><strong>{formatNumber(totals.storedFiles, locale)}</strong></article>
+        <article className="portal-card"><span>{t('studioAdmin.storage.failedFiles')}</span><strong>{formatNumber(totals.failedFiles, locale)}</strong></article>
+        <article className="portal-card"><span>{t('studioAdmin.storage.activeSessions')}</span><strong>{formatNumber(totals.activeUploadSessions, locale)}</strong></article>
+        <article className="portal-card"><span>{t('studioAdmin.storage.expiredSessions')}</span><strong>{formatNumber(totals.expiredUploadSessions, locale)}</strong></article>
+        <article className="portal-card"><span>{t('studioAdmin.storage.trackedFolders')}</span><strong>{formatNumber(totals.trackedFolders, locale)}</strong></article>
+        <article className="portal-card"><span>{t('studioAdmin.storage.trackedItems')}</span><strong>{formatNumber(totals.trackedItems, locale)}</strong></article>
       </div>
 
       <section className="portal-panel">
         <div className="portal-table-wrap">
           <table className="portal-table">
             <tbody>
-              <tr><th>Credential encryption</th><td>{status.secretStorage.encryptionConfigured ? (status.secretStorage.needsMigration ? 'Key configured; legacy secret needs migration' : 'Configured') : 'STORAGE_ENCRYPTION_KEY is missing'}</td></tr>
-              <tr><th>Delegated connection</th><td>{status.delegatedConnection.connected ? `Connected${status.delegatedConnection.account?.displayName ? ` as ${status.delegatedConnection.account.displayName}` : ''}` : 'Not connected (not required for application-only uploads)'}</td></tr>
-              <tr><th>Latest sync</th><td>{formatDateTime(status.latestSync?.last_sync_completed_at)}</td></tr>
-              <tr><th>Latest storage audit</th><td>{formatDateTime(status.latestAudit?.created_at)}</td></tr>
-              <tr><th>Dry-run uploads</th><td>{config.dryRun ? 'Enabled' : 'Disabled'}</td></tr>
+              <tr><th>{t('studioAdmin.storage.credentialEncryption')}</th><td>{status.secretStorage.encryptionConfigured ? (status.secretStorage.needsMigration ? t('studioAdmin.storage.keyNeedsMigration') : t('studioAdmin.storage.configuredShort')) : t('studioAdmin.storage.keyMissing')}</td></tr>
+              <tr><th>{t('studioAdmin.storage.delegatedConnection')}</th><td>{status.delegatedConnection.connected ? (status.delegatedConnection.account?.displayName ? t('studioAdmin.storage.connectedAs', { name: status.delegatedConnection.account.displayName }) : t('studioAdmin.enums.connected')) : t('studioAdmin.storage.notConnectedOptional')}</td></tr>
+              <tr><th>{t('studioAdmin.storage.latestSync')}</th><td>{formatDateTime(status.latestSync?.last_sync_completed_at, t, locale)}</td></tr>
+              <tr><th>{t('studioAdmin.storage.latestAudit')}</th><td>{formatDateTime(status.latestAudit?.created_at, t, locale)}</td></tr>
+              <tr><th>{t('studioAdmin.storage.dryRunUploads')}</th><td>{config.dryRun ? t('studioAdmin.enums.enabled') : t('studioAdmin.enums.disabled')}</td></tr>
             </tbody>
           </table>
         </div>
@@ -1928,11 +1972,17 @@ function OneDriveStatusPage() {
 }
 
 export function StudioAdminPage({ slug, title, config }) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
   const { tasks, employees, loading, error, refresh } = useStudioAdminData();
-  const subtitle = useMemo(() => `${tasks.length} studio tasks / ${employees.length} studio users`, [tasks.length, employees.length]);
+  const localizedTitle = t(`studioAdmin.page.titles.${slug.replaceAll('/', '_').replaceAll('-', '_')}`, { defaultValue: title });
+  const subtitle = useMemo(() => t('studioAdmin.page.subtitle', {
+    tasks: formatNumber(tasks.length, locale),
+    users: formatNumber(employees.length, locale)
+  }), [employees.length, locale, t, tasks.length]);
 
-  if (loading) return <LoadingState label={`Loading ${title}`} />;
-  if (error) return <EmptyState title="Studio Admin data error" message={error} />;
+  if (loading) return <LoadingState label={t('studioAdmin.page.loading', { title: localizedTitle })} />;
+  if (error) return <EmptyState title={t('studioAdmin.page.dataError')} message={error} />;
 
   const pages = {
     events: <StudioEventsPage />,
@@ -1954,11 +2004,11 @@ export function StudioAdminPage({ slug, title, config }) {
   return (
     <section className="portal-page studio-admin-page studio-admin-page--compact">
       <div className="portal-page__intro portal-page__intro--glass">
-        <p className="eyebrow">{config.title}</p>
-        <h2>{title}</h2>
+        <p className="eyebrow">{t('studioAdmin.page.portalTitle', { defaultValue: config.title })}</p>
+        <h2>{localizedTitle}</h2>
         <span className="studio-muted">{subtitle}</span>
       </div>
-      {pages[slug] || <EmptyState title="Studio Admin page unavailable" message="This workspace is not configured yet." />}
+      {pages[slug] || <EmptyState title={t('studioAdmin.page.unavailable')} message={t('studioAdmin.page.unavailableDescription')} />}
     </section>
   );
 }
