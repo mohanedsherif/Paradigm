@@ -323,6 +323,16 @@ router.post('/studio-admin/storage/reconcile', requireAnyRole(['studio_admin']),
   data(res, await reconcileStudioStorage(req.body, req.user));
 }));
 
+router.get('/studio-admin/uploads', requireAnyRole(['studio_admin']), requirePermission('studio.uploads.manage'), asyncHandler((req, res) => {
+  data(res, listStudioUploadBatches(req.user));
+}));
+
+router.post('/studio-admin/uploads/:id/retry', requireAnyRole(['studio_admin']), requirePermission('studio.uploads.manage'), asyncHandler((req, res) => {
+  const error = new Error('This batch contains local metadata only and has no uploaded file bytes to retry. Reselect files in a work submission or use the photographer upload flow.');
+  error.status = 409;
+  throw error;
+}));
+
 router.get('/studio-admin/team/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
   data(res, listStudioAdminTasks());
 }));

@@ -45,9 +45,7 @@ export const studioDepartmentConfigs = {
       ['Assign Task', '/studio-admin/tasks/assign', 'Team'],
       ['Media Library', '/studio-admin/media', 'Media Workflow'],
       ['Review Queue', '/studio-admin/reviews', 'Media Workflow'],
-      ['PR Approvals', '/studio-admin/pr-approvals', 'Media Workflow'],
       ['Publish Packages', '/studio-admin/publications', 'Media Workflow'],
-      ['Tickets', '/studio-admin/tickets', 'Communication'],
       ['Announcements', '/studio-admin/announcements', 'Communication'],
       ['Upload Activity', '/studio-admin/uploads', 'Operations'],
       ['OneDrive Status', '/studio-admin/onedrive-status', 'Operations'],
@@ -63,7 +61,6 @@ export const studioDepartmentConfigs = {
       media: 'Studio Media Library',
       progress: 'Studio Progress',
       reviews: 'Media and Package Review Queue',
-      'pr-approvals': 'PR Package Approvals',
       publications: 'Publish Studio Packages',
       announcements: 'Studio Announcements',
       uploads: 'Studio Upload Activity',
@@ -85,7 +82,6 @@ export const studioResourceEndpoints = {
   'studioAdmin:tasks': 'studio-admin/tasks',
   'studioAdmin:events': 'studio-admin/events',
   'studioAdmin:team': 'studio-admin/team',
-  'studioAdmin:tickets': 'studio-admin/tickets',
   'studioAdmin:media': 'studio-admin/media-library',
   'studioAdmin:activity': 'studio-admin/activity-logs'
 };
@@ -100,7 +96,6 @@ export const studioPagePermissions = {
   'studioAdmin:tasks/assign': 'tasks.assign_studio',
   'studioAdmin:events': 'studio.events.view_all',
   'studioAdmin:reviews': 'media.review_ready',
-  'studioAdmin:pr-approvals': 'studio.packages.review',
   'studioAdmin:publications': 'studio.packages.publish',
   'studioAdmin:uploads': 'studio.uploads.view',
   'studioAdmin:storage': 'studio.storage.status',

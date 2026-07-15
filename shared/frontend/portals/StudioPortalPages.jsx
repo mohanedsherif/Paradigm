@@ -813,9 +813,9 @@ function UploadPage() {
   );
 }
 
-function UploadActivity({ uploads, onRefresh }) {
+function UploadActivity({ uploads, onRefresh, endpoint = 'studio/uploads' }) {
   async function retry(batch) {
-    await postPortalResource(`studio/uploads/${batch.id}/retry`);
+    await postPortalResource(`${endpoint}/${batch.id}/retry`);
     await onRefresh();
   }
 
@@ -842,13 +842,13 @@ function UploadActivity({ uploads, onRefresh }) {
   );
 }
 
-function UploadActivityPage() {
-  const { data: uploads, loading, error, refresh } = useStudioResource('studio/uploads', []);
+function UploadActivityPage({ endpoint = 'studio/uploads' }) {
+  const { data: uploads, loading, error, refresh } = useStudioResource(endpoint, []);
   if (loading) return <LoadingState label="Loading upload activity" />;
   if (error) return <EmptyState title="Unable to load upload activity" message={error} />;
   return (
     <section className="studio-workspace studio-portal">
-      <UploadActivity uploads={uploads} onRefresh={refresh} />
+      <UploadActivity uploads={uploads} onRefresh={refresh} endpoint={endpoint} />
     </section>
   );
 }
@@ -1073,12 +1073,12 @@ function NotificationsPage() {
   );
 }
 
-export function StudioPortalPage({ slug }) {
+export function StudioPortalPage({ slug, uploadActivityEndpoint = 'studio/uploads' }) {
   if (slug === 'dashboard') return <StudioDashboardPage />;
   if (slug === 'tasks') return <StudioTasksPage />;
   if (slug === 'media') return <StudioMediaPage />;
   if (slug === 'upload') return <UploadPage />;
-  if (slug === 'uploads') return <UploadActivityPage />;
+  if (slug === 'uploads') return <UploadActivityPage endpoint={uploadActivityEndpoint} />;
   if (slug === 'metadata') return <StudioMediaPage />;
   if (slug === 'pr') return <PackagesPage />;
   if (slug === 'publish') return <PackagesPage mode="publish" />;

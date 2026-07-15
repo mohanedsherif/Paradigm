@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
-import { StudioTeamManagementPage, StudioTicketsPage } from './StudioCollaborationPages.jsx';
+import { StudioTeamManagementPage } from './StudioCollaborationPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
 
 const priorities = ['low', 'normal', 'medium', 'high', 'urgent'];
@@ -1989,13 +1989,11 @@ export function StudioAdminPage({ slug, title, config }) {
     'tasks/assign': <AssignTaskPage employees={employees} refresh={refresh} />,
     tasks: <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
     team: <StudioTeamManagementPage />,
-    tickets: <StudioTicketsPage scope="studio-admin" />,
     media: <StudioMediaLibraryPage />,
     progress: <StudioProgressPage employees={employees} />,
     reviews: <><ReviewReadyMediaPage refresh={refresh} /><StudioPortalPage slug="reviews" /></>,
-    'pr-approvals': <StudioPortalPage slug="reviews" />,
     publications: <StudioPortalPage slug="publish" />,
-    uploads: <StudioPortalPage slug="uploads" />,
+    uploads: <StudioPortalPage slug="uploads" uploadActivityEndpoint="studio-admin/uploads" />,
     storage: <OneDriveStatusPage />,
     'onedrive-status': <OneDriveStatusPage />,
     activity: <ActivityLogsPage tasks={tasks} employees={employees} />
