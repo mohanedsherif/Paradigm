@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { deletePortalResource, getPortalDashboard, getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
@@ -213,6 +214,8 @@ function StudioDashboardPage() {
 }
 
 function StudioTasksPage() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
   const { data: tasks, loading, error, refresh } = useStudioResource('studio/tasks', []);
   const { data: eventAreaCategories } = useStudioResource('studio/event-area-categories', []);
   const [view, setView] = useState('kanban');
@@ -287,18 +290,19 @@ function StudioTasksPage() {
   const canSubmit = !selectedTask
     || user?.role === 'studio_admin'
     || String(selectedTask.assignedTo ?? selectedTask.assigneeUserId ?? '') === String(user?.id ?? '');
-  const versionLabelSuggestions = {
-    media_selection: ['Initial Media Selection', 'Final Event Selection', 'Complete Event Selection'],
-    edited_images: ['Edited Images V1', 'Final Image Edit', 'Retouched Event Images'],
-    edited_videos: ['Edited Video V1', 'Final Video Export', 'Event Highlight Edit'],
-    metadata_completed: ['Metadata Correction', 'Metadata Completion', 'Metadata Revision'],
-    pr_package_draft: ['PR Package Draft', 'PR Shortlist Draft', 'Studio Review Package'],
-    pr_package_revision: ['Account Manager Revision', 'PR Package Revision', 'Revised Media Package'],
-    final_export: ['Final Delivery', 'Final Event Export', 'Approved Final Files'],
-    contact_sheet: ['Event Contact Sheet', 'Media Selection Contact Sheet'],
-    event_documents: ['Event Documents', 'Delivery Documentation'],
-    other: ['Studio Work Submission']
-  }[submission.submissionType] || ['Final Podium Selection', 'Complete Event Selection', 'Account Manager Revision'];
+  const versionLabelSuggestionKeys = {
+    media_selection: ['initialMediaSelection', 'finalEventSelection', 'completeEventSelection'],
+    edited_images: ['editedImagesV1', 'finalImageEdit', 'retouchedEventImages'],
+    edited_videos: ['editedVideoV1', 'finalVideoExport', 'eventHighlightEdit'],
+    metadata_completed: ['metadataCorrection', 'metadataCompletion', 'metadataRevision'],
+    pr_package_draft: ['prPackageDraft', 'prShortlistDraft', 'studioReviewPackage'],
+    pr_package_revision: ['accountManagerRevision', 'prPackageRevision', 'revisedMediaPackage'],
+    final_export: ['finalDelivery', 'finalEventExport', 'approvedFinalFiles'],
+    contact_sheet: ['eventContactSheet', 'mediaSelectionContactSheet'],
+    event_documents: ['eventDocuments', 'deliveryDocumentation'],
+    other: ['studioWorkSubmission']
+  }[submission.submissionType] || ['finalPodiumSelection', 'completeEventSelection', 'accountManagerRevision'];
+  const versionLabelSuggestions = versionLabelSuggestionKeys.map((key) => t(`studio.tasks.submission.versionSuggestions.${key}`));
 
   useEffect(() => {
     if (!selectedTask || !submission.categoryIds.length) {
@@ -484,23 +488,23 @@ function StudioTasksPage() {
               <textarea value={submission.notes} onChange={(event) => setSubmission((current) => ({ ...current, notes: event.target.value }))} placeholder="Describe the completed work, editing choices, missing items, categories included and anything the reviewer should verify." />
             </label>
             <div className="studio-actions">
-              <button className="primary-button" type="submit" disabled={submitting || !canSubmit}>{submitting ? 'Submitting files…' : 'Submit for review'}</button>
-              {!canSubmit ? <span className="studio-feedback studio-feedback--warning">You are not the assignee for this task. Only the assigned employee or a Studio Admin can submit it.</span> : null}
-              {submitting ? <span className="studio-feedback studio-upload-progress"><span className="studio-upload-progress__bar" aria-hidden="true" /><span>{`Uploading ${submission.files.length} file(s) to OneDrive…`}</span></span> : null}
+              <button className="primary-button" type="submit" disabled={submitting || !canSubmit}>{t(submitting ? 'studio.tasks.submission.submitting' : 'studio.tasks.submission.submit')}</button>
+              {!canSubmit ? <span className="studio-feedback studio-feedback--warning">{t('studio.tasks.submission.notAssigned')}</span> : null}
+              {submitting ? <span className="studio-feedback studio-upload-progress"><span className="studio-upload-progress__bar" aria-hidden="true" /><span>{t('studio.tasks.submission.uploadingFiles', { count: submission.files.length })}</span></span> : null}
               {submissionMessage ? <span className="studio-feedback studio-feedback--success">{submissionMessage}</span> : null}
               {submissionError ? <span className="studio-feedback studio-feedback--error">{submissionError}</span> : null}
             </div>
             {submissionResult?.files?.length ? (
               <div className="studio-upload-results">
-                <strong>Upload results</strong>
+                <strong>{t('studio.tasks.submission.uploadResultsTitle')}</strong>
                 <ul>
                   {submissionResult.files.map((file, index) => {
                     const done = file.uploadStatus === 'completed';
                     return (
                       <li key={`${file.generatedFileName || file.fileName || 'file'}-${index}`} className={done ? 'is-done' : 'is-failed'}>
-                        <span className="studio-upload-results__status" aria-hidden="true">{done ? '✓' : '×'}</span>
+                        <span className="studio-upload-results__status" aria-hidden="true">{done ? '✓' : '✕'}</span>
                         <span className="studio-upload-results__name">{file.originalFileName || file.fileName}</span>
-                        <span className="studio-upload-results__meta">{done ? <bdi>{file.oneDrivePath}</bdi> : 'Upload failed'}</span>
+                        <span className="studio-upload-results__meta">{done ? <bdi>{file.oneDrivePath}</bdi> : t('studio.tasks.submission.fileFailed')}</span>
                       </li>
                     );
                   })}

@@ -35,6 +35,8 @@ export async function listSiteDrives(siteId, { fetchImpl } = {}) {
 export async function resolveDrive({ fetchImpl } = {}) {
   const config = getMicrosoftStorageConfig();
 
+  // When a drive id is configured, target it directly (e.g. a user's OneDrive)
+  // without requiring a SharePoint site. Only resolve a site if one is configured.
   if (config.driveId) {
     const drive = await graphRequest(`/drives/${encodeURIComponent(config.driveId)}`, { fetchImpl });
     const site = (config.siteId || (config.siteHostname && config.sitePath)) ? await resolveSite({ fetchImpl }) : null;
