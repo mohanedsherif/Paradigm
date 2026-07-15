@@ -7,6 +7,7 @@ import { ParadigmLogoLockup } from '../ParadigmLogoLockup.jsx';
 import { RoleBadge } from './RoleBadge.jsx';
 import { ThemeSwitcher, LanguageSwitcher } from '@app/components/PreferenceSwitchers.jsx';
 import { NotificationBell } from '@app/components/NotificationBell.jsx';
+import { usePreferences } from '@app/providers/PreferencesProvider.jsx';
 
 function NavIcon({ label, icon: preferredIcon }) {
   const lower = `${preferredIcon || ''} ${label}`.toLowerCase();
@@ -100,6 +101,38 @@ function AccountPanel({ user, collapsed, mobile, navigate, logout, t, config }) 
           <button className="portal-profile-menu__logout" type="button" onClick={logout}>{t('common.logout')}</button>
         </div>
       </details>
+    </div>
+  );
+}
+
+function TopbarPreferenceButtons({ t }) {
+  const { theme, language, setTheme, setLanguage } = usePreferences();
+  const nextTheme = theme === 'DARK' ? 'LIGHT' : 'DARK';
+  const nextLanguage = language === 'ar' ? 'en' : 'ar';
+
+  return (
+    <div className="portal-icon-controls" aria-label={t('common.preferences')}>
+      <button
+        className="portal-icon-button"
+        type="button"
+        onClick={() => setTheme(nextTheme)}
+        aria-label={theme === 'DARK' ? t('common.light') : t('common.dark')}
+        title={theme === 'DARK' ? t('common.light') : t('common.dark')}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M21 14.6A8.5 8.5 0 0 1 9.4 3 7 7 0 1 0 21 14.6Z" />
+        </svg>
+      </button>
+      <button
+        className="portal-icon-button"
+        type="button"
+        onClick={() => setLanguage(nextLanguage)}
+        aria-label={t('common.language')}
+        title={language === 'ar' ? 'English' : 'العربية'}
+      >
+        <span className="portal-icon-button__emoji" aria-hidden="true">🌐</span>
+      </button>
+      <NotificationBell />
     </div>
   );
 }
@@ -323,9 +356,7 @@ export function AppShell({ config }) {
           </div>
           {primaryAction()}
           <div className="portal-user">
-            <NotificationBell />
-            <LanguageSwitcher />
-            <ThemeSwitcher />
+            <TopbarPreferenceButtons t={t} />
             <div className="avatar">{user?.initials || 'U'}</div>
             <div>
               <strong>{user?.name}</strong>

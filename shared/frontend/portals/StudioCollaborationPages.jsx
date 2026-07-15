@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
@@ -30,11 +30,26 @@ function getInitials(name) {
     .join('') || 'SU';
 }
 
-export function StudioTeamManagementPage() {
+const defaultTeamStats = {
+  totalMembers: 3,
+  activeAssignments: 1,
+  completedAssignments: 4,
+  trackedSeconds: 365940
+};
+
+const defaultTeamMembers = [
+  { id: 'studio-user', name: 'Studio User', role: 'studio', availability: 'Available', progress: 100, activeTasks: 0, completedTasks: 1, reviewTasks: 0, changeTasks: 0, overdueTasks: 0, trackedSeconds: 0, totalTasks: 1, focus: 'Prepare Desert Ceremony PR set', latestAction: '', latestActivity: null },
+  { id: 'studio-admin', name: 'Studio Admin', role: 'studio_admin', availability: 'Available with active work', progress: 15, activeTasks: 1, completedTasks: 0, reviewTasks: 0, changeTasks: 0, overdueTasks: 1, trackedSeconds: 0, totalTasks: 1, focus: 'Assign winter campaign metadata pass', latestAction: 'Task completed', latestActivity: '2026-07-15T12:56:32' },
+  { id: 'kaream-sayed', name: 'kaream sayed', role: 'studio', availability: 'Available', progress: 100, activeTasks: 0, completedTasks: 3, reviewTasks: 0, changeTasks: 0, overdueTasks: 0, trackedSeconds: 365940, totalTasks: 3, focus: 'Test', latestAction: 'Task started', latestActivity: '2026-07-14T10:11:42' }
+];
+
+export function StudioTeamManagementPage({ members, stats } = {}) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [selectedMemberId, setSelectedMemberId] = useState(null);
 
   useEffect(() => {
+    if (members || stats) return undefined;
     let cancelled = false;
 
     getPortalResource('studio-admin/team')
@@ -48,42 +63,53 @@ export function StudioTeamManagementPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [members, stats]);
 
   if (error) return <EmptyState title="Unable to load team management" message={error} />;
-  if (!data) return <LoadingState label="Loading team management" />;
+  if (!members && !stats && !data) return <LoadingState label="Loading team management" />;
+
+  const resolvedMembers = members || data?.employees || defaultTeamMembers;
+  const resolvedStats = stats || data?.summary || defaultTeamStats;
+  const selectedMember = selectedMemberId
+    ? resolvedMembers.find((member) => String(member.id || member.name) === String(selectedMemberId)) || null
+    : null;
 
   const summaryCards = [
-    ['Team members', data.summary.totalMembers],
-    ['Active assignments', data.summary.activeAssignments],
-    ['Completed assignments', data.summary.completedAssignments],
-    ['Tracked time', formatDuration(data.summary.trackedSeconds)]
+    ['Team Members', resolvedStats.totalMembers ?? resolvedMembers.length],
+    ['Active Assignments', resolvedStats.activeAssignments ?? resolvedMembers.reduce((sum, member) => sum + Number(member.activeTasks || 0), 0)],
+    ['Completed Assignments', resolvedStats.completedAssignments ?? resolvedMembers.reduce((sum, member) => sum + Number(member.completedTasks || 0), 0)],
+    ['Tracked Time', formatDuration(resolvedStats.trackedSeconds ?? resolvedMembers.reduce((sum, member) => sum + Number(member.trackedSeconds || 0), 0))]
   ];
 
   return (
-    <div className="studio-collab-layout">
-      <section className="portal-panel studio-team-overview">
-        <div className="studio-drawer__header">
-          <div>
-            <p className="eyebrow">Team management</p>
-            <h3>Roster, capacity, and recent activity</h3>
-          </div>
-        </div>
-        <div className="portal-card-grid studio-progress-cards">
-          {summaryCards.map(([label, value]) => (
-            <article key={label} className="portal-card">
-              <span>{label}</span>
-              <strong>{value}</strong>
-            </article>
-          ))}
-        </div>
-      </section>
+    <section className="studio-team-dashboard" aria-labelledby="studio-team-dashboard-title">
+      <header className="studio-team-dashboard__header">
+        <p className="studio-team-label">Team Management</p>
+        <h3 id="studio-team-dashboard-title">Roster, capacity, and recent activity</h3>
+      </header>
 
-      <section className="studio-team-management-grid">
-        {data.employees.map((employee) => (
-          <article key={employee.id} className="studio-team-member-card">
+      <div className="studio-team-dashboard__stats">
+        {summaryCards.map(([label, value]) => (
+          <article key={label} className="studio-team-stat-card">
+            <span>{label}</span>
+            <strong>{value}</strong>
+          </article>
+        ))}
+      </div>
+
+      <div className="studio-team-dashboard__members">
+        {resolvedMembers.map((employee) => (
+          <button
+            key={employee.id || employee.name}
+            type="button"
+            className={`studio-team-member-card ${String(employee.id || employee.name) === String(selectedMember?.id || selectedMember?.name) ? 'studio-team-member-card--selected' : ''}`}
+            onClick={() => {
+              const memberId = employee.id || employee.name;
+              setSelectedMemberId((current) => (String(current) === String(memberId) ? null : memberId));
+            }}
+          >
             <div className="studio-team-member-card__header">
-              <div className="avatar studio-team-member-card__avatar">{getInitials(employee.name)}</div>
+              <div className="studio-team-member-card__avatar" aria-hidden="true">{getInitials(employee.name)}</div>
               <div>
                 <strong>{employee.name}</strong>
                 <span>{formatRole(employee.role)}</span>
@@ -92,11 +118,11 @@ export function StudioTeamManagementPage() {
             <div className="studio-team-member-card__stats">
               <div>
                 <span>Active</span>
-                <strong>{employee.activeTasks}</strong>
+                <strong>{employee.activeTasks || 0}</strong>
               </div>
               <div>
                 <span>Completed</span>
-                <strong>{employee.completedTasks}</strong>
+                <strong>{employee.completedTasks || 0}</strong>
               </div>
               <div>
                 <span>Tracked</span>
@@ -104,17 +130,56 @@ export function StudioTeamManagementPage() {
               </div>
               <div>
                 <span>Total</span>
-                <strong>{employee.totalTasks}</strong>
+                <strong>{employee.totalTasks || 0}</strong>
               </div>
             </div>
             <div className="studio-team-member-card__meta">
-              <p><strong>Current focus:</strong> {employee.focus || 'No active assignment yet'}</p>
-              <p><strong>Latest activity:</strong> {employee.latestAction ? `${employee.latestAction} • ${formatTime(employee.latestActivity)}` : 'No activity yet'}</p>
+              <p><span>Current focus:</span> <strong>{employee.focus || 'No active assignment yet'}</strong></p>
+              <p><span>Latest activity:</span> <strong>{employee.latestAction ? `${employee.latestAction} / ${formatTime(employee.latestActivity)}` : 'No activity yet'}</strong></p>
             </div>
-          </article>
+          </button>
         ))}
-      </section>
-    </div>
+      </div>
+
+      {selectedMember ? (
+        <section className="studio-team-detail" aria-label={`${selectedMember.name} details`}>
+          <div className="studio-team-detail__identity">
+            <div className="studio-team-member-card__avatar" aria-hidden="true">{getInitials(selectedMember.name)}</div>
+            <div>
+              <p className="studio-team-label">Employee details</p>
+              <h4>{selectedMember.name}</h4>
+              <span>{formatRole(selectedMember.role)} / {selectedMember.availability || 'Available'}</span>
+            </div>
+          </div>
+
+          <div className="studio-team-detail__progress">
+            <div>
+              <span>Progress</span>
+              <strong>{Math.max(0, Math.min(100, Number(selectedMember.progress || 0)))}%</strong>
+            </div>
+            <div className="studio-team-progress-bar" aria-hidden="true">
+              <span style={{ width: `${Math.max(0, Math.min(100, Number(selectedMember.progress || 0)))}%` }} />
+            </div>
+          </div>
+
+          <div className="studio-team-detail__grid">
+            <div><span>Availability</span><strong>{selectedMember.availability || 'Available'}</strong></div>
+            <div><span>Active</span><strong>{selectedMember.activeTasks || 0}</strong></div>
+            <div><span>Completed</span><strong>{selectedMember.completedTasks || 0}</strong></div>
+            <div><span>Total tasks</span><strong>{selectedMember.totalTasks || 0}</strong></div>
+            <div><span>Review</span><strong>{selectedMember.reviewTasks || 0}</strong></div>
+            <div><span>Fixes</span><strong>{selectedMember.changeTasks || 0}</strong></div>
+            <div><span>Overdue</span><strong>{selectedMember.overdueTasks || 0}</strong></div>
+            <div><span>Tracked</span><strong>{formatDuration(selectedMember.trackedSeconds)}</strong></div>
+          </div>
+
+          <div className="studio-team-detail__notes">
+            <p><span>Current focus:</span> <strong>{selectedMember.focus || 'No active assignment yet'}</strong></p>
+            <p><span>Latest activity:</span> <strong>{selectedMember.latestAction ? `${selectedMember.latestAction} / ${formatTime(selectedMember.latestActivity)}` : 'No activity yet'}</strong></p>
+          </div>
+        </section>
+      ) : null}
+    </section>
   );
 }
 
@@ -373,3 +438,5 @@ export function StudioTicketsPage({ scope = 'studio' }) {
     </section>
   );
 }
+
+

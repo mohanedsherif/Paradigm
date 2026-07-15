@@ -60,9 +60,9 @@ export default {
       pages: { dashboard: 'Studio Dashboard', tasks: 'My Tasks', media: 'Media Library', publish: 'Publish to Account Manager', uploads: 'Upload Activity', notifications: 'Notifications', archive: 'Archive', trash: 'Trash' }
     },
     studioAdmin: {
-      title: 'Studio Admin Portal', breadcrumb: 'Studio administration',
+      title: 'Studio Manager Portal', breadcrumb: 'Studio management',
       nav: { dashboard: 'Dashboard', progress: 'Studio Progress', events: 'Events', tasks: 'Team Tasks', team: 'Team Management', tasks_assign: 'Assign Task', media: 'Media Library', reviews: 'Review Queue', pr_approvals: 'PR Approvals', publications: 'Publish Packages', tickets: 'Tickets', announcements: 'Announcements', uploads: 'Upload Activity', onedrive_status: 'OneDrive Status', activity: 'Activity Logs' },
-      pages: { dashboard: 'Studio Admin Dashboard', events: 'Studio Event Management', tasks: 'Studio Team Tasks', team: 'Studio Team Management', tickets: 'Tickets', tasks_assign: 'Assign Studio Task', media: 'Studio Media Library', progress: 'Studio Progress', reviews: 'Media and Package Review Queue', pr_approvals: 'PR Package Approvals', publications: 'Publish Studio Packages', announcements: 'Studio Announcements', uploads: 'Studio Upload Activity', storage: 'OneDrive Storage and Synchronization', onedrive_status: 'OneDrive Storage and Synchronization', activity: 'Studio Activity Logs' }
+      pages: { dashboard: 'Studio Manager Dashboard', events: 'Studio Event Management', tasks: 'Studio Team Tasks', team: 'Studio Team Management', tickets: 'Tickets', tasks_assign: 'Assign Studio Task', media: 'Studio Media Library', progress: 'Studio Progress', reviews: 'Media and Package Review Queue', pr_approvals: 'PR Package Approvals', publications: 'Publish Studio Packages', announcements: 'Studio Announcements', uploads: 'Studio Upload Activity', storage: 'OneDrive Storage and Synchronization', onedrive_status: 'OneDrive Storage and Synchronization', activity: 'Studio Activity Logs' }
     },
     manager: {
       title: 'Manager Portal', breadcrumb: 'Management',

@@ -34,7 +34,7 @@ export const studioDepartmentConfigs = {
     departmentKey: 'studio',
     allowedDepartments: ['studio'],
     allowedRoles: ['studio_admin'],
-    title: 'Studio Admin Portal',
+    title: 'Studio Manager Portal',
     accent: '#38bdf8',
     nav: [
       ['Dashboard', '/studio-admin/dashboard', 'Overview'],
@@ -52,7 +52,7 @@ export const studioDepartmentConfigs = {
       ['Activity Logs', '/studio-admin/activity', 'Operations']
     ],
     pages: {
-      dashboard: 'Studio Admin Dashboard',
+      dashboard: 'Studio Manager Dashboard',
       events: 'Studio Event Management',
       tasks: 'Studio Team Tasks',
       team: 'Studio Team Management',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
+import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { StudioTeamManagementPage } from './StudioCollaborationPages.jsx';
@@ -187,6 +187,62 @@ function filterTasks(tasks, filters) {
     && (!filters.clientName || task.clientName === filters.clientName)
     && (!filters.eventName || task.eventName === filters.eventName)
   ));
+}
+
+function buildTeamDashboardProps(tasks = [], employees = []) {
+  const activeStatuses = new Set(['assigned', 'pending', 'open', 'in_progress', 'ready_for_review', 'changes_requested']);
+  const completedStatuses = new Set(['completed', 'approved']);
+  const members = employees.map((employee) => {
+    const employeeTasks = tasks.filter((task) => String(task.assignedTo || task.assigneeUserId || '') === String(employee.id));
+    const activeTasks = employeeTasks.filter((task) => activeStatuses.has(task.status));
+    const completedTasks = employeeTasks.filter((task) => completedStatuses.has(task.status));
+    const reviewTasks = employeeTasks.filter((task) => task.status === 'ready_for_review');
+    const changeTasks = employeeTasks.filter((task) => task.status === 'changes_requested');
+    const overdueTasks = employeeTasks.filter((task) => isPastDate(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status));
+    const trackedSeconds = employeeTasks.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0);
+    const progress = employeeTasks.length
+      ? Math.round(employeeTasks.reduce((sum, task) => sum + Number(task.progressPercentage || 0), 0) / employeeTasks.length)
+      : 0;
+    const latestTask = [...employeeTasks].sort((left, right) => (
+      String(right.latestUpdate || right.updatedAt || right.createdAt || '').localeCompare(String(left.latestUpdate || left.updatedAt || left.createdAt || ''))
+    ))[0] || null;
+    const focusTask = activeTasks[0] || latestTask;
+    const availability = employee.disabled
+      ? 'Unavailable'
+      : activeTasks.length >= 3
+        ? 'At capacity'
+        : activeTasks.length > 0
+          ? 'Available with active work'
+          : 'Available';
+
+    return {
+      id: employee.id,
+      name: employee.name,
+      role: employee.role,
+      availability,
+      progress,
+      activeTasks: activeTasks.length,
+      completedTasks: completedTasks.length,
+      reviewTasks: reviewTasks.length,
+      changeTasks: changeTasks.length,
+      overdueTasks: overdueTasks.length,
+      trackedSeconds,
+      totalTasks: employeeTasks.length,
+      focus: focusTask?.title || '',
+      latestAction: latestTask ? `Task ${String(latestTask.status || 'updated').replaceAll('_', ' ')}` : '',
+      latestActivity: latestTask?.latestUpdate || latestTask?.updatedAt || latestTask?.createdAt || null
+    };
+  });
+
+  return {
+    members,
+    stats: {
+      totalMembers: members.length,
+      activeAssignments: members.reduce((sum, member) => sum + member.activeTasks, 0),
+      completedAssignments: members.reduce((sum, member) => sum + member.completedTasks, 0),
+      trackedSeconds: members.reduce((sum, member) => sum + member.trackedSeconds, 0)
+    }
+  };
 }
 
 function AssignTaskPage({ employees, refresh }) {
@@ -524,6 +580,21 @@ function TeamTasksPage({ tasks, employees, refresh }) {
     setSelectedMode(mode);
   }
 
+  async function removeTask(task) {
+    const confirmed = window.confirm(t('studioAdmin.tasks.confirmRemove', {
+      defaultValue: 'Remove this work item? It will also disappear from the employee queue.'
+    }));
+    if (!confirmed) return;
+
+    await deletePortalResource(`studio-admin/tasks/${task.id}`);
+    if (String(selectedTaskId) === String(task.id)) {
+      setSelectedTaskId(null);
+      setSelectedTask(null);
+      setSelectedMode('view');
+    }
+    await refresh();
+  }
+
   return (
     <div className="studio-workspace studio-workspace--plane">
       <section className="studio-command-hero">
@@ -708,6 +779,7 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                   <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id, 'edit'); }}>{t('studioAdmin.common.edit')}</button>
                   <button type="button" aria-label={t('studioAdmin.tasks.reassignTaskAria')} onClick={(event) => { event.stopPropagation(); openTask(task.id, 'reassign'); }}>{t('studioAdmin.tasks.move')}</button>
                   <button type="button" aria-label={t('studioAdmin.tasks.requestUpdateAria')} onClick={(event) => { event.stopPropagation(); openTask(task.id, 'request-update'); }}>{t('studioAdmin.tasks.update')}</button>
+                  <button type="button" onClick={(event) => { event.stopPropagation(); removeTask(task); }}>{t('studioAdmin.tasks.remove', { defaultValue: 'Remove' })}</button>
                 </div>
               </article>
             )) : (
@@ -1287,6 +1359,429 @@ function StudioDashboardEmptyState() {
       <h3>{t('studioAdmin.progress.emptyTitle')}</h3>
       <p className="studio-muted">{t('studioAdmin.progress.emptyDescription')}</p>
     </section>
+  );
+}
+
+function StudioAdminTrend({ tone = 'up', children }) {
+  return <span className={`replica-trend replica-trend--${tone}`}>{children}</span>;
+}
+
+function parseTaskDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function startOfLocalDay(value = new Date()) {
+  const date = new Date(value);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function endOfLocalDay(value = new Date()) {
+  const date = new Date(value);
+  date.setHours(23, 59, 59, 999);
+  return date;
+}
+
+function addLocalDays(value, days) {
+  const date = new Date(value);
+  date.setDate(date.getDate() + days);
+  return date;
+}
+
+function getTaskCreatedDate(task, fallback) {
+  return parseTaskDate(task.createdAt || task.created_at || task.startedAt || task.latestUpdate || task.updatedAt || task.updated_at || task.deadline || task.dueDate) || fallback;
+}
+
+function getTaskLatestDate(task, fallback) {
+  return parseTaskDate(task.latestUpdate || task.updatedAt || task.updated_at || task.completedAt || task.createdAt || task.created_at || task.deadline || task.dueDate) || fallback;
+}
+
+function getTaskCompletedDate(task) {
+  const completed = parseTaskDate(task.completedAt || task.completed_at);
+  if (completed) return completed;
+  if (!isTaskCompleted(task)) return null;
+  return parseTaskDate(task.latestUpdate || task.updatedAt || task.updated_at || task.createdAt || task.created_at || task.deadline || task.dueDate);
+}
+
+function getTaskDeadlineDate(task) {
+  return parseTaskDate(task.deadline || task.dueDate);
+}
+
+function isTaskCompleted(task) {
+  return ['completed', 'approved'].includes(task.status);
+}
+
+function isTaskCancelled(task) {
+  return task.status === 'cancelled';
+}
+
+function isTaskLiveOnDay(task, day, fallback) {
+  if (isTaskCancelled(task)) return false;
+  const created = getTaskCreatedDate(task, fallback);
+  const completed = getTaskCompletedDate(task);
+  const dayEnd = endOfLocalDay(day);
+  return created <= dayEnd && (!completed || completed > dayEnd);
+}
+
+function countCompletedInRange(tasks, start, end) {
+  const rangeStart = startOfLocalDay(start);
+  const rangeEnd = endOfLocalDay(end);
+  return tasks.filter((task) => {
+    const completed = getTaskCompletedDate(task);
+    return completed && completed >= rangeStart && completed <= rangeEnd;
+  }).length;
+}
+
+function countCompletedOnDate(tasks, date) {
+  const rangeStart = startOfLocalDay(date);
+  const rangeEnd = endOfLocalDay(date);
+  return tasks.filter((task) => {
+    const completed = getTaskCompletedDate(task);
+    return completed && completed >= rangeStart && completed <= rangeEnd;
+  }).length;
+}
+
+function countLatestUpdatesInRange(tasks, start, end, predicate) {
+  const rangeStart = startOfLocalDay(start);
+  const rangeEnd = endOfLocalDay(end);
+  return tasks.filter((task) => {
+    if (predicate && !predicate(task)) return false;
+    const latest = getTaskLatestDate(task, rangeEnd);
+    return latest >= rangeStart && latest <= rangeEnd;
+  }).length;
+}
+
+function countActiveOnDate(tasks, date, fallback) {
+  return tasks.filter((task) => isTaskLiveOnDay(task, date, fallback)).length;
+}
+
+function countReviewOnDate(tasks, date, fallback) {
+  return tasks.filter((task) => task.status === 'ready_for_review' && isTaskLiveOnDay(task, date, fallback)).length;
+}
+
+function countDeadlineRiskOnDate(tasks, date, fallback) {
+  const dayStart = startOfLocalDay(date);
+  return tasks.filter((task) => {
+    const deadline = getTaskDeadlineDate(task);
+    return deadline && deadline < dayStart && isTaskLiveOnDay(task, date, fallback);
+  }).length;
+}
+
+function formatTrendDelta(current, previous, inverse = false) {
+  if (!previous && !current) return { label: '0%', tone: 'up' };
+  if (!previous) return { label: 'New', tone: inverse ? 'down' : 'up' };
+  const delta = Math.round(((current - previous) / previous) * 100);
+  const better = inverse ? delta <= 0 : delta >= 0;
+  return {
+    label: `${delta > 0 ? '+' : ''}${delta}%`,
+    tone: better ? 'up' : 'down'
+  };
+}
+
+function formatCompactDate(date, locale, includeYear = false) {
+  return new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    ...(includeYear ? { year: 'numeric' } : {})
+  }).format(date);
+}
+
+function formatDashboardRange(start, end, locale) {
+  return `${formatCompactDate(start, locale, true)} - ${formatCompactDate(end, locale, true)}`;
+}
+
+function formatAxisValue(value) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function buildAreaPath(points, key, baseKey, maxValue) {
+  const width = 1480;
+  const bottom = 254;
+  const height = 220;
+  const safeMax = Math.max(maxValue, 1);
+  const xFor = (index) => points.length <= 1 ? 0 : (index / (points.length - 1)) * width;
+  const yFor = (value) => bottom - (Math.max(0, value) / safeMax) * height;
+  const top = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${xFor(index).toFixed(2)} ${yFor(point[key]).toFixed(2)}`).join(' ');
+  const base = [...points].reverse().map((point, reverseIndex) => {
+    const index = points.length - 1 - reverseIndex;
+    return `L${xFor(index).toFixed(2)} ${yFor(point[baseKey]).toFixed(2)}`;
+  }).join(' ');
+  return `${top} ${base} Z`;
+}
+
+function buildStudioManagerChart(tasks, locale) {
+  const end = startOfLocalDay(new Date());
+  const start = addLocalDays(end, -29);
+  const previousStart = addLocalDays(start, -30);
+  const previousEnd = addLocalDays(start, -1);
+  const buckets = Array.from({ length: 30 }, (_, index) => {
+    const date = addLocalDays(start, index);
+    const active = countActiveOnDate(tasks, date, start);
+    const review = countReviewOnDate(tasks, date, start);
+    const delivered = countCompletedOnDate(tasks, date);
+    const deadlineRisk = countDeadlineRiskOnDate(tasks, date, start);
+    return {
+      date,
+      zero: 0,
+      active,
+      review,
+      delivered,
+      deadlineRisk,
+      activeTop: active,
+      reviewBase: active,
+      reviewTop: active + review,
+      deliveredBase: active + review,
+      deliveredTop: active + review + delivered
+    };
+  });
+  const maxValue = Math.max(1, ...buckets.map((bucket) => bucket.deliveredTop));
+  const axisMax = Math.ceil(maxValue / 4) * 4 || 4;
+  const axisValues = [axisMax, axisMax * 0.75, axisMax * 0.5, axisMax * 0.25, 0];
+  const axisLabels = buckets
+    .map((bucket, index) => ({ bucket, index }))
+    .filter(({ index }) => index === 0 || index === buckets.length - 1 || index % 2 === 1)
+    .map(({ bucket, index }) => ({
+      label: index === 0 ? formatCompactDate(bucket.date, locale) : formatCompactDate(bucket.date, locale),
+      x: buckets.length <= 1 ? 0 : (index / (buckets.length - 1)) * 1480
+    }));
+
+  return {
+    start,
+    end,
+    previousStart,
+    previousEnd,
+    buckets,
+    axisMax,
+    axisValues,
+    axisLabels,
+    paths: {
+      active: buildAreaPath(buckets, 'activeTop', 'zero', axisMax),
+      review: buildAreaPath(buckets, 'reviewTop', 'reviewBase', axisMax),
+      delivered: buildAreaPath(buckets, 'deliveredTop', 'deliveredBase', axisMax)
+    }
+  };
+}
+
+function StudioAdminAreaChart({ chart }) {
+  return (
+    <svg className="replica-area-chart" viewBox="0 0 1480 270" role="img" aria-label="Studio work volume chart">
+      <g className="replica-grid">
+        {[30, 90, 150, 210].map((y) => <line key={y} x1="0" x2="1480" y1={y} y2={y} />)}
+      </g>
+      <g className="replica-axis-values">
+        {chart.axisValues.map((value, index) => (
+          <text key={value} x="-8" y={[34, 94, 154, 214, 254][index]}>{formatAxisValue(value)}</text>
+        ))}
+      </g>
+      <path className="replica-layer replica-layer--violet" d={chart.paths.delivered} />
+      <path className="replica-layer replica-layer--green" d={chart.paths.review} />
+      <path className="replica-layer replica-layer--blue" d={chart.paths.active} />
+      <g className="replica-x-axis">
+        {chart.axisLabels.map(({ label, x }) => (
+          <text key={`${label}-${x}`} x={x} y="268">{label}</text>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+function StudioAdminDonut({ value = 70, compact = false }) {
+  const radius = compact ? 31 : 56;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - ((Math.max(0, Math.min(100, value)) / 100) * circumference);
+
+  return (
+    <svg className={compact ? 'replica-donut replica-donut--compact' : 'replica-donut'} viewBox="0 0 140 140" role="img" aria-label={`${value} percent`}>
+      <circle className="replica-donut__track" cx="70" cy="70" r={radius} />
+      <circle className="replica-donut__value" cx="70" cy="70" r={radius} strokeDasharray={circumference} strokeDashoffset={offset} />
+      <text className="replica-donut__label" x="70" y={compact ? '76' : '64'}>{compact ? `${value}` : 'Ready'}</text>
+      {!compact ? <text className="replica-donut__number" x="70" y="88">{value}%</text> : null}
+    </svg>
+  );
+}
+
+function StudioAdminMiniBars({ employees = [] }) {
+  const fallbackRows = [
+    [7, 23, 48],
+    [11, 27, 38],
+    [12, 32, 37],
+    [33, 36, 54],
+    [22, 46, 54],
+    [16, 32, 36]
+  ];
+  const rows = employees.length ? employees.slice(0, 7).map((employee) => {
+    const active = Math.min(42, 8 + (employee.activeTasks || employee.openTasks || 0) * 8);
+    const review = Math.min(42, 10 + (employee.reviewTasks || employee.readyForReviewTasks || 0) * 10);
+    const done = Math.min(54, 12 + (employee.completedTasks || 0) * 8);
+    return [active, review, done];
+  }) : fallbackRows;
+
+  return (
+    <div className="replica-mini-bars" aria-label="Studio workload by employee">
+      {rows.map((row, index) => (
+        <div className="replica-mini-bar" key={index}>
+          <span style={{ width: `${row[0]}%` }} />
+          <span style={{ width: `${row[1]}%` }} />
+          <span style={{ width: `${row[2]}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StudioAdminDashboardPage({ tasks, employees, config }) {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
+  const chart = useMemo(() => buildStudioManagerChart(tasks, locale), [locale, tasks]);
+  const activeStatuses = new Set(['assigned', 'pending', 'open', 'in_progress', 'ready_for_review', 'changes_requested']);
+  const completedStatuses = new Set(['completed', 'approved']);
+  const activeTasks = tasks.filter((task) => activeStatuses.has(task.status));
+  const completedTasks = tasks.filter((task) => completedStatuses.has(task.status));
+  const reviewTasks = tasks.filter((task) => task.status === 'ready_for_review');
+  const overdueTasks = tasks.filter((task) => isPastDate(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status));
+  const teamDashboard = buildTeamDashboardProps(tasks, employees);
+  const previousActive = countActiveOnDate(tasks, chart.previousEnd, chart.previousStart);
+  const previousReview = countReviewOnDate(tasks, chart.previousEnd, chart.previousStart);
+  const currentDelivered = countCompletedInRange(tasks, chart.start, chart.end);
+  const previousDelivered = countCompletedInRange(tasks, chart.previousStart, chart.previousEnd);
+  const previousOverdue = countDeadlineRiskOnDate(tasks, chart.previousEnd, chart.previousStart);
+  const currentCapacityRatio = employees.length ? activeTasks.length / employees.length : 0;
+  const previousCapacityRatio = employees.length ? previousActive / employees.length : 0;
+  const activeTrend = formatTrendDelta(activeTasks.length, previousActive);
+  const reviewTrend = formatTrendDelta(reviewTasks.length, previousReview);
+  const capacityTrend = formatTrendDelta(currentCapacityRatio, previousCapacityRatio);
+  const deliveredTrend = formatTrendDelta(currentDelivered, previousDelivered);
+  const overdueTrend = formatTrendDelta(overdueTasks.length, previousOverdue, true);
+  const completionRate = tasks.length ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
+  const readyRate = tasks.length ? Math.round((reviewTasks.length / tasks.length) * 100) : 0;
+  const avgProgress = tasks.length
+    ? Math.round(tasks.reduce((sum, task) => sum + Number(task.progressPercentage || 0), 0) / tasks.length)
+    : 0;
+  const trackedSeconds = tasks.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0);
+  const latestTasks = [...tasks].sort((left, right) => (
+    String(right.latestUpdate || right.updatedAt || right.createdAt || '').localeCompare(String(left.latestUpdate || left.updatedAt || left.createdAt || ''))
+  ));
+
+  const metricCards = [
+    { label: 'Production Load', value: formatNumber(activeTasks.length, locale), trend: activeTrend.label, tone: activeTrend.tone, copy: 'Open work across event edits, media requests, review fixes, and publication handoff.' },
+    { label: 'Manager Review', value: formatNumber(reviewTasks.length, locale), trend: reviewTrend.label, tone: reviewTrend.tone },
+    { label: 'Studio Capacity', value: formatNumber(employees.length, locale), trend: capacityTrend.label, tone: capacityTrend.tone },
+    { label: 'Delivered Work', value: formatNumber(currentDelivered, locale), trend: deliveredTrend.label, tone: deliveredTrend.tone },
+    { label: 'Deadline Risk', value: formatNumber(overdueTasks.length, locale), trend: overdueTrend.label, tone: overdueTrend.tone }
+  ];
+
+  return (
+    <div className="dashboard-replica dashboard-replica--studio-admin">
+      <header className="dashboard-replica__topbar">
+        <h1>Studio Manager Dashboard</h1>
+        <div className="dashboard-replica__actions" aria-label="Dashboard controls">
+          <span>{formatDashboardRange(chart.start, chart.end, locale)}</span>
+          <button type="button" aria-label="Refresh studio data" onClick={() => window.location.reload()}>Refresh</button>
+          <button type="button" aria-label="View manager worklist" onClick={() => document.querySelector('.replica-table-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Filter</button>
+        </div>
+      </header>
+
+      <section className="replica-card replica-card--hero">
+        <div className="replica-metrics">
+          {metricCards.map((metric) => (
+            <article className="replica-metric" key={metric.label}>
+              <span>{metric.label}</span>
+              <strong>{metric.value}</strong>
+              <StudioAdminTrend tone={metric.tone}>{metric.trend}</StudioAdminTrend>
+              {metric.copy ? <p>{metric.copy}</p> : null}
+            </article>
+          ))}
+        </div>
+        <StudioAdminAreaChart chart={chart} />
+      </section>
+
+      <section className="replica-summary-grid">
+        <article className="replica-card replica-earning-card">
+          <div>
+            <span className="replica-label">PRODUCTION HOURS</span>
+            <strong>{formatDuration(trackedSeconds, t, locale)}</strong>
+            <p>Total tracked studio time across active production, review, and delivery work.</p>
+          </div>
+          <StudioAdminDonut value={avgProgress} compact />
+          <div className="replica-card-footer">
+            <div><span>Assigned</span><strong>{formatNumber(activeTasks.length, locale)}</strong><small>Open work</small></div>
+            <div><span>Review</span><strong>{formatNumber(reviewTasks.length, locale)}</strong><small>Manager queue</small></div>
+          </div>
+        </article>
+
+        <article className="replica-card replica-center-card">
+          <StudioAdminDonut value={readyRate || completionRate} />
+          <div className="replica-card-footer replica-card-footer--three">
+            <div><span>Delivered</span><strong>{formatNumber(completedTasks.length, locale)}</strong><small>{completionRate}%</small></div>
+            <div><span>At Risk</span><strong>{formatNumber(overdueTasks.length, locale)}</strong><small>Manager follow-up</small></div>
+            <div><span>Crew</span><strong>{formatNumber(employees.length, locale)}</strong><small>Studio members</small></div>
+          </div>
+        </article>
+
+        <article className="replica-card replica-bars-card">
+          <div className="replica-bars-head">
+            <div><span>Assignment Load</span><strong>{formatNumber(teamDashboard.stats?.activeAssignments || activeTasks.length, locale)}</strong><small>Open assigned work</small></div>
+            <StudioAdminMiniBars employees={teamDashboard.members} />
+          </div>
+          <div className="replica-card-footer">
+            <div><strong>{formatNumber(reviewTasks.length, locale)} <small>ready</small></strong><span>Approval Queue</span></div>
+            <div><strong>{formatNumber(completedTasks.length, locale)} <small>done</small></strong><span>Delivery Flow</span></div>
+          </div>
+        </article>
+      </section>
+
+      <section className="replica-lower-grid">
+        <article className="replica-card replica-activity-card">
+          <div className="replica-section-head">
+            <h2>Manager Activity Feed</h2>
+            <button type="button">View all</button>
+          </div>
+          <div className="replica-timeline">
+            <span className="replica-label">TODAY</span>
+            {(latestTasks.slice(0, 2).length ? latestTasks.slice(0, 2) : [{ id: 'empty-1', title: 'New event media package', assignedEmployee: 'Studio team', status: 'in_progress' }, { id: 'empty-2', title: 'Client gallery review', assignedEmployee: 'Creative desk', status: 'ready_for_review' }]).map((task, index) => (
+              <div className={`replica-timeline-item replica-timeline-item--${index === 0 ? 'blue' : 'amber'}`} key={task.id}>
+                <p><strong>{task.assignedEmployee || task.employeeName || 'Studio team'}</strong> updated <strong>{task.title}</strong></p>
+                {index === 1 ? (
+                  <div className="replica-album-row">
+                    {['RAW', 'EDIT', 'QA', 'PUB'].map((album, albumIndex) => (
+                      <span className={`replica-album replica-album--${albumIndex + 1}`} key={album}>{album}</span>
+                    ))}
+                  </div>
+                ) : null}
+                <small>{formatStatusLabel(task.status, t)} / 1h ago</small>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="replica-card replica-table-card">
+          <div className="replica-section-head">
+            <h2>Studio Manager Worklist</h2>
+            <button type="button">View all</button>
+          </div>
+          <div className="replica-table-wrap">
+            <table className="replica-table">
+              <thead>
+                <tr><th>ID</th><th>Assignment</th><th>Client / Event</th><th>Manager Deadline</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                {(latestTasks.slice(0, 5).length ? latestTasks.slice(0, 5) : activeTasks.slice(0, 5)).map((task) => (
+                  <tr key={task.id}>
+                    <td>{task.id}</td>
+                    <td>{task.title}</td>
+                    <td>{task.clientName || task.eventName || config.title}</td>
+                    <td>{formatDate(task.deadline, t, locale)}</td>
+                    <td><button type="button" aria-label={`Open actions for ${task.title}`}>...</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </div>
   );
 }
 
@@ -1984,11 +2479,13 @@ export function StudioAdminPage({ slug, title, config }) {
   if (loading) return <LoadingState label={t('studioAdmin.page.loading', { title: localizedTitle })} />;
   if (error) return <EmptyState title={t('studioAdmin.page.dataError')} message={error} />;
 
+  const teamDashboard = buildTeamDashboardProps(tasks, employees);
   const pages = {
+    dashboard: <StudioAdminDashboardPage tasks={tasks} employees={employees} config={config} />,
     events: <StudioEventsPage />,
     'tasks/assign': <AssignTaskPage employees={employees} refresh={refresh} />,
     tasks: <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
-    team: <StudioTeamManagementPage />,
+    team: <StudioTeamManagementPage members={teamDashboard.members} stats={teamDashboard.stats} />,
     media: <StudioMediaLibraryPage />,
     progress: <StudioProgressPage employees={employees} />,
     reviews: <><ReviewReadyMediaPage refresh={refresh} /><StudioPortalPage slug="reviews" /></>,
@@ -2001,11 +2498,13 @@ export function StudioAdminPage({ slug, title, config }) {
 
   return (
     <section className="portal-page studio-admin-page studio-admin-page--compact">
-      <div className="portal-page__intro portal-page__intro--glass">
-        <p className="eyebrow">{t('studioAdmin.page.portalTitle', { defaultValue: config.title })}</p>
-        <h2>{localizedTitle}</h2>
-        <span className="studio-muted">{subtitle}</span>
-      </div>
+      {slug === 'dashboard' ? null : (
+        <div className="portal-page__intro portal-page__intro--glass">
+          <p className="eyebrow">{t('studioAdmin.page.portalTitle', { defaultValue: config.title })}</p>
+          <h2>{localizedTitle}</h2>
+          <span className="studio-muted">{subtitle}</span>
+        </div>
+      )}
       {pages[slug] || <EmptyState title={t('studioAdmin.page.unavailable')} message={t('studioAdmin.page.unavailableDescription')} />}
     </section>
   );

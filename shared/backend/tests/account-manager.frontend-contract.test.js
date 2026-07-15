@@ -243,5 +243,5 @@ test('Studio light mode covers admin and employee workflows without changing dar
   assert.match(studioAdmin, /className="studio-review-list"/);
   assert.match(studioEmployee, /className="studio-drawer portal-panel"/);
   assert.match(studioPortal, /className="studio-media-grid/);
-  assert.match(portalPage, /config\.key === 'studioAdmin' \? <StudioAdminOneDrivePanel/);
+  assert.doesNotMatch(portalPage, /StudioAdminOneDrivePanel/);
 });

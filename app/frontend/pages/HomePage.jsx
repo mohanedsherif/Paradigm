@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   createAsset,
   createFolder,
-  disconnectOneDrive,
-  getOneDriveAuthorizeUrl,
   updateAsset,
   updateAssetTags,
   updateFolder
@@ -360,10 +358,7 @@ export function HomePage({ currentUser, onLogout }) {
   const [isCreatingAsset, setIsCreatingAsset] = useState(false);
   const [isSavingFolder, setIsSavingFolder] = useState(false);
   const [isUpdatingFolder, setIsUpdatingFolder] = useState(false);
-  const [isConnectingOneDrive, setIsConnectingOneDrive] = useState(false);
-  const [isDisconnectingOneDrive, setIsDisconnectingOneDrive] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
-  const oneDriveConnection = workspace.integrations?.oneDrive || { connected: false, provider: 'OneDrive' };
 
   const flatFolders = flattenFolders(workspace.folders || []);
   const activeFolder = flatFolders.find((folder) => folder.id === activeFolderId) || flatFolders[0];
@@ -440,57 +435,6 @@ export function HomePage({ currentUser, onLogout }) {
       setSelectedAssetIds([]);
     }
   }, [bulkMode]);
-
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const oneDriveStatus = url.searchParams.get('onedrive');
-    const oneDriveMessage = url.searchParams.get('message');
-
-    if (!oneDriveStatus) {
-      return;
-    }
-
-    if (oneDriveStatus === 'connected') {
-      setSaveMessage('OneDrive connected successfully.');
-      refreshWorkspace().catch(() => {});
-    } else {
-      setError(oneDriveMessage || 'OneDrive connection failed. Please try again.');
-    }
-
-    url.searchParams.delete('onedrive');
-    url.searchParams.delete('message');
-    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
-  }, [refreshWorkspace, setError]);
-
-  async function handleConnectOneDrive() {
-    setIsConnectingOneDrive(true);
-    setSaveMessage('');
-    setError('');
-
-    try {
-      const response = await getOneDriveAuthorizeUrl();
-      window.location.assign(response.data.authorizeUrl);
-    } catch (requestError) {
-      setError(requestError.message);
-      setIsConnectingOneDrive(false);
-    }
-  }
-
-  async function handleDisconnectOneDrive() {
-    setIsDisconnectingOneDrive(true);
-    setSaveMessage('');
-    setError('');
-
-    try {
-      await disconnectOneDrive();
-      await refreshWorkspace();
-      setSaveMessage('OneDrive disconnected.');
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setIsDisconnectingOneDrive(false);
-    }
-  }
 
   async function handleAssetSave(event) {
     event.preventDefault();
@@ -831,25 +775,6 @@ export function HomePage({ currentUser, onLogout }) {
               </button>
             </div>
 
-            {oneDriveConnection.connected ? (
-              <button
-                className="secondary-button secondary-button--compact"
-                type="button"
-                onClick={handleDisconnectOneDrive}
-                disabled={isDisconnectingOneDrive}
-              >
-                {isDisconnectingOneDrive ? 'Disconnecting...' : 'Disconnect OneDrive'}
-              </button>
-            ) : (
-              <button
-                className="primary-button"
-                type="button"
-                onClick={handleConnectOneDrive}
-                disabled={isConnectingOneDrive}
-              >
-                {isConnectingOneDrive ? 'Connecting...' : 'Connect OneDrive'}
-              </button>
-            )}
             <div className="profile-chip">
               <div className="avatar" aria-label={`${currentUser?.name || 'Admin'} profile`}>
                 {currentUser?.initials || 'AD'}
@@ -894,23 +819,6 @@ export function HomePage({ currentUser, onLogout }) {
                         : 'Preview mode active'}
                   </strong>
                   <p>{message || 'The workspace can sync folders, metadata, and featured picks.'}</p>
-                </div>
-              </div>
-
-              <div className="connection-card">
-                <StatusBadge
-                  status={oneDriveConnection.connected ? 'online' : 'offline'}
-                  label="OneDrive"
-                />
-                <div className="connection-card__copy">
-                  <strong>
-                    {oneDriveConnection.connected ? 'OneDrive connected' : 'OneDrive not connected'}
-                  </strong>
-                  <p>
-                    {oneDriveConnection.connected
-                      ? `${oneDriveConnection.account?.displayName || 'Microsoft account'} is linked for sync.`
-                      : 'Connect Microsoft OneDrive to authorize cloud sync and import access.'}
-                  </p>
                 </div>
               </div>
 

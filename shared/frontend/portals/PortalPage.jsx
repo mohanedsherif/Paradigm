@@ -1,14 +1,11 @@
 import { lazy, useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useAuth } from '../auth/AuthProvider.jsx';
 import MagicBento from '../components/MagicBento.jsx';
-import { StatusBadge } from '../components/StatusBadge.jsx';
-import { disconnectOneDrive, getOneDriveAuthorizeUrl, getPortalDashboard, getPortalResource } from '../services/api.js';
+import { getPortalDashboard, getPortalResource } from '../services/api.js';
 import { DataTable } from '../components/shared/DataTable.jsx';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { PermissionGate } from '../components/shared/PermissionGate.jsx';
-import { useMediaWorkspace } from '../hooks/useMediaWorkspace.js';
 import { departmentResourceEndpoints, getPagePermission } from '@departments/registry.js';
 import { AdminTaskManagementPage } from '@departments/admin/frontend/pages/AdminTaskManagementPage.jsx';
 import { MicrosoftIntegrationPage } from '@departments/admin/frontend/pages/MicrosoftIntegrationPage.jsx';
@@ -43,135 +40,6 @@ function getColumns(rows) {
 
 function getPathSlug(path) {
   return path.split('/').filter(Boolean).pop() || '';
-}
-
-function StudioAdminOneDrivePanel() {
-  const { user } = useAuth();
-  const { workspace, refreshWorkspace, setError: setWorkspaceError } = useMediaWorkspace();
-  const [message, setMessage] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [isConnecting, setIsConnecting] = useState(false);
-  const [isDisconnecting, setIsDisconnecting] = useState(false);
-  const oneDriveConnection = workspace.integrations?.oneDrive || { connected: false, provider: 'OneDrive' };
-  const canManage = user?.role === 'super_admin';
-
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const oneDriveStatus = url.searchParams.get('onedrive');
-    const oneDriveMessage = url.searchParams.get('message');
-
-    if (!oneDriveStatus) {
-      return;
-    }
-
-    if (oneDriveStatus === 'connected') {
-      setMessage('OneDrive connected successfully.');
-      setActionError('');
-      refreshWorkspace().catch(() => {});
-    } else {
-      setActionError(oneDriveMessage || 'OneDrive connection failed. Please try again.');
-      setWorkspaceError(oneDriveMessage || 'OneDrive connection failed. Please try again.');
-    }
-
-    url.searchParams.delete('onedrive');
-    url.searchParams.delete('message');
-    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
-  }, [refreshWorkspace, setWorkspaceError]);
-
-  async function handleConnectOneDrive() {
-    setIsConnecting(true);
-    setMessage('');
-    setActionError('');
-
-    try {
-      const response = await getOneDriveAuthorizeUrl();
-      window.location.assign(response.data.authorizeUrl);
-    } catch (requestError) {
-      setActionError(requestError.message);
-      setIsConnecting(false);
-    }
-  }
-
-  async function handleDisconnectOneDrive() {
-    setIsDisconnecting(true);
-    setMessage('');
-    setActionError('');
-
-    try {
-      await disconnectOneDrive();
-      await refreshWorkspace();
-      setMessage('OneDrive disconnected.');
-    } catch (requestError) {
-      setActionError(requestError.message);
-    } finally {
-      setIsDisconnecting(false);
-    }
-  }
-
-  return (
-    <section className="portal-panel portal-panel--glass">
-      <div className="section-intro">
-        <p className="eyebrow">Microsoft Graph</p>
-        <h2>OneDrive Connection</h2>
-      </div>
-
-      <div className="connection-card">
-        <StatusBadge
-          status={oneDriveConnection.connected ? 'online' : 'offline'}
-          label="OneDrive"
-        />
-        <div className="connection-card__copy">
-          <strong>{oneDriveConnection.connected ? 'Connected and ready to sync' : 'Not connected yet'}</strong>
-          <p>
-            {oneDriveConnection.connected
-              ? `${oneDriveConnection.account?.displayName || 'Microsoft account'} is linked to ${oneDriveConnection.drive?.driveType || 'OneDrive'}.`
-              : 'Connect OneDrive from this dashboard so the backend can store refresh tokens and start file sync.'}
-          </p>
-        </div>
-      </div>
-
-      {oneDriveConnection.connected ? (
-        <p>
-          Account: <strong>{oneDriveConnection.account?.email || oneDriveConnection.account?.displayName || 'Connected account'}</strong>
-        </p>
-      ) : null}
-
-      {oneDriveConnection.connected && oneDriveConnection.drive?.webUrl ? (
-        <p>
-          Drive: <a href={oneDriveConnection.drive.webUrl} target="_blank" rel="noreferrer">{oneDriveConnection.drive.webUrl}</a>
-        </p>
-      ) : null}
-
-      {!canManage ? (
-        <p>Only the `super_admin` account can connect or disconnect OneDrive from this app.</p>
-      ) : (
-        <div className="studio-actions">
-          {oneDriveConnection.connected ? (
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={handleDisconnectOneDrive}
-              disabled={isDisconnecting}
-            >
-              {isDisconnecting ? 'Disconnecting...' : 'Disconnect OneDrive'}
-            </button>
-          ) : (
-            <button
-              className="primary-button"
-              type="button"
-              onClick={handleConnectOneDrive}
-              disabled={isConnecting}
-            >
-              {isConnecting ? 'Connecting...' : 'Connect OneDrive'}
-            </button>
-          )}
-        </div>
-      )}
-
-      {message ? <p>{message}</p> : null}
-      {actionError ? <p>{actionError}</p> : null}
-    </section>
-  );
 }
 
 function Dashboard({ config }) {
@@ -280,7 +148,6 @@ function Dashboard({ config }) {
 
   return (
     <section className="portal-page portal-page--bento">
-      {config.key === 'studioAdmin' ? <StudioAdminOneDrivePanel /> : null}
       <MagicBento
         items={config.key === 'studioAdmin' ? studioAdminMagicBentoItems : genericItems}
         enableSpotlight
@@ -387,7 +254,7 @@ export function PortalPage({ config }) {
     return <MicrosoftIntegrationPage />;
   }
 
-  if (config.key === 'studioAdmin' && slug !== 'dashboard') {
+  if (config.key === 'studioAdmin') {
     return <StudioAdminPage slug={slug} title={title} config={config} />;
   }
 

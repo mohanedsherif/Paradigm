@@ -14,6 +14,7 @@ import {
   createStudioTicket,
   createStudioTicketMessage,
   createStudioTaskVersion,
+  deleteStudioAdminTask,
   getReviewReadyVersions,
   getStudioAdminNavigationSummary,
   getStudioAdminTask,
@@ -354,6 +355,10 @@ router.get('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requireP
 
 router.patch('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler((req, res) => {
   data(res, updateStudioAdminTask(req.params.id, req.body, req.user));
+}));
+
+router.delete('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler((req, res) => {
+  data(res, deleteStudioAdminTask(req.params.id, req.user));
 }));
 
 router.patch('/studio-admin/tasks/:id/reassign', requireAnyRole(['studio_admin']), requirePermission('tasks.reassign_studio'), asyncHandler((req, res) => {

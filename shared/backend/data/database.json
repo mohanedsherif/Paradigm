@@ -366,8 +366,8 @@
       "assignedBy": 3,
       "priority": "medium",
       "deadline": "2026-07-16",
-      "status": "in_progress",
-      "progressPercentage": 15,
+      "status": "completed",
+      "progressPercentage": 100,
       "currentVersionId": null,
       "finalVersionId": null,
       "notes": "",
@@ -386,16 +386,16 @@
       ],
       "taskCategoryMode": "single_category",
       "startedAt": "2026-07-14T07:11:42.325Z",
-      "completedAt": null,
-      "timerStartedAt": "2026-07-14T07:11:42.325Z",
-      "trackedSeconds": 0,
+      "completedAt": "2026-07-15T09:56:32.514Z",
+      "timerStartedAt": null,
+      "trackedSeconds": 96290,
       "department": "studio",
       "assigneeRole": "studio",
       "assigneeUserId": 8,
       "dueDate": "2026-07-16",
-      "updatedAt": "2026-07-14T07:11:42.325Z",
+      "updatedAt": "2026-07-15T09:56:32.514Z",
       "createdAt": "2026-07-14T07:05:49.336Z",
-      "updated_at": "2026-07-14T07:11:42.325Z"
+      "updated_at": "2026-07-15T09:56:32.515Z"
     }
   ],
   "comments": [],
@@ -19320,6 +19320,158 @@
       "ipAddress": "127.0.0.1",
       "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
       "occurredAt": "2026-07-15T09:41:30.594Z"
+    },
+    {
+      "id": 1319,
+      "created_at": "2026-07-15T11:11:31.573Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "c2eb794b-2707-451a-a0d8-90fae4122543",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T11:11:31.573Z"
+    },
+    {
+      "id": 1320,
+      "created_at": "2026-07-15T11:11:31.606Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "6acc325c-dcb2-4c9d-8f68-af7e70b73631",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T11:11:31.606Z"
+    },
+    {
+      "id": 1321,
+      "created_at": "2026-07-15T11:11:32.312Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "dce36563-c469-478b-a637-5a4cb349699c",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T11:11:32.312Z"
+    },
+    {
+      "id": 1322,
+      "created_at": "2026-07-15T11:11:32.345Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "30d0483b-8362-4ac2-b641-08aa2b61afa8",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T11:11:32.345Z"
+    },
+    {
+      "id": 1323,
+      "created_at": "2026-07-15T11:11:49.597Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "cb093204-948d-4ad5-adae-c36b20ad427e",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T11:11:49.597Z"
+    },
+    {
+      "id": 1324,
+      "created_at": "2026-07-15T11:11:49.632Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "61a79cd9-7404-4523-8b35-a855c901b4b5",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T11:11:49.632Z"
+    },
+    {
+      "id": 1325,
+      "created_at": "2026-07-15T11:11:50.225Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "6ab924f0-03a2-4c92-9a68-d1fa1e1ab6b5",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T11:11:50.225Z"
+    },
+    {
+      "id": 1326,
+      "created_at": "2026-07-15T11:11:50.259Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "281e69f3-c733-4fe8-af09-c1aebda27101",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T11:11:50.259Z"
     }
   ],
   "folders": [
@@ -19701,14 +19853,14 @@
       "catering_services": 1,
       "app_settings": 8,
       "notifications": 4,
-      "audit_log": 1319,
+      "audit_log": 1327,
       "folders": 1,
       "assets": 1,
       "tags": 1,
       "sync_jobs": 2,
       "studio_task_versions": 4,
       "studio_media_files": 2,
-      "studio_activity_logs": 32,
+      "studio_activity_logs": 33,
       "studio_chat_channels": 3,
       "studio_chat_messages": 2,
       "studio_tickets": 2,
@@ -20110,6 +20262,15 @@
       "action": "Task updated",
       "description": "Task \"Assign winter campaign metadata pass\" was updated.",
       "createdAt": "2026-07-15T09:43:16.623Z"
+    },
+    {
+      "id": 32,
+      "created_at": "2026-07-15T09:56:32.582Z",
+      "taskId": 3,
+      "userId": 3,
+      "action": "Task completed",
+      "description": "Test was marked complete.",
+      "createdAt": "2026-07-15T09:56:32.581Z"
     }
   ],
   "studio_chat_channels": [
@@ -21053,8 +21214,8 @@
       "deadline": "2026-07-13",
       "generalComment": "Please check captions and hero order.",
       "createdAt": "2026-07-12T09:57:47.509Z",
-      "completedAt": "2026-07-14T07:10:18.492Z",
-      "updated_at": "2026-07-14T07:10:18.492Z"
+      "completedAt": "2026-07-15T09:55:19.633Z",
+      "updated_at": "2026-07-15T09:55:19.634Z"
     }
   ],
   "studio_review_comments": [],
@@ -21159,13 +21320,14 @@
       "id": 5,
       "created_at": "2026-07-14T11:36:34.500Z",
       "userId": 3,
-      "themePreference": "SYSTEM",
+      "themePreference": "DARK",
       "languagePreference": "en",
       "timezone": "Africa/Cairo",
       "dateFormatPreference": "locale",
       "notificationSoundEnabled": true,
       "createdAt": "2026-07-14T11:36:34.500Z",
-      "updatedAt": "2026-07-14T11:36:34.500Z"
+      "updatedAt": "2026-07-15T11:10:53.881Z",
+      "updated_at": "2026-07-15T11:10:53.881Z"
     },
     {
       "id": 6,

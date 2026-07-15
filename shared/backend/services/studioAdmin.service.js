@@ -1,4 +1,4 @@
-import { insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { deleteRows, insertRows, listRows, updateRows } from './localDatabase.service.js';
 import { createNotification } from './notification.service.js';
 import {
   isAccountManagerSharedTicket,
@@ -591,6 +591,34 @@ export function reassignStudioAdminTask(taskId, payload, actor) {
   );
 
   return enrichTask(task);
+}
+
+export function deleteStudioAdminTask(taskId, actor) {
+  const current = getStudioTask(taskId);
+  const submissions = listRows('work_submissions').data
+    .filter((submission) => String(submission.taskId) === String(current.id));
+
+  for (const submission of submissions) {
+    deleteRows('work_submission_files', [{ column: 'submissionId', value: submission.id }]);
+    deleteRows('work_submission_categories', [{ column: 'submissionId', value: submission.id }]);
+  }
+
+  deleteRows('work_submissions', [{ column: 'taskId', value: current.id }]);
+  deleteRows('studio_task_categories', [{ column: 'taskId', value: current.id }]);
+  deleteRows('studio_task_versions', [{ column: 'taskId', value: current.id }]);
+  deleteRows('studio_media_files', [{ column: 'taskId', value: current.id }]);
+  deleteRows('studio_activity_logs', [{ column: 'taskId', value: current.id }]);
+  deleteRows('notifications', [
+    { column: 'resourceType', value: 'task' },
+    { column: 'resourceId', value: current.id }
+  ]);
+  deleteRows('tasks', [{ column: 'id', value: current.id }]);
+
+  return {
+    id: current.id,
+    deleted: true,
+    deletedBy: actor.id
+  };
 }
 
 export function listStudioTasksForEmployee(actor) {

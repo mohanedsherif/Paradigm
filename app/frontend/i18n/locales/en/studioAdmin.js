@@ -433,11 +433,11 @@ export default {
       sendReply: 'Send reply'
     },
     page: {
-      portalTitle: 'Studio Admin Portal',
+      portalTitle: 'Studio Manager Portal',
       subtitle: '{{tasks}} studio tasks / {{users}} studio users',
       loading: 'Loading {{title}}',
-      dataError: 'Studio Admin data error',
-      unavailable: 'Studio Admin page unavailable',
+      dataError: 'Studio Manager data error',
+      unavailable: 'Studio Manager page unavailable',
       unavailableDescription: 'This workspace is not configured yet.',
       titles: {
         events: 'Studio Event Management',
