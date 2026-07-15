@@ -51,8 +51,8 @@ async function requestJson(pathname, options = {}) {
 
       const isPublicPhotographerUpload = typeof window !== 'undefined'
         && window.location.pathname.startsWith('/photographer-upload/');
-      if (typeof window !== 'undefined' && !isPublicPhotographerUpload && !['/login', '/session-expired'].includes(window.location.pathname)) {
-        window.location.assign('/session-expired');
+      if (typeof window !== 'undefined' && !isPublicPhotographerUpload && window.location.pathname !== '/login') {
+        window.location.assign('/login');
       }
     }
 

@@ -44,6 +44,14 @@
   gap: 18px;
 }
 
+.studio-workspace--plane > .studio-done-tasks {
+  order: 1;
+}
+
+.studio-workspace--plane > .studio-plane-layout {
+  order: 2;
+}
+
 .studio-command-hero {
   display: grid;
   grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.15fr);
@@ -805,6 +813,7 @@
 
   .studio-plane-properties__grid,
   .studio-team-member-card__stats,
+  .studio-file-categorization__row,
   .studio-plane-row {
     grid-template-columns: 1fr;
   }
@@ -2700,6 +2709,35 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
 .studio-category-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .studio-category-option span { color: var(--text); font-size: 0.78rem; font-weight: 800; }
 
+.studio-file-categorization {
+  display: grid;
+  gap: 10px;
+}
+
+.studio-file-categorization__row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.25fr) minmax(180px, 1fr) minmax(170px, 0.9fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.52);
+}
+
+.studio-file-categorization__row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-file-categorization__row input,
+.studio-file-categorization__row select {
+  width: 100%;
+  min-width: 0;
+}
+
 .studio-folder-card,
 .studio-employee-drop {
   border: 1px solid var(--border);
@@ -3054,6 +3092,44 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
   background: rgba(2, 6, 23, 0.34);
   color: var(--muted-strong);
   text-decoration: none;
+}
+
+.studio-submitted-work .studio-version-list {
+  grid-template-columns: 1fr;
+}
+
+.studio-submitted-work__files {
+  display: grid;
+  gap: 8px;
+}
+
+.studio-submitted-work__file {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.45fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.38);
+}
+
+.studio-submitted-work__file > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.studio-submitted-work__file strong,
+.studio-submitted-work__file small,
+.studio-submitted-work__file bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-submitted-work__file bdi {
+  color: var(--muted);
+  font-size: 0.78rem;
 }
 
 .studio-mini-form {
@@ -8538,6 +8614,13 @@ h1 {
   color: #15336f;
 }
 
+:root[data-theme="light"] .portal-shell--studioAdmin .studio-submitted-work__file,
+:root[data-theme="light"] .portal-shell--studio .studio-submitted-work__file {
+  border-color: #dce5ef;
+  background: #ffffff;
+  color: #50627d;
+}
+
 :root[data-theme="light"] .portal-shell--studioAdmin .studio-task-editor__value,
 :root[data-theme="light"] .portal-shell--studioAdmin .studio-task-editor__field input,
 :root[data-theme="light"] .portal-shell--studioAdmin .studio-task-editor__field select,
@@ -8753,6 +8836,90 @@ h1 {
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-nav a span { background: #f0edff; color: #7055cc; }
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-nav a.active span { background: rgba(255,255,255,.16); color: #fff; }
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-main { background: #f3f5fb; }
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-page__intro--glass,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-panel,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-card,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-table-wrap,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .empty-state,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .loading-state {
+  border-color: #e2e8f3;
+  background: #ffffff;
+  color: #142b68;
+  box-shadow: 0 5px 18px rgba(37, 58, 112, 0.05);
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-page__intro h2,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .section-intro h2,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .section-intro h3,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-panel h2,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-panel h3,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-card strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-workload-card strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-team-card strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-detail-list dd {
+  color: #142b68;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-page__intro > p:not(.eyebrow),
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .section-intro p,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-panel p,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-card span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-card small,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-detail-list dt {
+  color: #71819b;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar input,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar select,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form input,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form select,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form textarea,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form input,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form select,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form textarea {
+  border-color: #d8e2ed;
+  background: #ffffff;
+  color: #263f72;
+  box-shadow: none;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar label span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form label span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form label span {
+  color: #5f6f89;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-table {
+  width: 100%;
+  min-width: 680px;
+  background: #ffffff;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-table th {
+  border-color: #e2e8f3;
+  background: #f7f9fd;
+  color: #6f54d7;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-table td {
+  border-color: #e7ebf3;
+  background: #ffffff;
+  color: #52627c;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-table tbody tr:hover td {
+  background: #f7f9ff;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-workload-card,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-team-card,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-performance-grid article,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-detail-list div {
+  border-color: #e2e8f3;
+  background: #f8faff;
+  color: #52627c;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-view-tabs button {
+  border-color: #dfe6f2;
+  background: #ffffff;
+  color: #52627c;
+}
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-view-tabs button.active {
+  border-color: #8b5cf6;
+  background: #f0edff;
+  color: #5b3cc4;
+}
 @media (max-width: 1040px) {
   .portal-shell--accountManagerAdmin.portal-shell--mobile-menu-open::before { position: fixed; z-index: 35; inset: 0; content: ""; background: rgba(3, 7, 18, .64); }
   .portal-shell--accountManagerAdmin .portal-menu-panel { position: fixed; z-index: 50; inset-block: 0; inset-inline-start: 0; display: none; width: min(380px, 92vw); max-height: 100dvh; padding: 22px 18px; border-radius: 0 18px 18px 0; background: var(--surface-strong); overflow-y: auto; }

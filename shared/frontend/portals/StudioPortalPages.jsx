@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deletePortalResource, getPortalDashboard, getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
@@ -19,6 +19,13 @@ function formatDateTime(value) {
   return new Date(value).toLocaleString();
 }
 
+function formatFileSize(value) {
+  const bytes = Number(value || 0);
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function StatusChip({ value }) {
   return <span className={`studio-chip studio-chip--${String(value || 'open').replaceAll('_', '-')}`}>{formatLabel(value)}</span>;
 }
@@ -27,6 +34,55 @@ function isImageFile(file) {
   const type = String(file?.fileType || file?.type || '').toLowerCase();
   const url = String(file?.fileUrl || file?.url || '').toLowerCase();
   return type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)(?:[?#]|$)/.test(url) || url.startsWith('data:image/');
+}
+
+function withOriginalExtension(originalName, requestedName) {
+  const cleanName = String(requestedName || '').trim();
+  if (!cleanName) return String(originalName || 'upload');
+  const originalExtension = String(originalName || '').match(/(\.[^.\\/]+)$/)?.[1] || '';
+  const hasExtension = /\.[^.\\/]+$/.test(cleanName);
+  return hasExtension || !originalExtension ? cleanName : `${cleanName}${originalExtension}`;
+}
+
+function SubmittedWorkPanel({ submissions, loading, error, readOnly }) {
+  if (loading) return <LoadingState label="Loading submitted work" />;
+  if (error) return <EmptyState title="Unable to load submitted work" message={error} />;
+  if (!submissions.length) {
+    return readOnly
+      ? <EmptyState title="No submitted work found" message="This completed task does not have a submission record yet." />
+      : null;
+  }
+
+  return (
+    <section className="portal-panel studio-submitted-work">
+      <div className="section-intro">
+        <p className="eyebrow">Submitted work</p>
+        <h3>{readOnly ? 'Completed submission' : 'Previous submissions'}</h3>
+        <p>{readOnly ? 'This task is completed, so the submitted files are read-only.' : 'Files already submitted for this task.'}</p>
+      </div>
+      <div className="studio-version-list">
+        {submissions.map((submission) => (
+          <article key={submission.id} className="studio-version-card">
+            <strong>{submission.versionLabel || submission.submissionNumber || 'Submission'}</strong>
+            <span>{formatLabel(submission.status)} / {formatDateTime(submission.submittedAt || submission.createdAt)}</span>
+            {submission.notes ? <p>{submission.notes}</p> : null}
+            {submission.categories?.length ? <small>{submission.categories.map((item) => item.category?.name || item.categoryId).filter(Boolean).join(', ')}</small> : null}
+            <div className="studio-submitted-work__files">
+              {(submission.files || []).map((file) => (
+                <div key={file.id || file.generatedFileName || file.fileName} className="studio-submitted-work__file">
+                  <span>
+                    <strong>{file.originalFileName || file.fileName || file.generatedFileName}</strong>
+                    <small>{[formatFileSize(file.fileSize), formatLabel(file.uploadStatus)].filter(Boolean).join(' / ')}</small>
+                  </span>
+                  {file.oneDrivePath ? <bdi>{file.oneDrivePath}</bdi> : null}
+                </div>
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function readSubmissionFiles(files) {
@@ -227,21 +283,22 @@ function StudioTasksPage() {
   const [submissionError, setSubmissionError] = useState('');
   const [submissionMessage, setSubmissionMessage] = useState('');
   const [submissionResult, setSubmissionResult] = useState(null);
+  const [submittedWork, setSubmittedWork] = useState([]);
+  const [submittedWorkLoading, setSubmittedWorkLoading] = useState(false);
+  const [submittedWorkError, setSubmittedWorkError] = useState('');
   const [destinations, setDestinations] = useState([]);
   const [referencePreview, setReferencePreview] = useState(null);
+  const submissionFormRef = useRef(null);
+  const [scrollToSubmission, setScrollToSubmission] = useState(false);
 
   const rows = useMemo(() => tasks.filter((task) => (
     (!query || [task.title, task.clientName, task.eventName, task.description].some((value) => String(value || '').toLowerCase().includes(query.toLowerCase())))
     && (!status || task.status === status)
   )), [tasks, query, status]);
 
-  async function updateStatus(task, nextStatus) {
-    await patchPortalResource(`studio/tasks/${task.id}/status`, { status: nextStatus });
-    await refresh();
-  }
-
-  function openTask(taskId) {
+  function openTask(taskId, options = {}) {
     setSelectedTaskId(taskId);
+    setScrollToSubmission(Boolean(options.scrollToSubmission));
     setSubmission({ submissionType: '', submissionScope: 'single_category', categoryIds: [], versionLabel: '', changeType: 'initial_submission', notes: '', files: [], idempotencyKey: '' });
     setSubmissionError('');
     setSubmissionMessage('');
@@ -273,7 +330,11 @@ function StudioTasksPage() {
         idempotencyKey,
         versionLabel: submission.versionLabel.trim(),
         notes: submission.notes.trim(),
-        files: uploads.map((file, index) => ({ ...file, categoryId: submission.files[index].categoryId }))
+        files: uploads.map((file, index) => ({
+          ...file,
+          fileName: withOriginalExtension(file.fileName, submission.files[index].storedFileName),
+          categoryId: submission.files[index].categoryId
+        }))
       });
       setSubmissionResult(result?.data || result || null);
       setSubmission((current) => ({ ...current, files: [], idempotencyKey: '' }));
@@ -287,6 +348,7 @@ function StudioTasksPage() {
   }
 
   const selectedTask = tasks.find((task) => String(task.id) === String(selectedTaskId)) || null;
+  const selectedTaskReadOnly = ['approved', 'completed', 'cancelled'].includes(selectedTask?.status);
   const canSubmit = !selectedTask
     || user?.role === 'studio_admin'
     || String(selectedTask.assignedTo ?? selectedTask.assigneeUserId ?? '') === String(user?.id ?? '');
@@ -303,6 +365,47 @@ function StudioTasksPage() {
     other: ['studioWorkSubmission']
   }[submission.submissionType] || ['finalPodiumSelection', 'completeEventSelection', 'accountManagerRevision'];
   const versionLabelSuggestions = versionLabelSuggestionKeys.map((key) => t(`studio.tasks.submission.versionSuggestions.${key}`));
+
+  useEffect(() => {
+    if (!selectedTask || !scrollToSubmission) return;
+    const frame = window.requestAnimationFrame(() => {
+      submissionFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setScrollToSubmission(false);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selectedTask, scrollToSubmission]);
+
+  useEffect(() => {
+    if (!selectedTask) {
+      setSubmittedWork([]);
+      setSubmittedWorkError('');
+      return undefined;
+    }
+
+    let cancelled = false;
+    setSubmittedWorkLoading(true);
+    setSubmittedWorkError('');
+
+    getPortalResource(`studio/tasks/${selectedTask.id}/submissions`, { forceRefresh: true })
+      .then((response) => Promise.all((response.data || []).map((item) => (
+        getPortalResource(`studio/submissions/${item.id}`, { forceRefresh: true }).then((detailResponse) => detailResponse.data || detailResponse)
+      ))))
+      .then((submissions) => {
+        if (!cancelled) {
+          setSubmittedWork(submissions.sort((left, right) => String(right.submittedAt || right.createdAt || '').localeCompare(String(left.submittedAt || left.createdAt || ''))));
+        }
+      })
+      .catch((requestError) => {
+        if (!cancelled) setSubmittedWorkError(requestError.message || 'Unable to load submitted work.');
+      })
+      .finally(() => {
+        if (!cancelled) setSubmittedWorkLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTask?.id]);
 
   useEffect(() => {
     if (!selectedTask || !submission.categoryIds.length) {
@@ -373,9 +476,7 @@ function StudioTasksPage() {
                     <p>{task.description || task.brief || 'No description added.'}</p>
                     <div className="studio-progress-bar"><span style={{ width: `${task.progressPercentage || 0}%` }} /></div>
                     <div className="studio-row-actions">
-                      {task.status !== 'in_progress' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'in_progress'); }}>Start</button> : null}
-                      {task.status !== 'ready_for_review' ? <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id); }}>Submit work</button> : null}
-                      {task.status !== 'completed' ? <button type="button" onClick={(event) => { event.stopPropagation(); updateStatus(task, 'completed'); }}>Done</button> : null}
+                      {!['ready_for_review', 'completed', 'cancelled'].includes(task.status) ? <button type="button" onClick={(event) => { event.stopPropagation(); openTask(task.id, { scrollToSubmission: true }); }}>Done</button> : null}
                     </div>
                   </article>
                 ))}
@@ -444,7 +545,9 @@ function StudioTasksPage() {
             ) : <p className="studio-muted">No images or files were attached by the manager.</p>}
           </div>
 
-          <form className="studio-form studio-form--compact portal-panel" onSubmit={submitDeliverable}>
+          <SubmittedWorkPanel submissions={submittedWork} loading={submittedWorkLoading} error={submittedWorkError} readOnly={selectedTaskReadOnly} />
+
+          {!selectedTaskReadOnly ? <form ref={submissionFormRef} className="studio-form studio-form--compact portal-panel" onSubmit={submitDeliverable}>
             <div className="section-intro">
               <p className="eyebrow">Employee delivery</p>
               <h3>Submit work for review</h3>
@@ -477,11 +580,11 @@ function StudioTasksPage() {
               <label><span>Change type</span><select value={submission.changeType} onChange={(event) => setSubmission((current) => ({ ...current, changeType: event.target.value }))}><option value="initial_submission">Initial Submission</option><option value="correction">Correction</option><option value="retouch">Retouch</option><option value="replacement">Replacement</option><option value="revision">Revision</option><option value="final_version">Final Version</option><option value="export_version">Export Version</option></select></label>
               <label>
                 <span>Completed files</span>
-                <input type="file" multiple required accept="image/*,video/*,.pdf,.zip,.doc,.docx" onChange={(event) => setSubmission((current) => ({ ...current, files: Array.from(event.target.files || []).map((file) => ({ file, categoryId: current.categoryIds[0] || '' })) }))} />
+                <input type="file" multiple required accept="image/*,video/*,.pdf,.zip,.doc,.docx" onChange={(event) => setSubmission((current) => ({ ...current, files: Array.from(event.target.files || []).map((file) => ({ file, storedFileName: '', categoryId: current.categoryIds[0] || '' })) }))} />
               </label>
             </div>
             <fieldset className="studio-category-selector"><legend>Event Area / Content Category</legend><p className="studio-muted">Select one or more categories. Every uploaded file needs one primary category.</p><div className="studio-category-selector__options">{eventAreaCategories.map((category) => <label key={category.id} className="studio-category-option"><input type="checkbox" checked={submission.categoryIds.includes(String(category.id))} onChange={(event) => setSubmission((current) => { const id = String(category.id); const categoryIds = event.target.checked ? [...current.categoryIds, id] : current.categoryIds.filter((item) => item !== id); return { ...current, categoryIds, files: current.files.map((item) => item.categoryId === id && !event.target.checked ? { ...item, categoryId: categoryIds[0] || '' } : item) }; })} /><span>{category.name}</span></label>)}</div></fieldset>
-            {submission.files.length ? <div className="studio-file-categorization"><strong>File categorization</strong>{submission.files.map((item, index) => <div key={`${item.file.name}-${index}`} className="studio-file-categorization__row"><span>{item.file.name} <small>({Math.ceil(item.file.size / 1024)} KB)</small></span><select required value={item.categoryId} onChange={(event) => setSubmission((current) => ({ ...current, files: current.files.map((currentItem, currentIndex) => currentIndex === index ? { ...currentItem, categoryId: event.target.value } : currentItem) }))}><option value="">Choose primary category</option>{eventAreaCategories.filter((category) => submission.categoryIds.includes(String(category.id))).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><button type="button" onClick={() => setSubmission((current) => ({ ...current, files: current.files.filter((_, currentIndex) => currentIndex !== index) }))}>Remove</button></div>)}</div> : null}
+            {submission.files.length ? <div className="studio-file-categorization"><strong>File categorization</strong>{submission.files.map((item, index) => <div key={`${item.file.name}-${index}`} className="studio-file-categorization__row"><span>{item.file.name} <small>({Math.ceil(item.file.size / 1024)} KB)</small></span><input value={item.storedFileName || ''} onChange={(event) => setSubmission((current) => ({ ...current, files: current.files.map((currentItem, currentIndex) => currentIndex === index ? { ...currentItem, storedFileName: event.target.value } : currentItem) }))} placeholder={`Stored name, e.g. poduim${String(index + 1).padStart(2, '0')}`} aria-label={`Stored file name for ${item.file.name}`} /><select required value={item.categoryId} onChange={(event) => setSubmission((current) => ({ ...current, files: current.files.map((currentItem, currentIndex) => currentIndex === index ? { ...currentItem, categoryId: event.target.value } : currentItem) }))}><option value="">Choose primary category</option>{eventAreaCategories.filter((category) => submission.categoryIds.includes(String(category.id))).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><button type="button" onClick={() => setSubmission((current) => ({ ...current, files: current.files.filter((_, currentIndex) => currentIndex !== index) }))}>Remove</button></div>)}</div> : null}
             {destinations.length ? <section className="studio-destination-preview"><strong>OneDrive destination preview</strong>{destinations.map((destination) => <p key={destination.categoryId}><b>{destination.category}:</b> {destination.path}</p>)}</section> : null}
             <label>
               <span>Submission notes</span>
@@ -511,7 +614,7 @@ function StudioTasksPage() {
                 </ul>
               </div>
             ) : null}
-          </form>
+          </form> : null}
         </section>
       ) : null}
 

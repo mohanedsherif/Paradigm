@@ -87,14 +87,14 @@
         "event-001"
       ],
       "created_at": "2026-07-08T07:47:54.730Z",
-      "updated_at": "2026-07-14T06:53:23.585Z"
+      "updated_at": "2026-07-15T09:02:26.607Z"
     },
     {
       "id": 7,
       "username": "account.admin",
       "email": "account.admin@paradigm.accounts",
       "name": "Account Manager Admin",
-      "password": "scrypt$a5e09fce6c759f7dbc58d4f990e80370$d74dad086af26250a18e2b37979b503ab6da096a708e493c1d781bad310d1ed1bbbd81b2542cdbe8a74cb7eff088e4d966584d95b2f1b2a6a0304230ba458cee",
+      "password": "scrypt$62f2cc7667904d0a75f78c17dabb0192$0cb44ab591ba2e12323eb588d54954101a6adcb4dbc5dd49c4af2a8f8fd543e411d74dd62684d009fe6f8b738d0c2ebd85eee45f8e6b5cb20988259f17da394c",
       "role": "account_manager_admin",
       "department": "account_management",
       "disabled": false,
@@ -157,13 +157,13 @@
       "expiresAt": "2026-07-15T16:28:53.131Z"
     },
     {
-      "id": 59,
-      "created_at": "2026-07-15T08:30:00.456Z",
-      "tokenHash": "a59d62127ba5e897f82bd8a46771af7fa645cbb02729ab7fb4816e2330ed2411",
-      "userId": 3,
-      "createdAt": "2026-07-15T08:30:00.455Z",
-      "lastSeenAt": "2026-07-15T08:30:00.455Z",
-      "expiresAt": "2026-07-15T16:30:00.455Z"
+      "id": 61,
+      "created_at": "2026-07-15T09:03:24.910Z",
+      "tokenHash": "79320985469cdbdf7948510a08f906d89e259fd6bf251e7f39f2de2eaa5f660a",
+      "userId": 8,
+      "createdAt": "2026-07-15T09:03:24.910Z",
+      "lastSeenAt": "2026-07-15T09:03:24.910Z",
+      "expiresAt": "2026-07-15T17:03:24.910Z"
     }
   ],
   "departments": [
@@ -417,7 +417,10 @@
       "clientId": "client-001",
       "name": "Desert Ceremony",
       "date": "2026-05-14",
-      "accountManagerUserId": 6
+      "accountManagerUserId": 6,
+      "primaryAccountManagerId": 6,
+      "updatedAt": "2026-07-15T09:02:26.486Z",
+      "updated_at": "2026-07-15T09:02:26.543Z"
     },
     {
       "id": "event-002",
@@ -467,6 +470,36 @@
       "created_at": "2026-07-09T14:10:49.618Z",
       "key": "onedrive_connection",
       "value": "{\"provider\":\"OneDrive\",\"connectedAt\":\"2026-07-09T14:10:49.616Z\",\"expiresAt\":\"2026-07-09T15:19:22.616Z\",\"scope\":\"Files.ReadWrite.All User.Read profile openid email\",\"accessToken\":\"eyJ0eXAiOiJKV1QiLCJub25jZSI6ImJDV3NoWWhwZHdzZWdESFhPQ1JMSkNhTGwzRnh0T3FpbHhRT3ozYkJUcGsiLCJhbGciOiJSUzI1NiIsIng1dCI6ImFGa21LVkZjLTRXVjZzWENCdk5aa1hJNTA1WSIsImtpZCI6ImFGa21LVkZjLTRXVjZzWENCdk5aa1hJNTA1WSJ9.eyJhdWQiOiIwMDAwMDAwMy0wMDAwLTAwMDAtYzAwMC0wMDAwMDAwMDAwMDAiLCJpc3MiOiJodHRwczovL3N0cy53aW5kb3dzLm5ldC81MzQwZjYyYi04NGFmLTRmNDgtODZhZS0wOGFmM2MyZjA5MWMvIiwiaWF0IjoxNzgzNjA1OTQ4LCJuYmYiOjE3ODM2MDU5NDgsImV4cCI6MTc4MzYxMDM2MiwiYWNjdCI6MCwiYWNyIjoiMSIsImFjcnMiOlsicDEiLCJwZmRyIl0sImFpbyI6IkFXUUFtLzhjQUFBQVNPVDh2VlpBTHlVelpBTlJMTWJtSUphemZEb0NZVFgzV1FmbURxQkhrVk1RWXFHQ1Jpa25FLzVSbFo5NEFTaVdYaGVIODhEVUtFN2p6TGhBc1dzd0Q0L3Rrak9Hdm1Sb1JTN3VTOEdVM2Rva2xydmg5eWlKSW5CMXFnWTAwSEk3IiwiYW1yIjpbInB3ZCIsIm1mYSJdLCJhcHBfZGlzcGxheW5hbWUiOiJQYXJhZGlnbSIsImFwcGlkIjoiNTFjYzBlYWUtNTliMS00MDBiLWI2ZTMtMTI2ZmE4ZTgyOTljIiwiYXBwaWRhY3IiOiIxIiwiZmFtaWx5X25hbWUiOiJQYXJhZGlnbSBTdHVkaW8iLCJnaXZlbl9uYW1lIjoiSW5mbyIsImlkdHlwIjoidXNlciIsImlwYWRkciI6IjE5Ny4zOS4xNjIuMjEiLCJuYW1lIjoiSW5mbyBQYXJhZGlnbSBTdHVkaW8iLCJvaWQiOiJhMzBkNjRkMy1iOWUzLTQwMjctODQ0YS1lYjljMDY5NmUzNDAiLCJwbGF0ZiI6IjUiLCJwdWlkIjoiMTAwMzIwMDQ4MUNFNzUzRSIsInJoIjoiMS5BV0FBS19aQVU2LUVTRS1HcmdpdlBDOEpIQU1BQUFBQUFBQUF3QUFBQUFBQUFBQUFBR1ZnQUEuIiwic2NwIjoiRmlsZXMuUmVhZFdyaXRlLkFsbCBVc2VyLlJlYWQgcHJvZmlsZSBvcGVuaWQgZW1haWwiLCJzaWQiOiIwMDZiYzIwYS0zM2Q4LWQ0ZWEtMDVmMi04OWZiYTk4YWEyYzciLCJzaWduaW5fc3RhdGUiOlsia21zaSJdLCJzdWIiOiJEQkZiSXNjRW1tWGdJNkJ1S3pacVBQZWlnbmZOM3E1STh0OTNCWl9FU3lFIiwidGVuYW50X3JlZ2lvbl9zY29wZSI6IkFGIiwidGlkIjoiNTM0MGY2MmItODRhZi00ZjQ4LTg2YWUtMDhhZjNjMmYwOTFjIiwidW5pcXVlX25hbWUiOiJJbmZvQFBhcmFkaWdtLXN0dWRpby5jb20iLCJ1cG4iOiJJbmZvQFBhcmFkaWdtLXN0dWRpby5jb20iLCJ1dGkiOiJ1MS1Fby1jNzZVS0VtWEhMT0RnaUFBIiwidmVyIjoiMS4wIiwid2lkcyI6WyJjZjFjMzhlNS0zNjIxLTQwMDQtYTdjYi04Nzk2MjRkY2VkN2MiLCJiNzlmYmY0ZC0zZWY5LTQ2ODktODE0My03NmIxOTRlODU1MDkiXSwieG1zX2FjZCI6MTc4MzUxNzM1NSwieG1zX2FjdF9mY3QiOiI5IDMiLCJ4bXNfZnRkIjoiaWlCRDk0VXhwX0diLXdicGFXaUd6WDU1MUhNMDBFRWJkU3VSZFR3Yk9SNEJaWFZ5YjNCbGJtOXlkR2d0WkhOdGN3IiwieG1zX2lkcmVsIjoiMSAyNCIsInhtc19wZnRleHAiOjE3ODM2OTY3NjIsInhtc19zdCI6eyJzdWIiOiJXajdjZDJkT0RpaU5CbUtQZ01nQkFIZ09WSlJacWgwTFA0LUYya180TGw0In0sInhtc19zdWJfZmN0IjoiMyA0IiwieG1zX3RjZHQiOjE1OTE3OTEyODUsInhtc190bnRfZmN0IjoiMyAyIn0.CgyH91QyIUZZxtHLw2llc5BXHTYVbPiBaTlqcCX6KBRdf61f708ubiNjok4JsryRJSrsZlje55OUFlcPxQ5CYbxn4Yo6bOD_ZtMnsxRhG0kPFJT_z3OqEfcaxVVxY9EAc_xF6bvoVanjazqRAPBU8t7bTGOyPFUJkYFIibVFcfiuixUomegU4P8pscYbgZnHMnqNKxfsrNZzmoEkxaGbYqNp89FpEFjyljztX7JKtMsSUwJIJa4RiuTtlpjmF0_7Q79isTInT7k9vl6pEcCygiubjgJ341NjjFP-THB2weRyUDALFnJPn6R6SwyWZBIJcqf9GP-XCSCHCyFiS-2AjQ\",\"refreshToken\":\"1.AWAAK_ZAU6-ESE-GrgivPC8JHK4OzFGxWQtAtuMSb6joKZwAAGVgAA.BQABAwEAAAADAOz_BQD0_0V2b1N0c0FydGlmYWN0cwIAAAAAALgGdwEp7JCoQ0BzDGIuFO5yQop6FdMupNZgmr_hP1u-Xw7Lnx2zr-6B_Kln5N7JuUMdsvX17qRdzITro3GTBlhq0uP1K2hu-ad088wfld06sl6fuakmNKR9KUQhgNXlVQX8RK11vWv3ISfEqzrMri5CB_sqzuZd7nPClSiQK_Ac4dWhMg6URYumgaumvMGd8Iy7yrT6aG6_oIaHyDeyRqAgeU4mykNVQ3-j8ApMeCDcEbs9mIofv2DLYMrV07eFWWoSvVeN27jKU4epJ1C2G18dFjzXOEMbSnD9rjIMT5WpxcN7V35g3-kqqA1QBNEvlLiFPUnCvw_pg4eilEQCd2X5sMZdfXeUIq9e0wuw5V5yqEtuWUYxLD0tPOab_X618y7L4dmjkvv0heiTbUi1jDj1JtlwQ9jLKZUPryPYca9nJfY1v7Z-zse2sFFfsZ6MA1lELSO3-GfD7xgQeNrSYM_FspJFmQJqfkIFC6ZI4S7hAKSPspf8yjPCrGWZPvwT262TI-JBMyf-YCYJ-A0RVdZU-uHUwZmtRyjIpixOT31diUkDUlNBSla3p6wUG2UAuiMfGQ2jv97gRfq7-heC6mSi0yTzvMsMqWfi5b1AiEFjP0wUfWnVSaj0rJDzS1dAly3UXBnVerhDsYF_axuo7hCbxqTbv-Np4wF0tOSiY9Laz6_VAfUD8HePDmP3u9cT8ZAf3kLeVqW655FX4BNcGGkL5rqrAYgwKfD-wP1Q1ekOIh937N1AOpK9bo1S84oHSeSv1bU-SLU59NHiqFQB1Y0C940_PxGEQzvfHo2RMXwF0zbpNRYTWKmMYmuyPlAves9XzggPx6sfEPLKED2iwKc14rJJkkQqs4viKccpvKIXKH3qz_vZBY_fUbA349vxI5Qmhk5IZoHRz_wbrQQ3NjQ24IrAVlmFjSrBr275ZaAYBSHRLLJqzgideUC6uFBG39k9nQuyMAX3w0-mBBdJ61dcG3NBay4Xf7EeX2FWsrVttqzQcUJ9aK8B2x6EPGF_90zI1h1DQCxSQ2CJ8jzMkZe7fv3JQTRz-XAGxgNSznEzwGHIpKJQRBLOoI1PrRwMq1H6choWyAnLCxAi2jwjxNd511RZ1t9x7DzDILlzRoZObSEJdhvUQ1uk2ySwbIMO24d8WMhHWAVoMIP77AjJgdAZ9eDOrSk8rkNdHIz5NMZutoE-X1sGCZJvk_jF9PxudsdsOLaY--yGK427XnbNslSTpvPN_LRtlgQNnYy-8NJ0YEv1PI_2oTXv52oovyqgArmLctO7HvA6wZzoA2J7_tZ7EoY3p3xbP9yisoT0EUs5xa3CSfDO1k90h1iNKNGYv2bgMd-Hl_Hl00sw0Fi7epW7GTzRjQA2hQ\",\"account\":{\"displayName\":\"Info Paradigm Studio\",\"email\":\"Info@Paradigm-studio.com\"},\"drive\":{\"id\":\"b!JAGLOhqrZkizobGE6nXN2jheIEMyhb1KugCCWrreCu3eU9G1rIGOSoPRJ5-QLhvL\",\"driveType\":\"business\",\"webUrl\":\"https://paradigmltd-my.sharepoint.com/personal/info_paradigm-studio_com/Documents\"}}"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-15T09:00:49.408Z",
+      "key": "azure_client_id",
+      "value": "51cc0eae-59b1-400b-b6e3-126fa8e8299c"
+    },
+    {
+      "id": 4,
+      "created_at": "2026-07-15T09:00:49.464Z",
+      "key": "azure_tenant_id",
+      "value": "5340f62b-84af-4f48-86ae-08af3c2f091c"
+    },
+    {
+      "id": 5,
+      "created_at": "2026-07-15T09:00:49.528Z",
+      "key": "azure_redirect_uri",
+      "value": "AZURE_REDIRECT_URI=\"https://paradigm-backend-production.up.railway.app/api/integrations/onedrive/callback\""
+    },
+    {
+      "id": 6,
+      "created_at": "2026-07-15T09:00:49.590Z",
+      "key": "graph_base_url",
+      "value": "https://graph.microsoft.com/v1.0"
+    },
+    {
+      "id": 7,
+      "created_at": "2026-07-15T09:00:49.655Z",
+      "key": "azure_scopes",
+      "value": "Files.ReadWrite.All offline_access User.Read"
     }
   ],
   "notifications": [
@@ -494,6 +527,24 @@
       "resourceId": 1,
       "readAt": null,
       "createdAt": "2026-07-12T09:57:47.509Z"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-07-15T09:02:26.670Z",
+      "priority": "NORMAL",
+      "readAt": null,
+      "dismissedAt": null,
+      "expiresAt": null,
+      "translationParamsJson": {
+        "name": "Desert Ceremony"
+      },
+      "userId": 6,
+      "type": "eventAssigned",
+      "translationKey": "accountManagerAdmin.notifications.eventAssigned",
+      "resourceType": "event",
+      "resourceId": "event-001",
+      "eventKey": "eventAssigned:event:event-001:6",
+      "createdAt": "2026-07-15T09:02:26.670Z"
     }
   ],
   "audit_log": [
@@ -18808,6 +18859,380 @@
       "ipAddress": "127.0.0.1",
       "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
       "occurredAt": "2026-07-15T08:30:00.512Z"
+    },
+    {
+      "id": 1294,
+      "created_at": "2026-07-15T08:54:09.779Z",
+      "actorUserId": 3,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "63b1c310-97fe-4bb1-aff0-21c513b60ae5",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T08:54:09.778Z"
+    },
+    {
+      "id": 1295,
+      "created_at": "2026-07-15T08:54:14.098Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for account.admin@paradigm.accounts.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "3de6a235-2f61-4d45-a607-7acee0080751",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T08:54:14.097Z"
+    },
+    {
+      "id": 1296,
+      "created_at": "2026-07-15T08:54:18.120Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for account.admin@paradigm.accounts.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "88c558bf-644f-4322-a8b6-950bf74d625e",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T08:54:18.120Z"
+    },
+    {
+      "id": 1297,
+      "created_at": "2026-07-15T08:54:26.366Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for account.admin@paradigm.accounts.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "83c6ba5f-0374-494d-af57-8277e475fc93",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T08:54:26.366Z"
+    },
+    {
+      "id": 1298,
+      "created_at": "2026-07-15T08:54:30.050Z",
+      "actorUserId": null,
+      "action": "auth.login_failed",
+      "resource": "auth",
+      "status": "warning",
+      "detail": "Login failed for account.admin@paradigm.accounts.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "2d52aea6-7b69-48d4-a5f5-871952f5ed60",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T08:54:30.049Z"
+    },
+    {
+      "id": 1299,
+      "created_at": "2026-07-15T08:54:58.879Z",
+      "actorUserId": 1,
+      "action": "users.update",
+      "resource": "users/7",
+      "status": "success",
+      "detail": "Updated user account.admin@paradigm.accounts.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "b11bab29-1053-4a06-be13-71148ac1e70e",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T08:54:58.879Z"
+    },
+    {
+      "id": 1300,
+      "created_at": "2026-07-15T08:55:01.780Z",
+      "actorUserId": 7,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "07672d81-bb28-4ec9-b4ff-dd36665ce25d",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T08:55:01.780Z"
+    },
+    {
+      "id": 1301,
+      "created_at": "2026-07-15T09:02:26.732Z",
+      "actorUserId": 7,
+      "action": "account_manager_admin.event.reassign",
+      "resource": "events/event-001",
+      "status": "success",
+      "detail": "Reassigned Desert Ceremony to Account Manager.",
+      "metadata": {
+        "department": "account_management",
+        "previousOwnerId": 6,
+        "nextOwnerId": 6,
+        "reason": "fill"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "5b535cf5-3e13-40d9-8831-5169fc2e7233",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:02:26.732Z"
+    },
+    {
+      "id": 1302,
+      "created_at": "2026-07-15T09:03:17.891Z",
+      "actorUserId": 7,
+      "action": "auth.logout",
+      "resource": "auth",
+      "status": "info",
+      "detail": "User logged out.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "a0a57b34-d7e8-4683-916f-3c97cebff2f3",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:03:17.891Z"
+    },
+    {
+      "id": 1303,
+      "created_at": "2026-07-15T09:03:24.986Z",
+      "actorUserId": 8,
+      "action": "auth.login",
+      "resource": "auth",
+      "status": "success",
+      "detail": "User logged in.",
+      "metadata": {},
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "cf33249b-83a9-4ab0-bf34-3f0b39488f2f",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:03:24.984Z"
+    },
+    {
+      "id": 1304,
+      "created_at": "2026-07-15T09:25:49.806Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "b9ce0cdf-5ae8-40d8-9273-c3065ceb5b1c",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:25:49.806Z"
+    },
+    {
+      "id": 1305,
+      "created_at": "2026-07-15T09:25:49.940Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "9f1f61e7-f131-4bfb-ac0a-3af3194dd740",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:25:49.843Z"
+    },
+    {
+      "id": 1306,
+      "created_at": "2026-07-15T09:25:50.068Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "6af63081-adee-43d0-aaa6-145cf6fcbc82",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:25:50.068Z"
+    },
+    {
+      "id": 1307,
+      "created_at": "2026-07-15T09:25:50.107Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "2b4c90c4-97cd-437e-bec0-4659c3e197a4",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:25:50.106Z"
+    },
+    {
+      "id": 1308,
+      "created_at": "2026-07-15T09:28:21.531Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "93263542-660b-43b4-8ba0-3aefe77c62c8",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:28:21.531Z"
+    },
+    {
+      "id": 1309,
+      "created_at": "2026-07-15T09:28:21.567Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "d21174ab-98b0-4421-8c6a-68faaf791bd0",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:28:21.567Z"
+    },
+    {
+      "id": 1310,
+      "created_at": "2026-07-15T09:28:21.793Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "fe4aca05-2e67-4935-b1a2-945e3086924c",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:28:21.792Z"
+    },
+    {
+      "id": 1311,
+      "created_at": "2026-07-15T09:28:21.844Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "f5c5c358-f2b6-4fd1-930b-eea16908bafc",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:28:21.843Z"
+    },
+    {
+      "id": 1312,
+      "created_at": "2026-07-15T09:28:22.777Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "5cf80328-ea1e-4714-a19f-ded897aa3857",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:28:22.777Z"
+    },
+    {
+      "id": 1313,
+      "created_at": "2026-07-15T09:28:22.945Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "f98f024b-7e8b-4feb-a154-7eac7d646ec0",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:28:22.945Z"
+    },
+    {
+      "id": 1314,
+      "created_at": "2026-07-15T09:28:22.979Z",
+      "actorUserId": null,
+      "action": "auth.denied",
+      "resource": "GET /api/auth/me",
+      "status": "warning",
+      "detail": "Authentication required.",
+      "metadata": {
+        "role": null,
+        "path": "/api/auth/me"
+      },
+      "previousValue": null,
+      "newValue": null,
+      "requestId": "dee95b6b-8b6d-4d8a-96b9-d6ed4746dde1",
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.128.0 Chrome/148.0.7778.271 Electron/42.5.0 Safari/537.36",
+      "occurredAt": "2026-07-15T09:28:22.979Z"
     }
   ],
   "folders": [
@@ -19173,7 +19598,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 60,
+      "sessions": 62,
       "departments": 1,
       "tasks": 4,
       "comments": 1,
@@ -19187,9 +19612,9 @@
       "record_history": 1,
       "documents": 1,
       "catering_services": 1,
-      "app_settings": 3,
-      "notifications": 3,
-      "audit_log": 1294,
+      "app_settings": 8,
+      "notifications": 4,
+      "audit_log": 1315,
       "folders": 1,
       "assets": 1,
       "tags": 1,
@@ -19232,7 +19657,7 @@
       "storage_items": 1,
       "user_preferences": 7,
       "notification_preferences": 1,
-      "account_manager_assignments": 1,
+      "account_manager_assignments": 2,
       "studio_requests": 1,
       "studio_request_categories": 1,
       "shared_request_messages": 1,
@@ -20660,7 +21085,19 @@
     }
   ],
   "notification_preferences": [],
-  "account_manager_assignments": [],
+  "account_manager_assignments": [
+    {
+      "id": 1,
+      "created_at": "2026-07-15T09:02:26.487Z",
+      "accountManagerId": 6,
+      "clientId": "client-001",
+      "eventId": "event-001",
+      "role": "primary",
+      "assignedBy": 7,
+      "assignedAt": "2026-07-15T09:02:26.486Z",
+      "reason": "fill"
+    }
+  ],
   "studio_requests": [],
   "studio_request_categories": [],
   "shared_request_messages": [],

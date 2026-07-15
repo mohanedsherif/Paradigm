@@ -89,19 +89,6 @@ function UnauthorizedPage() {
   );
 }
 
-function SessionExpiredPage() {
-  const { t } = useTranslation();
-  return (
-    <main className="portal-center">
-      <section className="unauthorized-card">
-        <p className="eyebrow">{t('access.sessionExpired')}</p>
-        <h1>{t('access.sessionExpiredMessage')}</h1>
-        <a className="primary-button" href="/login">{t('access.goToSignIn')}</a>
-      </section>
-    </main>
-  );
-}
-
 function PortalRoutes({ configKey, t }) {
   const config = { ...departmentPortalConfigs[configKey], key: configKey };
 
@@ -154,7 +141,6 @@ export default function App() {
               <Route path="/photographer-upload/:publicToken" element={<Suspense fallback={<LoadingState label="Loading secure upload" />}><PublicPhotographerUploadPage /></Suspense>} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
               <Route path="/access-denied" element={<UnauthorizedPage />} />
-              <Route path="/session-expired" element={<SessionExpiredPage />} />
               <>{PortalRoutes({ configKey: 'studio', t })}</>
               <>{PortalRoutes({ configKey: 'studioAdmin', t })}</>
               <>{PortalRoutes({ configKey: 'manager', t })}</>
