@@ -213,9 +213,27 @@ export function getDashboard(user, portal) {
 
 export function getTasksForUser(user, scope = 'assigned') {
   const tasks = listRows('tasks').data;
-  if (user.role === 'super_admin' || scope === 'all') return tasks;
-  if (scope === 'department') return tasks.filter((task) => task.department === user.department);
-  return tasks.filter((task) => task.assigneeUserId === user.id || task.assigneeRole === user.role);
+  const usersById = new Map(listRows('users').data.map((entry) => [String(entry.id), entry]));
+  const withAssigneeDetails = (task) => {
+    const assigneeId = task.assigneeUserId || task.assignedTo || task.assignedEmployeeId || task.ownerId || task.ownerUserId;
+    const assignee = assigneeId ? usersById.get(String(assigneeId)) : null;
+    if (!assignee) return task;
+
+    return {
+      ...task,
+      assigneeUserId: task.assigneeUserId || assignee.id,
+      assignedEmployeeName: task.assignedEmployeeName || task.assigneeName || assignee.name,
+      assignedEmployeeEmail: task.assignedEmployeeEmail || assignee.email,
+    };
+  };
+
+  const scopedTasks = user.role === 'super_admin' || scope === 'all'
+    ? tasks
+    : scope === 'department'
+      ? tasks.filter((task) => task.department === user.department)
+      : tasks.filter((task) => task.assigneeUserId === user.id || task.assigneeRole === user.role);
+
+  return scopedTasks.map(withAssigneeDetails);
 }
 
 function resolveTaskAssignee(userId) {

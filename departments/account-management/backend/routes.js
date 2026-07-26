@@ -76,9 +76,13 @@ import {
 } from '../../../shared/backend/services/accountManagerPackage.service.js';
 import {
   archiveAccountManagerAdminAnnouncement,
+  archiveAccountManagerAdminClient,
+  archiveAccountManagerAdminEvent,
   archiveAccountManagerAdminTask,
   assignAccountManagerAdminClient,
   assignAccountManagerAdminEvent,
+  createAccountManagerAdminClient,
+  createAccountManagerAdminEvent,
   completeAccountManagerAdminTask,
   createAccountManagerAdminAnnouncement,
   createAccountManagerAdminTask,
@@ -87,7 +91,6 @@ import {
   getAccountManagerAdminClient,
   getAccountManagerAdminDashboard,
   getAccountManagerAdminEventWorkspace,
-  getAccountManagerAdminFeedback,
   getAccountManagerAdminNavigationSummary,
   getAccountManagerAdminProgress,
   getAccountManagerAdminPackage,
@@ -104,7 +107,6 @@ import {
   listAccountManagerAdminAssignments,
   listAccountManagerAdminClients,
   listAccountManagerAdminEvents,
-  listAccountManagerAdminFeedback,
   listAccountManagerAdminMedia,
   listAccountManagerAdminNotifications,
   listAccountManagerAdminPackages,
@@ -120,10 +122,12 @@ import {
   reassignAccountManagerAdminClient,
   reassignAccountManagerAdminEvent,
   reopenAccountManagerAdminTask,
+  retryAccountManagerAdminEventOneDrive,
   retryAccountManagerAdminUpload,
   remindAccountManagerPackageReviewer,
   updateAccountManagerAdminAnnouncement,
-  updateAccountManagerAdminFeedback,
+  updateAccountManagerAdminClient,
+  updateAccountManagerAdminEvent,
   updateAccountManagerAdminTask,
   updateAccountManagerAdminTeamMember,
 } from '../../../shared/backend/services/accountManagerAdmin.service.js';
@@ -377,10 +381,17 @@ router.post('/account-manager-admin/events/:eventId/assign', accountManagerAdmin
 router.post('/account-manager-admin/events/:eventId/reassign', accountManagerAdmin, requirePermission('account_manager_admin.events.reassign'), asyncHandler((req, res) => data(res, reassignAccountManagerAdminEvent(req.user, req.params.eventId, req.body || {}))));
 
 adminGet('/account-manager-admin/clients', 'account_manager_admin.clients.view_all', (req) => listAccountManagerAdminClients(req.user, req.query));
+router.post('/account-manager-admin/clients', accountManagerAdmin, requirePermission('account_manager_admin.clients.create'), asyncHandler(async (req, res) => data(res, createAccountManagerAdminClient(req.user, req.body || {}), 201)));
 adminGet('/account-manager-admin/clients/:clientId', 'account_manager_admin.clients.view_all', (req) => getAccountManagerAdminClient(req.user, req.params.clientId));
+router.patch('/account-manager-admin/clients/:clientId', accountManagerAdmin, requirePermission('account_manager_admin.clients.update'), asyncHandler(async (req, res) => data(res, updateAccountManagerAdminClient(req.user, req.params.clientId, req.body || {}))));
+router.post('/account-manager-admin/clients/:clientId/archive', accountManagerAdmin, requirePermission('account_manager_admin.clients.archive'), asyncHandler(async (req, res) => data(res, archiveAccountManagerAdminClient(req.user, req.params.clientId, req.body || {}))));
 adminGet('/account-manager-admin/events', 'account_manager_admin.events.view_all', (req) => listAccountManagerAdminEvents(req.user, req.query));
+router.post('/account-manager-admin/events', accountManagerAdmin, requirePermission('account_manager_admin.events.create'), asyncHandler(async (req, res) => data(res, await createAccountManagerAdminEvent(req.user, req.body || {}), 201)));
 adminGet('/account-manager-admin/events/:eventId', 'account_manager_admin.events.view_all', (req) => getAccountManagerAdminEventWorkspace(req.user, req.params.eventId));
 adminGet('/account-manager-admin/events/:eventId/workspace', 'account_manager_admin.events.view_all', (req) => getAccountManagerAdminEventWorkspace(req.user, req.params.eventId));
+router.patch('/account-manager-admin/events/:eventId', accountManagerAdmin, requirePermission('account_manager_admin.events.update'), asyncHandler(async (req, res) => data(res, updateAccountManagerAdminEvent(req.user, req.params.eventId, req.body || {}))));
+router.post('/account-manager-admin/events/:eventId/archive', accountManagerAdmin, requirePermission('account_manager_admin.events.archive'), asyncHandler(async (req, res) => data(res, archiveAccountManagerAdminEvent(req.user, req.params.eventId, req.body || {}))));
+router.post('/account-manager-admin/events/:eventId/onedrive/retry', accountManagerAdmin, requirePermission('account_manager_admin.events.update'), asyncHandler(async (req, res) => data(res, await retryAccountManagerAdminEventOneDrive(req.user, req.params.eventId))));
 adminGet('/account-manager-admin/media', 'account_manager_admin.media.view_department', (req) => listAccountManagerAdminMedia(req.user, req.query));
 adminGet('/account-manager-admin/studio-requests', 'account_manager_admin.studio_requests.view_all', (req) => listAccountManagerAdminStudioRequests(req.user, req.query));
 adminGet('/account-manager-admin/studio-requests/:requestId', 'account_manager_admin.studio_requests.view_all', (req) => getAccountManagerAdminStudioRequest(req.user, req.params.requestId));
@@ -391,9 +402,6 @@ router.post('/account-manager-admin/packages/:packageId/remind-reviewer', accoun
 router.post('/account-manager-admin/packages/:packageId/reassign-reviewer', accountManagerAdmin, requirePermission('account_manager_admin.packages.reassign_review'), asyncHandler((req, res) => data(res, reassignAccountManagerPackageReviewer(req.user, req.params.packageId, req.body || {}))));
 adminGet('/account-manager-admin/photo-updates', 'account_manager_admin.photo_updates.view_all', (req) => listAccountManagerAdminPhotoUpdates(req.user, req.query));
 adminGet('/account-manager-admin/photo-updates/:requestId', 'account_manager_admin.photo_updates.view_all', (req) => getAccountManagerAdminPhotoUpdate(req.user, req.params.requestId));
-adminGet('/account-manager-admin/feedback', 'account_manager_admin.feedback.view_all', (req) => listAccountManagerAdminFeedback(req.user, req.query));
-adminGet('/account-manager-admin/feedback/:feedbackId', 'account_manager_admin.feedback.view_all', (req) => getAccountManagerAdminFeedback(req.user, req.params.feedbackId));
-router.patch('/account-manager-admin/feedback/:feedbackId', accountManagerAdmin, requirePermission('account_manager_admin.feedback.manage'), asyncHandler((req, res) => data(res, updateAccountManagerAdminFeedback(req.user, req.params.feedbackId, req.body || {}))));
 adminGet('/account-manager-admin/photographer-tasks', 'account_manager_admin.photographer_tasks.view_all', (req) => listAccountManagerAdminPhotographerTasks(req.user, req.query));
 adminGet('/account-manager-admin/photographer-tasks/:taskId', 'account_manager_admin.photographer_tasks.view_all', (req) => getAccountManagerAdminPhotographerTask(req.user, req.params.taskId));
 adminGet('/account-manager-admin/uploads', 'account_manager_admin.uploads.manage', (req) => listAccountManagerAdminUploads(req.user, req.query));

@@ -40,7 +40,8 @@ export function deleteOneDriveConnection(_req, res) {
 export async function getOneDriveFiles(req, res) {
   const data = await listOneDriveItems({
     itemId: req.query.itemId,
-    path: req.query.path
+    path: req.query.path,
+    search: req.query.search
   });
 
   res.json({ data });

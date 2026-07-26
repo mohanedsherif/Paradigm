@@ -11,7 +11,9 @@ import { usePreferences } from '@app/providers/PreferencesProvider.jsx';
 
 function NavIcon({ label, icon: preferredIcon }) {
   const lower = `${preferredIcon || ''} ${label}`.toLowerCase();
-  const icon = lower.includes('dashboard') ? 'grid'
+  const namedIcons = new Set(['grid', 'trend', 'calendar', 'bolt', 'tasks', 'users', 'user-plus', 'briefcase', 'building', 'inbox', 'cube', 'image', 'camera', 'upload', 'clipboard', 'megaphone', 'bars', 'pulse', 'bell', 'shuffle', 'media', 'chart', 'eye', 'list', 'sliders', 'send', 'note', 'user', 'shield', 'lock', 'plug', 'circle']);
+  const explicitIcon = namedIcons.has(String(preferredIcon || '').toLowerCase()) ? String(preferredIcon).toLowerCase() : '';
+  const icon = explicitIcon || (lower.includes('dashboard') ? 'grid'
     : lower.includes('team') || lower.includes('task') ? 'tasks'
       : lower.includes('calendar') ? 'calendar'
       : lower.includes('ticket') ? 'ticket'
@@ -28,14 +30,29 @@ function NavIcon({ label, icon: preferredIcon }) {
                           : lower.includes('user') ? 'user'
                             : lower.includes('role') || lower.includes('permission') ? 'shield'
                               : lower.includes('security') || lower.includes('password') || lower.includes('2fa') ? 'lock'
-                                : lower.includes('integration') || lower.includes('microsoft') || lower.includes('google') ? 'plug'
-                                  : 'circle';
+                              : lower.includes('integration') || lower.includes('microsoft') || lower.includes('google') ? 'plug'
+                                  : 'circle');
 
   return (
     <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
       {icon === 'grid' ? <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /> : null}
+      {icon === 'trend' ? <path d="M4 16l4-4 3 3 6-7h3M17 8h3v3" /> : null}
+      {icon === 'bolt' ? <path d="M13 2 4 14h7l-1 8 10-13h-7l0-7Z" /> : null}
       {icon === 'tasks' ? <path d="M9 6h11M9 12h11M9 18h11M4 6l1.5 1.5L7.5 5M4 12l1.5 1.5L7.5 11M4 18l1.5 1.5L7.5 17" /> : null}
       {icon === 'calendar' ? <path d="M7 3v4M17 3v4M4 8h16M6 5h12a2 2 0 0 1 2 2v12H4V7a2 2 0 0 1 2-2ZM8 12h2M12 12h2M16 12h2M8 16h2M12 16h2" /> : null}
+      {icon === 'users' ? <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M17 14a5 5 0 0 1 5 5" /> : null}
+      {icon === 'user-plus' ? <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" /> : null}
+      {icon === 'briefcase' ? <path d="M9 6V4h6v2M4 8h16v11H4zM4 12h16M10 12v2h4v-2" /> : null}
+      {icon === 'building' ? <path d="M4 21h16M6 21V5h8v16M14 9h4v12M8 9h2M8 13h2M8 17h2M16 13h1M16 17h1" /> : null}
+      {icon === 'inbox' ? <path d="M4 9h16l-2 10H6L4 9ZM8 9V5h8v4M8 14h3l1 2h4" /> : null}
+      {icon === 'cube' ? <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5M12 12v9" /> : null}
+      {icon === 'image' ? <path d="M4 5h16v14H4zM8 10a2 2 0 1 0 0 .01ZM20 16l-5-5-7 8" /> : null}
+      {icon === 'camera' ? <path d="M4 8h4l2-3h4l2 3h4v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" /> : null}
+      {icon === 'clipboard' ? <path d="M9 4h6l1 2h3v15H5V6h3l1-2ZM9 11h6M9 15h6" /> : null}
+      {icon === 'megaphone' ? <path d="M4 13h3l9 4V5L7 9H4v4ZM7 13l2 6h3" /> : null}
+      {icon === 'bars' ? <path d="M5 19V9M12 19V5M19 19v-7" /> : null}
+      {icon === 'pulse' ? <path d="M3 12h4l2-7 4 14 2-7h6" /> : null}
+      {icon === 'bell' ? <path d="M18 9a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /> : null}
       {icon === 'ticket' ? <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7ZM9 9h6M9 15h6" /> : null}
       {icon === 'spark' ? <path d="M12 4l1.6 3.9L17 9.5l-3.4 1.6L12 15l-1.6-3.9L7 9.5l3.4-1.6L12 4ZM19 16l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9ZM6 15l1 2.5L9.5 18 7 19l-1 2.5L5 19l-2.5-1 2.5-.5L6 15Z" /> : null}
       {icon === 'shuffle' ? <path d="M16 4h4v4M20 4l-6 6M4 7h5l3 3M20 20h-4v-4M20 20l-6-6M4 17h5l3-3" /> : null}

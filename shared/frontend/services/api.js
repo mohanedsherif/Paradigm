@@ -181,6 +181,7 @@ export function listOneDriveFiles(params = {}) {
 
   if (params.itemId) search.set('itemId', params.itemId);
   if (params.path) search.set('path', params.path);
+  if (params.search) search.set('search', params.search);
 
   const query = search.toString();
   return requestJson(`/api/integrations/onedrive/files${query ? `?${query}` : ''}`);

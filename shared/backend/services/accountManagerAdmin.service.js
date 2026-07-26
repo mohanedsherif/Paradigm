@@ -11,10 +11,8 @@ import {
 } from './accountManagerCore.service.js';
 import { getAccountManagerPackage, listAccountManagerPackages } from './accountManagerPackage.service.js';
 import {
-  getAccountManagerFeedback,
   getAccountManagerPhotoUpdate,
   getAccountManagerStudioRequest,
-  listAccountManagerFeedback,
   listAccountManagerPhotoUpdates,
   listAccountManagerStudioRequests,
 } from './accountManagerRequests.service.js';
@@ -25,6 +23,8 @@ import {
   listAccountManagerProposals,
 } from './accountManagerCommercial.service.js';
 import { retryPhotographerUploadRequest } from './photographerUpload.service.js';
+import { ensureOneDriveFolderPath } from './oneDrive.service.js';
+import { sanitizeOneDriveName } from '../utils/storageNaming.js';
 
 const DEPARTMENT = 'account_management';
 const ACTIVE_TASK_STATUSES = new Set(['draft', 'open', 'assigned', 'in_progress', 'waiting_for_client', 'waiting_for_photographer', 'waiting_for_studio', 'waiting_for_review', 'changes_requested', 'blocked', 'overdue']);
@@ -32,6 +32,7 @@ const COMPLETED_TASK_STATUSES = new Set(['completed', 'approved', 'delivered']);
 const CLOSED_TASK_STATUSES = new Set([...COMPLETED_TASK_STATUSES, 'cancelled', 'archived']);
 const TASK_STATUSES = new Set([...ACTIVE_TASK_STATUSES, ...CLOSED_TASK_STATUSES]);
 const PRIORITIES = new Set(['low', 'normal', 'medium', 'high', 'urgent']);
+const EVENT_FOLDER_CATEGORIES = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
 
 function adminError(code, message, status = 400, details) {
   const error = new Error(message);
@@ -399,34 +400,291 @@ export function reassignAccountManagerAdminEvent(actor, eventId, payload) { retu
 export function listAccountManagerAdminAssignments(actor, query = {}) {
   assertAdmin(actor, 'account_manager_admin.clients.view_all');
   const managerById = new Map(users().map((user) => [String(user.id), user.name]));
-  const items = listRows('account_manager_assignments').data.map((item) => ({ id: item.id, clientId: item.clientId || null, eventId: item.eventId || null, accountManagerId: item.accountManagerId, accountManagerName: managerById.get(String(item.accountManagerId)) || null, role: item.role || 'primary', assignedBy: item.assignedBy, assignedAt: item.assignedAt || item.created_at, removedAt: item.removedAt || null, reason: item.reason || item.removalReason || null, status: item.removedAt ? 'ended' : 'active' }));
+  const userById = new Map(users().map((user) => [String(user.id), user.name]));
+  const clientById = new Map(listRows('clients').data.map((client) => [String(client.id), client]));
+  const eventById = new Map(listRows('events').data.map((event) => [String(event.id), event]));
+  const items = listRows('account_manager_assignments').data.map((item) => {
+    const event = eventById.get(String(item.eventId));
+    const client = clientById.get(String(item.clientId || event?.clientId));
+    return {
+      id: item.id,
+      assignmentType: item.eventId ? 'event' : 'client',
+      clientId: item.clientId || event?.clientId || null,
+      clientName: client?.name || null,
+      eventId: item.eventId || null,
+      eventName: event?.eventName || event?.name || null,
+      accountManagerId: item.accountManagerId,
+      accountManagerName: managerById.get(String(item.accountManagerId)) || null,
+      role: item.role || 'primary',
+      assignedBy: item.assignedBy,
+      assignedByName: userById.get(String(item.assignedBy)) || 'Admin',
+      assignedAt: item.assignedAt || item.created_at,
+      endedAt: item.removedAt || null,
+      removedAt: item.removedAt || null,
+      reason: item.reason || item.removalReason || null,
+      status: item.removedAt ? 'ended' : 'active'
+    };
+  });
   return page(items, query);
 }
 
 export function listAccountManagerAdminClients(actor, query = {}) {
   assertAdmin(actor, 'account_manager_admin.clients.view_all');
   const { clientIds } = departmentScope();
-  return scopePaged(listAccountManagerClients(actor, { ...query, pageSize: Math.max(100, Number(query.pageSize || 0)) }), (item) => clientIds.has(String(item.id)));
+  const scoped = listRows('clients').data.filter((client) => clientIds.has(String(client.id))).map((client) => safeAdminClient(client));
+  return page(scoped.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))), query);
 }
 
 export function getAccountManagerAdminClient(actor, clientId) {
   assertAdmin(actor, 'account_manager_admin.clients.view_all');
-  const { clientIds } = departmentScope();
-  if (!clientIds.has(String(clientId))) throw adminError('CLIENT_NOT_FOUND', 'Client not found.', 404);
-  return getAccountManagerClient(actor, clientId);
+  const client = assertAdminClient(clientId);
+  const events = listRows('events').data.filter((event) => same(event.clientId, client.id)).map(safeAdminEvent);
+  const history = listAccountManagerAdminAssignments(actor, { pageSize: 100 }).items.filter((item) => same(item.clientId, client.id) && !item.eventId);
+  return { ...safeAdminClient(client), events, assignmentHistory: history };
 }
 
 export function listAccountManagerAdminEvents(actor, query = {}) {
   assertAdmin(actor, 'account_manager_admin.events.view_all');
   const { eventIds } = departmentScope();
-  return scopePaged(listAccountManagerEvents(actor, { ...query, pageSize: Math.max(100, Number(query.pageSize || 0)) }), (item) => eventIds.has(String(item.id)));
+  let events = listRows('events').data.filter((event) => eventIds.has(String(event.id))).map(safeAdminEvent);
+  if (query.clientId) events = events.filter((event) => same(event.clientId, query.clientId));
+  if (query.accountManagerId) events = events.filter((event) => same(event.accountManagerUserId, query.accountManagerId));
+  if (query.oneDriveStatus) events = events.filter((event) => code(event.oneDriveStatus) === code(query.oneDriveStatus));
+  return page(events.sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''))), query);
 }
 
 export function getAccountManagerAdminEventWorkspace(actor, eventId) {
   assertAdmin(actor, 'account_manager_admin.events.view_all');
-  const { eventIds } = departmentScope();
-  if (!eventIds.has(String(eventId))) throw adminError('EVENT_NOT_FOUND', 'Event not found.', 404);
-  return getAccountManagerEventWorkspace(actor, eventId);
+  const event = assertAdminEvent(eventId);
+  const history = listAccountManagerAdminAssignments(actor, { pageSize: 100 }).items.filter((item) => same(item.eventId, event.id));
+  return { event: safeAdminEvent(event), assignmentHistory: history };
+}
+
+export function createAccountManagerAdminClient(actor, payload = {}) {
+  assertAdmin(actor, 'account_manager_admin.clients.create');
+  const name = text(payload.name, 180);
+  if (!name) throw adminError('VALIDATION_FAILED', 'Client name is required.');
+  const clientCode = text(payload.clientCode || payload.code || nextCode('CLIENT', 'clients', 'clientCode'), 50).toUpperCase();
+  if (listRows('clients').data.some((client) => String(client.clientCode || client.code || '').toUpperCase() === clientCode)) throw adminError('CLIENT_CODE_EXISTS', 'A client with this code already exists.', 409);
+  const timestamp = nowIso();
+  const managerId = payload.accountManagerId || payload.accountManagerUserId || payload.defaultAccountManagerId || null;
+  if (managerId) findAccountManager(managerId);
+  const client = insertRows('clients', {
+    clientCode,
+    code: clientCode,
+    name,
+    companyName: text(payload.companyName || payload.company, 180),
+    industry: text(payload.industry, 120),
+    primaryContactName: text(payload.primaryContactName || payload.primaryContact, 180),
+    primaryContactEmail: validateEmail(payload.primaryContactEmail || payload.contactEmail, 'Primary contact email'),
+    primaryContactPhone: text(payload.primaryContactPhone || payload.contactPhone, 60),
+    secondaryContactName: text(payload.secondaryContactName, 180),
+    secondaryContactEmail: validateEmail(payload.secondaryContactEmail, 'Secondary contact email'),
+    secondaryContactPhone: text(payload.secondaryContactPhone, 60),
+    website: text(payload.website, 300),
+    country: text(payload.country, 100),
+    city: text(payload.city, 100),
+    address: text(payload.address, 500),
+    notes: text(payload.notes, 4000),
+    status: code(payload.status || 'active'),
+    department: DEPARTMENT,
+    accountManagerUserId: managerId,
+    primaryAccountManagerId: managerId,
+    defaultAccountManagerId: managerId,
+    createdBy: actor.id,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  }).data[0];
+  if (managerId) assignResource(actor, 'client', client.id, { accountManagerId: managerId, reason: payload.reason || 'Client created with default owner.' }, 'assign');
+  audit(actor, 'account_manager_admin.client.create', `clients/${client.id}`, `Created client ${client.name}.`);
+  return safeAdminClient(listRows('clients').data.find((item) => same(item.id, client.id)));
+}
+
+export function updateAccountManagerAdminClient(actor, clientId, payload = {}) {
+  assertAdmin(actor, 'account_manager_admin.clients.update');
+  const current = assertAdminClient(clientId);
+  const patch = {};
+  for (const [field, max] of [['name', 180], ['companyName', 180], ['industry', 120], ['primaryContactName', 180], ['primaryContactPhone', 60], ['secondaryContactName', 180], ['secondaryContactPhone', 60], ['website', 300], ['country', 100], ['city', 100], ['address', 500], ['notes', 4000]]) {
+    if (payload[field] !== undefined) patch[field] = text(payload[field], max);
+  }
+  if (payload.clientCode !== undefined) {
+    const clientCode = text(payload.clientCode, 50).toUpperCase();
+    if (listRows('clients').data.some((client) => !same(client.id, current.id) && String(client.clientCode || client.code || '').toUpperCase() === clientCode)) throw adminError('CLIENT_CODE_EXISTS', 'A client with this code already exists.', 409);
+    patch.clientCode = clientCode;
+    patch.code = clientCode;
+  }
+  if (payload.primaryContactEmail !== undefined) patch.primaryContactEmail = validateEmail(payload.primaryContactEmail, 'Primary contact email');
+  if (payload.secondaryContactEmail !== undefined) patch.secondaryContactEmail = validateEmail(payload.secondaryContactEmail, 'Secondary contact email');
+  if (payload.status !== undefined) patch.status = code(payload.status);
+  if (payload.accountManagerId !== undefined || payload.accountManagerUserId !== undefined) {
+    const managerId = payload.accountManagerId || payload.accountManagerUserId || null;
+    if (managerId) findAccountManager(managerId);
+    patch.accountManagerUserId = managerId;
+    patch.primaryAccountManagerId = managerId;
+    patch.defaultAccountManagerId = managerId;
+  }
+  if (!Object.keys(patch).length) throw adminError('VALIDATION_FAILED', 'No supported client changes were provided.');
+  patch.updatedAt = nowIso();
+  const updated = updateRows('clients', [{ column: 'id', value: current.id }], patch).data[0];
+  audit(actor, 'account_manager_admin.client.update', `clients/${updated.id}`, `Updated client ${updated.name}.`);
+  return safeAdminClient(updated);
+}
+
+export function archiveAccountManagerAdminClient(actor, clientId, payload = {}) {
+  assertAdmin(actor, 'account_manager_admin.clients.archive');
+  const current = assertAdminClient(clientId);
+  const timestamp = nowIso();
+  const updated = updateRows('clients', [{ column: 'id', value: current.id }], { status: 'archived', archivedAt: timestamp, updatedAt: timestamp }).data[0];
+  for (const event of listRows('events').data.filter((item) => same(item.clientId, current.id) && code(item.status) !== 'archived')) {
+    updateRows('events', [{ column: 'id', value: event.id }], { status: 'archived', archivedAt: timestamp, updatedAt: timestamp });
+  }
+  for (const assignment of listRows('account_manager_assignments').data.filter((item) => !item.removedAt && same(item.clientId, current.id))) {
+    updateRows('account_manager_assignments', [{ column: 'id', value: assignment.id }], { removedAt: timestamp, removalReason: text(payload.reason, 1000) || 'Archived' });
+  }
+  audit(actor, 'account_manager_admin.client.archive', `clients/${updated.id}`, `Archived client ${updated.name}.`);
+  return safeAdminClient(updated);
+}
+
+async function provisionAdminEventOneDrive(actor, event) {
+  const folderName = sanitizeOneDriveName(`${event.eventName || event.name}_${event.startDate || event.eventDate || event.date || 'date'}_${event.city || event.venue || event.location || 'location'}`, { fallbackPrefix: 'Event' });
+  updateRows('events', [{ column: 'id', value: event.id }], { oneDriveStatus: 'creating', oneDriveFolderProvisionStatus: 'creating', updatedAt: nowIso() });
+  try {
+    const workspace = await ensureOneDriveFolderPath(['Paradigm-Studio', 'Events', folderName]);
+    for (const category of EVENT_FOLDER_CATEGORIES) {
+      await ensureOneDriveFolderPath(['Paradigm-Studio', 'Events', folderName, category]);
+    }
+    const eventFolder = workspace.folders.at(-1);
+    const patch = {
+      oneDriveStatus: 'ready',
+      oneDriveFolderProvisionStatus: 'ready',
+      oneDriveFolderId: eventFolder?.id || '',
+      oneDriveFolderUrl: eventFolder?.webUrl || '',
+      oneDriveFolderPath: workspace.path,
+      oneDriveFolderProvisionError: '',
+      oneDriveFolderProvisionedAt: nowIso(),
+      updatedAt: nowIso()
+    };
+    const updated = updateRows('events', [{ column: 'id', value: event.id }], patch).data[0];
+    audit(actor, 'account_manager_admin.onedrive.folder_created', `events/${event.id}`, `Created OneDrive folders for ${event.name || event.eventName}.`, { path: workspace.path });
+    return safeAdminEvent(updated);
+  } catch (error) {
+    const updated = updateRows('events', [{ column: 'id', value: event.id }], { oneDriveStatus: 'failed', oneDriveFolderProvisionStatus: 'failed', oneDriveFolderProvisionError: error.message, updatedAt: nowIso() }).data[0];
+    audit(actor, 'account_manager_admin.onedrive.folder_failed', `events/${event.id}`, `OneDrive folder setup failed for ${event.name || event.eventName}.`, { error: error.message });
+    return { ...safeAdminEvent(updated), oneDriveError: error.message };
+  }
+}
+
+export async function createAccountManagerAdminEvent(actor, payload = {}) {
+  assertAdmin(actor, 'account_manager_admin.events.create');
+  const client = assertAdminClient(payload.clientId);
+  const name = text(payload.name || payload.eventName, 180);
+  if (!name) throw adminError('VALIDATION_FAILED', 'Event name is required.');
+  const venue = text(payload.venue || payload.location, 300);
+  if (!venue) throw adminError('VALIDATION_FAILED', 'Venue is required.');
+  const startDate = validateDate(payload.startDate || payload.eventDate || payload.date, 'Start date', true);
+  const endDate = validateDate(payload.endDate, 'End date');
+  if (endDate && endDate < startDate) throw adminError('VALIDATION_FAILED', 'End date cannot be before start date.');
+  const eventCode = text(payload.eventCode || payload.code || nextCode('EVENT', 'events', 'eventCode'), 50).toUpperCase();
+  if (listRows('events').data.some((event) => String(event.eventCode || event.code || '').toUpperCase() === eventCode)) throw adminError('EVENT_CODE_EXISTS', 'An event with this code already exists.', 409);
+  const managerId = payload.accountManagerId || payload.accountManagerUserId || client.accountManagerUserId || client.primaryAccountManagerId || client.defaultAccountManagerId || null;
+  if (managerId) findAccountManager(managerId);
+  const timestamp = nowIso();
+  const event = insertRows('events', {
+    eventCode,
+    code: eventCode,
+    name,
+    eventName: name,
+    clientId: client.id,
+    type: code(payload.type || payload.eventType || 'other'),
+    venue,
+    location: venue,
+    city: text(payload.city, 100),
+    startDate,
+    eventDate: startDate,
+    date: startDate,
+    startTime: text(payload.startTime, 20),
+    endDate,
+    endTime: text(payload.endTime, 20),
+    submissionDate: validateDate(payload.submissionDate, 'Submission date'),
+    description: text(payload.description, 5000),
+    expectedImageCount: Math.max(0, Number(payload.expectedImageCount || payload.expectedNumberOfImages || 0) || 0),
+    status: code(payload.status || 'upcoming'),
+    department: DEPARTMENT,
+    accountManagerUserId: managerId,
+    primaryAccountManagerId: managerId,
+    accountManagerId: managerId,
+    oneDriveStatus: 'not_created',
+    oneDriveFolderProvisionStatus: 'not_created',
+    notes: text(payload.notes, 4000),
+    createdBy: actor.id,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  }).data[0];
+  if (managerId) assignResource(actor, 'event', event.id, { accountManagerId: managerId, reason: payload.reason || 'Event created with owner.' }, 'assign');
+  audit(actor, 'account_manager_admin.event.create', `events/${event.id}`, `Created event ${event.name}.`);
+  const provisioned = await provisionAdminEventOneDrive(actor, event);
+  return provisioned.oneDriveStatus === 'failed' ? { ...provisioned, warning: 'Event created, but OneDrive folders could not be created.' } : provisioned;
+}
+
+export function updateAccountManagerAdminEvent(actor, eventId, payload = {}) {
+  assertAdmin(actor, 'account_manager_admin.events.update');
+  const current = assertAdminEvent(eventId);
+  const patch = {};
+  if (payload.name !== undefined || payload.eventName !== undefined) {
+    patch.name = text(payload.name ?? payload.eventName, 180);
+    patch.eventName = patch.name;
+  }
+  if (payload.eventCode !== undefined) {
+    const eventCode = text(payload.eventCode, 50).toUpperCase();
+    if (listRows('events').data.some((event) => !same(event.id, current.id) && String(event.eventCode || event.code || '').toUpperCase() === eventCode)) throw adminError('EVENT_CODE_EXISTS', 'An event with this code already exists.', 409);
+    patch.eventCode = eventCode;
+    patch.code = eventCode;
+  }
+  if (payload.clientId !== undefined) patch.clientId = assertAdminClient(payload.clientId).id;
+  if (payload.type !== undefined || payload.eventType !== undefined) patch.type = code(payload.type ?? payload.eventType);
+  for (const [field, max] of [['venue', 300], ['city', 100], ['startTime', 20], ['endTime', 20], ['description', 5000], ['notes', 4000]]) {
+    if (payload[field] !== undefined) patch[field] = text(payload[field], max);
+  }
+  if (payload.venue !== undefined) patch.location = patch.venue;
+  if (payload.startDate !== undefined || payload.eventDate !== undefined || payload.date !== undefined) {
+    patch.startDate = validateDate(payload.startDate ?? payload.eventDate ?? payload.date, 'Start date', true);
+    patch.eventDate = patch.startDate;
+    patch.date = patch.startDate;
+  }
+  if (payload.endDate !== undefined) patch.endDate = validateDate(payload.endDate, 'End date');
+  if (payload.submissionDate !== undefined) patch.submissionDate = validateDate(payload.submissionDate, 'Submission date');
+  if (patch.endDate && (patch.startDate || current.startDate || current.eventDate || current.date) && patch.endDate < (patch.startDate || current.startDate || current.eventDate || current.date)) throw adminError('VALIDATION_FAILED', 'End date cannot be before start date.');
+  if (payload.expectedImageCount !== undefined || payload.expectedNumberOfImages !== undefined) patch.expectedImageCount = Math.max(0, Number(payload.expectedImageCount ?? payload.expectedNumberOfImages) || 0);
+  if (payload.status !== undefined) patch.status = code(payload.status);
+  if (payload.accountManagerId !== undefined || payload.accountManagerUserId !== undefined) {
+    const managerId = payload.accountManagerId || payload.accountManagerUserId || null;
+    if (managerId) findAccountManager(managerId);
+    patch.accountManagerUserId = managerId;
+    patch.primaryAccountManagerId = managerId;
+    patch.accountManagerId = managerId;
+  }
+  if (!Object.keys(patch).length) throw adminError('VALIDATION_FAILED', 'No supported event changes were provided.');
+  patch.updatedAt = nowIso();
+  const updated = updateRows('events', [{ column: 'id', value: current.id }], patch).data[0];
+  audit(actor, 'account_manager_admin.event.update', `events/${updated.id}`, `Updated event ${updated.name || updated.eventName}.`);
+  return safeAdminEvent(updated);
+}
+
+export function archiveAccountManagerAdminEvent(actor, eventId, payload = {}) {
+  assertAdmin(actor, 'account_manager_admin.events.archive');
+  const current = assertAdminEvent(eventId);
+  const timestamp = nowIso();
+  const updated = updateRows('events', [{ column: 'id', value: current.id }], { status: 'archived', archivedAt: timestamp, updatedAt: timestamp }).data[0];
+  for (const assignment of listRows('account_manager_assignments').data.filter((item) => !item.removedAt && same(item.eventId, current.id))) {
+    updateRows('account_manager_assignments', [{ column: 'id', value: assignment.id }], { removedAt: timestamp, removalReason: text(payload.reason, 1000) || 'Archived' });
+  }
+  audit(actor, 'account_manager_admin.event.archive', `events/${updated.id}`, `Archived event ${updated.name || updated.eventName}.`);
+  return safeAdminEvent(updated);
+}
+
+export async function retryAccountManagerAdminEventOneDrive(actor, eventId) {
+  assertAdmin(actor, 'account_manager_admin.events.update');
+  return provisionAdminEventOneDrive(actor, assertAdminEvent(eventId));
 }
 
 export function listAccountManagerAdminMedia(actor, query = {}) {
@@ -494,31 +752,6 @@ export function getAccountManagerAdminPhotoUpdate(actor, requestId) {
   assertAdmin(actor, 'account_manager_admin.photo_updates.view_all');
   if (!listAccountManagerAdminPhotoUpdates(actor, { pageSize: 100 }).items.some((item) => same(item.id, requestId))) throw adminError('PHOTO_UPDATE_NOT_FOUND', 'Photo update request not found.', 404);
   return getAccountManagerPhotoUpdate(actor, requestId);
-}
-
-export function listAccountManagerAdminFeedback(actor, query = {}) {
-  assertAdmin(actor, 'account_manager_admin.feedback.view_all');
-  const { userIds, eventIds } = departmentScope();
-  return scopePaged(listAccountManagerFeedback(actor, { ...query, pageSize: Math.max(100, Number(query.pageSize || 0)) }), (item) => userIds.has(String(item.authorId ?? item.accountManagerId)) || eventIds.has(String(item.eventId)));
-}
-
-export function getAccountManagerAdminFeedback(actor, feedbackId) {
-  assertAdmin(actor, 'account_manager_admin.feedback.view_all');
-  if (!listAccountManagerAdminFeedback(actor, { pageSize: 100 }).items.some((item) => same(item.id, feedbackId))) throw adminError('FEEDBACK_NOT_FOUND', 'Feedback not found.', 404);
-  return getAccountManagerFeedback(actor, feedbackId);
-}
-
-export function updateAccountManagerAdminFeedback(actor, feedbackId, payload = {}) {
-  assertAdmin(actor, 'account_manager_admin.feedback.manage');
-  getAccountManagerAdminFeedback(actor, feedbackId);
-  const current = listRows('package_feedback').data.find((item) => same(item.id, feedbackId));
-  const patch = { updatedAt: nowIso(), updatedBy: actor.id };
-  if (payload.status !== undefined) patch.status = code(payload.status);
-  if (payload.priority !== undefined) patch.priority = code(payload.priority);
-  if (payload.accountManagerId !== undefined) patch.accountManagerId = findAccountManager(payload.accountManagerId).id;
-  const updated = updateRows('package_feedback', [{ column: 'id', value: current.id }], patch).data[0];
-  audit(actor, 'account_manager_admin.feedback.update', `package_feedback/${updated.id}`, 'Updated department feedback ownership or status.', { previous: { status: current.status, priority: current.priority, accountManagerId: current.accountManagerId }, next: patch });
-  return getAccountManagerAdminFeedback(actor, feedbackId);
 }
 
 export function listAccountManagerAdminPhotographerTasks(actor, query = {}) {
@@ -693,6 +926,205 @@ export function getAccountManagerAdminReports(actor, query = {}) {
   };
 }
 
+function managerName(userId) {
+  return users().find((user) => same(user.id, userId))?.name || null;
+}
+
+function safeAdminClient(client, events = listRows('events').data) {
+  return client && {
+    id: client.id,
+    clientCode: client.clientCode || client.code || String(client.id),
+    name: client.name,
+    companyName: client.companyName || client.company || client.name || '',
+    industry: client.industry || '',
+    primaryContactName: client.primaryContactName || client.primaryContact || '',
+    primaryContactEmail: client.primaryContactEmail || client.contactEmail || '',
+    primaryContactPhone: client.primaryContactPhone || client.contactPhone || '',
+    secondaryContactName: client.secondaryContactName || '',
+    secondaryContactEmail: client.secondaryContactEmail || '',
+    secondaryContactPhone: client.secondaryContactPhone || '',
+    website: client.website || '',
+    country: client.country || '',
+    city: client.city || '',
+    address: client.address || '',
+    notes: client.notes || '',
+    status: code(client.status || 'active'),
+    accountManagerUserId: client.accountManagerUserId || client.primaryAccountManagerId || client.defaultAccountManagerId || null,
+    accountManagerName: managerName(client.accountManagerUserId || client.primaryAccountManagerId || client.defaultAccountManagerId),
+    activeEvents: events.filter((event) => same(event.clientId, client.id) && !['completed', 'cancelled', 'archived'].includes(code(event.status))).length,
+    createdBy: client.createdBy || null,
+    createdAt: client.createdAt || client.created_at || null,
+    updatedAt: client.updatedAt || client.updated_at || null,
+    archivedAt: client.archivedAt || null,
+  };
+}
+
+function clientName(clientId) {
+  return listRows('clients').data.find((client) => same(client.id, clientId))?.name || null;
+}
+
+function safeAdminEvent(event) {
+  return event && {
+    id: event.id,
+    eventCode: event.eventCode || event.code || String(event.id),
+    name: event.eventName || event.name,
+    clientId: event.clientId,
+    clientName: clientName(event.clientId),
+    type: event.type || event.eventType || '',
+    venue: event.venue || event.location || '',
+    location: event.location || event.venue || '',
+    city: event.city || '',
+    startDate: event.startDate || event.eventDate || event.date || null,
+    startTime: event.startTime || '',
+    endDate: event.endDate || null,
+    endTime: event.endTime || '',
+    submissionDate: event.submissionDate || '',
+    description: event.description || '',
+    expectedImageCount: Number(event.expectedImageCount || event.expectedNumberOfImages || 0),
+    status: code(event.status || 'draft'),
+    accountManagerUserId: event.accountManagerUserId || event.primaryAccountManagerId || event.accountManagerId || null,
+    accountManagerName: managerName(event.accountManagerUserId || event.primaryAccountManagerId || event.accountManagerId),
+    oneDriveFolderId: event.oneDriveFolderId || event.oneDriveItemId || '',
+    oneDriveFolderUrl: event.oneDriveFolderUrl || event.oneDriveWebUrl || '',
+    oneDriveStatus: code(event.oneDriveStatus || event.oneDriveFolderProvisionStatus || 'not_created'),
+    oneDriveFolderPath: event.oneDriveFolderPath || '',
+    oneDriveError: event.oneDriveFolderProvisionError || event.oneDriveError || '',
+    notes: event.notes || '',
+    createdBy: event.createdBy || null,
+    createdAt: event.createdAt || event.created_at || null,
+    updatedAt: event.updatedAt || event.updated_at || null,
+    archivedAt: event.archivedAt || null,
+  };
+}
+
+function nextCode(prefix, table, field) {
+  const max = listRows(table).data.reduce((value, row) => {
+    const match = new RegExp(`^${prefix}-(\\d+)$`, 'i').exec(String(row[field] || row.code || ''));
+    return match ? Math.max(value, Number(match[1])) : value;
+  }, 0);
+  return `${prefix}-${String(max + 1).padStart(4, '0')}`;
+}
+
+function validateEmail(value, field) {
+  const normalized = text(value, 254).toLowerCase();
+  if (normalized && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw adminError('VALIDATION_FAILED', `${field} must be a valid email address.`);
+  return normalized;
+}
+
+function validateDate(value, field, required = false) {
+  const normalized = text(value, 20);
+  if (!normalized && !required) return '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized) || Number.isNaN(Date.parse(`${normalized}T00:00:00Z`))) throw adminError('VALIDATION_FAILED', `${field} must use YYYY-MM-DD.`);
+  return normalized;
+}
+
+function assertAdminClient(clientId) {
+  const { clientIds } = departmentScope();
+  const client = listRows('clients').data.find((item) => same(item.id, clientId));
+  if (!client || !clientIds.has(String(client.id))) throw adminError('CLIENT_NOT_FOUND', 'Client not found.', 404);
+  return client;
+}
+
+function assertAdminEvent(eventId) {
+  const { eventIds } = departmentScope();
+  const event = listRows('events').data.find((item) => same(item.id, eventId));
+  if (!event || !eventIds.has(String(event.id))) throw adminError('EVENT_NOT_FOUND', 'Event not found.', 404);
+  return event;
+}
+
+function buildAccountManagerAdminBrandOperations() {
+  const { userIds, clientIds, eventIds } = departmentScope();
+  const managerById = new Map(users().map((user) => [String(user.id), safeUser(user)]));
+  const scopedClients = listRows('clients').data.filter((client) => clientIds.has(String(client.id)));
+  const scopedEvents = listRows('events').data.filter((event) => eventIds.has(String(event.id)));
+  const eventById = new Map(scopedEvents.map((event) => [String(event.id), event]));
+  const tasks = departmentTasks();
+  const studioRequests = listRows('studio_requests').data.filter((item) => eventIds.has(String(item.eventId)) || userIds.has(String(item.createdBy ?? item.accountManagerId)));
+  const packages = listRows('studio_pr_packages').data.filter((item) => eventIds.has(String(item.eventId)) || userIds.has(String(item.accountManagerId ?? item.recipientUserId)));
+  const photoUpdates = listRows('photo_update_requests').data.filter((item) => eventIds.has(String(item.eventId)) || userIds.has(String(item.createdBy ?? item.requestedByUserId)));
+  const feedback = listRows('package_feedback').data.filter((item) => eventIds.has(String(item.eventId)) || userIds.has(String(item.authorId ?? item.accountManagerId)));
+  const photographerTasks = listRows('photographer_tasks').data.filter((item) => eventIds.has(String(item.eventId)) || userIds.has(String(item.assignedBy ?? item.accountManagerId)));
+  const proposals = listRows('proposals').data.filter((item) => eventIds.has(String(item.eventId)) || userIds.has(String(item.ownerId ?? item.createdBy)));
+  const uploads = listRows('photographer_upload_requests').data.filter((item) => eventIds.has(String(item.eventId ?? item.event_id)));
+
+  const clientById = new Map(scopedClients.map((client) => [String(client.id), {
+    id: client.id,
+    name: client.name || client.clientName || `Client ${client.id}`,
+    status: code(client.status || 'active'),
+    ownerId: client.accountManagerUserId ?? client.primaryAccountManagerId ?? null,
+    events: [],
+    counts: { activeEvents: 0, activeTasks: 0, overdueTasks: 0, studioRequests: 0, packagesWaitingReview: 0, photoUpdates: 0, unresolvedFeedback: 0, photographerTasks: 0, failedUploads: 0, proposals: 0 },
+    work: [],
+    deadlines: [],
+    updatedAt: client.updatedAt || client.updated_at || client.createdAt || client.created_at || null,
+  }]));
+
+  const ensureClient = (clientId, fallbackName = '') => {
+    const key = String(clientId || '');
+    if (clientById.has(key)) return clientById.get(key);
+    if (!key) return null;
+    const client = { id: clientId, name: fallbackName || `Client ${clientId}`, status: 'active', ownerId: null, events: [], counts: { activeEvents: 0, activeTasks: 0, overdueTasks: 0, studioRequests: 0, packagesWaitingReview: 0, photoUpdates: 0, unresolvedFeedback: 0, photographerTasks: 0, failedUploads: 0, proposals: 0 }, work: [], deadlines: [], updatedAt: null };
+    clientById.set(key, client);
+    return client;
+  };
+  const clientFor = (item) => {
+    const event = eventById.get(String(item.eventId ?? item.event_id));
+    return ensureClient(item.clientId ?? item.client_id ?? event?.clientId, item.clientName || event?.clientName);
+  };
+  const addWork = (client, type, item, href, dateField = 'deadline') => {
+    if (!client) return;
+    const deadline = item[dateField] || item.deadline || item.dueDate || item.reviewDeadline || item.uploadDeadline || null;
+    client.work.push({ type, id: item.id, title: item.title || item.name || item.batchName || item.requestNumber || `${type} ${item.id}`, status: code(item.status || 'open'), priority: code(item.priority || 'normal'), deadline, overdue: isOverdue(item, dateField), href });
+    if (deadline && Number.isFinite(Date.parse(deadline))) client.deadlines.push(deadline);
+    client.updatedAt = [client.updatedAt, item.updatedAt, item.updated_at, item.createdAt, item.created_at].filter(Boolean).sort().at(-1) || client.updatedAt;
+  };
+
+  for (const event of scopedEvents) {
+    const client = ensureClient(event.clientId, event.clientName);
+    if (!client) continue;
+    const active = !['completed', 'cancelled', 'archived'].includes(code(event.status || 'active'));
+    client.events.push({ id: event.id, name: event.name || event.eventName || `Event ${event.id}`, date: event.date || event.eventDate || null, status: code(event.status || 'active'), href: `/account-manager-admin/events/${event.id}` });
+    if (active) client.counts.activeEvents += 1;
+    client.ownerId = client.ownerId ?? event.accountManagerUserId ?? event.primaryAccountManagerId ?? null;
+  }
+  for (const task of tasks) {
+    const client = clientFor(task);
+    if (!client) continue;
+    if (ACTIVE_TASK_STATUSES.has(code(task.status))) client.counts.activeTasks += 1;
+    if (isOverdue(task)) client.counts.overdueTasks += 1;
+    addWork(client, 'task', task, `/account-manager-admin/tasks/${task.id}`, 'dueDate');
+  }
+  for (const item of studioRequests) { const client = clientFor(item); if (client && !['completed', 'cancelled', 'archived'].includes(code(item.status))) client.counts.studioRequests += 1; addWork(client, 'studioRequest', item, `/account-manager-admin/studio-requests/${item.id}`); }
+  for (const item of packages) { const client = clientFor(item); if (client && ['published', 'published_to_account_manager', 'waiting_for_review', 'viewed_by_account_manager'].includes(code(item.status))) client.counts.packagesWaitingReview += 1; addWork(client, 'package', item, `/account-manager-admin/packages/${item.id}`, 'reviewDeadline'); }
+  for (const item of photoUpdates) { const client = clientFor(item); if (client && !['approved', 'cancelled', 'archived'].includes(code(item.status))) client.counts.photoUpdates += 1; addWork(client, 'photoUpdate', item, `/account-manager-admin/photo-updates/${item.id}`); }
+  for (const item of feedback) { const client = clientFor(item); if (client && !['resolved', 'cancelled'].includes(code(item.status))) client.counts.unresolvedFeedback += 1; }
+  for (const item of photographerTasks) { const client = clientFor(item); if (client && !['completed', 'cancelled', 'archived'].includes(code(item.status))) client.counts.photographerTasks += 1; addWork(client, 'photographerTask', item, `/account-manager-admin/photographer-tasks/${item.id}`, 'uploadDeadline'); }
+  for (const item of uploads) { const client = clientFor(item); if (client && (code(item.status).includes('fail') || Number(item.failedFiles || 0) > 0)) client.counts.failedUploads += 1; addWork(client, 'upload', item, `/account-manager-admin/uploads?batch=${item.id}`); }
+  for (const item of proposals) { const client = clientFor(item); if (client && !['approved', 'rejected', 'archived'].includes(code(item.status))) client.counts.proposals += 1; addWork(client, 'proposal', item, `/account-manager-admin/proposals/${item.id}`); }
+
+  return [...clientById.values()].map((client) => {
+    const openWork = client.work.filter((item) => !['completed', 'approved', 'delivered', 'cancelled', 'archived', 'resolved', 'rejected'].includes(item.status));
+    const owner = managerById.get(String(client.ownerId));
+    const nextDeadline = client.deadlines.filter((deadline) => Date.parse(deadline) >= Date.now()).sort()[0] || client.deadlines.sort()[0] || null;
+    const riskScore = (client.counts.overdueTasks * 4) + (client.counts.failedUploads * 4) + (openWork.filter((item) => item.priority === 'urgent').length * 3) + (client.counts.unresolvedFeedback * 2) + client.counts.studioRequests + client.counts.photoUpdates;
+    return {
+      id: client.id,
+      name: client.name,
+      status: client.status,
+      owner: owner ? { id: owner.id, name: owner.name, initials: owner.initials, availability: owner.availability } : null,
+      activeEvents: client.counts.activeEvents,
+      openWorkCount: openWork.length,
+      riskLevel: riskScore >= 8 ? 'critical' : riskScore >= 4 ? 'watch' : openWork.length ? 'active' : 'calm',
+      nextDeadline,
+      counts: client.counts,
+      currentEvents: client.events.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 3),
+      currentWork: openWork.sort((a, b) => Number(b.overdue) - Number(a.overdue) || String(a.deadline || '9999').localeCompare(String(b.deadline || '9999'))).slice(0, 5),
+      updatedAt: client.updatedAt,
+      href: `/account-manager-admin/clients/${client.id}`,
+    };
+  }).sort((a, b) => ({ critical: 4, watch: 3, active: 2, calm: 1 }[b.riskLevel] || 0) - ({ critical: 4, watch: 3, active: 2, calm: 1 }[a.riskLevel] || 0) || b.openWorkCount - a.openWorkCount || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+}
+
 export function exportAccountManagerAdminReport(actor, query = {}) {
   assertAdmin(actor, 'account_manager_admin.reports.export');
   const report = getAccountManagerAdminReports(actor, query);
@@ -742,7 +1174,7 @@ export function getAccountManagerAdminDashboard(actor) {
     ...listAccountManagerAdminUploads(actor, { pageSize: 100 }).items.filter((item) => code(item.status).includes('fail') || Number(item.failedFiles || 0) > 0).map((item) => ({ type: 'failed_upload', priority: 2, title: item.batchName || `Upload ${item.id}`, href: `/account-manager-admin/uploads?batch=${item.id}` })),
     ...workloads.filter((item) => item.overloaded).map((item) => ({ type: 'overloaded_manager', priority: 6, title: item.name, href: `/account-manager-admin/team/${item.id}` })),
   ].sort((a, b) => a.priority - b.priority).slice(0, 20);
-  return { summary: reports.summary, navigation, teamWorkload: workloads, attention, announcements: listRows('account_manager_announcements').data.filter((item) => item.status === 'published').slice(-5), recentActivity: getAccountManagerAdminActivity(actor, { pageSize: 10 }).items };
+  return { summary: reports.summary, navigation, teamWorkload: workloads, brandOperations: buildAccountManagerAdminBrandOperations(), attention, announcements: listRows('account_manager_announcements').data.filter((item) => item.status === 'published').slice(-5), recentActivity: getAccountManagerAdminActivity(actor, { pageSize: 10 }).items };
 }
 
 export function getAccountManagerAdminProgress(actor, query = {}) {

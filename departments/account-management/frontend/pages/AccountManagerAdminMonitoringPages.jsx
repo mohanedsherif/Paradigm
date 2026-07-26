@@ -7,20 +7,18 @@ import { AdminActionMessage, AdminFilters, AdminPage, AdminResourceState, AdminS
 const definitions = {
   clients: { loader: accountManagerAdminApi.clients, columns: ['name', 'code', 'accountManagerName', 'activeEvents', 'status', 'lastActivityAt'] },
   events: { loader: accountManagerAdminApi.events, columns: ['name', 'eventCode', 'clientName', 'accountManagerName', 'eventDate', 'deliveryDeadline', 'stage', 'progress', 'status'] },
-  media: { loader: accountManagerAdminApi.media, columns: ['fileName', 'eventName', 'mediaType', 'category', 'approvalState', 'sourceType', 'status'] },
   studioRequests: { loader: accountManagerAdminApi.studioRequests, columns: ['requestNumber', 'title', 'clientName', 'eventName', 'createdByName', 'priority', 'deadline', 'status', 'lastActivityAt'] },
   packages: { loader: accountManagerAdminApi.packages, columns: ['packageNumber', 'name', 'clientName', 'eventName', 'recipientName', 'version', 'publishedAt', 'reviewDeadline', 'status', 'mediaCount'] },
   photoUpdates: { loader: accountManagerAdminApi.photoUpdates, columns: ['requestNumber', 'clientName', 'eventName', 'createdByName', 'reason', 'priority', 'deadline', 'status', 'lastActivityAt'] },
-  feedback: { loader: accountManagerAdminApi.feedback, columns: ['clientName', 'eventName', 'authorName', 'feedbackType', 'priority', 'status', 'createdAt', 'resolvedAt'] },
   photographerTasks: { loader: accountManagerAdminApi.photographerTasks, columns: ['taskNumber', 'eventName', 'photographerName', 'accountManagerName', 'eventDate', 'uploadDeadline', 'status', 'progress', 'failedFiles'] },
   uploads: { loader: accountManagerAdminApi.uploads, columns: ['batchName', 'clientId', 'eventId', 'status', 'totalFiles', 'completedFiles', 'failedFiles', 'duplicateFiles', 'progress', 'oneDriveStatus', 'lastActivityAt'] },
   proposals: { loader: accountManagerAdminApi.proposals, columns: ['proposalNumber', 'name', 'clientName', 'eventName', 'ownerName', 'status', 'deadline', 'mediaCount', 'updatedAt'] },
   activity: { loader: accountManagerAdminApi.activity, columns: ['createdAt', 'actorName', 'action', 'resource', 'status', 'detail'] },
 };
 
-const pageKey = { clients: 'clients', events: 'events', media: 'media', studioRequests: 'studioRequests', packages: 'packages', photoUpdates: 'photoUpdates', feedback: 'feedback', photographerTasks: 'photographerTasks', uploads: 'uploads', proposals: 'proposals', activity: 'activity' };
+const pageKey = { clients: 'clients', events: 'events', studioRequests: 'studioRequests', packages: 'packages', photoUpdates: 'photoUpdates', photographerTasks: 'photographerTasks', uploads: 'uploads', proposals: 'proposals', activity: 'activity' };
 
-const detailLoaders = { clients: accountManagerAdminApi.client, events: accountManagerAdminApi.event, studioRequests: accountManagerAdminApi.studioRequest, packages: accountManagerAdminApi.package, photoUpdates: accountManagerAdminApi.photoUpdate, feedback: accountManagerAdminApi.feedbackItem, photographerTasks: accountManagerAdminApi.photographerTask, proposals: accountManagerAdminApi.proposal };
+const detailLoaders = { clients: accountManagerAdminApi.client, events: accountManagerAdminApi.event, studioRequests: accountManagerAdminApi.studioRequest, packages: accountManagerAdminApi.package, photoUpdates: accountManagerAdminApi.photoUpdate, photographerTasks: accountManagerAdminApi.photographerTask, proposals: accountManagerAdminApi.proposal };
 
 export function AccountManagerAdminMonitoringPage({ type, resourceId }) {
   const { t } = useTranslation(); const navigate = useNavigate(); const definition = definitions[type];

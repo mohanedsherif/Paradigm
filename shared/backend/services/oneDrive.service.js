@@ -281,15 +281,30 @@ function encodeDrivePath(input = '') {
 
 function buildChildrenEndpoint({ itemId, path }) {
   if (itemId) {
-    return `/me/drive/items/${encodeURIComponent(itemId)}/children`;
+    return `/me/drive/items/${encodeURIComponent(itemId)}/children?$expand=thumbnails`;
   }
 
   const normalizedPath = normalizeDrivePath(path);
   if (!normalizedPath) {
-    return '/me/drive/root/children';
+    return '/me/drive/root/children?$expand=thumbnails';
   }
 
-  return `/me/drive/root:/${encodeDrivePath(normalizedPath)}:/children`;
+  return `/me/drive/root:/${encodeDrivePath(normalizedPath)}:/children?$expand=thumbnails`;
+}
+
+function normalizeSearchTerm(value = '') {
+  return String(value || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+}
+
+function buildSearchEndpoint({ search, path }) {
+  const query = normalizeSearchTerm(search);
+  if (!query) return '';
+  const escaped = query.replaceAll("'", "''");
+  const normalizedPath = normalizeDrivePath(path);
+  const base = normalizedPath
+    ? `/me/drive/root:/${encodeDrivePath(normalizedPath)}:`
+    : '/me/drive/root';
+  return `${base}/search(q='${encodeURIComponent(escaped)}')?$expand=thumbnails`;
 }
 
 function buildUploadContentEndpoint({ parentItemId, parentPath, fileName }) {
@@ -357,13 +372,16 @@ function toDriveItemSummary(item) {
   };
 }
 
-export async function listOneDriveItems({ itemId = '', path = '' } = {}) {
-  const payload = await graphRequest(buildChildrenEndpoint({ itemId, path }));
+export async function listOneDriveItems({ itemId = '', path = '', search = '' } = {}) {
+  const normalizedSearch = normalizeSearchTerm(search);
+  const endpoint = normalizedSearch ? buildSearchEndpoint({ search: normalizedSearch, path }) : buildChildrenEndpoint({ itemId, path });
+  const payload = await graphRequest(endpoint);
 
   return {
     location: {
       itemId: itemId || null,
-      path: normalizeDrivePath(path) || '/'
+      path: normalizeDrivePath(path) || '/',
+      search: normalizedSearch || null
     },
     items: Array.isArray(payload?.value) ? payload.value.map(toDriveItemSummary) : []
   };
