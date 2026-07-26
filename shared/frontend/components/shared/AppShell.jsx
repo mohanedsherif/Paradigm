@@ -11,27 +11,70 @@ import { usePreferences } from '@app/providers/PreferencesProvider.jsx';
 
 function NavIcon({ label, icon: preferredIcon }) {
   const lower = `${preferredIcon || ''} ${label}`.toLowerCase();
-  const namedIcons = new Set(['grid', 'trend', 'calendar', 'bolt', 'tasks', 'users', 'user-plus', 'briefcase', 'building', 'inbox', 'cube', 'image', 'camera', 'upload', 'clipboard', 'megaphone', 'bars', 'pulse', 'bell', 'shuffle', 'media', 'chart', 'eye', 'list', 'sliders', 'send', 'note', 'user', 'shield', 'lock', 'plug', 'circle']);
-  const explicitIcon = namedIcons.has(String(preferredIcon || '').toLowerCase()) ? String(preferredIcon).toLowerCase() : '';
+  const iconAliases = {
+    dashboard: 'grid',
+    departments: 'trend',
+    progress: 'trend',
+    events: 'bolt',
+    event: 'bolt',
+    tasks: 'tasks',
+    task: 'tasks',
+    team: 'users',
+    assignTask: 'user-plus',
+    assignments: 'briefcase',
+    clientsEvents: 'briefcase',
+    clients: 'building',
+    client: 'building',
+    studioRequests: 'inbox',
+    requests: 'inbox',
+    packages: 'cube',
+    published: 'cube',
+    photoUpdates: 'image',
+    updates: 'image',
+    photographerUploads: 'upload',
+    photographerTasks: 'camera',
+    proposals: 'clipboard',
+    feedback: 'note',
+    notifications: 'bell',
+    reports: 'bars',
+    activity: 'pulse',
+    archive: 'inbox',
+    trash: 'inbox',
+  };
+  const namedIcons = new Set(['grid', 'trend', 'calendar', 'bolt', 'tasks', 'users', 'user-plus', 'briefcase', 'building', 'inbox', 'cube', 'image', 'camera', 'upload', 'clipboard', 'megaphone', 'bars', 'pulse', 'bell', 'shuffle', 'media', 'chart', 'eye', 'list', 'sliders', 'send', 'note', 'user', 'shield', 'lock', 'plug', 'ticket', 'spark', 'circle']);
+  const preferred = String(preferredIcon || '');
+  const explicitIcon = iconAliases[preferred] || iconAliases[preferred.toLowerCase()] || (namedIcons.has(preferred.toLowerCase()) ? preferred.toLowerCase() : '');
   const icon = explicitIcon || (lower.includes('dashboard') ? 'grid'
-    : lower.includes('team') || lower.includes('task') ? 'tasks'
+    : lower.includes('department') || lower.includes('progress') ? 'trend'
       : lower.includes('calendar') ? 'calendar'
-      : lower.includes('ticket') ? 'ticket'
-      : lower.includes('assign') ? 'spark'
-        : lower.includes('reassign') ? 'shuffle'
-          : lower.includes('media') ? 'media'
-            : lower.includes('progress') ? 'chart'
-              : lower.includes('review') ? 'eye'
-                : lower.includes('log') ? 'list'
-                  : lower.includes('upload') ? 'upload'
-                    : lower.includes('metadata') ? 'sliders'
-                      : lower.includes('publish') ? 'send'
-                        : lower.includes('note') ? 'note'
-                          : lower.includes('user') ? 'user'
-                            : lower.includes('role') || lower.includes('permission') ? 'shield'
-                              : lower.includes('security') || lower.includes('password') || lower.includes('2fa') ? 'lock'
-                              : lower.includes('integration') || lower.includes('microsoft') || lower.includes('google') ? 'plug'
-                                  : 'circle');
+        : lower.includes('event') ? 'bolt'
+          : lower.includes('reassign') ? 'shuffle'
+            : lower.includes('assign') ? 'user-plus'
+              : lower.includes('team management') || lower.includes('team') ? 'users'
+                : lower.includes('photographer task') ? 'camera'
+                  : lower.includes('task') ? 'tasks'
+                    : lower.includes('client') && lower.includes('assignment') ? 'briefcase'
+                      : lower.includes('client') ? 'building'
+                        : lower.includes('studio request') || lower.includes('request') || lower.includes('ticket') ? 'inbox'
+                          : lower.includes('package') ? 'cube'
+                            : lower.includes('photo') || lower.includes('image') ? 'image'
+                              : lower.includes('media') ? 'media'
+                                : lower.includes('review') ? 'eye'
+                                  : lower.includes('log') ? 'list'
+                                    : lower.includes('upload') ? 'upload'
+                                      : lower.includes('metadata') ? 'sliders'
+                                        : lower.includes('publish') ? 'send'
+                                          : lower.includes('proposal') || lower.includes('studies') ? 'clipboard'
+                                            : lower.includes('announcement') ? 'megaphone'
+                                              : lower.includes('report') ? 'bars'
+                                                : lower.includes('notification') ? 'bell'
+                                                  : lower.includes('activity') ? 'pulse'
+                                                    : lower.includes('note') || lower.includes('feedback') ? 'note'
+                                                      : lower.includes('user') ? 'user'
+                                                        : lower.includes('role') || lower.includes('permission') ? 'shield'
+                                                          : lower.includes('security') || lower.includes('password') || lower.includes('2fa') ? 'lock'
+                                                            : lower.includes('integration') || lower.includes('microsoft') || lower.includes('google') ? 'plug'
+                                                              : 'circle');
 
   return (
     <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">

@@ -139,6 +139,7 @@ export default function App() {
               <Route path="/" element={<RoleRedirect />} />
               <Route path="/login" element={<LoginRoute />} />
               <Route path="/photographer-upload/:publicToken" element={<Suspense fallback={<LoadingState label="Loading secure upload" />}><PublicPhotographerUploadPage /></Suspense>} />
+              <Route path="/photographer/task/:publicToken" element={<Suspense fallback={<LoadingState label="Loading secure task" />}><PublicPhotographerUploadPage /></Suspense>} />
               <Route path="/unauthorized" element={<UnauthorizedPage />} />
               <Route path="/access-denied" element={<UnauthorizedPage />} />
               <>{PortalRoutes({ configKey: 'studio', t })}</>

@@ -35,8 +35,8 @@ export const accountManagerNavigation = [
   },
   {
     id: 'photography', label: 'Photography', labelKey: 'accountManager.groups.photography', items: [
-      item('photographerUploads', 'Upload Images', '/account-manager/photographer-uploads', 'account_manager.photographer_uploads.create', { icon: 'upload' }),
-      item('photographerTasks', 'Photographer Tasks', '/account-manager/photographer-tasks', 'account_manager.photographer_tasks.manage', { icon: 'tasks' }),
+      item('photographerTasks', 'Photographer Tasks', '/account-manager/photography/tasks', 'account_manager.photographer_tasks.manage', { icon: 'camera' }),
+      item('photographerUploads', 'Upload Activity', '/account-manager/photography/upload-activity', 'account_manager.photographer_tasks.manage', { icon: 'upload' }),
     ]
   },
   {
@@ -71,7 +71,7 @@ export const accountManagerNavigationBadges = {
   '/account-manager/studio-requests': ['activeStudioRequests', 'studioRequestsNeedInfo'],
   '/account-manager/photo-updates': ['openPhotoUpdates', 'photoUpdatesWaitingConfirmation'],
   '/account-manager/feedback': ['unresolvedFeedback', 'newStudioResponses'],
-  '/account-manager/photographer-tasks': ['activePhotographerTasks', 'overduePhotographerTasks'],
+  '/account-manager/photography/tasks': ['activePhotographerTasks', 'overduePhotographerTasks'],
   '/account-manager/requests': ['unreadRequestActivity'],
   '/account-manager/notifications': ['unreadNotifications'],
 };
@@ -150,8 +150,9 @@ export const accountManagementDepartmentConfigs = {
       'studio-requests': 'Requests to the Studio Department',
       'photo-updates': 'Photo Update Requests',
       feedback: 'Published Media Feedback',
-      'photographer-uploads': 'Upload Photographer Images',
+      'photography/upload-activity': 'Photography Upload Activity',
       'photographer-tasks': 'Photographer Tasks',
+      'photography/tasks': 'Photographer Tasks',
       proposals: 'Studies and Proposals',
       requests: 'My Requests',
       notifications: 'Notifications',
@@ -203,6 +204,8 @@ export const accountManagementResourceEndpoints = {
   'accountManager:studio-requests': 'account-manager/studio-requests',
   'accountManager:feedback': 'account-manager/feedback',
   'accountManager:photo-updates': 'account-manager/photo-updates',
+  'accountManager:photography/upload-activity': 'account-manager/photography/upload-activity',
+  'accountManager:photography/tasks': 'account-manager/photography/tasks',
   'accountManager:photographer-tasks': 'account-manager/photographer-tasks',
   'accountManager:proposals': 'account-manager/proposals',
   'accountManager:requests': 'account-manager/requests',
@@ -240,6 +243,8 @@ export const accountManagementPagePermissions = {
   'accountManager:feedback': 'account_manager.feedback.create',
   'accountManager:photo-updates': 'account_manager.photo_updates.view_own',
   'accountManager:photographer-uploads': 'account_manager.photographer_uploads.create',
+  'accountManager:photography/upload-activity': 'account_manager.photographer_tasks.manage',
+  'accountManager:photography/tasks': 'account_manager.photographer_tasks.manage',
   'accountManager:photographer-tasks': 'account_manager.photographer_tasks.manage',
   'accountManager:proposals': 'account_manager.proposals.manage',
   'accountManager:team': 'account_manager.team.view',

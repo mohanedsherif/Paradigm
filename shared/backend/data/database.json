@@ -22464,7 +22464,11 @@
       "event_categories": 1,
       "event_assignments": 1,
       "event_brief_attachments": 1,
-      "storage_operations": 1
+      "storage_operations": 1,
+      "photography_categories": 1,
+      "photography_deliveries": 1,
+      "photography_change_requests": 1,
+      "photography_change_items": 1
     },
     "bootstrap": {
       "mediaWorkspaceV1": true
@@ -24300,5 +24304,9 @@
   "event_categories": [],
   "event_assignments": [],
   "event_brief_attachments": [],
-  "storage_operations": []
+  "storage_operations": [],
+  "photography_categories": [],
+  "photography_deliveries": [],
+  "photography_change_requests": [],
+  "photography_change_items": []
 }

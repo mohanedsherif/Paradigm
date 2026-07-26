@@ -96,16 +96,29 @@ const WORKFLOWS = {
   },
   photographer_task: {
     initial: 'draft',
-    statuses: new Set(['draft', 'assigned', 'accepted', 'in_progress', 'uploading', 'submitted', 'completed', 'cancelled', 'archived']),
+    statuses: new Set([
+      'draft', 'link_generated', 'waiting_for_upload', 'uploading', 'submitted',
+      'under_review', 'changes_requested', 'resubmitted', 'am_editing',
+      'approved', 'completed', 'cancelled', 'expired', 'archived',
+      'assigned', 'accepted', 'in_progress'
+    ]),
     transitions: {
-      draft: ['assigned', 'cancelled'],
-      assigned: ['accepted', 'in_progress', 'cancelled'],
-      accepted: ['in_progress', 'uploading', 'cancelled'],
-      in_progress: ['uploading', 'submitted', 'cancelled'],
-      uploading: ['submitted', 'in_progress', 'cancelled'],
-      submitted: ['completed', 'in_progress', 'cancelled'],
+      draft: ['link_generated', 'waiting_for_upload', 'assigned', 'cancelled'],
+      link_generated: ['waiting_for_upload', 'cancelled', 'expired'],
+      waiting_for_upload: ['uploading', 'cancelled', 'expired'],
+      uploading: ['submitted', 'resubmitted', 'cancelled'],
+      submitted: ['under_review', 'cancelled'],
+      under_review: ['changes_requested', 'am_editing', 'approved', 'cancelled'],
+      changes_requested: ['uploading', 'resubmitted', 'cancelled'],
+      resubmitted: ['under_review', 'cancelled'],
+      am_editing: ['under_review', 'approved', 'cancelled'],
+      approved: ['completed'],
       completed: ['archived'],
       cancelled: ['draft', 'archived'],
+      expired: ['link_generated', 'waiting_for_upload', 'archived'],
+      assigned: ['accepted', 'in_progress', 'waiting_for_upload', 'cancelled'],
+      accepted: ['in_progress', 'uploading', 'cancelled'],
+      in_progress: ['uploading', 'submitted', 'cancelled'],
       archived: []
     }
   },

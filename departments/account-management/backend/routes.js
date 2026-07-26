@@ -47,19 +47,29 @@ import {
 } from '../../../shared/backend/services/accountManagerRequests.service.js';
 import {
   addAccountManagerProposalMedia,
+  approveAccountManagerPhotographyDelivery,
+  changeAccountManagerPhotographyMediaCategory,
   createAccountManagerPhotographerTask,
   createAccountManagerPhotographerTaskMessage,
   createAccountManagerPhotographerUpload,
   createAccountManagerProposal,
+  disableAccountManagerPhotographerTaskLink,
   getAccountManagerPhotographerTask,
   getAccountManagerPhotographerUpload,
+  getAccountManagerPhotographyUploadActivity,
   getAccountManagerProposal,
   getAccountManagerTeamMember,
   listAccountManagerPhotographerTaskMessages,
   listAccountManagerPhotographerTasks,
   listAccountManagerProposals,
   listAccountManagerTeam,
+  regenerateAccountManagerPhotographerTaskLink,
+  removeAccountManagerPhotographyMedia,
+  requestAccountManagerPhotographyChanges,
   retryAccountManagerPhotographerUpload,
+  startAccountManagerPhotographyReview,
+  startAccountManagerPhotographySelfEdit,
+  updateAccountManagerPhotographyMediaMetadata,
   updateAccountManagerAvailability,
   updateAccountManagerPhotographerTask,
   updateAccountManagerProposal
@@ -288,8 +298,8 @@ router.patch('/account-manager/photo-updates/:requestId', accountManager, requir
 router.get('/account-manager/photographer-tasks', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
   data(res, listAccountManagerPhotographerTasks(req.user, req.query));
 }));
-router.post('/account-manager/photographer-tasks', accountManager, requirePermission('account_manager.photographer_tasks.create'), asyncHandler((req, res) => {
-  data(res, createAccountManagerPhotographerTask(req.user, req.body || {}), 201);
+router.post('/account-manager/photographer-tasks', accountManager, requirePermission('account_manager.photographer_tasks.create'), asyncHandler(async (req, res) => {
+  data(res, await createAccountManagerPhotographerTask(req.user, req.body || {}), 201);
 }));
 router.get('/account-manager/photographer-tasks/:taskId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
   data(res, getAccountManagerPhotographerTask(req.user, req.params.taskId));
@@ -302,6 +312,45 @@ router.get('/account-manager/photographer-tasks/:taskId/messages', accountManage
 }));
 router.post('/account-manager/photographer-tasks/:taskId/messages', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
   data(res, createAccountManagerPhotographerTaskMessage(req.user, req.params.taskId, req.body || {}), 201);
+}));
+router.post('/account-manager/photographer-tasks/:taskId/review/start', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, startAccountManagerPhotographyReview(req.user, req.params.taskId));
+}));
+router.post('/account-manager/photographer-tasks/:taskId/review/approve', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, approveAccountManagerPhotographyDelivery(req.user, req.params.taskId, req.body || {}));
+}));
+router.post('/account-manager/photographer-tasks/:taskId/review/request-changes', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, requestAccountManagerPhotographyChanges(req.user, req.params.taskId, req.body || {}));
+}));
+router.post('/account-manager/photographer-tasks/:taskId/review/edit-myself', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, startAccountManagerPhotographySelfEdit(req.user, req.params.taskId));
+}));
+router.post('/account-manager/photographer-tasks/:taskId/link/regenerate', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
+  data(res, await regenerateAccountManagerPhotographerTaskLink(req.user, req.params.taskId));
+}));
+router.post('/account-manager/photographer-tasks/:taskId/link/disable', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, disableAccountManagerPhotographerTaskLink(req.user, req.params.taskId));
+}));
+router.post('/account-manager/photographer-tasks/:taskId/media/category', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
+  data(res, await changeAccountManagerPhotographyMediaCategory(req.user, req.params.taskId, req.body || {}));
+}));
+router.post('/account-manager/photographer-tasks/:taskId/media/remove', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, removeAccountManagerPhotographyMedia(req.user, req.params.taskId, req.body || {}));
+}));
+router.patch('/account-manager/photographer-tasks/:taskId/media/:mediaId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, updateAccountManagerPhotographyMediaMetadata(req.user, req.params.taskId, req.params.mediaId, req.body || {}));
+}));
+router.get('/account-manager/photography/upload-activity', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, getAccountManagerPhotographyUploadActivity(req.user, req.query));
+}));
+router.get('/account-manager/photography/tasks', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, listAccountManagerPhotographerTasks(req.user, req.query));
+}));
+router.post('/account-manager/photography/tasks', accountManager, requirePermission('account_manager.photographer_tasks.create'), asyncHandler(async (req, res) => {
+  data(res, await createAccountManagerPhotographerTask(req.user, req.body || {}), 201);
+}));
+router.get('/account-manager/photography/tasks/:taskId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, getAccountManagerPhotographerTask(req.user, req.params.taskId));
 }));
 
 router.post('/account-manager/photographer-uploads', accountManager, requirePermission('account_manager.photographer_uploads.create'), asyncHandler(async (req, res) => {

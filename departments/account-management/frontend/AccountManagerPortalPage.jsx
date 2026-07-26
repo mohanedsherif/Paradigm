@@ -26,6 +26,11 @@ export function AccountManagerPortalPage() {
   const [section = 'dashboard', resourceId, extra] = segments;
   const redirect = legacyRedirect(section);
   if (redirect) return <Navigate to={redirect} replace />;
+  if (section === 'photography') {
+    if (resourceId === 'tasks') return extra ? <AccountManagerPhotographerTasksPage taskId={extra} /> : <AccountManagerPhotographerTasksPage />;
+    if (resourceId === 'upload-activity') return <AccountManagerPhotographerUploadsPage activity />;
+    return <Navigate to="/account-manager/photography/tasks" replace />;
+  }
   if (extra || segments.length > 2) return <EmptyState title={t('accountManager.states.notFound')} message={t('accountManager.states.notFoundMessage')} />;
 
   switch (section) {
@@ -40,7 +45,7 @@ export function AccountManagerPortalPage() {
     case 'feedback': return <AccountManagerFeedbackPage feedbackId={resourceId} />;
     case 'photo-updates': return <AccountManagerPhotoUpdatesPage requestId={resourceId !== 'new' ? resourceId : undefined} create={resourceId === 'new'} />;
     case 'photographer-uploads': return <AccountManagerPhotographerUploadsPage batchId={resourceId} />;
-    case 'photographer-tasks': return <AccountManagerPhotographerTasksPage taskId={resourceId} />;
+    case 'photographer-tasks': return resourceId ? <AccountManagerPhotographerTasksPage taskId={resourceId} /> : <Navigate to="/account-manager/photography/tasks" replace />;
     case 'proposals': return <AccountManagerProposalsPage proposalId={resourceId} />;
     case 'requests': return <AccountManagerRequestsPage />;
     case 'notifications': return <AccountManagerNotificationsPage />;

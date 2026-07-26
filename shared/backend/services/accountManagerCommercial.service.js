@@ -20,6 +20,7 @@ import {
   safeMediaVersionDto
 } from './accountManagerPolicy.service.js';
 import { notifyAccountManagerResource, recordAccountManagerAction } from './accountManagerActivity.service.js';
+import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 
 function nowIso() { return new Date().toISOString(); }
 function text(value, max = 4000) { return String(value ?? '').trim().slice(0, max); }
@@ -40,28 +41,177 @@ function date(value, field) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value)) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) throw accountManagerError('VALIDATION_FAILED', `${field} must use YYYY-MM-DD.`, 400);
   return String(value);
 }
+function json(value, fallback = []) {
+  if (Array.isArray(value)) return value;
+  if (!value) return fallback;
+  try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : fallback; } catch { return fallback; }
+}
+function bytesLabel(value) {
+  const bytes = Number(value || 0);
+  if (bytes >= 1024 ** 3) return `${Math.round(bytes / 1024 ** 3 * 10) / 10} GB`;
+  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2 * 10) / 10} MB`;
+  return `${Math.max(0, bytes)} B`;
+}
+function publicTaskUrl(uploadUrl) {
+  return String(uploadUrl || '').replace('/photographer-upload/', '/photographer/task/');
+}
+function taskCategories(taskId) {
+  const configured = listRows('photography_categories').data.filter((category) => String(category.taskId) === String(taskId));
+  if (configured.length) return configured.sort((a, b) => Number(a.position || 0) - Number(b.position || 0));
+  return getPhotographerCategories().map((category, index) => ({
+    id: category.key,
+    taskId,
+    key: category.key,
+    name: category.displayName,
+    folderName: category.folderName,
+    oneDriveFolderId: '',
+    required: Boolean(category.required),
+    minimumImages: 0,
+    position: index + 1
+  }));
+}
+function mediaForTask(taskId, { includeDeleted = false } = {}) {
+  const requests = listRows('photographer_upload_requests').data.filter((request) => String(request.photographer_task_id || '') === String(taskId));
+  const requestIds = new Set(requests.map((request) => String(request.id)));
+  const submissionIds = new Set(listRows('photographer_submissions').data.filter((submission) => requestIds.has(String(submission.upload_request_id))).map((submission) => String(submission.id)));
+  return listRows('media_files').data
+    .filter((file) => submissionIds.has(String(file.submission_id)) && (includeDeleted || !['deleted', 'replaced'].includes(String(file.upload_status))))
+    .sort((a, b) => String(b.uploaded_at || b.created_at || '').localeCompare(String(a.uploaded_at || a.created_at || '')));
+}
+function mediaDto(file) {
+  return {
+    id: file.id,
+    taskId: file.photographer_task_id || null,
+    submissionId: file.submission_id,
+    fileName: file.stored_filename || file.original_filename,
+    originalFileName: file.original_filename,
+    categoryKey: file.category_key,
+    categoryId: file.category_id || file.category_key,
+    mimeType: file.mime_type,
+    fileSize: Number(file.file_size_bytes || 0),
+    fileSizeLabel: bytesLabel(file.file_size_bytes),
+    width: file.width || null,
+    height: file.height || null,
+    oneDriveItemId: file.drive_item_id || '',
+    oneDriveFolderId: file.parent_drive_item_id || '',
+    oneDriveUrl: file.web_url || '',
+    uploadedByType: file.uploaded_by_type || 'PHOTOGRAPHER',
+    uploadedByName: file.uploaded_by_name || file.photographer_name || '',
+    status: file.upload_status || 'queued',
+    syncStatus: file.sync_status || (file.upload_status === 'completed' ? 'synced' : file.upload_status || 'queued'),
+    uploadedAt: file.uploaded_at || file.created_at || null,
+    createdAt: file.created_at || null,
+    replacedMediaId: file.replaced_media_id || null,
+    tags: json(file.tags_json, []),
+    title: file.display_title || '',
+    description: file.description || '',
+    notes: file.notes || ''
+  };
+}
+function latestUploadRequest(taskId) {
+  return listRows('photographer_upload_requests').data
+    .filter((request) => String(request.photographer_task_id || '') === String(taskId))
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0] || null;
+}
+function deliveriesForTask(taskId) {
+  return listRows('photography_deliveries').data
+    .filter((delivery) => String(delivery.taskId) === String(taskId))
+    .sort((a, b) => Number(a.version || 0) - Number(b.version || 0));
+}
+function changeRequestsForTask(taskId) {
+  return listRows('photography_change_requests').data
+    .filter((request) => String(request.taskId) === String(taskId))
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .map((request) => ({
+      ...request,
+      items: listRows('photography_change_items').data.filter((item) => String(item.changeRequestId) === String(request.id))
+    }));
+}
+function taskProgress(task) {
+  const request = latestUploadRequest(task.id);
+  const progress = request ? getUploadRequestProgress(request.id) : {};
+  const media = mediaForTask(task.id);
+  const categories = taskCategories(task.id).map((category) => {
+    const count = media.filter((file) => String(file.category_key) === String(category.key || category.id)).length;
+    return {
+      ...category,
+      imageCount: count,
+      completed: count > 0 && (!Number(category.minimumImages) || count >= Number(category.minimumImages))
+    };
+  });
+  return {
+    ...(progress || {}),
+    imageCount: media.length,
+    totalSize: media.reduce((sum, file) => sum + Number(file.file_size_bytes || 0), 0),
+    totalSizeLabel: bytesLabel(media.reduce((sum, file) => sum + Number(file.file_size_bytes || 0), 0)),
+    categoryCount: categories.filter((category) => category.imageCount > 0).length,
+    requiredCategoryCount: categories.filter((category) => category.required).length,
+    completedRequiredCategoryCount: categories.filter((category) => category.required && category.completed).length,
+    categories
+  };
+}
 
 function photographerTaskDto(task) {
   const uploadRequests = listRows('photographer_upload_requests').data
     .filter((request) => String(request.photographer_task_id || '') === String(task.id))
-    .map((request) => ({ id: request.id, submissionCode: request.submission_code, status: request.status, expiresAt: request.expires_at }));
+    .map((request) => ({
+      id: request.id,
+      submissionCode: request.submission_code,
+      status: request.status,
+      expiresAt: request.expires_at,
+      linkStatus: request.status === 'revoked' ? 'DISABLED' : Date.parse(request.expires_at || '') <= Date.now() ? 'EXPIRED' : 'ACTIVE',
+      uploadUrl: request.uploadUrl,
+      publicUrl: request.publicUrl
+    }));
+  const event = listRows('events', { filters: [{ column: 'id', value: task.eventId }], single: true }).data;
+  const client = listRows('clients', { filters: [{ column: 'id', value: task.clientId || event?.clientId }], single: true }).data;
+  const currentLink = latestUploadRequest(task.id);
+  const progress = taskProgress(task);
   return {
     id: task.id,
     taskNumber: task.taskNumber,
     clientId: task.clientId,
+    clientName: client?.name || '',
     eventId: task.eventId,
+    eventName: event?.name || event?.eventName || '',
     photographerId: task.photographerId || null,
     photographerName: task.photographerName || '',
     photographerEmail: task.photographerEmail || '',
+    photographerPhone: task.photographerPhone || '',
     assignedBy: task.assignedBy,
     title: task.title,
     instructions: task.instructions || '',
+    notes: task.notes || '',
     priority: task.priority,
     status: task.status,
-    eventDate: task.eventDate || '',
-    location: task.location || '',
+    shootDate: task.shootDate || task.eventDate || '',
+    eventDate: task.eventDate || task.shootDate || '',
+    startTime: task.startTime || '',
+    endTime: task.endTime || '',
+    venue: task.venue || task.location || event?.venue || '',
+    location: task.location || task.venue || event?.location || '',
     uploadDeadline: task.uploadDeadline || '',
+    linkExpirationDate: task.linkExpirationDate || currentLink?.expires_at || '',
+    allowExtraCategories: task.allowExtraCategories !== false,
+    currentDeliveryVersion: Number(task.currentDeliveryVersion || 0),
     uploadRequests,
+    currentLink: currentLink ? {
+      id: currentLink.id,
+      submissionCode: currentLink.submission_code,
+      status: currentLink.status,
+      linkStatus: currentLink.status === 'revoked' ? 'DISABLED' : Date.parse(currentLink.expires_at || '') <= Date.now() ? 'EXPIRED' : 'ACTIVE',
+      expiresAt: currentLink.expires_at,
+      uploadUrl: currentLink.uploadUrl || publicTaskUrl(currentLink.uploadUrl || ''),
+      publicUrl: currentLink.publicUrl || publicTaskUrl(currentLink.uploadUrl || '')
+    } : null,
+    progress,
+    categories: progress.categories,
+    media: mediaForTask(task.id).map(mediaDto),
+    deliveries: deliveriesForTask(task.id),
+    changeRequests: changeRequestsForTask(task.id),
+    activity: listRows('audit_log').data
+      .filter((entry) => String(entry.resourceId || '') === String(task.id) || String(entry.resource_id || '') === String(task.id))
+      .sort((a, b) => String(b.createdAt || b.created_at || '').localeCompare(String(a.createdAt || a.created_at || ''))),
     createdAt: task.createdAt || task.created_at,
     updatedAt: task.updatedAt || task.updated_at,
     completedAt: task.completedAt || null
@@ -80,7 +230,59 @@ export function listAccountManagerPhotographerTasks(actor, query = {}) {
   return paginate(items.map(photographerTaskDto), query);
 }
 
-export function createAccountManagerPhotographerTask(actor, payload = {}) {
+async function createSecureTaskLink(actor, task, payload = {}) {
+  const categoryRestrictions = taskCategories(task.id)
+    .filter((category) => category.required || !task.allowExtraCategories)
+    .map((category) => category.key || category.id)
+    .filter(Boolean);
+  const expiresAt = payload.expiresAt || task.linkExpirationDate || (
+    task.uploadDeadline ? new Date(`${task.uploadDeadline}T23:59:59.000Z`).toISOString() : undefined
+  );
+  const result = await createPhotographerUploadRequest(task.eventId, {
+    ...payload,
+    photographerTaskId: task.id,
+    photographerId: task.photographerId || null,
+    photographerName: task.photographerName || '',
+    photographerEmail: task.photographerEmail || '',
+    notes: task.instructions || '',
+    categoryRestrictions: categoryRestrictions.length ? categoryRestrictions : undefined,
+    expiresAt
+  }, actor);
+  const rawRequest = listRows('photographer_upload_requests', { filters: [{ column: 'id', value: result.id }], single: true }).data;
+  if (rawRequest) {
+    updateRows('photographer_upload_requests', [{ column: 'id', value: rawRequest.id }], {
+      photographer_task_id: task.id,
+      batch_name: task.title,
+      publicUrl: publicTaskUrl(result.uploadUrl),
+      uploadUrl: publicTaskUrl(result.uploadUrl)
+    });
+  }
+  return { ...result, uploadUrl: publicTaskUrl(result.uploadUrl), publicUrl: publicTaskUrl(result.uploadUrl) };
+}
+
+function createTaskCategories(taskId, payload = {}) {
+  const requiredKeys = new Set(list(payload.requiredCategories || payload.categories).map((item) => String(item?.key || item).trim()).filter(Boolean));
+  const minimums = payload.minimumImagesByCategory && typeof payload.minimumImagesByCategory === 'object' ? payload.minimumImagesByCategory : {};
+  const custom = list(payload.customCategories).map((name, index) => ({ key: `custom_${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || index}`, displayName: text(name, 80), folderName: text(name, 80), custom: true }));
+  const base = [...getPhotographerCategories(), ...custom];
+  base.forEach((category, index) => {
+    const key = category.key;
+    insertRows('photography_categories', {
+      taskId,
+      key,
+      name: category.displayName || category.name,
+      folderName: category.folderName || category.displayName || category.name,
+      oneDriveFolderId: '',
+      required: requiredKeys.size ? requiredKeys.has(key) || requiredKeys.has(category.displayName) : Boolean(category.required),
+      minimumImages: Math.max(0, Number(minimums[key] || minimums[category.displayName] || 0)),
+      custom: Boolean(category.custom),
+      position: index + 1,
+      createdAt: nowIso()
+    });
+  });
+}
+
+export async function createAccountManagerPhotographerTask(actor, payload = {}) {
   const event = assertAssignedEvent(actor, payload.eventId);
   const client = assertAssignedClient(actor, payload.clientId || event.clientId);
   if (String(client.id) !== String(event.clientId)) throw accountManagerError('EVENT_CLIENT_MISMATCH', 'Event does not belong to the selected client.', 400);
@@ -91,10 +293,7 @@ export function createAccountManagerPhotographerTask(actor, payload = {}) {
   const title = text(payload.title, 180);
   if (!title) throw accountManagerError('VALIDATION_FAILED', 'Task title is required.', 400);
   const timestamp = nowIso();
-  const status = assertWorkflowStatus('photographer_task', payload.status || (payload.photographerId || payload.photographerEmail ? 'assigned' : workflowInitial('photographer_task')));
-  if (!['draft', 'assigned'].includes(status)) {
-    throw accountManagerError('INVALID_INITIAL_STATUS', 'A new photographer task must be draft or assigned.', 400);
-  }
+  const status = assertWorkflowStatus('photographer_task', payload.status || 'waiting_for_upload');
   const task = insertRows('photographer_tasks', {
     taskNumber: sequence('PT', 'photographer_tasks', 'taskNumber'),
     clientId: client.id,
@@ -102,21 +301,40 @@ export function createAccountManagerPhotographerTask(actor, payload = {}) {
     photographerId: payload.photographerId || null,
     photographerName: text(payload.photographerName, 180),
     photographerEmail: text(payload.photographerEmail, 254).toLowerCase(),
+    photographerPhone: text(payload.photographerPhone, 80),
     assignedBy: actor.id,
     title,
     instructions: text(payload.instructions, 8000),
+    notes: text(payload.notes, 4000),
     priority: code(payload.priority || 'normal'),
     status,
-    eventDate: date(payload.eventDate || event.eventDate || event.date, 'eventDate'),
-    location: text(payload.location || event.location, 300),
+    eventDate: date(payload.photographyDate || payload.shootDate || payload.eventDate || event.eventDate || event.date, 'eventDate'),
+    shootDate: date(payload.photographyDate || payload.shootDate || payload.eventDate || event.eventDate || event.date, 'shootDate'),
+    startTime: text(payload.startTime, 20),
+    endTime: text(payload.endTime, 20),
+    venue: text(payload.venue || payload.location || event.venue || event.location, 300),
+    location: text(payload.venue || payload.location || event.location, 300),
     uploadDeadline: date(payload.uploadDeadline, 'uploadDeadline'),
+    linkExpirationDate: payload.linkExpirationDate || '',
+    allowExtraCategories: payload.allowExtraCategories !== false,
+    currentDeliveryVersion: 0,
     createdAt: timestamp,
     updatedAt: timestamp,
     completedAt: null
   }).data[0];
-  recordAccountManagerAction({ actor, action: 'account_manager.photographer_task.create', resourceType: 'photographer_tasks', resourceId: task.id, next: photographerTaskDto(task), detail: `Created photographer task ${task.taskNumber}.` });
+  createTaskCategories(task.id, payload);
+  let linkedTask = task;
+  let link = null;
+  try {
+    link = await createSecureTaskLink(actor, task, { expiresAt: payload.linkExpirationDate || undefined });
+    linkedTask = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'waiting_for_upload', updatedAt: nowIso() }).data[0] || task;
+  } catch (error) {
+    linkedTask = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'draft', linkGenerationError: error?.message || String(error), updatedAt: nowIso() }).data[0] || task;
+  }
+  recordAccountManagerAction({ actor, action: 'PHOTOGRAPHY_TASK_CREATED', resourceType: 'photographer_tasks', resourceId: task.id, next: photographerTaskDto(linkedTask), detail: `Created photographer task ${task.taskNumber}.` });
+  if (link) recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_GENERATED', resourceType: 'photographer_tasks', resourceId: task.id, next: { uploadUrl: link.uploadUrl, expiresAt: link.expiresAt }, detail: 'Generated secure photographer task link.' });
   notifyAccountManagerResource({ userId: task.photographerId, type: 'PHOTOGRAPHER_TASK_ASSIGNED', translationKey: 'notifications.photographerTaskAssigned', translationParamsJson: { taskNumber: task.taskNumber, eventName: event.name || event.eventName }, resourceType: 'photographer_task', resourceId: task.id, priority: task.priority === 'urgent' ? 'URGENT' : 'IMPORTANT', eventKey: `photographer-task:${task.id}` });
-  return photographerTaskDto(task);
+  return photographerTaskDto(linkedTask);
 }
 
 export function getAccountManagerPhotographerTask(actor, taskId) {
@@ -136,7 +354,7 @@ export function updateAccountManagerPhotographerTask(actor, taskId, payload = {}
   }
   if (payload.status !== undefined) {
     const next = assertWorkflowTransition('photographer_task', current.status, payload.status);
-    const managerStatuses = new Set(['assigned', 'in_progress', 'cancelled', 'completed', 'archived']);
+    const managerStatuses = new Set(['waiting_for_upload', 'under_review', 'changes_requested', 'am_editing', 'approved', 'completed', 'cancelled', 'archived', 'assigned', 'in_progress']);
     if (!managerStatuses.has(next)) throw accountManagerError('STATUS_MANAGED_BY_PHOTOGRAPHER', 'This status is managed by the photographer upload workflow.', 403);
     patch.status = next;
     if (next === 'completed') patch.completedAt = nowIso();
@@ -241,6 +459,224 @@ export async function retryAccountManagerPhotographerUpload(actor, requestId) {
   const result = await retryPhotographerUploadRequest(requestId, actor);
   recordAccountManagerAction({ actor, action: 'account_manager.photographer_upload.retry', resourceType: 'photographer_upload_requests', resourceId: requestId, next: { supersededAttempts: result.supersededAttempts, supersededFailedAttempts: result.supersededFailedAttempts, supersededAbandonedAttempts: result.supersededAbandonedAttempts }, detail: 'Rotated the secure upload link and superseded failed or abandoned attempts without changing completed originals.' });
   return result;
+}
+
+export async function regenerateAccountManagerPhotographerTaskLink(actor, taskId) {
+  const task = assertOwnedPhotographerTask(actor, taskId);
+  const current = latestUploadRequest(task.id);
+  if (current) updateRows('photographer_upload_requests', [{ column: 'id', value: current.id }], { status: 'revoked', revoked_at: nowIso() });
+  const link = await createSecureTaskLink(actor, task, { expiresAt: task.linkExpirationDate || undefined });
+  const updated = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'waiting_for_upload', updatedAt: nowIso() }).data[0] || task;
+  recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_REGENERATED', resourceType: 'photographer_tasks', resourceId: task.id, next: { uploadUrl: link.uploadUrl }, detail: 'Regenerated secure photographer link.' });
+  return photographerTaskDto(updated);
+}
+
+export function disableAccountManagerPhotographerTaskLink(actor, taskId) {
+  const task = assertOwnedPhotographerTask(actor, taskId);
+  const current = latestUploadRequest(task.id);
+  if (current) updateRows('photographer_upload_requests', [{ column: 'id', value: current.id }], { status: 'revoked', revoked_at: nowIso() });
+  recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_DISABLED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Disabled secure photographer link.' });
+  return photographerTaskDto(task);
+}
+
+function latestDeliveryVersion(task) {
+  const deliveries = deliveriesForTask(task.id);
+  return Number(deliveries.at(-1)?.version || task.currentDeliveryVersion || 0);
+}
+
+export function getAccountManagerPhotographyUploadActivity(actor, query = {}) {
+  let tasks = accessiblePhotographerTasks(actor);
+  if (query.taskStatus) tasks = tasks.filter((task) => String(task.status) === code(query.taskStatus));
+  const taskIds = new Set(tasks.map((task) => String(task.id)));
+  let files = listRows('media_files').data.filter((file) => {
+    const task = tasks.find((candidate) => mediaForTask(candidate.id, { includeDeleted: true }).some((media) => String(media.id) === String(file.id)));
+    if (!task || !taskIds.has(String(task.id))) return false;
+    file.__task = task;
+    return true;
+  });
+  if (query.uploadStatus) files = files.filter((file) => String(file.upload_status) === String(query.uploadStatus).toLowerCase());
+  if (query.category) files = files.filter((file) => String(file.category_key) === String(query.category));
+  if (query.search) {
+    const needle = String(query.search).toLowerCase();
+    files = files.filter((file) => [file.original_filename, file.stored_filename, file.__task?.title].some((value) => String(value || '').toLowerCase().includes(needle)));
+  }
+  files.sort((a, b) => String(b.uploaded_at || b.created_at || '').localeCompare(String(a.uploaded_at || a.created_at || '')));
+  return paginate(files.map((file) => {
+    const task = file.__task;
+    const event = listRows('events', { filters: [{ column: 'id', value: task.eventId }], single: true }).data;
+    const client = listRows('clients', { filters: [{ column: 'id', value: task.clientId || event?.clientId }], single: true }).data;
+    return {
+      ...mediaDto(file),
+      taskId: task.id,
+      taskTitle: task.title,
+      clientId: client?.id || '',
+      clientName: client?.name || '',
+      eventId: event?.id || '',
+      eventName: event?.name || event?.eventName || '',
+      photographerName: task.photographerName || '',
+      taskStatus: task.status
+    };
+  }), query);
+}
+
+function assertReviewableTask(actor, taskId) {
+  const task = assertOwnedPhotographerTask(actor, taskId);
+  assertAssignedEvent(actor, task.eventId);
+  return task;
+}
+
+function createOrUpdateDelivery(task, status, actor = null, note = '') {
+  const files = mediaForTask(task.id);
+  const version = Math.max(1, latestDeliveryVersion(task) || 1);
+  const existing = listRows('photography_deliveries').data.find((delivery) => String(delivery.taskId) === String(task.id) && Number(delivery.version) === version);
+  const row = {
+    taskId: task.id,
+    version,
+    imageCount: files.length,
+    totalSize: files.reduce((sum, file) => sum + Number(file.file_size_bytes || 0), 0),
+    status,
+    reviewedBy: actor?.id || existing?.reviewedBy || null,
+    reviewedAt: actor ? nowIso() : existing?.reviewedAt || null,
+    approvedBy: status === 'APPROVED' ? actor?.id : existing?.approvedBy || null,
+    approvedAt: status === 'APPROVED' ? nowIso() : existing?.approvedAt || null,
+    reviewNote: note || existing?.reviewNote || '',
+    createdAt: existing?.createdAt || nowIso()
+  };
+  return existing
+    ? updateRows('photography_deliveries', [{ column: 'id', value: existing.id }], row).data[0]
+    : insertRows('photography_deliveries', row).data[0];
+}
+
+export function startAccountManagerPhotographyReview(actor, taskId) {
+  const task = assertReviewableTask(actor, taskId);
+  const updated = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'under_review', updatedAt: nowIso() }).data[0] || task;
+  createOrUpdateDelivery(updated, 'UNDER_REVIEW', actor);
+  recordAccountManagerAction({ actor, action: 'DELIVERY_REVIEW_STARTED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Started photography delivery review.' });
+  return photographerTaskDto(updated);
+}
+
+export function approveAccountManagerPhotographyDelivery(actor, taskId, payload = {}) {
+  const task = assertReviewableTask(actor, taskId);
+  const approved = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], {
+    status: 'approved',
+    approvedAt: nowIso(),
+    approvedBy: actor.id,
+    reviewNote: text(payload.note || payload.reviewNote, 2000),
+    updatedAt: nowIso()
+  }).data[0] || task;
+  createOrUpdateDelivery(approved, 'APPROVED', actor, text(payload.note || payload.reviewNote, 2000));
+  const completed = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], {
+    status: 'completed',
+    completedAt: nowIso(),
+    updatedAt: nowIso()
+  }).data[0] || approved;
+  recordAccountManagerAction({ actor, action: 'DELIVERY_APPROVED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Approved photography delivery.' });
+  recordAccountManagerAction({ actor, action: 'PHOTOGRAPHY_TASK_COMPLETED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Completed photography task.' });
+  return photographerTaskDto(completed);
+}
+
+export function requestAccountManagerPhotographyChanges(actor, taskId, payload = {}) {
+  const task = assertReviewableTask(actor, taskId);
+  const version = Math.max(1, latestDeliveryVersion(task) || Number(task.currentDeliveryVersion || 1));
+  const change = insertRows('photography_change_requests', {
+    taskId: task.id,
+    deliveryVersion: version,
+    createdBy: actor.id,
+    generalMessage: text(payload.generalMessage || payload.message, 4000),
+    status: 'OPEN',
+    createdAt: nowIso(),
+    resolvedAt: null
+  }).data[0];
+  for (const item of list(payload.items)) {
+    insertRows('photography_change_items', {
+      changeRequestId: change.id,
+      mediaId: item.mediaId || null,
+      categoryId: item.categoryId || item.categoryKey || null,
+      type: text(item.type || 'OTHER', 80).toUpperCase(),
+      message: text(item.message || item.comment, 2000),
+      status: 'OPEN',
+      createdAt: nowIso()
+    });
+  }
+  const updated = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'changes_requested', updatedAt: nowIso() }).data[0] || task;
+  const request = latestUploadRequest(task.id);
+  const submission = request ? listRows('photographer_submissions', { filters: [{ column: 'upload_request_id', value: request.id }], single: true }).data : null;
+  if (request) updateRows('photographer_upload_requests', [{ column: 'id', value: request.id }], { status: 'active' });
+  if (submission) updateRows('photographer_submissions', [{ column: 'id', value: submission.id }], { submitted_at: null, completed_at: null, upload_status: 'changes_requested' });
+  recordAccountManagerAction({ actor, action: 'CHANGE_REQUESTED', resourceType: 'photographer_tasks', resourceId: task.id, next: { changeRequestId: change.id }, detail: 'Requested photography delivery changes.' });
+  return photographerTaskDto(updated);
+}
+
+export function startAccountManagerPhotographySelfEdit(actor, taskId) {
+  const task = assertReviewableTask(actor, taskId);
+  const updated = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'am_editing', updatedAt: nowIso() }).data[0] || task;
+  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_EDIT_STARTED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Account Manager started editing photography delivery.' });
+  return photographerTaskDto(updated);
+}
+
+export async function changeAccountManagerPhotographyMediaCategory(actor, taskId, payload = {}, options = {}) {
+  const task = assertReviewableTask(actor, taskId);
+  const categoryKey = text(payload.categoryKey || payload.toCategory || payload.categoryId, 120);
+  const category = taskCategories(task.id).find((candidate) => String(candidate.key || candidate.id) === categoryKey || String(candidate.name) === categoryKey);
+  if (!category) throw accountManagerError('CATEGORY_NOT_FOUND', 'Photography category not found.', 404);
+  const mediaIds = list(payload.mediaIds || (payload.mediaId ? [payload.mediaId] : []));
+  if (!mediaIds.length) throw accountManagerError('VALIDATION_FAILED', 'Select at least one image.', 400);
+  const storageService = options.storageService || new OneDriveStorageService(options);
+  const updatedMedia = [];
+  for (const mediaId of mediaIds) {
+    const file = mediaForTask(task.id, { includeDeleted: true }).find((candidate) => String(candidate.id) === String(mediaId));
+    if (!file) throw accountManagerError('MEDIA_NOT_FOUND', 'Media item not found.', 404);
+    let patch = { category_key: category.key || category.id, category_id: category.id, sync_status: 'synced', updated_at: nowIso() };
+    if (file.drive_id && file.drive_item_id && category.oneDriveFolderId && String(file.parent_drive_item_id) !== String(category.oneDriveFolderId)) {
+      try {
+        const moved = await storageService.moveItem(file.drive_id, file.drive_item_id, category.oneDriveFolderId, file.stored_filename);
+        patch = { ...patch, parent_drive_item_id: moved.parentReference?.id || category.oneDriveFolderId, drive_item_id: moved.id || file.drive_item_id, web_url: moved.webUrl || file.web_url };
+      } catch (error) {
+        patch.sync_status = 'failed';
+        patch.sync_error = error?.message || String(error);
+      }
+    }
+    const updated = updateRows('media_files', [{ column: 'id', value: file.id }], patch).data[0];
+    updatedMedia.push(mediaDto(updated));
+  }
+  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_MOVED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds, categoryKey }, detail: `Moved ${mediaIds.length} photography images.` });
+  return { task: photographerTaskDto(task), media: updatedMedia };
+}
+
+export function removeAccountManagerPhotographyMedia(actor, taskId, payload = {}) {
+  const task = assertReviewableTask(actor, taskId);
+  const mediaIds = list(payload.mediaIds || (payload.mediaId ? [payload.mediaId] : []));
+  if (!mediaIds.length) throw accountManagerError('VALIDATION_FAILED', 'Select at least one image.', 400);
+  const updatedMedia = [];
+  for (const mediaId of mediaIds) {
+    const file = mediaForTask(task.id, { includeDeleted: true }).find((candidate) => String(candidate.id) === String(mediaId));
+    if (!file) throw accountManagerError('MEDIA_NOT_FOUND', 'Media item not found.', 404);
+    updatedMedia.push(mediaDto(updateRows('media_files', [{ column: 'id', value: file.id }], {
+      upload_status: 'deleted',
+      sync_status: 'deleted',
+      deleted_by: actor.id,
+      deleted_at: nowIso(),
+      deletion_reason: text(payload.reason || payload.deletionReason, 1000)
+    }).data[0]));
+  }
+  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_REMOVED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds }, detail: `Removed ${mediaIds.length} photography images from delivery.` });
+  return { task: photographerTaskDto(task), media: updatedMedia };
+}
+
+export function updateAccountManagerPhotographyMediaMetadata(actor, taskId, mediaId, payload = {}) {
+  const task = assertReviewableTask(actor, taskId);
+  const file = mediaForTask(task.id, { includeDeleted: true }).find((candidate) => String(candidate.id) === String(mediaId));
+  if (!file) throw accountManagerError('MEDIA_NOT_FOUND', 'Media item not found.', 404);
+  const updated = updateRows('media_files', [{ column: 'id', value: file.id }], {
+    display_title: text(payload.title || payload.displayTitle, 180),
+    description: text(payload.description, 2000),
+    notes: text(payload.notes, 2000),
+    tags_json: JSON.stringify(list(payload.tags).map((tag) => text(tag, 60)).filter(Boolean)),
+    capture_date: payload.captureDate || file.capture_date || '',
+    updated_at: nowIso()
+  }).data[0];
+  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_METADATA_UPDATED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaId }, detail: 'Updated photography media metadata.' });
+  return mediaDto(updated);
 }
 
 function proposalItems(proposalId) {

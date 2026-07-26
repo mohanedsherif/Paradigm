@@ -95,6 +95,10 @@ const tableNames = [
   'photo_update_items',
   'photographer_tasks',
   'photographer_task_messages',
+  'photography_categories',
+  'photography_deliveries',
+  'photography_change_requests',
+  'photography_change_items',
   'proposals',
   'proposal_media_items'
 ];
@@ -367,6 +371,10 @@ function defaultDatabase() {
     photo_update_items: [],
     photographer_tasks: [],
     photographer_task_messages: [],
+    photography_categories: [],
+    photography_deliveries: [],
+    photography_change_requests: [],
+    photography_change_items: [],
     proposals: [],
     proposal_media_items: [],
     storage: {},
@@ -446,6 +454,10 @@ function defaultDatabase() {
         photo_update_items: 1,
         photographer_tasks: 1,
         photographer_task_messages: 1,
+        photography_categories: 1,
+        photography_deliveries: 1,
+        photography_change_requests: 1,
+        photography_change_items: 1,
         proposals: 1,
         proposal_media_items: 1
       }
