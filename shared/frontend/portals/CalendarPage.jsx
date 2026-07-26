@@ -1,9 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Calendar as BigCalendar, dateFnsLocalizer, Views } from 'react-big-calendar';
+import withDragAndDrop from 'react-big-calendar/lib/addons/dragAndDrop';
+import { format, getDay, parse, startOfWeek } from 'date-fns';
+import { enUS } from 'date-fns/locale';
+import 'react-big-calendar/lib/css/react-big-calendar.css';
+import 'react-big-calendar/lib/addons/dragAndDrop/styles.css';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { getPortalResource, patchPortalResource } from '../services/api.js';
 import { departmentResourceEndpoints } from '@departments/registry.js';
+
+const calendarLocalizer = dateFnsLocalizer({
+  format,
+  parse,
+  startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 0 }),
+  getDay,
+  locales: { 'en-US': enUS },
+});
+
+const DragAndDropCalendar = withDragAndDrop(BigCalendar);
+const calendarViews = [Views.MONTH, Views.WEEK, Views.DAY, Views.AGENDA];
 
 const taskEndpointByPortal = {
   studio: 'studio/tasks',
@@ -81,32 +98,6 @@ function formatDate(value, locale) {
   const date = toDate(value);
   if (!date) return 'No date';
   return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
-}
-
-function addDays(date, count) {
-  const next = new Date(date);
-  next.setDate(next.getDate() + count);
-  return next;
-}
-
-function startOfMonth(date) {
-  return new Date(date.getFullYear(), date.getMonth(), 1);
-}
-
-function endOfMonth(date) {
-  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
-}
-
-function getCalendarDays(monthDate) {
-  const first = startOfMonth(monthDate);
-  const last = endOfMonth(monthDate);
-  const start = addDays(first, -first.getDay());
-  const end = addDays(last, 6 - last.getDay());
-  const days = [];
-  for (let day = start; day <= end; day = addDays(day, 1)) {
-    days.push(new Date(day));
-  }
-  return days;
 }
 
 function getTaskDate(task) {
@@ -196,17 +187,37 @@ function sortEvents(left, right) {
   return new Date(left.date) - new Date(right.date) || left.title.localeCompare(right.title);
 }
 
+function CalendarEvent({ event, onRemove }) {
+  return (
+    <span className="calendar-big-event" title={event.description || event.title}>
+      <span>{event.title}</span>
+      {event.source === 'personal' ? (
+        <button
+          type="button"
+          aria-label={`Remove ${event.title}`}
+          onMouseDown={(clickEvent) => clickEvent.stopPropagation()}
+          onClick={(clickEvent) => {
+            clickEvent.stopPropagation();
+            onRemove(event.id);
+          }}
+        >
+          ×
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
 export function CalendarPage({ config, title = 'Calendar' }) {
   const { user } = useAuth();
   const locale = navigator.language || 'en-US';
-  const [monthDate, setMonthDate] = useState(() => startOfMonth(new Date()));
+  const [calendarDate, setCalendarDate] = useState(() => new Date());
+  const [calendarView, setCalendarView] = useState(Views.MONTH);
   const [selectedAssignee, setSelectedAssignee] = useState('all');
   const [tasks, setTasks] = useState([]);
   const [personalEvents, setPersonalEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [draggedEventId, setDraggedEventId] = useState('');
-  const [dropTargetDate, setDropTargetDate] = useState('');
   const [moveMessage, setMoveMessage] = useState('');
   const [form, setForm] = useState({ title: '', date: toDateKey(new Date()), note: '' });
   const [quickTodo, setQuickTodo] = useState({ title: '', date: toDateKey(new Date()) });
@@ -304,15 +315,14 @@ export function CalendarPage({ config, title = 'Calendar' }) {
     return sharedEvents.filter((event) => event.assignee.id === selectedAssignee);
   }, [personalCalendarEvents, selectedAssignee, sharedEvents]);
 
-  const eventsByDate = useMemo(() => visibleEvents.reduce((map, event) => {
-    map[event.dateKey] ||= [];
-    map[event.dateKey].push(event);
-    return map;
-  }, {}), [visibleEvents]);
+  const calendarEvents = useMemo(() => visibleEvents.map((event) => {
+    const start = toDate(event.date);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return { ...event, start, end, allDay: true };
+  }), [visibleEvents]);
 
-  const monthDays = useMemo(() => getCalendarDays(monthDate), [monthDate]);
   const todayKey = toDateKey(new Date());
-  const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(monthDate);
   const upcoming = visibleEvents.filter((event) => event.dateKey >= todayKey).slice(0, 6);
   const completedTodoSet = useMemo(() => new Set(completedTodoIds), [completedTodoIds]);
   const todoItems = useMemo(() => (
@@ -423,29 +433,18 @@ export function CalendarPage({ config, title = 'Calendar' }) {
     }
   }
 
-  function handleDragStart(event, calendarEvent) {
-    setDraggedEventId(calendarEvent.id);
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', calendarEvent.id);
+  function handleEventDrop({ event, start }) {
+    const dateKey = toDateKey(start);
+    if (!dateKey) return;
+    setCalendarDate(start);
+    void moveEvent(event.id, dateKey);
   }
 
-  function handleDragEnd() {
-    setDraggedEventId('');
-    setDropTargetDate('');
-  }
-
-  function handleDragOver(event, dateKey) {
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    setDropTargetDate(dateKey);
-  }
-
-  function handleDrop(event, dateKey) {
-    event.preventDefault();
-    const eventId = event.dataTransfer.getData('text/plain') || draggedEventId;
-    setDraggedEventId('');
-    setDropTargetDate('');
-    void moveEvent(eventId, dateKey);
+  function handleSelectSlot({ start }) {
+    const dateKey = toDateKey(start);
+    if (!dateKey) return;
+    setForm((current) => ({ ...current, date: dateKey }));
+    setQuickTodo((current) => ({ ...current, date: dateKey }));
   }
 
   if (loading) return <LoadingState label={`Loading ${title}`} />;
@@ -505,55 +504,43 @@ export function CalendarPage({ config, title = 'Calendar' }) {
         </aside>
 
         <div className="calendar-main">
-          <section className="portal-panel calendar-toolbar">
-            <button type="button" onClick={() => setMonthDate(startOfMonth(addDays(monthDate, -1)))} aria-label="Previous month">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg>
-            </button>
-            <div>
-              <h3>{monthLabel}</h3>
-              <p>Drag a task or personal block onto another day.</p>
-              {moveMessage ? <small>{moveMessage}</small> : null}
+          <section className="calendar-big-shell portal-panel" aria-label="Interactive calendar">
+            <div className="calendar-big-heading">
+              <div>
+                <span>Schedule</span>
+                <p>Switch views, select a date, or drag an item to reschedule it.</p>
+              </div>
+              <strong>{calendarEvents.length} items</strong>
             </div>
-            <button type="button" onClick={() => setMonthDate(startOfMonth(addDays(endOfMonth(monthDate), 1)))} aria-label="Next month">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
-            </button>
-          </section>
-
-          <section className="calendar-grid portal-panel" aria-label={`${monthLabel} calendar`}>
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div className="calendar-weekday" key={day}>{day}</div>)}
-            {monthDays.map((day) => {
-              const dateKey = toDateKey(day);
-              const dayEvents = eventsByDate[dateKey] || [];
-              const outside = day.getMonth() !== monthDate.getMonth();
-              return (
-                <article
-                  className={`calendar-day ${outside ? 'calendar-day--outside' : ''} ${dateKey === todayKey ? 'calendar-day--today' : ''} ${dropTargetDate === dateKey ? 'calendar-day--drop-target' : ''}`}
-                  key={dateKey}
-                  onDragEnter={() => setDropTargetDate(dateKey)}
-                  onDragLeave={() => setDropTargetDate((current) => (current === dateKey ? '' : current))}
-                  onDragOver={(event) => handleDragOver(event, dateKey)}
-                  onDrop={(event) => handleDrop(event, dateKey)}
-                >
-                  <time dateTime={dateKey}>{day.getDate()}</time>
-                  <div>
-                    {dayEvents.slice(0, 3).map((event) => (
-                      <span
-                        className={`calendar-event calendar-event--${event.tone} ${draggedEventId === event.id ? 'calendar-event--dragging' : ''}`}
-                        key={event.id}
-                        title={event.description || event.title}
-                        draggable
-                        onDragStart={(dragEvent) => handleDragStart(dragEvent, event)}
-                        onDragEnd={handleDragEnd}
-                      >
-                        {event.title}
-                        {event.source === 'personal' ? <button type="button" aria-label={`Remove ${event.title}`} onClick={() => removePersonalEvent(event.id)}>x</button> : null}
-                      </span>
-                    ))}
-                    {dayEvents.length > 3 ? <small className="calendar-more">+{dayEvents.length - 3} more</small> : null}
-                  </div>
-                </article>
-              );
-            })}
+            {moveMessage ? <p className="calendar-move-message" role="status">{moveMessage}</p> : null}
+            <DragAndDropCalendar
+              localizer={calendarLocalizer}
+              culture="en-US"
+              date={calendarDate}
+              view={calendarView}
+              views={calendarViews}
+              events={calendarEvents}
+              startAccessor="start"
+              endAccessor="end"
+              allDayAccessor="allDay"
+              titleAccessor="title"
+              onNavigate={setCalendarDate}
+              onView={setCalendarView}
+              onEventDrop={handleEventDrop}
+              onSelectSlot={handleSelectSlot}
+              draggableAccessor={() => true}
+              resizable={false}
+              selectable
+              popup
+              step={30}
+              timeslots={2}
+              scrollToTime={new Date(1970, 0, 1, 8)}
+              eventPropGetter={(calendarEvent) => ({ className: `calendar-event--${calendarEvent.tone}` })}
+              components={{
+                event: (eventProps) => <CalendarEvent {...eventProps} onRemove={removePersonalEvent} />,
+              }}
+              messages={{ showMore: (count) => `+${count} more` }}
+            />
           </section>
         </div>
 

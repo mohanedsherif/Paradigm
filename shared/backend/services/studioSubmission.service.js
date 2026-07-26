@@ -109,11 +109,19 @@ function taskEvent(task) {
     || listRows('events').data.find((event) => event.name === task.eventName) || null;
 }
 
+function storageEventDate(event) {
+  const eventDate = String(event?.eventDate || event?.date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
+    throw createError('The task event needs a valid event date before OneDrive upload.');
+  }
+  return eventDate;
+}
+
 function previewDestination(task, category, submission) {
   const event = taskEvent(task);
   return buildSubmissionFolderPath({
-    eventName: event?.name || event?.eventName || task.eventName,
-    submissionDate: String(submission.submittedAt || new Date().toISOString()).slice(0, 10),
+    eventName: event?.eventName || event?.name || task.eventName,
+    eventDate: storageEventDate(event),
     location: event?.location || task.eventLocation || 'Location',
     category,
     versionNumber: submission.versionNumber
@@ -150,6 +158,7 @@ export async function createWorkSubmission(taskId, payload, actor, { storageServ
 
   const event = taskEvent(task);
   if (!event || !(event.name || event.eventName) || !event.location) throw createError('The task event needs a valid name and location before OneDrive upload.');
+  const eventDate = storageEventDate(event);
   const existing = listRows('work_submissions').data.filter((item) => String(item.taskId) === String(task.id));
   const versionNumber = existing.length + 1;
   const timestamp = nowIso();
@@ -167,7 +176,7 @@ export async function createWorkSubmission(taskId, payload, actor, { storageServ
     const usedCategories = [...new Set(files.map((file) => String(file.categoryId)))].map((id) => categories.get(id));
     const inspection = await storageService.testConnection({ dryRun: false });
     const driveId = inspection.drive.id;
-    const folders = await ensureSubmissionFolderStructure(storageService, { driveId, rootItemId: inspection.rootItem.id, eventName: event.eventName || event.name, submissionDate: timestamp.slice(0, 10), location: event.location, versionNumber, categories: usedCategories });
+    const folders = await ensureSubmissionFolderStructure(storageService, { driveId, rootItemId: inspection.rootItem.id, eventName: event.eventName || event.name, eventDate, location: event.location, versionNumber, categories: usedCategories });
 
     for (const folder of [...folders.baseFolders, ...Object.values(folders.categoryFolders)]) {
       const category = usedCategories.find((item) => folders.categoryFolders[String(item.id)]?.id === folder.id);

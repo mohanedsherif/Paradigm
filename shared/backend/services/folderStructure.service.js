@@ -9,13 +9,13 @@ export function sanitizeFolderSegment(value, fallback = 'Folder') {
     .slice(0, 120);
 }
 
-export function generateEventFolderName({ eventName, submissionDate, location }) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(submissionDate || ''))) {
-    const error = new Error('Submission date must use YYYY-MM-DD.');
+export function generateEventFolderName({ eventName, eventDate, location }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(eventDate || ''))) {
+    const error = new Error('Event date must use YYYY-MM-DD.');
     error.status = 400;
     throw error;
   }
-  return `${sanitizeFolderSegment(eventName, 'Event')}_${submissionDate}_${sanitizeFolderSegment(location, 'Location')}`
+  return `${sanitizeFolderSegment(eventName, 'Event')}_${eventDate}_${sanitizeFolderSegment(location, 'Location')}`
     .replace(/_+/g, '_')
     .slice(0, 220)
     .replace(/[. ]+$/g, '');
@@ -74,26 +74,26 @@ export async function ensureEventWorkspaceFolderStructure(storageService, {
   return { path: baseSegments.join('/'), baseFolders, eventFolder, categoryFolders };
 }
 
-export function buildSubmissionFolderPath({ eventName, submissionDate, location, versionNumber, category, rootFolderName = 'Paradigm-Studio', final = false }) {
+export function buildSubmissionFolderPath({ eventName, eventDate, location, versionNumber, category, rootFolderName = 'Paradigm-Studio', final = false }) {
   const eventRoot = sanitizeFolderSegment(eventName, 'Event');
-  const eventFolder = generateEventFolderName({ eventName, submissionDate, location });
+  const eventFolder = generateEventFolderName({ eventName, eventDate, location });
   const versionFolder = generateVersionFolderName(versionNumber, { final });
   const categoryFolder = generateCategoryFolderName(category);
-  return [rootFolderName, 'Events', eventRoot, submissionDate.slice(0, 4), eventFolder, versionFolder, categoryFolder].join('/');
+  return [rootFolderName, 'Events', eventRoot, eventDate.slice(0, 4), eventFolder, versionFolder, categoryFolder].join('/');
 }
 
-export function previewSubmissionDestinations({ eventName, submissionDate, location, versionNumber, categories, rootFolderName = 'Paradigm-Studio' }) {
+export function previewSubmissionDestinations({ eventName, eventDate, location, versionNumber, categories, rootFolderName = 'Paradigm-Studio' }) {
   return (categories || []).map((category) => ({
     categoryId: category.id,
     category: category.name,
-    path: buildSubmissionFolderPath({ eventName, submissionDate, location, versionNumber, category, rootFolderName })
+    path: buildSubmissionFolderPath({ eventName, eventDate, location, versionNumber, category, rootFolderName })
   }));
 }
 
-export async function ensureSubmissionFolderStructure(storageService, { driveId, rootItemId, eventName, submissionDate, location, versionNumber, categories, rootFolderName = 'Paradigm-Studio', dryRun = false }) {
+export async function ensureSubmissionFolderStructure(storageService, { driveId, rootItemId, eventName, eventDate, location, versionNumber, categories, rootFolderName = 'Paradigm-Studio', dryRun = false }) {
   const eventRoot = sanitizeFolderSegment(eventName, 'Event');
-  const eventFolder = generateEventFolderName({ eventName, submissionDate, location });
-  const baseSegments = [rootFolderName, 'Events', eventRoot, submissionDate.slice(0, 4), eventFolder, generateVersionFolderName(versionNumber)];
+  const eventFolder = generateEventFolderName({ eventName, eventDate, location });
+  const baseSegments = [rootFolderName, 'Events', eventRoot, eventDate.slice(0, 4), eventFolder, generateVersionFolderName(versionNumber)];
   const baseFolders = await storageService.ensureFolderPath(driveId, rootItemId, baseSegments, { dryRun });
   const versionFolder = baseFolders.at(-1);
   const categoryFolders = {};

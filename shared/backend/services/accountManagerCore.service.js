@@ -267,6 +267,7 @@ function safeTaskDto(task) {
     eventId: task.eventId || null,
     title: task.title || 'Task',
     description: task.description || '',
+    notes: task.notes || '',
     type: task.type || 'other',
     priority: task.priority || 'normal',
     status,
@@ -319,6 +320,7 @@ export function updateAccountManagerTask(actor, taskId, payload = {}) {
   const patch = {};
   if (payload.title !== undefined) patch.title = text(payload.title, 180);
   if (payload.description !== undefined) patch.description = text(payload.description, 4000);
+  if (payload.notes !== undefined) patch.notes = text(payload.notes, 4000);
   if (payload.type !== undefined) patch.type = normalizeStatusCode(payload.type) || 'other';
   if (payload.priority !== undefined) patch.priority = normalizeStatusCode(payload.priority);
   if (payload.dueDate !== undefined) patch.dueDate = optionalDate(payload.dueDate, 'dueDate');

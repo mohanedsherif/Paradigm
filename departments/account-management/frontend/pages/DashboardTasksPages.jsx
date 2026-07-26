@@ -106,21 +106,80 @@ export function AccountManagerDashboardPage() {
 }
 
 const taskGroups = {
-  active: ['NOT_STARTED', 'OPEN', 'IN_PROGRESS', 'WAITING_FOR_STUDIO', 'WAITING_FOR_PHOTOGRAPHER', 'WAITING_FOR_CLIENT', 'WAITING_FOR_REVIEW', 'CHANGES_REQUESTED', 'BLOCKED', 'OVERDUE', 'ASSIGNED'],
-  completed: ['COMPLETED', 'APPROVED', 'DELIVERED'],
-  cancelled: ['CANCELLED'],
-  archived: ['ARCHIVED'],
+  active: ['not_started', 'open', 'in_progress', 'waiting_for_studio', 'waiting_for_photographer', 'waiting_for_client', 'waiting_for_review', 'changes_requested', 'blocked', 'overdue', 'assigned'],
+  completed: ['completed', 'approved', 'delivered'],
+  cancelled: ['cancelled'],
+  archived: ['archived'],
 };
+
+const taskStatusOptions = [...new Set(Object.values(taskGroups).flat())];
+const taskBoardLanes = [
+  { key: 'assigned', statuses: ['not_started', 'open', 'assigned'] },
+  { key: 'in_progress', statuses: ['in_progress', 'waiting_for_studio', 'waiting_for_photographer', 'waiting_for_client'] },
+  { key: 'ready_for_review', statuses: ['waiting_for_review'] },
+  { key: 'changes_requested', statuses: ['changes_requested', 'blocked', 'overdue'] },
+  { key: 'completed', statuses: ['completed', 'approved', 'delivered'] },
+];
+
+function normalizeTaskStatus(value) {
+  return String(value || 'open').toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
+}
+
+function taskStatusLabelKey(value) {
+  return normalizeTaskStatus(value).toUpperCase();
+}
+
+function formatTaskMeta(task) {
+  return [task.clientName, task.eventName].filter(Boolean).join(' / ') || task.department || 'Account task';
+}
+
+function taskLaneKey(task) {
+  const status = normalizeTaskStatus(task.status);
+  return taskBoardLanes.find((lane) => lane.statuses.includes(status))?.key || 'assigned';
+}
+
+function taskProgress(task) {
+  const explicit = Number(task.progressPercentage ?? task.progress);
+  if (Number.isFinite(explicit)) return Math.max(0, Math.min(100, explicit));
+  const status = normalizeTaskStatus(task.status);
+  if (taskGroups.completed.includes(status)) return 100;
+  if (status === 'in_progress') return 45;
+  if (status.startsWith('waiting_for')) return 65;
+  if (['changes_requested', 'blocked', 'overdue'].includes(status)) return 30;
+  return 12;
+}
+
+function isTaskOverdue(task) {
+  const value = task.dueDate || task.deadline;
+  if (!value) return false;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  date.setHours(0, 0, 0, 0);
+  return date < today && !taskGroups.completed.includes(normalizeTaskStatus(task.status)) && !taskGroups.cancelled.includes(normalizeTaskStatus(task.status));
+}
 
 export function AccountManagerTasksPage() {
   const { t } = useTranslation();
-  const [group, setGroup] = useState('active');
+  const [view, setView] = useState('kanban');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
+  const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [taskUpdate, setTaskUpdate] = useState({ status: 'in_progress', progress: '', notes: '' });
+  const action = useAccountManagerAction();
   const resource = useAccountManagerResource(() => accountManagerApi.listTasks(), 'tasks');
   const tasks = asAccountManagerList(resource.data);
   const rows = useMemo(() => tasks.filter((task) => {
-    const status = String(task.status || '').toUpperCase();
-    return taskGroups[group].includes(status) || (group === 'active' && !Object.values(taskGroups).flat().includes(status));
-  }), [group, tasks]);
+    const taskStatus = normalizeTaskStatus(task.status);
+    const matchesStatus = !status || taskStatus === status;
+    const needle = query.trim().toLowerCase();
+    const matchesQuery = !needle || [task.title, task.clientName, task.eventName, task.description, task.instructions, task.taskNumber, task.type]
+      .some((value) => String(value || '').toLowerCase().includes(needle));
+    return matchesStatus && matchesQuery;
+  }), [query, status, tasks]);
+  const selectedTask = useMemo(() => tasks.find((task) => String(task.id) === String(selectedTaskId)) || null, [selectedTaskId, tasks]);
+  const currentTask = useMemo(() => tasks.find((task) => normalizeTaskStatus(task.status) === 'in_progress') || rows.find((task) => !taskGroups.completed.includes(normalizeTaskStatus(task.status))) || rows[0] || null, [rows, tasks]);
   const columns = [
     { key: 'taskNumber', label: t('accountManager.labels.taskNumber'), render: (task) => task.taskNumber || task.id },
     { key: 'title', label: t('accountManager.labels.title') },
@@ -131,14 +190,167 @@ export function AccountManagerTasksPage() {
     { key: 'actions', label: t('accountManager.labels.actions'), render: (task) => <AccountManagerLink to={`/account-manager/tasks/${encodeURIComponent(task.id)}`}>{t('accountManager.actions.open')}</AccountManagerLink> },
   ];
 
+  function openTask(taskId) {
+    setSelectedTaskId(taskId);
+    const task = tasks.find((item) => String(item.id) === String(taskId));
+    setTaskUpdate({
+      status: normalizeTaskStatus(task?.status || 'in_progress'),
+      progress: task?.progressPercentage ?? task?.progress ?? '',
+      notes: task?.notes || '',
+    });
+    action.clear();
+  }
+
+  function syncUpdatedTask(updated) {
+    const nextTasks = tasks.map((task) => String(task.id) === String(updated.id) ? updated : task);
+    resource.setData(Array.isArray(resource.data) ? nextTasks : { ...(resource.data || {}), items: nextTasks });
+    setSelectedTaskId(updated.id);
+    setTaskUpdate((current) => ({ ...current, status: normalizeTaskStatus(updated.status), progress: updated.progressPercentage ?? updated.progress ?? current.progress }));
+  }
+
+  async function updateSelectedTask(nextStatus, progressValue) {
+    if (!selectedTask) return;
+    const normalizedNextStatus = normalizeTaskStatus(nextStatus);
+    const updater = normalizedNextStatus === 'completed'
+      ? () => accountManagerApi.completeTask(selectedTask.id)
+      : normalizedNextStatus === 'open'
+        ? () => accountManagerApi.reopenTask(selectedTask.id)
+        : () => accountManagerApi.updateTask(selectedTask.id, {
+          status: normalizedNextStatus,
+          notes: taskUpdate.notes,
+          ...(progressValue !== '' && progressValue !== undefined ? { progressPercentage: Number(progressValue) } : {})
+        });
+    const updated = await action.run(updater, t('accountManager.messages.taskUpdated'));
+    if (updated) syncUpdatedTask(updated);
+  }
+
+  async function submitTaskUpdate(event) {
+    event.preventDefault();
+    if (!selectedTask) return;
+    await updateSelectedTask(taskUpdate.status, taskUpdate.progress);
+  }
+
+  const orderedRows = [...rows].sort((left, right) => {
+    if (view !== 'deadline') return 0;
+    return String(left.dueDate || left.deadline || '9999').localeCompare(String(right.dueDate || right.deadline || '9999'));
+  });
+
   return (
     <AccountManagerPermissionBoundary permission="account_manager.tasks.view">
-      <AccountManagerPage title={t('accountManager.pages.tasks')} description={t('accountManager.tasks.description')}>
-        <div className="chip-row" role="group" aria-label={t('accountManager.tasks.filters')}>
-          {Object.keys(taskGroups).map((key) => <button className={`filter-chip ${group === key ? 'active' : ''}`} type="button" key={key} onClick={() => setGroup(key)}>{t(`accountManager.tasks.${key}`)}</button>)}
+      <AccountManagerPage
+        eyebrow={t('accountManager.tasks.portalEyebrow')}
+        title={t('accountManager.tasks.myTasks')}
+        actions={currentTask ? <button className="primary-button" type="button" onClick={() => openTask(currentTask.id)}>{t('accountManager.tasks.openCurrentTask')}</button> : null}
+      >
+        <div className="studio-toolbar">
+          <label>
+            <span>{t('accountManager.labels.search')}</span>
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('accountManager.tasks.searchPlaceholder')} />
+          </label>
+          <label>
+            <span>{t('accountManager.labels.status')}</span>
+            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="">{t('accountManager.tasks.allStatuses')}</option>
+              {taskStatusOptions.map((code) => <option key={code} value={code}>{t(`accountManager.status.${taskStatusLabelKey(code)}`, { defaultValue: code })}</option>)}
+            </select>
+          </label>
+          <div className="studio-view-toggle">
+            <button className={view === 'kanban' ? 'primary-button' : ''} type="button" onClick={() => setView('kanban')}>{t('accountManager.tasks.kanban')}</button>
+            <button className={view === 'table' ? 'primary-button' : ''} type="button" onClick={() => setView('table')}>{t('accountManager.tasks.table')}</button>
+            <button className={view === 'deadline' ? 'primary-button' : ''} type="button" onClick={() => setView('deadline')}>{t('accountManager.tasks.deadlines')}</button>
+          </div>
         </div>
-        <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!rows.length} emptyTitle={t('accountManager.states.noTasks')} emptyMessage={t('accountManager.states.noTasksMessage')}>
-          <section className="portal-panel"><AccountManagerTable columns={columns} rows={rows} /></section>
+
+        <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry}>
+          {view === 'kanban' ? (
+            <div className="studio-kanban">
+              {taskBoardLanes.map((lane) => {
+                const columnRows = rows.filter((task) => taskLaneKey(task) === lane.key);
+                return (
+                  <section key={lane.key} className="studio-kanban__column">
+                    <div className="studio-kanban__column-header">
+                      <strong>{t(`accountManager.tasks.lanes.${lane.key}`, { defaultValue: lane.key.replaceAll('_', ' ') })}</strong>
+                      <span>{columnRows.length}</span>
+                    </div>
+                    <div className="studio-kanban__cards">
+                      {columnRows.map((task) => (
+                        <article key={task.id} className="studio-kanban-card studio-kanban-card--clickable" role="button" tabIndex={0} onClick={() => openTask(task.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openTask(task.id); } }}>
+                          <div className="studio-kanban-card__header">
+                            <strong>{task.title}</strong>
+                            <span className={`studio-chip studio-chip--${String(task.priority || 'normal').toLowerCase().replaceAll('_', '-')}`}>{t(`accountManager.priority.${taskStatusLabelKey(task.priority)}`, { defaultValue: task.priority || 'Normal' })}</span>
+                          </div>
+                          <p>{task.description || task.instructions || t('accountManager.tasks.noDescription')}</p>
+                          <div className="studio-progress-bar"><span style={{ width: `${taskProgress(task)}%` }} /></div>
+                          <div className="studio-task-card__meta">
+                            <span>{formatTaskMeta(task)}</span>
+                            <span>{formatAccountManagerDate(task.dueDate || task.deadline)}</span>
+                          </div>
+                          {isTaskOverdue(task) ? <span className="studio-chip studio-chip--changes-requested">{t('accountManager.labels.overdueTasks')}</span> : null}
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            <section className="portal-panel"><AccountManagerTable columns={columns} rows={orderedRows} /></section>
+          )}
+
+          {selectedTask ? (
+            <section className="portal-panel studio-task-viewer">
+              <div className="studio-drawer__header">
+                <div>
+                  <p className="eyebrow">{t('accountManager.tasks.details')}</p>
+                  <h3>{selectedTask.title}</h3>
+                  <p className="studio-muted">{formatTaskMeta(selectedTask)}</p>
+                </div>
+                <button type="button" className="text-button" onClick={() => setSelectedTaskId(null)}>{t('accountManager.actions.cancel')}</button>
+              </div>
+              <div className="studio-task-detail-grid">
+                <div className="portal-card"><span>{t('accountManager.labels.status')}</span><strong><AccountManagerStatus value={selectedTask.status} /></strong></div>
+                <div className="portal-card"><span>{t('accountManager.labels.deadline')}</span><strong>{formatAccountManagerDate(selectedTask.dueDate || selectedTask.deadline)}</strong></div>
+                <div className="portal-card"><span>{t('accountManager.labels.priority')}</span><strong>{selectedTask.priority || '—'}</strong></div>
+                <div className="portal-card"><span>{t('accountManager.dashboard.progress')}</span><strong>{taskProgress(selectedTask)}%</strong></div>
+              </div>
+              <div className="studio-task-detail-copy">
+                <div><strong>{t('accountManager.labels.description')}</strong><p>{selectedTask.description || selectedTask.instructions || t('accountManager.tasks.noDescription')}</p></div>
+                <div><strong>{t('accountManager.labels.instructions')}</strong><p>{selectedTask.notes || '—'}</p></div>
+                <div><strong>{t('accountManager.labels.taskNumber')}</strong><p>{selectedTask.taskNumber || selectedTask.id}</p></div>
+                <div><strong>{t('accountManager.labels.activity')}</strong><p>{selectedTask.latestActivity || selectedTask.updatedAt || selectedTask.createdAt || '—'}</p></div>
+              </div>
+              <form className="studio-form studio-form--compact portal-panel" onSubmit={submitTaskUpdate}>
+                <div className="section-intro">
+                  <p className="eyebrow">{t('accountManager.tasks.submitEyebrow')}</p>
+                  <h3>{t('accountManager.tasks.submitTitle')}</h3>
+                  <p>{t('accountManager.tasks.submitDescription')}</p>
+                </div>
+                <div className="studio-form__grid">
+                  <label>
+                    <span>{t('accountManager.labels.status')}</span>
+                    <select value={taskUpdate.status} onChange={(event) => setTaskUpdate((current) => ({ ...current, status: event.target.value }))}>
+                      {taskStatusOptions.filter((code) => !['archived', 'cancelled'].includes(code)).map((code) => <option key={code} value={code}>{t(`accountManager.status.${taskStatusLabelKey(code)}`, { defaultValue: code })}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    <span>{t('accountManager.dashboard.progress')}</span>
+                    <input type="number" min="0" max="100" value={taskUpdate.progress} onChange={(event) => setTaskUpdate((current) => ({ ...current, progress: event.target.value }))} placeholder="0-100" />
+                  </label>
+                </div>
+                <label>
+                  <span>{t('accountManager.labels.message')}</span>
+                  <textarea value={taskUpdate.notes} onChange={(event) => setTaskUpdate((current) => ({ ...current, notes: event.target.value }))} placeholder={t('accountManager.tasks.submitNotesPlaceholder')} />
+                </label>
+                <div className="studio-actions">
+                  <button className="secondary-button" type="button" disabled={action.pending} onClick={() => updateSelectedTask('in_progress')}>{t('accountManager.actions.continue')}</button>
+                  <button className="primary-button" type="submit" disabled={action.pending}>{t('accountManager.tasks.submitUpdate')}</button>
+                  <button className="text-button" type="button" disabled={action.pending} onClick={() => updateSelectedTask('completed')}>{t('accountManager.actions.complete')}</button>
+                  <button className="text-button" type="button" disabled={action.pending} onClick={() => updateSelectedTask('open')}>{t('accountManager.actions.reopen')}</button>
+                </div>
+                <AccountManagerActionMessage error={action.error} success={action.success} />
+              </form>
+            </section>
+          ) : null}
         </AccountManagerResourceState>
       </AccountManagerPage>
     </AccountManagerPermissionBoundary>
