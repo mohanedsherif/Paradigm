@@ -1,11 +1,9 @@
 import { checkDatabase } from '../db/client.js';
 
 export async function getHealth(_req, res) {
-  const database = await checkDatabase();
   res.status(200).json({
-    status: database.connected ? 'ok' : 'degraded',
-    database: database.connected ? 'connected' : 'disconnected',
-    reason: database.reason
+    status: 'ok',
+    uptimeSeconds: Math.round(process.uptime())
   });
 }
 
