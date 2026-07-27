@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
 import { fileURLToPath } from 'node:url';
+import '../shared/backend/config/env.js';
 import { getRolePermissions, roles } from '../shared/backend/config/permissions.js';
 import { isPasswordHashed } from '../shared/backend/services/password.service.js';
 
@@ -78,8 +79,10 @@ try {
     const existing = await client.query('select id from public.tasks where title = $1 and created_at = $2::timestamptz', [row.title || 'Untitled task', row.created_at || new Date().toISOString()]);
     if (existing.rowCount) { count('duplicates', 'tasks'); return; }
     const statusMap = { open: 'PENDING', assigned: 'ASSIGNED', in_progress: 'IN_PROGRESS', done: 'DONE', completed: 'DONE', cancelled: 'CANCELLED' };
+    const priorityMap = { low: 'LOW', normal: 'MEDIUM', medium: 'MEDIUM', high: 'HIGH', urgent: 'URGENT' };
     const status = statusMap[String(row.status || '').toLowerCase()] || 'PENDING';
-    await client.query('insert into public.tasks (event_id,title,description,assigned_by,assigned_to,status,priority,due_at,completed_at,created_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [idMap.events.get(String(row.eventId || row.event_id)) || null, row.title || 'Untitled task', row.description || null, idMap.users.get(String(row.createdBy || row.assignedBy)) || null, idMap.users.get(String(row.assigneeUserId || row.assignedTo)) || null, status, String(row.priority || 'MEDIUM').toUpperCase(), row.dueDate || row.due_at || null, status === 'DONE' ? (row.completed_at || new Date().toISOString()) : null, row.created_at || new Date().toISOString()]);
+    const priority = priorityMap[String(row.priority || '').toLowerCase()] || 'MEDIUM';
+    await client.query('insert into public.tasks (event_id,title,description,assigned_by,assigned_to,status,priority,due_at,completed_at,created_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [idMap.events.get(String(row.eventId || row.event_id)) || null, row.title || 'Untitled task', row.description || null, idMap.users.get(String(row.createdBy || row.assignedBy)) || null, idMap.users.get(String(row.assigneeUserId || row.assignedTo)) || null, status, priority, row.dueDate || row.due_at || null, status === 'DONE' ? (row.completed_at || new Date().toISOString()) : null, row.created_at || new Date().toISOString()]);
   });
   await client.query('commit');
 } catch (error) { await client.query('rollback'); throw error; }

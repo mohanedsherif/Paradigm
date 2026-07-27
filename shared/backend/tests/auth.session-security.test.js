@@ -9,7 +9,7 @@ const legacyFile = path.join(tempDirectory, 'database.json');
 fs.writeFileSync(legacyFile, JSON.stringify({ users: [{ email: 'legacy@example.test' }], sessions: [] }));
 process.env.PARADIGM_DATABASE_FILE = legacyFile;
 const originalDatabaseUrl = process.env.DATABASE_URL;
-delete process.env.DATABASE_URL;
+process.env.DATABASE_URL = '';
 
 const auth = await import('../services/auth.service.js');
 

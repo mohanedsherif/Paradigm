@@ -2,10 +2,27 @@ import pg from 'pg';
 
 let pool;
 
+function assertPostgresUrl(connectionString) {
+  try {
+    const parsed = new URL(connectionString);
+    if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
+      throw new Error('DATABASE_URL must use the postgres:// or postgresql:// protocol.');
+    }
+  } catch (error) {
+    error.code = error.code || 'DATABASE_URL_INVALID';
+    throw error;
+  }
+}
+
 export function getDatabasePool() {
   if (!process.env.DATABASE_URL) return null;
+  assertPostgresUrl(process.env.DATABASE_URL);
   if (!pool) {
-    pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DATABASE_POOL_SIZE) || 10 });
+    pool = new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: Number(process.env.DATABASE_POOL_SIZE) || 10,
+      connectionTimeoutMillis: Number(process.env.DATABASE_CONNECTION_TIMEOUT_MS) || 5_000
+    });
     pool.on('error', (error) => console.error('PostgreSQL pool error', error));
   }
   return pool;

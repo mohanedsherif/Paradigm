@@ -16,7 +16,6 @@ export const accountManagerNavigation = [
     id: 'overview', label: 'Overview', labelKey: 'accountManager.groups.overview', items: [
       item('dashboard', 'Dashboard', '/account-manager/dashboard', 'account_manager.dashboard.view', { icon: 'dashboard' }),
       item('tasks', 'My Tasks', '/account-manager/tasks', 'account_manager.tasks.view', { icon: 'tasks', badge: { keys: ['activeTasks'], urgentKeys: ['overdueTasks'], labelKey: 'accountManager.badges.tasks' } }),
-      item('calendar', 'Calendar', '/account-manager/calendar', 'account_manager.tasks.view', { icon: 'calendar' }),
     ]
   },
   {
@@ -35,8 +34,8 @@ export const accountManagerNavigation = [
   },
   {
     id: 'photography', label: 'Photography', labelKey: 'accountManager.groups.photography', items: [
+      item('photographerUploads', 'Upload Images', '/account-manager/photography/upload-activity', 'account_manager.photographer_tasks.manage', { icon: 'upload' }),
       item('photographerTasks', 'Photographer Tasks', '/account-manager/photography/tasks', 'account_manager.photographer_tasks.manage', { icon: 'camera' }),
-      item('photographerUploads', 'Upload Activity', '/account-manager/photography/upload-activity', 'account_manager.photographer_tasks.manage', { icon: 'upload' }),
     ]
   },
   {
@@ -95,10 +94,8 @@ export const accountManagerAdminNavigation = [
   { id: 'overview', label: 'Overview', labelKey: 'accountManagerAdmin.groups.overview', items: [
     adminItem('dashboard', 'Dashboard', '/account-manager-admin/dashboard', 'account_manager_admin.dashboard.view', { icon: 'dashboard' }),
     adminItem('progress', 'Department Progress', '/account-manager-admin/progress', 'account_manager_admin.progress.view', { icon: 'trend' }),
-    adminItem('calendar', 'Calendar', '/account-manager-admin/calendar', 'account_manager_admin.tasks.view_all', { icon: 'calendar' }),
   ] },
   { id: 'team', label: 'Team', labelKey: 'accountManagerAdmin.groups.team', items: [
-    adminItem('events', 'Events', '/account-manager-admin/events', 'account_manager_admin.events.view_all', { icon: 'bolt' }),
     adminItem('tasks', 'Team Tasks', '/account-manager-admin/tasks', 'account_manager_admin.tasks.view_all', { icon: 'tasks', badge: { keys: ['activeTeamTasks'], urgentKeys: ['overdueTeamTasks'], labelKey: 'accountManagerAdmin.badges.teamTasks' } }),
     adminItem('team', 'Team Management', '/account-manager-admin/team', 'account_manager_admin.team.view', { icon: 'users' }),
     adminItem('assignTask', 'Assign Task', '/account-manager-admin/tasks/assign', 'account_manager_admin.tasks.create', { icon: 'user-plus' }),
@@ -106,11 +103,14 @@ export const accountManagerAdminNavigation = [
   ] },
   { id: 'clientsEvents', label: 'Clients & Events', labelKey: 'accountManagerAdmin.groups.clientsEvents', items: [
     adminItem('clients', 'All Clients', '/account-manager-admin/clients', 'account_manager_admin.clients.view_all', { icon: 'building' }),
+    adminItem('events', 'All Events', '/account-manager-admin/events', 'account_manager_admin.events.view_all', { icon: 'bolt' }),
+    adminItem('eventMedia', 'Event Media', '/account-manager-admin/media', 'account_manager_admin.media.view_all', { icon: 'media' }),
   ] },
   { id: 'studioDelivery', label: 'Studio Delivery', labelKey: 'accountManagerAdmin.groups.studioDelivery', items: [
     adminItem('studioRequests', 'Studio Requests', '/account-manager-admin/studio-requests', 'account_manager_admin.studio_requests.view_all', { icon: 'inbox', badge: { keys: ['studioRequestsNeedResponse', 'urgentStudioRequests'], urgentKeys: ['urgentStudioRequests'], labelKey: 'accountManagerAdmin.badges.studioRequests' } }),
     adminItem('packages', 'Published Packages', '/account-manager-admin/packages', 'account_manager_admin.packages.view_all', { icon: 'cube', badge: { keys: ['packagesWaitingReview'], urgentKeys: ['overduePackageReviews'], labelKey: 'accountManagerAdmin.badges.packages' } }),
     adminItem('photoUpdates', 'Photo Update Requests', '/account-manager-admin/photo-updates', 'account_manager_admin.photo_updates.view_all', { icon: 'image', badge: { keys: ['openPhotoUpdates'], urgentKeys: ['photoUpdatesReadyReview'], labelKey: 'accountManagerAdmin.badges.photoUpdates' } }),
+    adminItem('feedback', 'Feedback', '/account-manager-admin/feedback', 'account_manager_admin.feedback.view_all', { icon: 'feedback' }),
   ] },
   { id: 'photography', label: 'Photography', labelKey: 'accountManagerAdmin.groups.photography', items: [
     adminItem('photographerTasks', 'Photographer Tasks', '/account-manager-admin/photographer-tasks', 'account_manager_admin.photographer_tasks.view_all', { icon: 'camera', badge: { keys: ['overduePhotographerTasks', 'failedPhotographerSubmissions'], urgentKeys: ['failedPhotographerSubmissions'], labelKey: 'accountManagerAdmin.badges.photographerTasks' } }),

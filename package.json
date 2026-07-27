@@ -25,13 +25,16 @@
     "supabase:keys": "node scripts/generate-supabase-keys.js",
     "test:account-manager": "node --test shared/backend/tests/account-manager-admin.portal.test.js shared/backend/tests/account-manager.authorization.test.js shared/backend/tests/account-manager.frontend-contract.test.js shared/backend/tests/account-manager.media-access.test.js shared/backend/tests/account-manager.photo-update-version.test.js shared/backend/tests/account-manager.proposal-security.test.js shared/backend/tests/account-manager.scoping-workflows.test.js shared/backend/tests/auth.session-security.test.js shared/backend/tests/photographer.upload-verification.test.js shared/backend/tests/studio.package.workflow.test.js shared/backend/tests/studio-request-ticket-bridge.test.js shared/backend/tests/workflow.security.policy.test.js",
     "test:storage": "node --test shared/backend/tests/storage.*.test.js",
-    "test:storage:integration": "node --import ./shared/backend/scripts/enable-storage-integration-tests.js --test shared/backend/tests/storage.integration.test.js"
-    ,"db:migrate-legacy": "node scripts/migrate-json-to-postgres.js"
-    ,"db:backup": "bash scripts/backup-db.sh"
-    ,"db:restore": "bash scripts/restore-db.sh"
-    ,"worker:automation": "node shared/backend/workers/automation.worker.js"
+    "test:storage:integration": "node --import ./shared/backend/scripts/enable-storage-integration-tests.js --test shared/backend/tests/storage.integration.test.js",
+    "db:migrate-legacy": "node scripts/migrate-json-to-postgres.js",
+    "db:backup": "bash scripts/backup-db.sh",
+    "db:restore": "bash scripts/restore-db.sh",
+    "embeddings:backfill": "node shared/backend/scripts/media-embeddings-cli.js",
+    "embeddings:retry": "node shared/backend/scripts/media-embeddings-cli.js --failed-only",
+    "worker:automation": "node shared/backend/workers/automation.worker.js"
   },
   "dependencies": {
+    "@supabase/server": "^1.4.1",
     "@supabase/ssr": "^0.12.3",
     "@supabase/supabase-js": "^2.110.5",
     "pg": "^8.22.0"

@@ -10,6 +10,13 @@ import {
   updateTask
 } from '../../../shared/backend/services/portalData.service.js';
 import {
+  listProductionTasks,
+  listProductionNotifications,
+  markAllProductionNotificationsRead,
+  markProductionNotificationRead,
+  updateProductionTask
+} from '../../../shared/backend/services/productionTaskWorkflow.service.js';
+import {
   createStudioAdminTask,
   createStudioAdminAnnouncement,
   createStudioTicket,
@@ -108,8 +115,8 @@ router.get('/studio/events', requireAnyRole(studioRoles), requirePermission('stu
   data(res, listStudioEvents(req.user));
 }));
 
-router.get('/studio/tasks', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
-  data(res, listStudioTasksForEmployee(req.user));
+router.get('/studio/tasks', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
+  data(res, await listProductionTasks(req.user, 'assigned'));
 }));
 
 router.get('/studio/event-area-categories', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((_req, res) => {
@@ -138,8 +145,8 @@ router.post('/studio/submissions/:submissionId/files/:fileId/retry', requireAnyR
   data(res, await retryWorkSubmissionFile(req.params.submissionId, req.params.fileId, req.body, req.user));
 }));
 
-router.patch('/studio/tasks/:id/status', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
-  data(res, updateStudioTaskWorkflow(req.params.id, { status: req.body.status || 'in_progress', progressPercentage: req.body.progressPercentage }, req.user));
+router.patch('/studio/tasks/:id/status', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {
+  data(res, await updateProductionTask(req.params.id, { status: req.body.status || 'in_progress' }, req.user, { requireAssigned: true }));
 }));
 
 router.post('/studio/tasks/:id/versions', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
@@ -256,16 +263,16 @@ router.patch('/studio/notes/:id', requireAnyRole(studioRoles), requirePermission
   data(res, updateStudioNote(req.params.id, req.body, req.user));
 }));
 
-router.get('/studio/notifications', requireAnyRole(studioRoles), requirePermission('studio.notifications.manage'), asyncHandler((req, res) => {
-  data(res, listStudioNotifications(req.user));
+router.get('/studio/notifications', requireAnyRole(studioRoles), requirePermission('studio.notifications.manage'), asyncHandler(async (req, res) => {
+  data(res, await listProductionNotifications(req.user, req.query));
 }));
 
-router.post('/studio/notifications/:id/read', requireAnyRole(studioRoles), requirePermission('studio.notifications.manage'), asyncHandler((req, res) => {
-  data(res, markStudioNotificationRead(req.params.id, req.user));
+router.post('/studio/notifications/:id/read', requireAnyRole(studioRoles), requirePermission('studio.notifications.manage'), asyncHandler(async (req, res) => {
+  data(res, await markProductionNotificationRead(req.params.id, req.user));
 }));
 
-router.post('/studio/notifications/read-all', requireAnyRole(studioRoles), requirePermission('studio.notifications.manage'), asyncHandler((req, res) => {
-  data(res, markAllStudioNotificationsRead(req.user));
+router.post('/studio/notifications/read-all', requireAnyRole(studioRoles), requirePermission('studio.notifications.manage'), asyncHandler(async (req, res) => {
+  data(res, await markAllProductionNotificationsRead(req.user));
 }));
 
 router.get('/studio/archive', requireAnyRole(studioRoles), requirePermission('studio.archive.view'), asyncHandler((req, res) => {

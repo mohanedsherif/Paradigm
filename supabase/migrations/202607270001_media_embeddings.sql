@@ -9,7 +9,18 @@ alter table public.media
   add column if not exists storage_bucket text,
   add column if not exists storage_object_path text,
   add column if not exists storage_etag text,
-  add column if not exists storage_uploaded_at timestamptz;
+  add column if not exists storage_uploaded_at timestamptz,
+  add column if not exists embedding_status text not null default 'pending'
+    check (embedding_status in ('pending', 'processing', 'completed', 'failed', 'retrying')),
+  add column if not exists embedding_model_name text,
+  add column if not exists embedding_model_version text,
+  add column if not exists embedding_dimension integer,
+  add column if not exists embedding_source_file_hash text,
+  add column if not exists embedding_retry_count integer not null default 0 check (embedding_retry_count >= 0),
+  add column if not exists embedding_last_error text,
+  add column if not exists embedding_queued_at timestamptz,
+  add column if not exists embedding_started_at timestamptz,
+  add column if not exists embedded_at timestamptz;
 
 alter table public.media
   drop constraint if exists media_supabase_storage_location_check;
@@ -55,6 +66,10 @@ create index if not exists media_embeddings_media_id_idx
 create index if not exists media_embeddings_active_space_idx
   on public.media_embeddings (embedding_space)
   where is_active;
+create index if not exists media_embedding_status_idx
+  on public.media (embedding_status, updated_at);
+create index if not exists media_embedding_model_idx
+  on public.media (embedding_model_name, embedding_model_version);
 
 -- HNSW gives fast approximate nearest-neighbour search. It is a practical
 -- sub-linear index for large collections; exact vector search cannot be O(1).
@@ -76,6 +91,13 @@ returns table (
   mime_type text,
   storage_bucket text,
   storage_object_path text,
+  onedrive_drive_id text,
+  onedrive_item_id text,
+  folder_path text,
+  event_id uuid,
+  client_id uuid,
+  event_name text,
+  client_name text,
   similarity double precision
 )
 language sql
@@ -88,9 +110,18 @@ as $$
     media.mime_type,
     media.storage_bucket,
     media.storage_object_path,
+    media.onedrive_drive_id,
+    media.onedrive_item_id,
+    media.folder_path,
+    media.event_id,
+    media.client_id,
+    events.name,
+    clients.name,
     1 - (embeddings.embedding <=> query_embedding) as similarity
   from public.media_embeddings embeddings
   join public.media media on media.id = embeddings.media_id
+  left join public.events events on events.id = media.event_id
+  left join public.clients clients on clients.id = media.client_id
   where embeddings.is_active
     and embeddings.embedding_space = query_embedding_space
     and media.status = 'ACTIVE'

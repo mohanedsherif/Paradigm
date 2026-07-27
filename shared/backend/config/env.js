@@ -66,6 +66,7 @@ export const env = {
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
   // Server-only. Never serialize this value or pass it to frontend code.
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY || '',
+  supabaseJwksUrl: process.env.SUPABASE_JWKS_URL || '',
   secureStorageKey: process.env.STORAGE_ENCRYPTION_KEY || process.env.APP_ENCRYPTION_KEY || '',
   auth: {
     sessionTtlMs: Number(process.env.AUTH_SESSION_TTL_MS) || 8 * 60 * 60 * 1000,
@@ -107,6 +108,15 @@ export const env = {
     requestTimeoutMs: Number(process.env.ONEDRIVE_REQUEST_TIMEOUT_MS) || 60_000,
     maxRetries: Number(process.env.ONEDRIVE_MAX_RETRIES) || 5,
     dryRun: process.env.ONEDRIVE_DRY_RUN === 'true'
+  },
+  clip: {
+    endpoint: process.env.CLIP_EMBEDDING_ENDPOINT || '',
+    apiKey: process.env.CLIP_EMBEDDING_API_KEY || '',
+    modelName: process.env.CLIP_EMBEDDING_MODEL_NAME || 'open_clip',
+    modelVersion: process.env.CLIP_EMBEDDING_MODEL_VERSION || 'ViT-L-14:clip-vit-large-patch14',
+    embeddingSpace: process.env.CLIP_EMBEDDING_SPACE || 'clip-vit-large-patch14',
+    dimensions: Number(process.env.CLIP_EMBEDDING_DIMENSIONS) || 768,
+    requestTimeoutMs: Number(process.env.CLIP_EMBEDDING_REQUEST_TIMEOUT_MS) || 120_000
   }
 };
 

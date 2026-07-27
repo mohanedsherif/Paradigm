@@ -9,6 +9,7 @@ import {
   putAssetTags
 } from '../controllers/mediaCrud.controller.js';
 import { getOneDriveMediaSearch } from '../controllers/oneDriveMediaSearch.controller.js';
+import { postSemanticMediaSearch } from '../controllers/mediaSemanticSearch.controller.js';
 import { getWorkspace } from '../controllers/mediaWorkspace.controller.js';
 import { requireAnyRole } from '../middleware/auth.middleware.js';
 
@@ -25,6 +26,7 @@ function asyncHandler(handler) {
 router.use(requireAnyRole(['manager', 'studio', 'studio_admin']));
 
 router.get('/onedrive/search', asyncHandler(getOneDriveMediaSearch));
+router.post('/media/search/semantic', asyncHandler(postSemanticMediaSearch));
 router.get('/media/workspace', getWorkspace);
 router.post('/media/folders', postFolder);
 router.patch('/media/folders/:folderId', patchFolder);
