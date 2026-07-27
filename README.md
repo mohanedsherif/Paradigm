@@ -241,6 +241,8 @@ npm start
 ```
 
 If `frontend/dist` exists, the backend serves it automatically.
+Apply Supabase schema migrations separately with `npm run db:migrate` when
+`DATABASE_URL` is configured.
 
 ## Deploy To Railway
 
@@ -278,6 +280,12 @@ npm start
 ```
 
 for runtime.
+
+Run Supabase schema migrations separately with:
+
+```bash
+npm run db:migrate
+```
 
 If Railway previously detected `pnpm`, redeploy after this commit so Nixpacks re-evaluates the repo with the root `pnpm-lock.yaml` removed.
 
