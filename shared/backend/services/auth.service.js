@@ -19,7 +19,10 @@ function failure(message, status = 400, code = 'AUTH_FAILED') {
 }
 function database() {
   const pool = getDatabasePool();
-  if (!pool) throw failure('Authentication is temporarily unavailable.', 503, 'AUTH_DATABASE_UNAVAILABLE');
+  if (!pool) {
+    console.error('Authentication database unavailable: DATABASE_URL is not configured.');
+    throw failure('Authentication is temporarily unavailable.', 503, 'AUTH_DATABASE_UNAVAILABLE');
+  }
   return pool;
 }
 async function authQuery(sql, params = []) {
@@ -27,6 +30,10 @@ async function authQuery(sql, params = []) {
     return await database().query(sql, params);
   } catch (error) {
     if (error?.expose) throw error;
+    console.error('Authentication database query failed.', {
+      code: error?.code,
+      message: error?.message
+    });
     throw failure('Authentication is temporarily unavailable.', 503, 'AUTH_DATABASE_UNAVAILABLE');
   }
 }
