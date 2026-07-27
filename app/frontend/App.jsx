@@ -15,6 +15,11 @@ const PortalPage = lazy(() => import('@shared/portals/PortalPage.jsx').then((mod
 const PublicPhotographerUploadPage = lazy(() => import('@departments/account-management/frontend/pages/PublicPhotographerUploadPage.jsx'));
 
 const loginErrorKeys = {
+  AUTH_DATABASE_UNAVAILABLE: 'auth.errors.databaseUnavailable',
+  AUTH_REQUIRED_FIELDS: 'auth.errors.required',
+  AUTH_INVALID_CREDENTIALS: 'auth.errors.invalidCredentials',
+  AUTH_RATE_LIMITED: 'auth.errors.tooManyAttempts',
+  AUTH_ACCOUNT_INACTIVE: 'auth.errors.disabled',
   'Email and password are required.': 'auth.errors.required',
   'Invalid email or password.': 'auth.errors.invalidCredentials',
   'Too many sign-in attempts. Please try again later.': 'auth.errors.tooManyAttempts',
@@ -49,7 +54,7 @@ function LoginRoute() {
       ) ? previousPath : canonicalDashboard;
       navigate(destination, { replace: true });
     } catch (requestError) {
-      setError(t(loginErrorKeys[requestError.message] || 'apiErrors.generic'));
+      setError(t(loginErrorKeys[requestError.code] || loginErrorKeys[requestError.message] || 'apiErrors.generic'));
     } finally {
       setIsSubmitting(false);
     }

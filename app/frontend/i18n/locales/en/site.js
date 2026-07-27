@@ -27,6 +27,7 @@ export default {
     errors: {
       required: 'Email and password are required.',
       invalidCredentials: 'Invalid email or password.',
+      databaseUnavailable: 'Authentication is temporarily unavailable. Check the production database connection and migrations.',
       tooManyAttempts: 'Too many sign-in attempts. Please try again later.',
       disabled: 'This account is disabled. Contact your administrator.',
       inactiveRole: 'This account does not have an active role. Contact your administrator.'
