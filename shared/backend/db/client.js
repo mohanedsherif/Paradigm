@@ -6,11 +6,15 @@ function assertPostgresUrl(connectionString) {
   try {
     const parsed = new URL(connectionString);
     if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
-      throw new Error('DATABASE_URL must use the postgres:// or postgresql:// protocol.');
+      const error = new Error('DATABASE_URL must use the postgres:// or postgresql:// protocol.');
+      error.code = 'DATABASE_URL_INVALID';
+      throw error;
     }
   } catch (error) {
-    error.code = error.code || 'DATABASE_URL_INVALID';
-    throw error;
+    if (error.code === 'DATABASE_URL_INVALID') throw error;
+    const invalidUrlError = new Error('DATABASE_URL must be a valid Postgres connection string.');
+    invalidUrlError.code = 'DATABASE_URL_INVALID';
+    throw invalidUrlError;
   }
 }
 
