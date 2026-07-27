@@ -566,7 +566,7 @@ export function findUploadRequestByPublicToken(publicToken, { markOpened = false
   const tokenHash = sha256(publicToken);
   const request = listRows('photographer_upload_requests').data.find((candidate) => safeCompareHash(candidate.token_hash, tokenHash));
   const expirationTime = Date.parse(request?.expires_at || '');
-  if (!request || request.status === 'revoked' || request.status === 'submitted' || !Number.isFinite(expirationTime) || expirationTime <= Date.now()) {
+  if (!request || request.status === 'revoked' || !Number.isFinite(expirationTime) || expirationTime <= Date.now()) {
     throw createError(safePublicFailure, 404, request?.status === 'revoked' ? 'SUBMISSION_REVOKED' : 'SUBMISSION_EXPIRED');
   }
   if (markOpened && !request.opened_at) {
@@ -580,6 +580,7 @@ export function getPublicUploadContext(publicToken) {
   const event = getEvent(request.event_id);
   const client = getClient(event.clientId);
   const submission = getSubmission(request.id);
+  const task = getLinkedPhotographerTask(request);
   const restrictions = requestCategoryRestrictions(request);
   const categories = getPhotographerCategories()
     .filter((category) => !restrictions.length || restrictions.includes(category.key))
@@ -595,6 +596,15 @@ export function getPublicUploadContext(publicToken) {
   const progress = submission ? calculateProgress(submission) : {};
 
   return {
+    task: task ? {
+      id: task.id,
+      title: task.title,
+      status: task.status,
+      shootDate: task.shootDate || task.eventDate || event.date,
+      venue: task.venue || task.location || event.venue || '',
+      deadline: task.uploadDeadline || '',
+      accountManagerName: listRows('users', { filters: [{ column: 'id', value: task.assignedBy || task.createdBy }], single: true }).data?.name || ''
+    } : null,
     event: {
       id: event.id,
       name: event.name,
@@ -605,6 +615,15 @@ export function getPublicUploadContext(publicToken) {
     photographer: { name: request.photographer_name },
     instructions: request.notes || '',
     expiresAt: request.expires_at,
+    submittedAt: submission?.submitted_at || request.submitted_at || null,
+    readOnly: Boolean(submission?.submitted_at || request.status === 'submitted'),
+    changesRequested: task?.status === 'changes_requested',
+    changeRequests: task ? listRows('photography_change_requests').data
+      .filter((change) => String(change.taskId) === String(task.id) && change.status === 'OPEN')
+      .map((change) => ({
+        ...change,
+        items: listRows('photography_change_items').data.filter((item) => String(item.changeRequestId) === String(change.id))
+      })) : [],
     limits: {
       maximumFiles: Number(request.maximum_files || defaultMaximumFiles),
       maximumTotalBytes: Number(request.maximum_total_bytes || defaultMaximumTotalBytes),
@@ -1106,6 +1125,30 @@ export function finalizePublicSubmission(publicToken) {
     status: 'submitted',
     submitted_at: timestamp
   });
+  const linkedTask = getLinkedPhotographerTask(request);
+  if (linkedTask) {
+    const nextVersion = Number(linkedTask.currentDeliveryVersion || 0) + 1;
+    updateRows('photographer_tasks', [{ column: 'id', value: linkedTask.id }], {
+      status: 'submitted',
+      currentDeliveryVersion: nextVersion,
+      submittedAt: timestamp,
+      updatedAt: timestamp
+    });
+    insertRows('photography_deliveries', {
+      taskId: linkedTask.id,
+      version: nextVersion,
+      imageCount: files.length,
+      totalSize: files.reduce((sum, file) => sum + Number(file.file_size_bytes || 0), 0),
+      submittedAt: timestamp,
+      submittedBy: request.photographer_name || 'Photographer',
+      status: nextVersion > 1 ? 'RESUBMITTED' : 'SUBMITTED',
+      reviewedBy: null,
+      reviewedAt: null,
+      approvedBy: null,
+      approvedAt: null,
+      createdAt: timestamp
+    });
+  }
   for (const file of files) {
     updateRows('media_files', [{ column: 'id', value: file.id }], { embedding_status: 'pending' });
   }

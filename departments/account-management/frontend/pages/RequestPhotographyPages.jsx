@@ -215,7 +215,7 @@ export function AccountManagerPhotographerUploadsPage({ batchId, activity = fals
   );
 }
 
-export function AccountManagerPhotographerTasksPage({ taskId }) {
+function LegacyAccountManagerPhotographerTasksPage({ taskId }) {
   const { t } = useTranslation();
   const [params] = useSearchParams();
   const [showCreate, setShowCreate] = useState(Boolean(params.get('eventId')));
@@ -242,4 +242,180 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
   ];
   if (taskId) return <AccountManagerPermissionBoundary permission="account_manager.photographer_tasks.manage"><AccountManagerPage title={record.title || t('accountManager.pages.photographerTaskDetail')} actions={<AccountManagerLink to="/account-manager/photographer-tasks">{t('accountManager.actions.back')}</AccountManagerLink>}><AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry}><AccountManagerSection title={t('accountManager.photographerTasks.details')}><dl className="detail-metadata"><div><dt>{t('accountManager.labels.photographer')}</dt><dd>{record.photographerName || '—'}</dd></div><div><dt>{t('accountManager.labels.event')}</dt><dd>{record.eventName || '—'}</dd></div><div><dt>{t('accountManager.labels.uploadDeadline')}</dt><dd>{formatAccountManagerDate(record.uploadDeadline)}</dd></div><div><dt>{t('accountManager.labels.status')}</dt><dd><AccountManagerStatus value={record.status} /></dd></div></dl><p dir="auto">{record.instructions}</p><AccountManagerLink className="secondary-button" to={`/account-manager/photographer-uploads?eventId=${encodeURIComponent(record.eventId || '')}&taskId=${encodeURIComponent(record.id)}`}>{t('accountManager.actions.createUploadLink')}</AccountManagerLink></AccountManagerSection><AccountManagerSection title={t('accountManager.photographerTasks.sharedConversation')} description={t('accountManager.photographerTasks.sharedConversationNotice')}><div className="activity-list">{(resource.data?.messages || []).map((item) => <article className="activity-item" key={item.id}><span className="activity-dot activity-dot--blue" /><div><strong>{item.authorName || item.senderName}</strong><p dir="auto">{item.content}</p></div></article>)}</div><form className="stack-form" onSubmit={sendMessage}><AccountManagerField label={t('accountManager.labels.message')}><textarea required dir="auto" value={message} onChange={(event) => setMessage(event.target.value)} /></AccountManagerField><button className="secondary-button" type="submit" disabled={action.pending}>{t('accountManager.actions.send')}</button></form><AccountManagerActionMessage error={action.error} success={action.success} /></AccountManagerSection></AccountManagerResourceState></AccountManagerPage></AccountManagerPermissionBoundary>;
   return <AccountManagerPermissionBoundary permission="account_manager.photographer_tasks.manage"><AccountManagerPage title={t('accountManager.pages.photographerTasks')} description={t('accountManager.photographerTasks.description')} actions={<button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)}>{t('accountManager.actions.createPhotographerTask')}</button>}>{showCreate ? <AccountManagerSection title={t('accountManager.photographerTasks.create')}><form className="stack-form" onSubmit={createTask}><div className="field-grid field-grid--triple">{['clientId', 'eventId', 'photographerId'].map((key) => <AccountManagerField key={key} label={t(`accountManager.labels.${key}`)}><input required value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></AccountManagerField>)}<AccountManagerField label={t('accountManager.labels.priority')}><select value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}>{['LOW', 'NORMAL', 'HIGH', 'URGENT'].map((code) => <option key={code}>{code}</option>)}</select></AccountManagerField><AccountManagerField label={t('accountManager.labels.eventDate')}><input type="date" value={form.eventDate} onChange={(event) => setForm({ ...form, eventDate: event.target.value })} /></AccountManagerField><AccountManagerField label={t('accountManager.labels.uploadDeadline')}><input type="date" value={form.uploadDeadline} onChange={(event) => setForm({ ...form, uploadDeadline: event.target.value })} /></AccountManagerField></div><AccountManagerField label={t('accountManager.labels.title')}><input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></AccountManagerField><AccountManagerField label={t('accountManager.labels.instructions')}><textarea required dir="auto" value={form.instructions} onChange={(event) => setForm({ ...form, instructions: event.target.value })} /></AccountManagerField><button className="primary-button" type="submit" disabled={action.pending}>{t('accountManager.actions.create')}</button><AccountManagerActionMessage error={action.error} success={action.success} /></form></AccountManagerSection> : null}<AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!items.length} emptyTitle={t('accountManager.states.noPhotographerTasks')} emptyMessage={t('accountManager.states.noPhotographerTasksMessage')}><section className="portal-panel"><AccountManagerTable columns={columns} rows={items} /></section></AccountManagerResourceState></AccountManagerPage></AccountManagerPermissionBoundary>;
+}
+
+export function AccountManagerPhotographerTasksPage({ taskId }) {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const [showCreate, setShowCreate] = useState(Boolean(params.get('eventId')) || params.get('create') === '1');
+  const [form, setForm] = useState({
+    clientId: params.get('clientId') || '',
+    eventId: params.get('eventId') || '',
+    title: '',
+    photographerName: '',
+    photographerEmail: '',
+    photographerPhone: '',
+    photographyDate: '',
+    startTime: '',
+    endTime: '',
+    venue: '',
+    uploadDeadline: '',
+    linkExpirationDate: '',
+    instructions: '',
+    notes: '',
+    allowExtraCategories: true,
+    requiredCategories: ['people', 'podiums', 'stage_setups', 'backdrops', 'logos', 'registration_counters', 'exhibition_booths'],
+    customCategory: '',
+  });
+  const [selectedMedia, setSelectedMedia] = useState([]);
+  const [targetCategory, setTargetCategory] = useState('');
+  const [changeMessage, setChangeMessage] = useState('');
+  const [reviewNote, setReviewNote] = useState('');
+  const action = useAccountManagerAction();
+  const resource = useAccountManagerResource(() => taskId ? accountManagerApi.getPhotographerTask(taskId) : accountManagerApi.listPhotographerTasks(), taskId ? `photography-task:${taskId}` : 'photography-tasks');
+  const record = taskId ? resource.data || {} : {};
+  const items = taskId ? [] : asAccountManagerList(resource.data);
+  const media = record.media || [];
+  const categories = record.categories || [];
+  const status = String(record.status || '').toLowerCase();
+  const canReview = ['submitted', 'resubmitted', 'under_review', 'am_editing'].includes(status);
+  const editableByAm = ['under_review', 'am_editing'].includes(status);
+
+  function setField(key, value) { setForm((current) => ({ ...current, [key]: value })); }
+  function toggleRequired(key) {
+    setForm((current) => ({ ...current, requiredCategories: current.requiredCategories.includes(key) ? current.requiredCategories.filter((item) => item !== key) : [...current.requiredCategories, key] }));
+  }
+  function toggleMedia(mediaId) {
+    setSelectedMedia((current) => current.includes(mediaId) ? current.filter((id) => id !== mediaId) : [...current, mediaId]);
+  }
+  async function runAndRefresh(fn, success) { const result = await action.run(fn, success); if (result) resource.retry(); }
+  async function createTask(event) {
+    event.preventDefault();
+    const result = await action.run(() => accountManagerApi.createPhotographerTask({ ...form, customCategories: form.customCategory ? [form.customCategory] : [] }), t('accountManager.messages.photographerTaskCreated'));
+    if (result) { setShowCreate(false); resource.retry(); }
+  }
+  async function copyLink() {
+    const link = normalizePublicLink(record.currentLink?.publicUrl || record.currentLink?.uploadUrl || '');
+    if (link) await navigator.clipboard?.writeText(`${window.location.origin}${link}`);
+  }
+
+  if (taskId) return (
+    <AccountManagerPermissionBoundary permission="account_manager.photographer_tasks.manage">
+      <AccountManagerPage title={canReview ? 'Photography Review' : record.title || 'Photography Task'} description={`${record.clientName || ''}${record.eventName ? ` · ${record.eventName}` : ''}`} actions={<AccountManagerLink to="/account-manager/photography/tasks">Back</AccountManagerLink>}>
+        <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry}>
+          <AccountManagerSummary items={[
+            { label: 'Images', value: record.progress?.imageCount || 0 },
+            { label: 'Total Size', value: record.progress?.totalSizeLabel || '0 B' },
+            { label: 'Categories', value: `${record.progress?.completedRequiredCategoryCount || 0} / ${record.progress?.requiredCategoryCount || categories.length || 0}` },
+            { label: 'Upload Errors', value: record.progress?.failedFiles || 0 },
+            { label: 'Delivery', value: `Version ${record.currentDeliveryVersion || Math.max(1, record.deliveries?.length || 1)}` },
+            { label: 'Status', value: <AccountManagerStatus value={record.status} /> },
+          ]} />
+          <AccountManagerSection title="Overview">
+            <dl className="detail-metadata">
+              <div><dt>Photographer</dt><dd>{record.photographerName || '-'}</dd></div>
+              <div><dt>Client</dt><dd>{record.clientName || '-'}</dd></div>
+              <div><dt>Event</dt><dd>{record.eventName || '-'}</dd></div>
+              <div><dt>Shoot Date</dt><dd>{formatAccountManagerDate(record.shootDate || record.eventDate)}</dd></div>
+              <div><dt>Venue</dt><dd>{record.venue || record.location || '-'}</dd></div>
+              <div><dt>Deadline</dt><dd>{formatAccountManagerDate(record.uploadDeadline)}</dd></div>
+            </dl>
+            <p dir="auto">{record.instructions}</p>
+          </AccountManagerSection>
+          <AccountManagerSection title="Secure Photographer Link">
+            {record.currentLink ? <div className="connection-card"><div className="connection-card__copy"><strong>{record.currentLink.linkStatus}</strong><p><a href={normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)} target="_blank" rel="noreferrer">{normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)}</a></p></div></div> : <p>No active link generated.</p>}
+            <div className="studio-actions">
+              <button className="secondary-button" type="button" onClick={copyLink}>Copy Link</button>
+              {record.currentLink ? <a className="secondary-button" href={normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)} target="_blank" rel="noreferrer">Open Link</a> : null}
+              <button className="secondary-button" type="button" onClick={() => runAndRefresh(() => accountManagerApi.regeneratePhotographerTaskLink(taskId), 'Link regenerated')}>Regenerate</button>
+              <button className="secondary-button" type="button" onClick={() => runAndRefresh(() => accountManagerApi.disablePhotographerTaskLink(taskId), 'Link disabled')}>Disable</button>
+            </div>
+          </AccountManagerSection>
+          <AccountManagerSection title="Required Categories">
+            <div className="photography-category-grid">{categories.map((category) => <article className="portal-card" key={category.key || category.id}><strong>{category.name}</strong><span>{category.imageCount || 0} images</span><small>{category.required ? (category.completed ? 'Complete' : 'Missing') : 'Optional'}</small></article>)}</div>
+          </AccountManagerSection>
+          <AccountManagerSection title="Review Actions">
+            <div className="studio-actions">
+              <button className="primary-button" type="button" disabled={!canReview || action.pending} onClick={() => runAndRefresh(() => accountManagerApi.approvePhotographyDelivery(taskId, { note: reviewNote }), 'Delivery approved')}>Approve Delivery</button>
+              <button className="secondary-button" type="button" disabled={!canReview || action.pending} onClick={() => runAndRefresh(() => accountManagerApi.requestPhotographyChanges(taskId, { generalMessage: changeMessage, items: selectedMedia.map((mediaId) => ({ mediaId, type: 'OTHER', message: changeMessage })) }), 'Changes requested')}>Request Changes</button>
+              <button className="secondary-button" type="button" disabled={!canReview || action.pending} onClick={() => runAndRefresh(() => accountManagerApi.startPhotographySelfEdit(taskId), 'Self edit started')}>Edit Myself</button>
+            </div>
+            <div className="field-grid field-grid--double">
+              <AccountManagerField label="Review note"><textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Change request message"><textarea value={changeMessage} onChange={(event) => setChangeMessage(event.target.value)} /></AccountManagerField>
+            </div>
+          </AccountManagerSection>
+          <AccountManagerSection title="Editable Gallery">
+            <div className="studio-actions">
+              <AccountManagerField label="Move to Category"><select value={targetCategory} onChange={(event) => setTargetCategory(event.target.value)}><option value="">Select</option>{categories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{category.name}</option>)}</select></AccountManagerField>
+              <button className="secondary-button" type="button" disabled={!editableByAm || !selectedMedia.length || !targetCategory} onClick={() => runAndRefresh(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds: selectedMedia, categoryKey: targetCategory }), 'Images moved')}>Move {selectedMedia.length || ''} Images</button>
+              <button className="secondary-button" type="button" disabled={!editableByAm || !selectedMedia.length} onClick={() => runAndRefresh(() => accountManagerApi.removePhotographyMedia(taskId, { mediaIds: selectedMedia, reason: 'Removed during Account Manager review' }), 'Images removed')}>Remove</button>
+            </div>
+            <div className="photography-gallery">{media.map((item) => <article className={`photography-thumb ${selectedMedia.includes(item.id) ? 'photography-thumb--selected' : ''}`} key={item.id}><button type="button" onClick={() => toggleMedia(item.id)}><span>{item.originalFileName || item.fileName}</span></button><small>{item.categoryKey} · {item.fileSizeLabel || formatBytes(item.fileSize)}</small><AccountManagerStatus value={item.syncStatus || item.status} /></article>)}</div>
+          </AccountManagerSection>
+          <AccountManagerSection title="Delivery Version History">
+            <div className="activity-list">{(record.deliveries || []).map((delivery) => <article className="activity-item" key={delivery.id}><span className="activity-dot activity-dot--green" /><div><strong>Version {delivery.version} · {delivery.status}</strong><p>{delivery.imageCount} images · {formatBytes(delivery.totalSize)}</p><small>{formatAccountManagerDate(delivery.reviewedAt || delivery.createdAt)}</small></div></article>)}</div>
+          </AccountManagerSection>
+          <AccountManagerActionMessage error={action.error} success={action.success} />
+        </AccountManagerResourceState>
+      </AccountManagerPage>
+    </AccountManagerPermissionBoundary>
+  );
+
+  const summary = {
+    total: items.length,
+    waiting: items.filter((item) => ['waiting_for_upload', 'link_generated'].includes(item.status)).length,
+    uploading: items.filter((item) => item.status === 'uploading').length,
+    review: items.filter((item) => ['submitted', 'resubmitted', 'under_review'].includes(item.status)).length,
+    changes: items.filter((item) => item.status === 'changes_requested').length,
+    completed: items.filter((item) => ['approved', 'completed'].includes(item.status)).length,
+  };
+  const columns = [
+    { key: 'status', label: 'Status', render: (item) => <AccountManagerStatus value={item.status} /> },
+    { key: 'title', label: 'Task' },
+    { key: 'clientName', label: 'Client' },
+    { key: 'eventName', label: 'Event' },
+    { key: 'photographerName', label: 'Photographer' },
+    { key: 'shootDate', label: 'Shoot Date', render: (item) => formatAccountManagerDate(item.shootDate || item.eventDate) },
+    { key: 'progress', label: 'Upload Progress', render: (item) => `${item.progress?.percentage || 0}%` },
+    { key: 'images', label: 'Images', render: (item) => item.progress?.imageCount || item.progress?.completedFiles || 0 },
+    { key: 'uploadDeadline', label: 'Deadline', render: (item) => formatAccountManagerDate(item.uploadDeadline) },
+    { key: 'updatedAt', label: 'Last Activity', render: (item) => formatAccountManagerDate(item.updatedAt) },
+    { key: 'actions', label: 'Actions', render: (item) => <AccountManagerLink to={`/account-manager/photography/tasks/${encodeURIComponent(item.id)}`}>View Task</AccountManagerLink> },
+  ];
+  return (
+    <AccountManagerPermissionBoundary permission="account_manager.photographer_tasks.manage">
+      <AccountManagerPage title="Photography Tasks" description="Manage photography assignments, photographer deliveries, media uploads and reviews." actions={<button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)}>+ Create Photography Task</button>}>
+        <AccountManagerSummary items={[{ label: 'Total Tasks', value: summary.total }, { label: 'Waiting for Photographer', value: summary.waiting }, { label: 'Upload In Progress', value: summary.uploading }, { label: 'Waiting for Review', value: summary.review }, { label: 'Changes Requested', value: summary.changes }, { label: 'Completed', value: summary.completed }]} />
+        {showCreate ? <AccountManagerSection title="Create Photography Task">
+          <form className="stack-form" onSubmit={createTask}>
+            <div className="field-grid field-grid--triple">
+              <AccountManagerField label="Client *"><input required value={form.clientId} onChange={(event) => setField('clientId', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Event *"><input required value={form.eventId} onChange={(event) => setField('eventId', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Task Title *"><input required value={form.title} onChange={(event) => setField('title', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Photographer Name *"><input required value={form.photographerName} onChange={(event) => setField('photographerName', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Photographer Email"><input type="email" value={form.photographerEmail} onChange={(event) => setField('photographerEmail', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Photographer Phone"><input value={form.photographerPhone} onChange={(event) => setField('photographerPhone', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Photography Date *"><input required type="date" value={form.photographyDate} onChange={(event) => setField('photographyDate', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Start Time"><input type="time" value={form.startTime} onChange={(event) => setField('startTime', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="End Time"><input type="time" value={form.endTime} onChange={(event) => setField('endTime', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Venue *"><input required value={form.venue} onChange={(event) => setField('venue', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Upload Deadline *"><input required type="date" value={form.uploadDeadline} onChange={(event) => setField('uploadDeadline', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Link Expiration Date"><input type="datetime-local" value={form.linkExpirationDate} onChange={(event) => setField('linkExpirationDate', event.target.value)} /></AccountManagerField>
+            </div>
+            <AccountManagerField label="Instructions"><textarea dir="auto" value={form.instructions} onChange={(event) => setField('instructions', event.target.value)} /></AccountManagerField>
+            <AccountManagerField label="Notes"><textarea dir="auto" value={form.notes} onChange={(event) => setField('notes', event.target.value)} /></AccountManagerField>
+            <AccountManagerField label="Allow Extra Categories"><select value={form.allowExtraCategories ? 'yes' : 'no'} onChange={(event) => setField('allowExtraCategories', event.target.value === 'yes')}><option value="yes">Yes</option><option value="no">No</option></select></AccountManagerField>
+            <div className="photography-category-grid">{defaultPhotographyCategories.map(([key, label]) => <label className="portal-card photography-check" key={key}><input type="checkbox" checked={form.requiredCategories.includes(key)} onChange={() => toggleRequired(key)} /><span>{label}</span></label>)}</div>
+            <AccountManagerField label="+ Add Custom Category"><input value={form.customCategory} onChange={(event) => setField('customCategory', event.target.value)} placeholder="VIP Guests" /></AccountManagerField>
+            <button className="primary-button" type="submit" disabled={action.pending}>Create Photography Task</button>
+            <AccountManagerActionMessage error={action.error} success={action.success} />
+          </form>
+        </AccountManagerSection> : null}
+        <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!items.length} emptyTitle={t('accountManager.states.noPhotographerTasks')} emptyMessage={t('accountManager.states.noPhotographerTasksMessage')}>
+          <section className="portal-panel"><AccountManagerTable columns={columns} rows={items} /></section>
+        </AccountManagerResourceState>
+      </AccountManagerPage>
+    </AccountManagerPermissionBoundary>
+  );
 }

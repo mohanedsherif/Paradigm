@@ -5,7 +5,7 @@ This deployment is based on the official [Supabase Docker configuration](https:/
 ## Start locally
 
 1. Install Docker Engine and Docker Compose v2.
-2. Copy `.env.example` to `.env`, generate every listed secret, and set `SUPABASE_PUBLIC_URL`, `SITE_URL`, and redirects.
+2. Run `npm run supabase:keys` once and save its output securely. Copy `.env.example` to `.env`, use the generated JWT values, generate the remaining passwords, and set `SUPABASE_PUBLIC_URL`, `SITE_URL`, and redirects. `SUPABASE_PUBLISHABLE_KEY` must equal `ANON_KEY`; `SUPABASE_SECRET_KEY` must equal `SERVICE_ROLE_KEY`.
 3. From this directory run `docker compose up -d`.
 4. Apply the SQL migrations with the project migration command or `psql "$DATABASE_URL" -f ../../supabase/migrations/202607260001_initial_schema.sql`.
 5. Set the root `.env` `DATABASE_URL`, then start the backend and frontend normally.

@@ -2,7 +2,7 @@ function apiBaseUrl() {
   if (import.meta.env.VITE_API_BASE_URL) return import.meta.env.VITE_API_BASE_URL;
   if (typeof window === 'undefined') return '';
   const { hostname, port, protocol } = window.location;
-  return (['localhost', '127.0.0.1'].includes(hostname) && port === '5173') ? `${protocol}//${hostname}:3002` : '';
+  return (['localhost', '127.0.0.1'].includes(hostname) && port === '5173') ? '' : '';
 }
 
 async function request(path, options = {}) {

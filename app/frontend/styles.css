@@ -12217,3 +12217,70 @@ h1 {
     padding-left: 48px;
   }
 }
+
+.photography-category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.photography-check {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+}
+
+.photography-check input {
+  inline-size: auto;
+}
+
+.photography-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.photography-thumb {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.22);
+}
+
+.photography-thumb button {
+  display: grid;
+  width: 100%;
+  min-height: 96px;
+  place-items: center;
+  border: 1px dashed rgba(167, 139, 250, 0.38);
+  border-radius: 6px;
+  background: rgba(167, 139, 250, 0.08);
+  color: inherit;
+  text-align: center;
+}
+
+.photography-thumb span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.photography-thumb--selected {
+  border-color: rgba(34, 211, 238, 0.72);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.22);
+}
+
+.public-photographer-upload .portal-panel {
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+@media (max-width: 760px) {
+  .photography-gallery,
+  .photography-category-grid {
+    grid-template-columns: 1fr;
+  }
+}

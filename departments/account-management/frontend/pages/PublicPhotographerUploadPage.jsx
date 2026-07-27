@@ -21,12 +21,14 @@ export function PublicPhotographerUploadPage() {
   const [submitted, setSubmitted] = useState(false);
   const uploadControls = useRef(new Map());
   const context = resource.data || {};
+  const task = context.task || {};
   const uploadEvent = context.event || {};
   const limits = context.limits || {};
   const categories = Array.isArray(context.categories) ? context.categories : [];
   const completedCount = files.filter((item) => item.status === 'COMPLETED').length;
   const overallProgress = files.length ? Math.round(files.reduce((sum, item) => sum + (item.progress || 0), 0) / files.length) : 0;
-  const canSubmit = files.length > 0 && completedCount === files.length && !submitted;
+  const readOnly = Boolean(context.readOnly);
+  const canSubmit = files.length > 0 && completedCount === files.length && !submitted && !readOnly;
 
   useEffect(() => {
     const existingFiles = Array.isArray(resource.data?.files) ? resource.data.files : [];
@@ -46,6 +48,7 @@ export function PublicPhotographerUploadPage() {
   }, [resource.data, t]);
 
   function selectFiles(event) {
+    if (readOnly) return;
     const selected = Array.from(event.target.files || []);
     const allowedExtensions = new Set((limits.allowedExtensions || []).map((value) => String(value).toLowerCase().replace(/^\./, '')));
     const maximum = Number(limits.maximumFileBytes || limits.maximumTotalBytes) || Number.POSITIVE_INFINITY;
@@ -90,7 +93,7 @@ export function PublicPhotographerUploadPage() {
   }
 
   async function uploadFile(item) {
-    if (item.canUpload === false) return;
+    if (readOnly || item.canUpload === false) return;
     let control = uploadControls.current.get(item.localId) || null;
     const resuming = item.status === 'PAUSED' && control?.uploadUrl && control?.mediaFileId;
     updateFile(item.localId, { status: resuming ? 'UPLOADING' : 'INITIALIZING', progress: Math.max(1, item.progress || 0), error: '' });
@@ -267,24 +270,47 @@ export function PublicPhotographerUploadPage() {
     <main className="workspace-shell public-photographer-upload">
       <section className="portal-panel">
         <ParadigmLogoLockup compact />
-        <p className="eyebrow">{t('accountManager.publicUpload.secureUpload')}</p>
-        <h1>{uploadEvent.name || uploadEvent.eventName || t('accountManager.publicUpload.title')}</h1>
-        <p>{uploadEvent.clientName ? `${uploadEvent.clientName} \u00b7 ` : ''}{context.instructions || uploadEvent.instructions || t('accountManager.publicUpload.instructions')}</p>
+        <p className="eyebrow">Paradigm · Photography Delivery</p>
+        <h1>{task.title || uploadEvent.name || uploadEvent.eventName || t('accountManager.publicUpload.title')}</h1>
+        <p>{uploadEvent.clientName ? `${uploadEvent.clientName} · ` : ''}{uploadEvent.name || uploadEvent.eventName || ''}</p>
+        <dl className="detail-metadata">
+          <div><dt>Date</dt><dd>{task.shootDate ? new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(new Date(task.shootDate)) : uploadEvent.date || '-'}</dd></div>
+          <div><dt>Venue</dt><dd>{task.venue || uploadEvent.venue || '-'}</dd></div>
+          <div><dt>Deadline</dt><dd>{task.deadline || context.expiresAt ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(task.deadline || context.expiresAt)) : '-'}</dd></div>
+          <div><dt>Account Manager</dt><dd>{task.accountManagerName || '-'}</dd></div>
+          <div><dt>Status</dt><dd><AccountManagerStatus value={context.changesRequested ? 'CHANGES_REQUESTED' : readOnly ? 'SUBMITTED' : task.status || 'WAITING_FOR_UPLOAD'} /></dd></div>
+        </dl>
+        <p>{context.instructions || uploadEvent.instructions || t('accountManager.publicUpload.instructions')}</p>
         {context.expiresAt ? <p>{t('accountManager.publicUpload.expires', { date: new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(context.expiresAt)) })}</p> : null}
       </section>
+      {context.changeRequests?.length ? (
+        <section className="portal-panel">
+          <div className="section-intro"><h2>Changes Requested</h2><p>{context.changeRequests.length} open change request{context.changeRequests.length === 1 ? '' : 's'}</p></div>
+          <div className="activity-list">{context.changeRequests.map((request) => <article className="activity-item" key={request.id}><span className="activity-dot activity-dot--blue" /><div><strong>{request.generalMessage || 'Requested changes'}</strong>{request.items?.map((item) => <p key={item.id}>{item.type}: {item.message}</p>)}</div></article>)}</div>
+        </section>
+      ) : null}
       <section className="portal-panel">
+        <div className="section-intro"><h2>Photography Instructions</h2><p>{categories.filter((categoryItem) => (context.progress?.categories?.[categoryValue(categoryItem)]?.completedFiles || 0) > 0).length} / {categories.length} categories uploaded</p></div>
+        <div className="photography-category-grid">{categories.map((item) => {
+          const key = categoryValue(item);
+          const stats = context.progress?.categories?.[key] || {};
+          return <article className="portal-card" key={key}><strong>{item.displayName || item.name || key}</strong><span>{stats.completedFiles || 0} images</span><small>{item.required ? 'Required' : 'Optional'}</small></article>;
+        })}</div>
+      </section>
+      <section className="portal-panel">
+        <div className="section-intro"><h2>Upload Media</h2><p>{readOnly ? 'This delivery has been submitted and is view-only until changes are requested.' : 'Select images, choose a folder, or drag batches into your browser file picker.'}</p></div>
         <div className="field-grid field-grid--triple">
           <AccountManagerField label={t('accountManager.labels.category')}>
-            <select required value={category} onChange={(event) => setCategory(event.target.value)}>
+            <select required value={category} onChange={(event) => setCategory(event.target.value)} disabled={readOnly}>
               <option value="">{t('accountManager.actions.select')}</option>
               {categories.map((item) => <option key={categoryValue(item)} value={categoryValue(item)}>{typeof item === 'string' ? item : item.displayName || item.label || item.name || item.key}</option>)}
             </select>
           </AccountManagerField>
           <AccountManagerField label={t('accountManager.publicUpload.chooseFiles')}>
-            <input type="file" accept={(limits.allowedExtensions || []).map((value) => `.${String(value).replace(/^\./, '')}`).join(',') || 'image/*,video/*'} multiple onChange={selectFiles} disabled={!category && categories.length > 0} />
+            <input type="file" accept={(limits.allowedExtensions || []).map((value) => `.${String(value).replace(/^\./, '')}`).join(',') || 'image/*,video/*'} multiple onChange={selectFiles} disabled={readOnly || (!category && categories.length > 0)} />
           </AccountManagerField>
           <AccountManagerField label={t('accountManager.publicUpload.chooseFolder')}>
-            <input type="file" accept={(limits.allowedExtensions || []).map((value) => `.${String(value).replace(/^\./, '')}`).join(',') || 'image/*,video/*'} multiple webkitdirectory="" onChange={selectFiles} disabled={!category && categories.length > 0} />
+            <input type="file" accept={(limits.allowedExtensions || []).map((value) => `.${String(value).replace(/^\./, '')}`).join(',') || 'image/*,video/*'} multiple webkitdirectory="" onChange={selectFiles} disabled={readOnly || (!category && categories.length > 0)} />
           </AccountManagerField>
         </div>
         <p>{t('accountManager.publicUpload.privacyNotice')}</p>
@@ -302,8 +328,8 @@ export function PublicPhotographerUploadPage() {
             {files.map((item) => <article className="portal-card" key={item.localId}><strong dir="auto">{item.relativePath || item.file.name}</strong><p>{item.category}{' \u00b7 '}{Math.round(item.file.size / 1024 / 1024 * 10) / 10} MB{' \u00b7 '}{item.progress}%</p><AccountManagerStatus value={item.status} />{item.error ? <p className="message--warning">{item.error}</p> : null}<div className="studio-actions">{item.status === 'FAILED' && item.canUpload !== false ? <button className="text-button" type="button" onClick={() => uploadFile(item)}>{t('accountManager.actions.retry')}</button> : null}{item.status === 'UPLOADING' && item.uploadMode === 'resumable' ? <button className="text-button" type="button" onClick={() => pauseUpload(item)}>{t('accountManager.actions.pause')}</button> : null}{item.status === 'PAUSED' ? <button className="text-button" type="button" onClick={() => uploadFile(item)}>{t('accountManager.actions.resume')}</button> : null}{['UPLOADING', 'PAUSED'].includes(item.status) && item.uploadMode === 'resumable' ? <button className="text-button" type="button" onClick={() => cancelUpload(item)}>{t('accountManager.actions.cancel')}</button> : null}</div></article>)}
           </div>
           <div className="studio-actions">
-            <button className="secondary-button" type="button" onClick={uploadReady} disabled={!files.some((item) => item.canUpload !== false && ['READY', 'FAILED'].includes(item.status))}>{t('accountManager.publicUpload.startUpload')}</button>
-            <button className="primary-button" type="button" onClick={finalize} disabled={!canSubmit || action.pending}>{t('accountManager.publicUpload.finalize')}</button>
+            <button className="secondary-button" type="button" onClick={uploadReady} disabled={readOnly || !files.some((item) => item.canUpload !== false && ['READY', 'FAILED'].includes(item.status))}>{t('accountManager.publicUpload.startUpload')}</button>
+            <button className="primary-button" type="button" onClick={finalize} disabled={!canSubmit || action.pending}>{context.changesRequested ? 'Resubmit Delivery' : 'Submit Photography Delivery'}</button>
           </div>
           <AccountManagerActionMessage error={action.error} success={action.success} />
         </section>

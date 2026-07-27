@@ -1,0 +1,361 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 3 /Kids [6 0 R 8 0 R 10 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Length 5082 >>
+stream
+BT
+/F2 18 Tf
+1 0 0 1 54 742 Tm
+(Paradigm KMS - Project Status and Production Audit) Tj
+/F1 10 Tf
+1 0 0 1 54 724 Tm
+(- Report date: 27 July 2026) Tj
+/F1 10 Tf
+1 0 0 1 54 706.45 Tm
+(- Overall status: Production foundation exists, but business portals are not production-) Tj
+/F1 10 Tf
+1 0 0 1 54 693.45 Tm
+(  ready yet.) Tj
+/F1 10 Tf
+1 0 0 1 54 675.9000000000001 Tm
+(- The app builds successfully and has real foundations for auth, roles, permissions,) Tj
+/F1 10 Tf
+1 0 0 1 54 662.9000000000001 Tm
+(  PostgreSQL migrations, calendar/todos, notifications, OneDrive storage, and public) Tj
+/F1 10 Tf
+1 0 0 1 54 649.9000000000001 Tm
+(  photographer upload. However, all business portal routes are intentionally hidden in) Tj
+/F1 10 Tf
+1 0 0 1 54 636.9000000000001 Tm
+(  production and direct access returns Feature unavailable.) Tj
+/F2 13 Tf
+1 0 0 1 54 606.3500000000001 Tm
+(Verification Results) Tj
+/F1 10 Tf
+1 0 0 1 54 588.3500000000001 Tm
+(- npm.cmd run build: PASSED. Vite production build completed. Warning: large JavaScript) Tj
+/F1 10 Tf
+1 0 0 1 54 575.3500000000001 Tm
+(  chunks around 500 KB; this is an optimization issue, not a build failure.) Tj
+/F1 10 Tf
+1 0 0 1 54 557.8000000000002 Tm
+(- npm.cmd run test:storage: PASSED. 15 tests passed, 1 Microsoft Graph integration test) Tj
+/F1 10 Tf
+1 0 0 1 54 544.8000000000002 Tm
+(  skipped because real Graph credentials are opt-in.) Tj
+/F1 10 Tf
+1 0 0 1 54 527.2500000000002 Tm
+(- npm.cmd run test:i18n: FAILED. Missing calendar translation keys across portals, plus) Tj
+/F1 10 Tf
+1 0 0 1 54 514.2500000000002 Tm
+(  missing Studio Admin task/operations keys and Account Manager Admin noTeam state key.) Tj
+/F1 10 Tf
+1 0 0 1 54 496.7000000000002 Tm
+(- npm.cmd run test:account-manager: FAILED. 72 passed, 8 failed. Main causes: DATABASE_URL) Tj
+/F1 10 Tf
+1 0 0 1 54 483.7000000000002 Tm
+(  is not configured for auth HTTP tests, navigation contract tests are out of sync with) Tj
+/F1 10 Tf
+1 0 0 1 54 470.7000000000002 Tm
+(  current navigation, and some expected 403 checks returned 401 because login/session setup) Tj
+/F1 10 Tf
+1 0 0 1 54 457.7000000000002 Tm
+(  failed.) Tj
+/F2 13 Tf
+1 0 0 1 54 427.1500000000002 Tm
+(Production Visibility) Tj
+/F1 10 Tf
+1 0 0 1 54 409.1500000000002 Tm
+(- Every portal feature is currently HIDDEN in) Tj
+/F1 10 Tf
+1 0 0 1 54 396.1500000000002 Tm
+(  shared/frontend/config/productionNavigation.js.) Tj
+/F1 10 Tf
+1 0 0 1 54 378.6000000000002 Tm
+(- The shell filters navigation using isProductionFeatureActive. PortalPage also blocks) Tj
+/F1 10 Tf
+1 0 0 1 54 365.6000000000002 Tm
+(  direct route access and renders Feature unavailable.) Tj
+/F1 10 Tf
+1 0 0 1 54 348.0500000000002 Tm
+(- This is a fail-closed production freeze. It protects users from unfinished JSON-backed) Tj
+/F1 10 Tf
+1 0 0 1 54 335.0500000000002 Tm
+(  workflows but means the application is not ready for real business use yet.) Tj
+/F2 13 Tf
+1 0 0 1 54 304.50000000000017 Tm
+(Portal Sections) Tj
+/F1 10 Tf
+1 0 0 1 54 286.50000000000017 Tm
+(- Studio Employee: Dashboard, My Tasks, Calendar, Media Library, Publish, Upload Activity,) Tj
+/F1 10 Tf
+1 0 0 1 54 273.50000000000017 Tm
+(  Notifications, Archive, Trash. Status: hidden.) Tj
+/F1 10 Tf
+1 0 0 1 54 255.95000000000016 Tm
+(- Studio Admin: Dashboard, Studio Progress, Calendar, Events, Team Tasks, Team Management,) Tj
+/F1 10 Tf
+1 0 0 1 54 242.95000000000016 Tm
+(  Assign Task, Media Library, Review Queue, Publish Packages, Announcements, Upload) Tj
+/F1 10 Tf
+1 0 0 1 54 229.95000000000016 Tm
+(  Activity, Activity Logs. Status: hidden.) Tj
+/F1 10 Tf
+1 0 0 1 54 212.40000000000015 Tm
+(- Manager: Dashboard, Calendar, Departments Overview, All Tasks, Assign Task, Task Progress,) Tj
+/F1 10 Tf
+1 0 0 1 54 199.40000000000015 Tm
+(  Media Overview, Reports, Department Activity. Status: hidden.) Tj
+/F1 10 Tf
+1 0 0 1 54 181.85000000000014 Tm
+(- Account Manager: Dashboard, My Tasks, Calendar, Clients & Events, Event Media, Published) Tj
+/F1 10 Tf
+1 0 0 1 54 168.85000000000014 Tm
+(  Packages, Studio Requests, Photo Update Requests, Feedback, Photographer Tasks, Upload) Tj
+/F1 10 Tf
+1 0 0 1 54 155.85000000000014 Tm
+(  Activity, Studies & Proposals, My Requests, Notifications, Account Manager Team. Status:) Tj
+/F1 10 Tf
+1 0 0 1 54 142.85000000000014 Tm
+(  hidden.) Tj
+/F1 10 Tf
+1 0 0 1 54 125.30000000000014 Tm
+(- Account Manager Admin: Dashboard, Department Progress, Calendar, Events, Team Tasks, Team) Tj
+/F1 10 Tf
+1 0 0 1 54 112.30000000000014 Tm
+(  Management, Assign Task, Client & Event Assignments, All Clients, Studio Requests,) Tj
+/F1 10 Tf
+1 0 0 1 54 99.30000000000014 Tm
+(  Published Packages, Photo Update Requests, Photographer Tasks, Upload Activity, Studies &) Tj
+/F1 10 Tf
+1 0 0 1 54 86.30000000000014 Tm
+(  Proposals, Announcements, Reports, Activity Logs, Notifications. Status: hidden.) Tj
+/F1 10 Tf
+1 0 0 1 54 68.75000000000014 Tm
+(- Super Admin: Dashboard, Calendar, Users, Tasks, Roles, Permissions, Departments, Security,) Tj
+/F1 10 Tf
+1 0 0 1 54 55.75000000000014 Tm
+(  2FA, Password Policy, Notifications, Email Templates, Microsoft, System Logs,) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 4409 >>
+stream
+BT
+/F1 10 Tf
+1 0 0 1 54 742 Tm
+(  Configuration. Status: hidden.) Tj
+/F2 13 Tf
+1 0 0 1 54 711.45 Tm
+(Manager Task Assignment and Employee Notifications) Tj
+/F1 10 Tf
+1 0 0 1 54 693.45 Tm
+(- Manager task APIs exist: GET /manager/tasks, POST /manager/tasks, PATCH) Tj
+/F1 10 Tf
+1 0 0 1 54 680.45 Tm
+(  /manager/tasks/:id.) Tj
+/F1 10 Tf
+1 0 0 1 54 662.9000000000001 Tm
+(- These routes are protected by manager role and permissions, but they still use JSON-backed) Tj
+/F1 10 Tf
+1 0 0 1 54 649.9000000000001 Tm
+(  portalData/localDatabase services. Therefore they are development-ready only, not) Tj
+/F1 10 Tf
+1 0 0 1 54 636.9000000000001 Tm
+(  production-ready.) Tj
+/F1 10 Tf
+1 0 0 1 54 619.3500000000001 Tm
+(- Notifications exist with create, list, read/unread, read-all, dismiss, and authorize-open) Tj
+/F1 10 Tf
+1 0 0 1 54 606.3500000000001 Tm
+(  behavior. But notification persistence still uses localDatabase.service.js, so employee) Tj
+/F1 10 Tf
+1 0 0 1 54 593.3500000000001 Tm
+(  notification behavior must be migrated to PostgreSQL before production release.) Tj
+/F2 13 Tf
+1 0 0 1 54 562.8000000000002 Tm
+(What Works Now) Tj
+/F1 10 Tf
+1 0 0 1 54 544.8000000000002 Tm
+(- Frontend production build works.) Tj
+/F1 10 Tf
+1 0 0 1 54 527.2500000000002 Tm
+(- Storage abstraction and OneDrive folder/path validation tests pass.) Tj
+/F1 10 Tf
+1 0 0 1 54 509.7000000000002 Tm
+(- PostgreSQL auth/session code exists and fails closed when DATABASE_URL is missing.) Tj
+/F1 10 Tf
+1 0 0 1 54 492.1500000000002 Tm
+(- PostgreSQL migrations exist for users, roles, permissions, clients, events, tasks, media,) Tj
+/F1 10 Tf
+1 0 0 1 54 479.1500000000002 Tm
+(  calendar events, todos, notifications, automation, packages, review/access structures, and) Tj
+/F1 10 Tf
+1 0 0 1 54 466.1500000000002 Tm
+(  audit logs.) Tj
+/F1 10 Tf
+1 0 0 1 54 448.6000000000002 Tm
+(- Calendar and personal todo APIs use PostgreSQL-backed phase2Persistence.service.js.) Tj
+/F1 10 Tf
+1 0 0 1 54 431.0500000000002 Tm
+(- Public photographer upload workflow exists and has focused tests, but current working-tree) Tj
+/F1 10 Tf
+1 0 0 1 54 418.0500000000002 Tm
+(  changes should be reviewed before release.) Tj
+/F2 13 Tf
+1 0 0 1 54 387.50000000000017 Tm
+(Main Missing Production Work) Tj
+/F1 10 Tf
+1 0 0 1 54 369.50000000000017 Tm
+(1. Migrate all business services away from localDatabase.service.js to PostgreSQL) Tj
+/F1 10 Tf
+1 0 0 1 54 356.50000000000017 Tm
+(  repositories.) Tj
+/F1 10 Tf
+1 0 0 1 54 338.95000000000016 Tm
+(2. Configure real DATABASE_URL/Supabase and run migrations/imports against a durable) Tj
+/F1 10 Tf
+1 0 0 1 54 325.95000000000016 Tm
+(  production database.) Tj
+/F1 10 Tf
+1 0 0 1 54 308.40000000000015 Tm
+(3. Fix failing translation parity checks.) Tj
+/F1 10 Tf
+1 0 0 1 54 290.85000000000014 Tm
+(4. Update or repair account-manager navigation contract tests after confirming desired) Tj
+/F1 10 Tf
+1 0 0 1 54 277.85000000000014 Tm
+(  navigation.) Tj
+/F1 10 Tf
+1 0 0 1 54 260.3000000000001 Tm
+(5. Rerun the full account-manager suite with a configured PostgreSQL test database.) Tj
+/F1 10 Tf
+1 0 0 1 54 242.7500000000001 Tm
+(6. Complete production Microsoft 365 / OneDrive setup and run real integration verification.) Tj
+/F1 10 Tf
+1 0 0 1 54 225.2000000000001 Tm
+(7. Manually test every enabled route, form, button, empty state, permission state, RTL) Tj
+/F1 10 Tf
+1 0 0 1 54 212.2000000000001 Tm
+(  layout, and light/dark theme after each feature is activated.) Tj
+/F1 10 Tf
+1 0 0 1 54 194.6500000000001 Tm
+(8. Review and commit or discard the current uncommitted photographer upload/database/style) Tj
+/F1 10 Tf
+1 0 0 1 54 181.6500000000001 Tm
+(  changes before deployment.) Tj
+/F2 13 Tf
+1 0 0 1 54 151.10000000000008 Tm
+(CLIP Embedding Search Plan) Tj
+/F1 10 Tf
+1 0 0 1 54 133.10000000000008 Tm
+(- Current media search is Microsoft Graph / OneDrive keyword search, not semantic vector) Tj
+/F1 10 Tf
+1 0 0 1 54 120.10000000000008 Tm
+(  search.) Tj
+/F1 10 Tf
+1 0 0 1 54 102.55000000000008 Tm
+(- No pgvector table, media_embeddings table, embedding worker, or CLIP service integration) Tj
+/F1 10 Tf
+1 0 0 1 54 89.55000000000008 Tm
+(  exists yet.) Tj
+/F1 10 Tf
+1 0 0 1 54 72.00000000000009 Tm
+(- Recommended design: store uploaded image embeddings in PostgreSQL using pgvector; generate) Tj
+/F1 10 Tf
+1 0 0 1 54 59.000000000000085 Tm
+(  image vectors after upload or sync; generate text query vectors with the same CLIP model;) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 1620 >>
+stream
+BT
+/F1 10 Tf
+1 0 0 1 54 742 Tm
+(  perform vector similarity search; then apply the existing permission filters before) Tj
+/F1 10 Tf
+1 0 0 1 54 729 Tm
+(  returning results.) Tj
+/F1 10 Tf
+1 0 0 1 54 711.45 Tm
+(- Required pieces: media_embeddings table, embedding job queue, CLIP service adapter,) Tj
+/F1 10 Tf
+1 0 0 1 54 698.45 Tm
+(  backfill command, search endpoint, frontend semantic search UI, audit/status tracking,) Tj
+/F1 10 Tf
+1 0 0 1 54 685.45 Tm
+(  retry logic, and tests for permission-scoped semantic results.) Tj
+/F2 13 Tf
+1 0 0 1 54 654.9000000000001 Tm
+(Recommended Release Order) Tj
+/F1 10 Tf
+1 0 0 1 54 636.9000000000001 Tm
+(1. Configure PostgreSQL/Supabase and validate auth/login/session in the target environment.) Tj
+/F1 10 Tf
+1 0 0 1 54 619.3500000000001 Tm
+(2. Migrate tasks and notifications first, because manager assignment and employee) Tj
+/F1 10 Tf
+1 0 0 1 54 606.3500000000001 Tm
+(  notification depend on them.) Tj
+/F1 10 Tf
+1 0 0 1 54 588.8000000000002 Tm
+(3. Migrate clients/events/media metadata and package workflows.) Tj
+/F1 10 Tf
+1 0 0 1 54 571.2500000000002 Tm
+(4. Validate OneDrive production storage, upload, retry, and recovery flows.) Tj
+/F1 10 Tf
+1 0 0 1 54 553.7000000000003 Tm
+(5. Enable one portal feature group at a time in productionNavigation.js only after tests and) Tj
+/F1 10 Tf
+1 0 0 1 54 540.7000000000003 Tm
+(  manual acceptance pass.) Tj
+/F1 10 Tf
+1 0 0 1 54 523.1500000000003 Tm
+(6. Add CLIP semantic search after media is PostgreSQL-backed, so embeddings can be linked to) Tj
+/F1 10 Tf
+1 0 0 1 54 510.1500000000003 Tm
+(  durable media records and permissions.) Tj
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000128 00000 n 
+0000000198 00000 n 
+0000000273 00000 n 
+0000005407 00000 n 
+0000005543 00000 n 
+0000010004 00000 n 
+0000010140 00000 n 
+0000011812 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+11949
+%%EOF
