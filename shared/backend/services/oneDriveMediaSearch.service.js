@@ -136,6 +136,7 @@ function toMediaSearchItem(item = {}) {
 
   return {
     id: item.id,
+    driveId: item.parentReference?.driveId || '',
     name: item.name,
     type,
     mimeType: item.file?.mimeType || '',

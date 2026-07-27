@@ -4,6 +4,7 @@ import {
   patchPortalResource,
   postNotificationAction,
   postPortalResource,
+  searchSemanticMedia,
 } from '@shared/services/api.js';
 
 const prefix = 'account-manager';
@@ -53,6 +54,7 @@ export const accountManagerApi = {
 
   listMedia: (params = {}) => get('media', params),
   getMedia: (mediaId) => get(`media/${encodeURIComponent(mediaId)}`),
+  semanticMediaSearch: (payload = {}) => searchSemanticMedia(payload),
 
   listPackages: (params = {}) => get('packages', params),
   getPackage: (packageId) => get(`packages/${encodeURIComponent(packageId)}`),

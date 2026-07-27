@@ -1,5 +1,5 @@
 import { getMicrosoftStorageConfig } from '../config/env.js';
-import { graphRequest, toDriveItemSummary } from './microsoftGraph.service.js';
+import { getGraphAccessToken, graphRequest, toDriveItemSummary } from './microsoftGraph.service.js';
 
 function encodePath(value = '') {
   return String(value)
@@ -172,6 +172,23 @@ export async function simpleUpload(driveId, parentItemId, fileName, body, { cont
 export async function getTemporaryDownloadReference(driveId, itemId, { fetchImpl } = {}) {
   const item = await graphRequest(`${itemPath(driveId, itemId)}?$select=id,name,@microsoft.graph.downloadUrl`, { fetchImpl });
   return item?.['@microsoft.graph.downloadUrl'] || null;
+}
+
+export async function getItemContentBuffer(driveId, itemId, { fetchImpl = fetch } = {}) {
+  const config = getMicrosoftStorageConfig();
+  const baseUrl = config.graphBaseUrl.replace(/\/+$/, '');
+  const accessToken = await getGraphAccessToken({ fetchImpl });
+  const response = await fetchImpl(`${baseUrl}${itemPath(driveId, itemId)}/content`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) {
+    const message = await response.text().catch(() => `Graph returned ${response.status}`);
+    const error = new Error(`Unable to download OneDrive item content: ${message}`);
+    error.status = response.status >= 500 ? 502 : response.status;
+    error.code = response.status === 404 ? 'STORAGE_ITEM_NOT_FOUND' : 'STORAGE_DOWNLOAD_FAILED';
+    throw error;
+  }
+  return Buffer.from(await response.arrayBuffer());
 }
 
 export async function getThumbnailSets(driveId, itemId, { fetchImpl } = {}) {

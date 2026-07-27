@@ -90,23 +90,27 @@ export async function searchAuthorizedMediaByEmbedding({
   if (!actorProfileId) throw new Error('Authenticated user is required for semantic media search.');
   const database = requireDatabase();
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
-  const elevated = ['super_admin', 'manager', 'studio_admin'].includes(actor.role);
-  if (!elevated && actor.role !== 'studio') {
+  const elevated = ['super_admin', 'manager', 'studio_admin', 'account_manager_admin'].includes(actor.role);
+  if (!elevated && !['studio', 'account_manager'].includes(actor.role)) {
     const error = new Error('Semantic media search is not enabled for this role.');
     error.status = 403;
     error.code = 'SEMANTIC_MEDIA_SEARCH_ROLE_DISABLED';
     throw error;
   }
 
-  const authorizationClause = elevated ? 'true' : 'media.uploaded_by = $6::uuid';
+  const authorizationClause = elevated
+    ? 'true'
+    : actor.role === 'studio'
+      ? 'media.uploaded_by = $6::uuid'
+      : 'clients.account_manager_id = $6::uuid';
   const values = [
     toVectorLiteral(embedding),
     embeddingSpace,
     safeLimit,
     clientId,
     eventId,
-    actorProfileId,
   ];
+  if (!elevated) values.push(actorProfileId);
   const { rows } = await database.query(
     `select
        media.id as media_id,
@@ -131,7 +135,7 @@ export async function searchAuthorizedMediaByEmbedding({
      from public.media_embeddings embeddings
      join public.media media on media.id = embeddings.media_id
      left join public.events events on events.id = media.event_id
-     left join public.clients clients on clients.id = media.client_id
+     left join public.clients clients on clients.id = coalesce(media.client_id, events.client_id)
      where embeddings.is_active
        and embeddings.embedding_space = $2
        and media.status = 'ACTIVE'

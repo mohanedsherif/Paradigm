@@ -24,6 +24,12 @@ export function getAuthToken() {
   return authToken;
 }
 
+export function resolveApiAssetUrl(pathname) {
+  if (!pathname) return '';
+  if (/^https?:\/\//i.test(pathname)) return pathname;
+  return `${API_BASE_URL}${pathname}`;
+}
+
 export function setAuthToken(token) {
   authToken = token || '';
   // Portal responses are scoped to the authenticated user, even when the
@@ -177,6 +183,21 @@ export function searchOneDriveMedia(params = {}) {
 
   const query = search.toString();
   return requestJson(`/api/onedrive/search${query ? `?${query}` : ''}`);
+}
+
+export function searchSemanticMedia(payload = {}) {
+  return requestJson('/api/media/search/semantic', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function createMediaAccessLinks(mediaId) {
+  return requestJson(`/api/media/${encodeURIComponent(mediaId)}/access-links`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' }
+  });
 }
 
 export function getOneDriveAuthorizeUrl() {

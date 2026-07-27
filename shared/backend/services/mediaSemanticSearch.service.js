@@ -1,5 +1,6 @@
 import { embedText } from './clipEmbedding.service.js';
 import { searchAuthorizedMediaByEmbedding } from '../db/repositories/mediaEmbeddings.repository.js';
+import { createSignedMediaAccessPath } from './mediaAccessToken.service.js';
 
 function clampLimit(limit) {
   const value = Number(limit || 50);
@@ -17,7 +18,9 @@ function oneDriveWebUrl(row) {
   return metadata.webUrl || metadata.oneDriveWebUrl || metadata.web_url || '';
 }
 
-function toResult(row) {
+function toResult(row, actor) {
+  const previewUrl = createSignedMediaAccessPath(row.media_id, 'preview', actor);
+  const downloadUrl = createSignedMediaAccessPath(row.media_id, 'download', actor);
   return {
     id: row.media_id,
     mediaId: row.media_id,
@@ -32,6 +35,10 @@ function toResult(row) {
       itemId: row.onedrive_item_id,
       webUrl: oneDriveWebUrl(row),
     },
+    previewUrl,
+    authorizedPreviewUrl: previewUrl,
+    downloadUrl,
+    allowDownload: true,
     event: row.event_id ? {
       id: row.event_id,
       name: row.event_name,
@@ -73,7 +80,7 @@ export async function searchMediaSemantically({ query, limit, clientId, eventId 
     modelName: embedded.modelName,
     modelVersion: embedded.modelVersion,
     embeddingSpace: embedded.embeddingSpace,
-    items: rows.map(toResult),
+    items: rows.map((row) => toResult(row, actor)),
     total: rows.length,
   };
 }

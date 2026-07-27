@@ -6661,6 +6661,10 @@ h1 {
   min-height: 42px;
 }
 
+.onedrive-media-search--semantic {
+  grid-template-columns: minmax(240px, 1.1fr) minmax(180px, 0.7fr) minmax(180px, 0.7fr) auto;
+}
+
 .onedrive-media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -6903,6 +6907,7 @@ h1 {
   .summary-grid,
   .asset-grid,
   .onedrive-media-search,
+  .onedrive-media-search--semantic,
   .queue-grid,
   .featured-grid,
   .field-grid--double,

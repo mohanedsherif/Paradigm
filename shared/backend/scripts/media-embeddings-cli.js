@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { embedImageFromUrl } from '../services/clipEmbedding.service.js';
-import { getTemporaryDownloadReference } from '../services/graphDrive.service.js';
+import { pathToFileURL } from 'url';
+import { embedImageFromBuffer, embedImageFromUrl } from '../services/clipEmbedding.service.js';
+import { getItemContentBuffer, getTemporaryDownloadReference } from '../services/graphDrive.service.js';
 import {
   findMediaNeedingEmbedding,
   markMediaEmbeddingStatus,
@@ -38,18 +39,19 @@ function mediaLabel(media) {
   return `${media.file_name || media.id} (${media.id})`;
 }
 
-async function embedMedia(media) {
+export async function embedMedia(media) {
   if (!media.onedrive_drive_id || !media.onedrive_item_id) {
     throw new Error('Media row is missing OneDrive drive/item identifiers.');
   }
 
   await markMediaEmbeddingStatus(media.id, 'processing');
   const downloadUrl = await getTemporaryDownloadReference(media.onedrive_drive_id, media.onedrive_item_id);
-  if (!downloadUrl) {
-    throw new Error('OneDrive did not return a temporary download URL.');
-  }
-
-  const embedded = await embedImageFromUrl(downloadUrl);
+  const embedded = downloadUrl
+    ? await embedImageFromUrl(downloadUrl)
+    : await embedImageFromBuffer(
+      await getItemContentBuffer(media.onedrive_drive_id, media.onedrive_item_id),
+      media.mime_type || 'application/octet-stream',
+    );
   await upsertMediaEmbedding({
     mediaId: media.id,
     embedding: embedded.embedding,
@@ -62,8 +64,7 @@ async function embedMedia(media) {
   });
 }
 
-async function run() {
-  const options = parseArgs(process.argv.slice(2));
+export async function runEmbeddingBackfill(options = {}) {
   const mediaRows = await findMediaNeedingEmbedding(options);
 
   let completed = 0;
@@ -73,22 +74,30 @@ async function run() {
     try {
       await embedMedia(media);
       completed += 1;
-      console.log(`embedded ${mediaLabel(media)}`);
+      if (!options.quiet) console.log(`embedded ${mediaLabel(media)}`);
     } catch (error) {
       failed += 1;
       await markMediaEmbeddingStatus(media.id, 'failed', { lastError: error.message }).catch(() => {});
-      console.error(`failed ${mediaLabel(media)}: ${error.message}`);
+      if (!options.quiet) console.error(`failed ${mediaLabel(media)}: ${error.message}`);
     }
   }
 
-  console.log(JSON.stringify({
+  const result = {
     scanned: mediaRows.length,
     completed,
     failed,
-  }));
+  };
+  if (!options.quiet) console.log(JSON.stringify(result));
+  return result;
 }
 
-run().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+async function run() {
+  await runEmbeddingBackfill(parseArgs(process.argv.slice(2)));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  run().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

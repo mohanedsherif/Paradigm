@@ -120,3 +120,13 @@ export async function embedImageFromUrl(imageUrl) {
   if (!imageUrl) throw createError('An image URL is required for CLIP image embedding.', 400, 'CLIP_IMAGE_URL_REQUIRED');
   return postEmbedding('/embed-image', { imageUrl });
 }
+
+export async function embedImageFromBuffer(imageBuffer, mimeType = 'application/octet-stream') {
+  if (!Buffer.isBuffer(imageBuffer) || imageBuffer.length === 0) {
+    throw createError('Image bytes are required for CLIP image embedding.', 400, 'CLIP_IMAGE_BYTES_REQUIRED');
+  }
+  return postEmbedding('/embed-image', {
+    imageBase64: imageBuffer.toString('base64'),
+    mimeType,
+  });
+}
