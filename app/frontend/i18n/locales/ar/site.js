@@ -61,18 +61,13 @@ export default {
     },
     studioAdmin: {
       title: 'بوابة إدارة الاستوديو', breadcrumb: 'إدارة الاستوديو',
-      nav: { dashboard: 'لوحة التحكم', progress: 'تقدم الاستوديو', events: 'الفعاليات', tasks: 'مهام الفريق', team: 'إدارة الفريق', tasks_assign: 'إسناد مهمة', media: 'مكتبة الوسائط', reviews: 'قائمة المراجعة', pr_approvals: 'موافقات العلاقات العامة', publications: 'نشر الحزم', tickets: 'التذاكر', announcements: 'الإعلانات', uploads: 'نشاط الرفع', onedrive_status: 'حالة OneDrive', activity: 'سجلات النشاط' },
-      pages: { dashboard: 'لوحة تحكم إدارة الاستوديو', events: 'إدارة فعاليات الاستوديو', tasks: 'مهام فريق الاستوديو', team: 'إدارة فريق الاستوديو', tickets: 'التذاكر', tasks_assign: 'إسناد مهمة للاستوديو', media: 'مكتبة وسائط الاستوديو', progress: 'تقدم الاستوديو', reviews: 'قائمة مراجعة الوسائط والحزم', pr_approvals: 'موافقات حزم العلاقات العامة', publications: 'نشر حزم الاستوديو', announcements: 'إعلانات الاستوديو', uploads: 'نشاط رفع الاستوديو', storage: 'تخزين OneDrive والمزامنة', onedrive_status: 'تخزين OneDrive والمزامنة', activity: 'سجلات نشاط الاستوديو' }
+      nav: { dashboard: 'لوحة التحكم', progress: 'تقدم الاستوديو', events: 'الفعاليات', tasks: 'مهام الفريق', team: 'إدارة الفريق', tasks_assign: 'إسناد مهمة', media: 'مكتبة الوسائط', reviews: 'قائمة المراجعة', pr_approvals: 'موافقات العلاقات العامة', publications: 'نشر الحزم', tickets: 'التذاكر', announcements: 'الإعلانات', uploads: 'نشاط الرفع', activity: 'سجلات النشاط' },
+      pages: { dashboard: 'لوحة تحكم إدارة الاستوديو', events: 'إدارة فعاليات الاستوديو', tasks: 'مهام فريق الاستوديو', team: 'إدارة فريق الاستوديو', tickets: 'التذاكر', tasks_assign: 'إسناد مهمة للاستوديو', media: 'مكتبة وسائط الاستوديو', progress: 'تقدم الاستوديو', reviews: 'قائمة مراجعة الوسائط والحزم', pr_approvals: 'موافقات حزم العلاقات العامة', publications: 'نشر حزم الاستوديو', announcements: 'إعلانات الاستوديو', uploads: 'نشاط رفع الاستوديو', activity: 'سجلات نشاط الاستوديو' }
     },
     manager: {
       title: 'بوابة المدير', breadcrumb: 'الإدارة',
       nav: { dashboard: 'لوحة التحكم', departments: 'نظرة عامة على الأقسام', tasks: 'كل المهام', assign_task: 'إسناد مهمة', progress: 'تقدم المهام', media: 'نظرة عامة على الوسائط', reports: 'التقارير', activity: 'نشاط الأقسام' },
       pages: { dashboard: 'لوحة تحكم المدير', departments: 'نظرة عامة على الأقسام', tasks: 'كل المهام', assign_task: 'إسناد مهمة', progress: 'تقدم المهام', media: 'نظرة عامة على الوسائط', reports: 'التقارير', activity: 'نشاط الأقسام' }
-    },
-    marketing: {
-      title: 'بوابة التسويق', breadcrumb: 'التسويق',
-      nav: { dashboard: 'لوحة التحكم', media: 'مكتبة وسائط التسويق', upload: 'رفع وسائط التسويق', metadata: 'تعديل البيانات الوصفية', pr_material: 'مواد العلاقات العامة', studio_requests: 'طلبات الاستوديو', tasks: 'مهامي', comments: 'التعليقات', published: 'الأصول المنشورة' },
-      pages: { dashboard: 'لوحة تحكم التسويق', media: 'مكتبة وسائط التسويق', upload: 'رفع وسائط التسويق', metadata: 'تعديل البيانات الوصفية', pr_material: 'مواد العلاقات العامة', studio_requests: 'طلبات الاستوديو', tasks: 'مهامي', comments: 'التعليقات', published: 'الأصول المنشورة' }
     },
     accountManager: {
       title: 'بوابة مسؤول الحساب', breadcrumb: 'إدارة الحسابات',
@@ -116,8 +111,8 @@ export default {
   connectionStatus: { ONLINE: 'متصل', OFFLINE: 'غير متصل', CHECKING: 'جارٍ التحقق…', CONNECTED: 'متصل', DISCONNECTED: 'غير متصل' },
   status: { OPEN: 'مفتوحة', IN_PROGRESS: 'قيد التنفيذ', COMPLETED: 'مكتملة', CLOSED: 'مغلقة', PENDING: 'معلقة', ACTIVE: 'نشطة', INACTIVE: 'غير نشطة', ONLINE: 'متصل', OFFLINE: 'غير متصل' },
   priority: { LOW: 'منخفضة', NORMAL: 'عادية', MEDIUM: 'متوسطة', HIGH: 'عالية', IMPORTANT: 'مهمة', URGENT: 'عاجلة', CRITICAL: 'حرجة' },
-  role: { STUDIO: 'الاستوديو', STUDIO_ADMIN: 'مسؤول الاستوديو', MANAGER: 'مدير', MARKETING: 'التسويق', ACCOUNT_MANAGER: 'مسؤول حساب', ACCOUNT_MANAGER_ADMIN: 'مدير مسؤولي الحسابات', SUPER_ADMIN: 'مسؤول النظام / تقنية المعلومات' },
-  roles: { studio: 'الاستوديو', studio_admin: 'مسؤول الاستوديو', manager: 'مدير', marketing: 'التسويق', account_manager: 'مسؤول حساب', account_manager_admin: 'مدير مسؤولي الحسابات', super_admin: 'مسؤول النظام / تقنية المعلومات', unknown: 'دور غير معروف' },
-  department: { STUDIO: 'الاستوديو', MANAGEMENT: 'الإدارة', MARKETING: 'التسويق', ACCOUNT_MANAGEMENT: 'إدارة الحسابات', IT: 'تقنية المعلومات' },
+  role: { STUDIO: 'الاستوديو', STUDIO_ADMIN: 'مسؤول الاستوديو', MANAGER: 'مدير', ACCOUNT_MANAGER: 'مسؤول حساب', ACCOUNT_MANAGER_ADMIN: 'مدير مسؤولي الحسابات', SUPER_ADMIN: 'مسؤول النظام / تقنية المعلومات' },
+  roles: { studio: 'الاستوديو', studio_admin: 'مسؤول الاستوديو', manager: 'مدير', account_manager: 'مسؤول حساب', account_manager_admin: 'مدير مسؤولي الحسابات', super_admin: 'مسؤول النظام / تقنية المعلومات', unknown: 'دور غير معروف' },
+  department: { STUDIO: 'الاستوديو', MANAGEMENT: 'الإدارة', ACCOUNT_MANAGEMENT: 'إدارة الحسابات', IT: 'تقنية المعلومات' },
   notifications: { openPanel: 'فتح الإشعارات' }
 };

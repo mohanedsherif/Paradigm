@@ -3533,6 +3533,284 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
   object-fit: cover;
 }
 
+.studio-onedrive-media {
+  gap: 18px;
+}
+
+.studio-media-search {
+  display: grid;
+  gap: 14px;
+}
+
+.studio-media-search__box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.studio-media-search__box span {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.studio-media-search__box input {
+  min-height: 54px;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+
+.studio-media-examples,
+.studio-media-filters,
+.studio-media-results-meta,
+.studio-onedrive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.studio-media-examples .studio-chip {
+  cursor: pointer;
+}
+
+.studio-media-filters label {
+  display: grid;
+  gap: 6px;
+  min-width: min(240px, 100%);
+}
+
+.studio-media-filters span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.studio-media-results-meta {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.studio-onedrive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.studio-onedrive-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.34);
+  color: var(--muted-strong);
+}
+
+.studio-onedrive-card.is-selected {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+  box-shadow: 0 16px 32px rgba(0, 229, 163, 0.08);
+}
+
+.studio-onedrive-card__preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: rgba(2, 6, 23, 0.5);
+  color: var(--portal-accent);
+  cursor: pointer;
+}
+
+.studio-onedrive-card__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.studio-onedrive-card__folder {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 44px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.studio-onedrive-card__body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+}
+
+.studio-onedrive-card__heading {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.studio-onedrive-card__heading strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-onedrive-card__heading span,
+.studio-onedrive-status {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.studio-onedrive-status {
+  display: inline-flex;
+  width: fit-content;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--border));
+  border-radius: 999px;
+  color: var(--primary);
+}
+
+.studio-onedrive-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.studio-onedrive-meta div {
+  min-width: 0;
+}
+
+.studio-onedrive-meta dt {
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.studio-onedrive-meta dd {
+  margin: 2px 0 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-strong);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-onedrive-actions {
+  padding: 0 12px 12px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.studio-onedrive-card:hover .studio-onedrive-actions,
+.studio-onedrive-card:focus-within .studio-onedrive-actions {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.studio-media-load-more {
+  justify-self: center;
+  margin-top: 4px;
+}
+
+.studio-media-preview-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+}
+
+.studio-media-preview-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.76);
+}
+
+.studio-media-preview-modal__panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  width: min(980px, 100%);
+  max-height: min(760px, 92vh);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.studio-media-preview-modal__panel header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: start;
+}
+
+.studio-media-preview-modal__panel h3,
+.studio-media-preview-modal__panel p {
+  margin: 0;
+}
+
+.studio-media-preview-modal__image {
+  display: grid;
+  place-items: center;
+  min-height: 280px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.38);
+}
+
+.studio-media-preview-modal__image img {
+  max-width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+}
+
+@media (max-width: 720px) {
+  .studio-media-search__box {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-media-search__box button {
+    width: 100%;
+  }
+
+  .studio-onedrive-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-onedrive-actions {
+    opacity: 1;
+    transform: none;
+  }
+
+  .studio-media-preview-modal {
+    padding: 10px;
+  }
+}
+
 .studio-portal {
   gap: 22px;
 }
@@ -9285,6 +9563,29 @@ h1 {
 :root[data-theme="light"] .portal-shell--studio .studio-ticket-message--mine {
   border-color: #b8e2d9;
   background: #e8f8f4;
+}
+
+:root[data-theme="light"] .portal-shell--studioAdmin .studio-onedrive-card,
+:root[data-theme="light"] .portal-shell--studioAdmin .studio-media-preview-modal__panel {
+  border-color: #dce5ef;
+  background: #f8faff;
+  color: #50627d;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .portal-shell--studioAdmin .studio-onedrive-card__preview,
+:root[data-theme="light"] .portal-shell--studioAdmin .studio-media-preview-modal__image {
+  border-color: #d6e5ed;
+  background: linear-gradient(135deg, #edf8fa, #f7faff);
+  color: #168aa4;
+}
+
+:root[data-theme="light"] .portal-shell--studioAdmin .studio-onedrive-card__heading strong {
+  color: #263f72;
+}
+
+:root[data-theme="light"] .portal-shell--studioAdmin .studio-onedrive-meta dd {
+  color: #50627d;
 }
 
 :root[data-theme="light"] .portal-shell--studioAdmin .studio-ticket-message--system,

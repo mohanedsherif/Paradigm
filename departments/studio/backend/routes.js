@@ -11,6 +11,7 @@ import {
 } from '../../../shared/backend/services/portalData.service.js';
 import {
   createStudioAdminTask,
+  createStudioAdminAnnouncement,
   createStudioTicket,
   createStudioTicketMessage,
   createStudioTaskVersion,
@@ -21,12 +22,15 @@ import {
   getStudioMediaLibrary,
   getStudioProgressOverview,
   getStudioTeamOverview,
+  listStudioAdminAnnouncements,
   listStudioTickets,
   listStudioTasksForEmployee,
   listStudioActivityLogs,
   listStudioAdminTasks,
   listStudioEmployees,
   reassignStudioAdminTask,
+  publishStudioAdminAnnouncement,
+  archiveStudioAdminAnnouncement,
   reviewStudioTaskVersion,
   updateStudioTicket,
   updateStudioAdminTask,
@@ -324,7 +328,7 @@ router.post('/studio-admin/storage/reconcile', requireAnyRole(['studio_admin']),
   data(res, await reconcileStudioStorage(req.body, req.user));
 }));
 
-router.get('/studio-admin/uploads', requireAnyRole(['studio_admin']), requirePermission('studio.uploads.manage'), asyncHandler((req, res) => {
+router.get('/studio-admin/uploads', requireAnyRole(['studio_admin']), requirePermission('studio.uploads.view'), asyncHandler((req, res) => {
   data(res, listStudioUploadBatches(req.user));
 }));
 
@@ -399,6 +403,22 @@ router.patch('/studio-admin/tickets/:id', requireAnyRole(['studio_admin']), requ
 
 router.post('/studio-admin/tickets/:id/messages', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
   data(res, createStudioTicketMessage(req.params.id, req.body, req.user), 201);
+}));
+
+router.get('/studio-admin/announcements', requireAnyRole(['studio_admin']), requirePermission('studio.announcements.create'), asyncHandler((_req, res) => {
+  data(res, listStudioAdminAnnouncements());
+}));
+
+router.post('/studio-admin/announcements', requireAnyRole(['studio_admin']), requirePermission('studio.announcements.create'), asyncHandler((req, res) => {
+  data(res, createStudioAdminAnnouncement(req.body || {}, req.user), 201);
+}));
+
+router.post('/studio-admin/announcements/:id/publish', requireAnyRole(['studio_admin']), requirePermission('studio.announcements.create'), asyncHandler((req, res) => {
+  data(res, publishStudioAdminAnnouncement(req.params.id, req.user));
+}));
+
+router.post('/studio-admin/announcements/:id/archive', requireAnyRole(['studio_admin']), requirePermission('studio.announcements.create'), asyncHandler((req, res) => {
+  data(res, archiveStudioAdminAnnouncement(req.params.id, req.user));
 }));
 
 router.get('/studio-admin/review-ready', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler((_req, res) => {

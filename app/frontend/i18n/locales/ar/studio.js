@@ -43,7 +43,6 @@ export default {
       },
       department: {
         studio: 'الاستوديو',
-        marketing: 'التسويق',
         management: 'الإدارة',
         account_management: 'إدارة الحسابات',
         it: 'تقنية المعلومات'

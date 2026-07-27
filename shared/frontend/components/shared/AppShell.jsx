@@ -8,6 +8,7 @@ import { RoleBadge } from './RoleBadge.jsx';
 import { ThemeSwitcher, LanguageSwitcher } from '@app/components/PreferenceSwitchers.jsx';
 import { NotificationBell } from '@app/components/NotificationBell.jsx';
 import { usePreferences } from '@app/providers/PreferencesProvider.jsx';
+import { isProductionFeatureActive } from '@shared/config/productionNavigation.js';
 
 function NavIcon({ label, icon: preferredIcon }) {
   const lower = `${preferredIcon || ''} ${label}`.toLowerCase();
@@ -167,7 +168,7 @@ function AccountPanel({ user, collapsed, mobile, navigate, logout, t, config }) 
   );
 }
 
-function TopbarPreferenceButtons({ t }) {
+function TopbarPreferenceButtons({ t, showNotifications = false }) {
   const { theme, language, setTheme, setLanguage } = usePreferences();
   const nextTheme = theme === 'DARK' ? 'LIGHT' : 'DARK';
   const nextLanguage = language === 'ar' ? 'en' : 'ar';
@@ -194,7 +195,7 @@ function TopbarPreferenceButtons({ t }) {
       >
         <span className="portal-icon-button__emoji" aria-hidden="true">🌐</span>
       </button>
-      <NotificationBell />
+      {showNotifications ? <NotificationBell /> : null}
     </div>
   );
 }
@@ -219,7 +220,9 @@ export function AppShell({ config }) {
     const permissions = new Set(user?.permissions || []);
     return navGroups.map((section) => ({
       ...section,
-      items: section.items.filter((item) => !item.hidden && (!item.permission || permissions.has('*') || permissions.has(item.permission)))
+      items: section.items.filter((item) => !item.hidden
+        && isProductionFeatureActive(config.key, item.route)
+        && (!item.permission || permissions.has('*') || permissions.has(item.permission)))
     })).filter((section) => section.items.length);
   }, [navGroups, user?.permissions]);
   const visibleNav = useMemo(() => visibleGroups.flatMap((section) => section.items), [visibleGroups]);
@@ -418,7 +421,7 @@ export function AppShell({ config }) {
           </div>
           {primaryAction()}
           <div className="portal-user">
-            <TopbarPreferenceButtons t={t} />
+            <TopbarPreferenceButtons t={t} showNotifications={isProductionFeatureActive(config.key, `/${config.prefix}/notifications`)} />
             <div className="avatar">{user?.initials || 'U'}</div>
             <div>
               <strong>{user?.name}</strong>

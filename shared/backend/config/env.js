@@ -61,6 +61,11 @@ export const env = {
   frontendDist: path.resolve(__dirname, '../../../frontend/dist'),
   frontendUrl: process.env.FRONTEND_URL || 'https://paradigm-frontend-production.up.railway.app',
   publicApiUrl: process.env.PUBLIC_API_URL || 'https://paradigm-backend-production.up.railway.app',
+  databaseUrl: process.env.DATABASE_URL || '',
+  supabaseUrl: process.env.SUPABASE_URL || '',
+  supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
+  // Server-only. Never serialize this value or pass it to frontend code.
+  supabaseSecretKey: process.env.SUPABASE_SECRET_KEY || '',
   secureStorageKey: process.env.STORAGE_ENCRYPTION_KEY || process.env.APP_ENCRYPTION_KEY || '',
   auth: {
     sessionTtlMs: Number(process.env.AUTH_SESSION_TTL_MS) || 8 * 60 * 60 * 1000,

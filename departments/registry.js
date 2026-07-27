@@ -1,14 +1,12 @@
 import { accountManagementDepartmentConfigs, accountManagementPagePermissions, accountManagementResourceEndpoints } from './account-management/frontend/config.js';
 import { adminDepartmentConfigs, adminPagePermissions, adminResourceEndpoints } from './admin/frontend/config.js';
 import { managerDepartmentConfigs, managerPagePermissions, managerResourceEndpoints } from './manager/frontend/config.js';
-import { marketingDepartmentConfigs, marketingPagePermissions, marketingResourceEndpoints } from './marketing/frontend/config.js';
 import { studioDepartmentConfigs, studioPagePermissions, studioResourceEndpoints } from './studio/frontend/config.js';
 
 export const roleRedirects = {
   studio: '/studio/dashboard',
   studio_admin: '/studio-admin/dashboard',
   manager: '/manager/dashboard',
-  marketing: '/marketing/dashboard',
   account_manager: '/account-manager/dashboard',
   account_manager_admin: '/account-manager-admin/dashboard',
   super_admin: '/admin/dashboard'
@@ -17,7 +15,6 @@ export const roleRedirects = {
 export const departmentRedirects = {
   studio: '/studio/dashboard',
   management: '/manager/dashboard',
-  marketing: '/marketing/dashboard',
   account_management: '/account-manager/dashboard',
   it: '/admin/dashboard'
 };
@@ -26,7 +23,6 @@ export const roleLabels = {
   studio: 'Studio',
   studio_admin: 'Studio Admin',
   manager: 'Manager',
-  marketing: 'Marketing',
   account_manager: 'Account Manager',
   account_manager_admin: 'Account Manager Admin',
   super_admin: 'Super Admin / IT'
@@ -35,7 +31,6 @@ export const roleLabels = {
 export const departmentPortalConfigs = {
   ...studioDepartmentConfigs,
   ...managerDepartmentConfigs,
-  ...marketingDepartmentConfigs,
   ...accountManagementDepartmentConfigs,
   ...adminDepartmentConfigs
 };
@@ -43,7 +38,6 @@ export const departmentPortalConfigs = {
 export const departmentResourceEndpoints = {
   ...studioResourceEndpoints,
   ...managerResourceEndpoints,
-  ...marketingResourceEndpoints,
   ...accountManagementResourceEndpoints,
   ...adminResourceEndpoints
 };
@@ -51,7 +45,6 @@ export const departmentResourceEndpoints = {
 export const departmentPagePermissions = {
   ...studioPagePermissions,
   ...managerPagePermissions,
-  ...marketingPagePermissions,
   ...accountManagementPagePermissions,
   ...adminPagePermissions
 };

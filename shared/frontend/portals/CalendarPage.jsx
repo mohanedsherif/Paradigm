@@ -8,7 +8,7 @@ import 'react-big-calendar/lib/addons/dragAndDrop/styles.css';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
-import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
+import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { departmentResourceEndpoints } from '@departments/registry.js';
 
 const calendarLocalizer = dateFnsLocalizer({
@@ -26,7 +26,6 @@ const taskEndpointByPortal = {
   studio: 'studio/tasks',
   studioAdmin: 'studio-admin/tasks',
   manager: 'manager/tasks',
-  marketing: 'marketing/tasks',
   accountManager: 'account-manager/tasks',
   accountManagerAdmin: 'account-manager-admin/tasks',
   admin: 'admin/tasks',
@@ -234,14 +233,14 @@ function normalizeTaskEvent(task, fallbackName) {
 }
 
 function normalizePersonalEvent(event) {
-  const start = toDate(event.start || event.date);
+  const start = toDate(event.starts_at || event.startsAt || event.start || event.date);
   if (!start) return null;
-  const end = toDate(event.end) || addMinutes(start, 60);
+  const end = toDate(event.ends_at || event.endsAt || event.end) || addMinutes(start, 60);
   return {
     ...event,
     id: `personal-${event.id}`,
     source: 'personal',
-    date: event.date || event.start,
+    date: event.starts_at || event.startsAt || event.date || event.start,
     dateKey: toDateKey(start),
     start,
     end,
@@ -251,12 +250,26 @@ function normalizePersonalEvent(event) {
   };
 }
 
-function personalStorageKey(user, config) {
-  return `paradigm.calendar.${config.key}.${user?.id || user?.email || 'guest'}`;
-}
-
-function todoStorageKey(user, config) {
-  return `paradigm.calendar.todos.${config.key}.${user?.id || user?.email || 'guest'}`;
+function normalizeTodoEvent(todo) {
+  const start = toDate(todo.due_at || todo.dueAt || todo.created_at);
+  if (!start) return null;
+  return {
+    id: `todo-${todo.id}`,
+    entityId: String(todo.id),
+    source: 'todo',
+    title: todo.title || 'To-do',
+    description: todo.description || '',
+    date: todo.due_at || todo.dueAt || todo.created_at,
+    dateKey: toDateKey(start),
+    start,
+    end: addMinutes(start, 30),
+    allDay: false,
+    assignee: { id: 'personal', name: 'My to-dos' },
+    status: String(todo.status || 'PENDING').toLowerCase(),
+    tone: String(todo.status || '').toUpperCase() === 'DONE' ? 'done' : 'personal',
+    meta: todo.priority || '',
+    raw: todo,
+  };
 }
 
 function sortEvents(left, right) {
@@ -295,6 +308,7 @@ export function CalendarPage({ config, title = 'Calendar' }) {
   const [clients, setClients] = useState([]);
   const [events, setEvents] = useState([]);
   const [personalEvents, setPersonalEvents] = useState([]);
+  const [todos, setTodos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -308,26 +322,20 @@ export function CalendarPage({ config, title = 'Calendar' }) {
     return { type: 'personal', title: '', start: toDateTimeInput(start), end: toDateTimeInput(end), note: '', assigneeUserId: '', priority: 'medium', clientId: '', eventId: '', taskType: 'other' };
   });
   const [quickTodo, setQuickTodo] = useState(() => ({ title: '', start: toDateTimeInput(new Date()) }));
-  const [completedTodoIds, setCompletedTodoIds] = useState([]);
-  const storageKey = useMemo(() => personalStorageKey(user, config), [config, user]);
-  const todoKey = useMemo(() => todoStorageKey(user, config), [config, user]);
   const endpoint = departmentResourceEndpoints[`${config.key}:calendar`] || taskEndpointByPortal[config.key] || departmentResourceEndpoints[`${config.key}:tasks`];
 
   useEffect(() => {
-    try {
-      setPersonalEvents(JSON.parse(window.localStorage.getItem(storageKey) || '[]'));
-    } catch {
-      setPersonalEvents([]);
-    }
-  }, [storageKey]);
-
-  useEffect(() => {
-    try {
-      setCompletedTodoIds(JSON.parse(window.localStorage.getItem(todoKey) || '[]'));
-    } catch {
-      setCompletedTodoIds([]);
-    }
-  }, [todoKey]);
+    let cancelled = false;
+    Promise.allSettled([
+      getPortalResource('calendar/events', { forceRefresh: true }),
+      getPortalResource('todos', { forceRefresh: true }),
+    ]).then(([calendarResponse, todoResponse]) => {
+      if (cancelled) return;
+      setPersonalEvents(calendarResponse.status === 'fulfilled' ? asList(calendarResponse.value.data) : []);
+      setTodos(todoResponse.status === 'fulfilled' ? asList(todoResponse.value.data?.items || todoResponse.value.data) : []);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   async function loadTasks({ showLoading = true } = {}) {
     if (!endpoint) {
@@ -429,9 +437,11 @@ export function CalendarPage({ config, title = 'Calendar' }) {
 
   const personalCalendarEvents = useMemo(() => personalEvents.map(normalizePersonalEvent).filter(Boolean), [personalEvents]);
 
+  const todoCalendarEvents = useMemo(() => todos.map(normalizeTodoEvent).filter(Boolean), [todos]);
+
   const allEvents = useMemo(
-    () => [...taskEvents, ...personalCalendarEvents].sort(sortEvents),
-    [personalCalendarEvents, taskEvents]
+    () => [...taskEvents, ...personalCalendarEvents, ...todoCalendarEvents].sort(sortEvents),
+    [personalCalendarEvents, taskEvents, todoCalendarEvents]
   );
 
   const sharedEvents = useMemo(
@@ -470,24 +480,13 @@ export function CalendarPage({ config, title = 'Calendar' }) {
 
   const todayKey = toDateKey(new Date());
   const upcoming = visibleEvents.filter((event) => event.dateKey >= todayKey).slice(0, 6);
-  const completedTodoSet = useMemo(() => new Set(completedTodoIds), [completedTodoIds]);
   const todoItems = useMemo(() => (
     visibleEvents
-      .map((event) => ({ ...event, completed: completedTodoSet.has(event.id) || ['completed', 'approved'].includes(event.status) }))
+      .map((event) => ({ ...event, completed: ['completed', 'approved', 'done'].includes(event.status) }))
       .sort((left, right) => Number(left.completed) - Number(right.completed) || sortEvents(left, right))
       .slice(0, 12)
-  ), [completedTodoSet, visibleEvents]);
+  ), [visibleEvents]);
   const openTodoCount = todoItems.filter((event) => !event.completed).length;
-
-  function savePersonalEvents(nextEvents) {
-    setPersonalEvents(nextEvents);
-    window.localStorage.setItem(storageKey, JSON.stringify(nextEvents));
-  }
-
-  function saveCompletedTodoIds(nextIds) {
-    setCompletedTodoIds(nextIds);
-    window.localStorage.setItem(todoKey, JSON.stringify(nextIds));
-  }
 
   async function addPlannerEvent(event) {
     event.preventDefault();
@@ -567,55 +566,51 @@ export function CalendarPage({ config, title = 'Calendar' }) {
       return;
     }
 
-    savePersonalEvents([
-      ...personalEvents,
-      {
-        id: `${Date.now()}`,
-        title: form.title.trim(),
-        description: form.note.trim(),
-        date: dateKey,
-        start: start.toISOString(),
-        end: end > start ? end.toISOString() : addMinutes(start, 60).toISOString(),
-        allDay: false,
-      },
-    ]);
-    setForm((current) => ({ ...current, title: '', note: '', start: form.start, end: form.end }));
-    setSelectedAssignee('personal');
-    setCreateDialogOpen(false);
-    setSaving(false);
+    try {
+      const response = await postPortalResource('calendar/events', {
+        title: form.title.trim(), description: form.note.trim(), startsAt: start.toISOString(),
+        endsAt: (end > start ? end : addMinutes(start, 60)).toISOString(), allDay: false,
+      });
+      setPersonalEvents((current) => [...current, response.data]);
+      setForm((current) => ({ ...current, title: '', note: '', start: form.start, end: form.end }));
+      setSelectedAssignee('personal');
+      setCreateDialogOpen(false);
+    } catch (requestError) {
+      setMoveMessage(requestError.message || 'Could not create calendar event.');
+    } finally { setSaving(false); }
   }
 
-  function addQuickTodo(event) {
+  async function addQuickTodo(event) {
     event.preventDefault();
     const start = toDate(quickTodo.start);
     if (!quickTodo.title.trim() || !start) return;
-    savePersonalEvents([
-      ...personalEvents,
-      {
-        id: `${Date.now()}`,
-        title: quickTodo.title.trim(),
-        description: '',
-        date: toDateKey(start),
-        start: start.toISOString(),
-        end: addMinutes(start, 30).toISOString(),
-        allDay: false,
-      },
-    ]);
-    setQuickTodo({ title: '', start: quickTodo.start });
-    setSelectedAssignee('personal');
+    try {
+      const response = await postPortalResource('todos', { title: quickTodo.title.trim(), dueAt: start.toISOString() });
+      setTodos((current) => [...current, response.data]);
+      setQuickTodo({ title: '', start: quickTodo.start });
+      setSelectedAssignee('personal');
+    } catch (requestError) { setMoveMessage(requestError.message || 'Could not add to-do.'); }
   }
 
-  function removePersonalEvent(eventId) {
-    savePersonalEvents(personalEvents.filter((event) => `personal-${event.id}` !== eventId));
-    saveCompletedTodoIds(completedTodoIds.filter((id) => id !== eventId));
+  async function removePersonalEvent(eventId) {
+    const [kind, id] = String(eventId).split('-', 2);
+    try {
+      await deletePortalResource(kind === 'todo' ? `todos/${encodeURIComponent(id)}` : `calendar/events/${encodeURIComponent(id)}`);
+      if (kind === 'todo') setTodos((current) => current.filter((item) => String(item.id) !== id));
+      else setPersonalEvents((current) => current.filter((item) => String(item.id) !== id));
+    } catch (requestError) { setMoveMessage(requestError.message || 'Could not remove item.'); }
   }
 
-  function toggleTodo(eventId) {
-    saveCompletedTodoIds(
-      completedTodoSet.has(eventId)
-        ? completedTodoIds.filter((id) => id !== eventId)
-        : [...completedTodoIds, eventId]
-    );
+  async function toggleTodo(eventId) {
+    if (!String(eventId).startsWith('todo-')) return;
+    const id = String(eventId).slice(5);
+    const todo = todos.find((item) => String(item.id) === id);
+    if (!todo) return;
+    const status = String(todo.status).toUpperCase() === 'DONE' ? 'PENDING' : 'DONE';
+    try {
+      const response = await patchPortalResource(`todos/${encodeURIComponent(id)}`, { status });
+      setTodos((current) => current.map((item) => String(item.id) === id ? response.data : item));
+    } catch (requestError) { setMoveMessage(requestError.message || 'Could not update to-do.'); }
   }
 
   function updateTaskDate(taskId, dateKey, start, end) {
@@ -645,13 +640,14 @@ export function CalendarPage({ config, title = 'Calendar' }) {
     setMoveMessage('Task date updated.');
   }
 
-  function updatePersonalEventTime(eventId, start, end) {
+  async function updatePersonalEventTime(eventId, start, end) {
     const dateKey = toDateKey(start);
-    savePersonalEvents(personalEvents.map((item) => (
-      `personal-${item.id}` === eventId
-        ? { ...item, date: dateKey, start: start.toISOString(), end: (end || addMinutes(start, 60)).toISOString(), allDay: false }
-        : item
-    )));
+    const id = String(eventId).slice('personal-'.length);
+    const response = await patchPortalResource(`calendar/events/${encodeURIComponent(id)}`, {
+      startsAt: start.toISOString(), endsAt: (end || addMinutes(start, 60)).toISOString(), allDay: false,
+    });
+    setPersonalEvents((current) => current.map((item) => String(item.id) === id ? response.data : item));
+    return dateKey;
   }
 
   async function moveEvent(eventId, start, end) {
@@ -661,8 +657,8 @@ export function CalendarPage({ config, title = 'Calendar' }) {
     setMoveMessage('');
 
     if (event.source === 'personal') {
-      updatePersonalEventTime(eventId, start, end);
-      setMoveMessage('Personal block moved.');
+      try { await updatePersonalEventTime(eventId, start, end); setMoveMessage('Personal block moved.'); }
+      catch (requestError) { setMoveMessage(requestError.message || 'Could not move calendar event.'); }
       return;
     }
 
@@ -683,8 +679,9 @@ export function CalendarPage({ config, title = 'Calendar' }) {
 
   function handleEventResize({ event, start, end }) {
     if (event.source === 'personal') {
-      updatePersonalEventTime(event.id, start, end);
-      setMoveMessage('Personal block resized.');
+      void updatePersonalEventTime(event.id, start, end)
+        .then(() => setMoveMessage('Personal block resized.'))
+        .catch((requestError) => setMoveMessage(requestError.message || 'Could not resize calendar event.'));
       return;
     }
 
@@ -864,7 +861,7 @@ export function CalendarPage({ config, title = 'Calendar' }) {
                   <small>{event.assignee.name}{event.meta ? ` / ${event.meta}` : ''}</small>
                 </span>
               </label>
-              {event.source === 'personal' ? <button className="calendar-todo-remove" type="button" onClick={() => removePersonalEvent(event.id)} aria-label={`Remove ${event.title}`}>x</button> : null}
+              {['personal', 'todo'].includes(event.source) ? <button className="calendar-todo-remove" type="button" onClick={() => removePersonalEvent(event.id)} aria-label={`Remove ${event.title}`}>x</button> : null}
             </article>
           ))}
           {upcoming.length ? (

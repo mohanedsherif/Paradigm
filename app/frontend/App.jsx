@@ -145,7 +145,6 @@ export default function App() {
               <>{PortalRoutes({ configKey: 'studio', t })}</>
               <>{PortalRoutes({ configKey: 'studioAdmin', t })}</>
               <>{PortalRoutes({ configKey: 'manager', t })}</>
-              <>{PortalRoutes({ configKey: 'marketing', t })}</>
               <>{PortalRoutes({ configKey: 'accountManager', t })}</>
               <>{PortalRoutes({ configKey: 'accountManagerAdmin', t })}</>
               <>{PortalRoutes({ configKey: 'admin', t })}</>

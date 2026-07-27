@@ -2,6 +2,10 @@
 
 This project contains the Paradigm KMS frontend and a Node.js backend with a local JSON database.
 
+> **Project documentation:** Start with the [Project Handbook](docs/PROJECT_HANDBOOK.md).
+> It is the maintained map of the architecture, code ownership, commands,
+> configuration, data migration, security conventions, and detailed feature guides.
+
 The source is now organized by ownership:
 
 - `app/` contains application entrypoints
@@ -41,7 +45,6 @@ departments/
   studio/
     frontend/
     backend/
-  marketing/
     frontend/
     backend/
   manager/

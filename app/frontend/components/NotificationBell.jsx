@@ -7,6 +7,7 @@ import { localeFor } from '../i18n/format.js';
 
 function destination(item) {
   if (item.destination) return item.destination;
+  if (item.resourceType === 'announcement') return '/';
   if (item.resourceType === 'package') return `/account-manager/packages/${item.resourceId}`;
   if (item.resourceType === 'studio_request') return `/account-manager/studio-requests/${item.resourceId}?tab=conversation`;
   if (item.resourceType === 'feedback') return `/account-manager/feedback/${item.resourceId}`;
@@ -15,7 +16,7 @@ function destination(item) {
   if (item.resourceType === 'proposal') return `/account-manager/proposals/${item.resourceId}`;
   if (item.resourceType === 'event') return `/account-manager/events/${item.resourceId}`;
   if (item.resourceType === 'upload_batch') return '/studio/uploads';
-  if (item.type?.includes('ONEDRIVE')) return '/studio-admin/onedrive-status';
+  if (item.type?.includes('ONEDRIVE')) return '/studio-admin/uploads';
   return `/studio/tasks/${item.resourceId}`;
 }
 

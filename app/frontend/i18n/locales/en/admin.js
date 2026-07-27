@@ -26,14 +26,12 @@ export default {
         studio: 'Studio',
         studio_admin: 'Studio Admin',
         manager: 'Manager',
-        marketing: 'Marketing',
         account_manager: 'Account Manager',
         account_manager_admin: 'Account Manager Admin',
         super_admin: 'Super Admin / IT'
       },
       departments: {
         studio: 'Studio',
-        marketing: 'Marketing',
         management: 'Management',
         account_management: 'Account Management',
         it: 'IT'
@@ -43,7 +41,6 @@ export default {
         studio: 'Studio',
         studio_admin: 'Studio Admin',
         manager: 'Manager',
-        marketing: 'Marketing',
         account_manager: 'Account Manager',
         account_manager_admin: 'Account Manager Admin'
       }
@@ -176,17 +173,13 @@ export default {
       descriptions: {
         media: {
           upload: 'Upload source files into the studio workspace.',
-          upload_marketing: 'Upload campaign assets into the marketing library.',
           upload_photographer: 'Upload photographer-delivered assets for assigned accounts.',
           view_studio: 'Browse studio-owned media items.',
-          view_marketing: 'Browse marketing-owned media items.',
           view_assigned: 'Browse media linked to assigned clients and events.',
           view_all_departments: 'Browse media across every department workspace.',
           edit: 'Edit studio asset metadata and organization.',
-          edit_marketing: 'Edit marketing asset metadata and organization.',
           prepare_pr: 'Prepare polished media packages for publishing or review.',
           publish_to_account_manager: 'Release approved media to account managers.',
-          publish_marketing: 'Publish assets from marketing workflows.',
           review_ready: 'Review ready-for-approval media batches.'
         },
         tasks: {

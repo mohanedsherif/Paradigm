@@ -1,6 +1,5 @@
 import { getBearerToken, getUserForToken } from '../services/auth.service.js';
-import { getRoleConfig, hasPermission, toSafeUser } from '../config/permissions.js';
-import { writeAuditLog } from '../services/audit.service.js';
+import { getRoleConfig, toSafeUser } from '../config/permissions.js';
 import { env } from '../config/env.js';
 
 function getCookieToken(req) {
@@ -16,22 +15,21 @@ function createError(message, status = 403) {
 }
 
 function logDenied(req, reason) {
-  writeAuditLog({
-    actorUserId: req.user?.id || null,
-    action: 'auth.denied',
-    resource: `${req.method} ${req.originalUrl}`,
-    status: 'warning',
-    detail: reason,
-    metadata: {
-      role: req.user?.role || null,
-      path: req.originalUrl
-    }
-  });
+  // Auth must still return the intended 401/403 when audit infrastructure is
+  // unavailable. Auth audit persistence is added after the audit-log service
+  // itself has been migrated; there is intentionally no JSON fallback here.
+  console.warn(`Authentication denied: ${reason}`, { path: req.originalUrl, role: req.user?.role || null });
 }
 
-export function requireAuth(req, _res, next) {
+export async function requireAuth(req, _res, next) {
   const token = getBearerToken(req) || getCookieToken(req);
-  const user = getUserForToken(token);
+  let user;
+  try {
+    user = await getUserForToken(token);
+  } catch (error) {
+    next(error);
+    return;
+  }
 
   if (!user) {
     logDenied(req, 'Authentication required.');
@@ -63,7 +61,8 @@ export function requireRole(role) {
 
 export function requirePermission(permission) {
   return (req, _res, next) => {
-    if (hasPermission(req.user?.role, permission)) {
+    const permissions = req.user?.permissions || [];
+    if (permissions.includes('*') || permissions.includes(permission)) {
       next();
       return;
     }

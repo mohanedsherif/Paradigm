@@ -1,0 +1,15 @@
+import { searchOneDriveMedia } from '../services/oneDriveMediaSearch.service.js';
+
+export async function getOneDriveMediaSearch(req, res) {
+  const data = await searchOneDriveMedia({
+    q: req.query.q,
+    folderId: req.query.folderId,
+    category: req.query.category,
+    date: req.query.date,
+    page: req.query.page,
+    limit: req.query.limit,
+    cursor: req.query.cursor
+  });
+
+  res.json(data);
+}

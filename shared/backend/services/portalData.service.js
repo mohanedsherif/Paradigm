@@ -13,7 +13,6 @@ function createError(message, status = 400) {
 
 const departmentEmailDomains = {
   studio: 'paradigm.studio',
-  marketing: 'paradigm.marketing',
   management: 'paradigm.management',
   account_management: 'paradigm.accounts',
   it: 'paradigm.it'
@@ -78,11 +77,6 @@ function getFolderAncestryIds(folderId, folderIndex) {
   }
 
   return ids;
-}
-
-function isMarketingAsset(asset, folderIndex = getFolderIndex()) {
-  const ancestryIds = getFolderAncestryIds(asset.folderId, folderIndex);
-  return ancestryIds.includes('projects') || normalizeComparableText(asset.project).includes('campaign');
 }
 
 function isStudioAsset(asset, folderIndex = getFolderIndex()) {
@@ -158,10 +152,6 @@ function getScopedMediaWorkspace(user, scope, options = {}) {
     return getMediaWorkspace((asset) => isStudioAsset(asset, folderIndex));
   }
 
-  if (scope === 'marketing') {
-    return getMediaWorkspace((asset) => isMarketingAsset(asset, folderIndex));
-  }
-
   if (scope === 'assigned_events') {
     const assignedEvents = listAssignedEvents(user);
     const allowedEvents = options.eventId
@@ -183,9 +173,7 @@ export function getDashboard(user, portal) {
     ? listRows('tasks').data
     : getAssignedTasks(user);
 
-  const scopedMedia = portal === 'marketing'
-    ? getScopedMediaWorkspace(user, 'marketing')
-    : portal === 'studio' || portal === 'studio-admin'
+  const scopedMedia = portal === 'studio' || portal === 'studio-admin'
       ? getScopedMediaWorkspace(user, 'studio')
       : portal === 'account-manager' || portal === 'account-manager-admin'
         ? getScopedMediaWorkspace(user, 'assigned_events')
@@ -383,7 +371,6 @@ export function listMedia() {
 
 export function listDepartmentMedia(departmentKey) {
   if (departmentKey === 'studio') return getScopedMediaWorkspace({ role: 'studio' }, 'studio');
-  if (departmentKey === 'marketing') return getScopedMediaWorkspace({ role: 'marketing' }, 'marketing');
   return getMediaWorkspace();
 }
 
@@ -399,10 +386,6 @@ export function updateMediaAsset(assetId, patch, actor, options = {}) {
 
   if (!allowed && options.scope === 'studio') {
     allowed = ['studio', 'studio_admin'].includes(actor.role) && isStudioAsset(asset, folderIndex);
-  }
-
-  if (!allowed && options.scope === 'marketing') {
-    allowed = actor.role === 'marketing' && isMarketingAsset(asset, folderIndex);
   }
 
   if (!allowed) {

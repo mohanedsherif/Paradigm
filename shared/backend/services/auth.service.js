@@ -1,222 +1,101 @@
 import crypto from 'crypto';
-import { deleteRows, insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { getDatabasePool } from '../db/client.js';
 import { getRoleConfig, toSafeUser } from '../config/permissions.js';
-import { writeAuditLog } from './audit.service.js';
 import { verifyPassword } from './password.service.js';
 import { env } from '../config/env.js';
 
 const loginAttempts = new Map();
-let legacySessionsPurged = false;
-
-function createError(message, status = 400) {
-  const error = new Error(message);
-  error.status = status;
-  return error;
-}
-
 const legacyEmailAliases = {
   'admin@paradigm.local': 'admin@paradigm.it',
   'studio@paradigm.local': 'studio@paradigm.studio',
   'studio.admin@paradigm.local': 'studio.admin@paradigm.studio',
   'manager@paradigm.local': 'manager@paradigm.management',
-  'marketing@paradigm.local': 'marketing@paradigm.marketing',
   'account.manager@paradigm.local': 'account.manager@paradigm.accounts',
   'account.admin@paradigm.local': 'account.admin@paradigm.accounts'
 };
 
-const canonicalEmailAliases = Object.fromEntries(
-  Object.entries(legacyEmailAliases).flatMap(([legacyEmail, currentEmail]) => [
-    [legacyEmail, currentEmail],
-    [currentEmail, currentEmail]
-  ])
-);
-
+function failure(message, status = 400, code = 'AUTH_FAILED') {
+  const error = new Error(message); error.status = status; error.code = code; error.expose = true; return error;
+}
+function database() {
+  const pool = getDatabasePool();
+  if (!pool) throw failure('Authentication is temporarily unavailable.', 503, 'AUTH_DATABASE_UNAVAILABLE');
+  return pool;
+}
 function normalizeIdentifier(identifier) {
-  const normalized = String(identifier || '').trim().toLowerCase();
-  return canonicalEmailAliases[normalized] || normalized;
+  const value = String(identifier || '').trim().toLowerCase();
+  return legacyEmailAliases[value] || value;
+}
+function digestSessionToken(token) { return crypto.createHash('sha256').update(String(token || '')).digest('hex'); }
+function attemptKey(identifier, ipAddress) { return `${String(ipAddress || 'unknown')}:${normalizeIdentifier(identifier) || 'unknown'}`; }
+function assertLoginAllowed(identifier, ipAddress) {
+  const attempt = loginAttempts.get(attemptKey(identifier, ipAddress));
+  if (attempt?.blockedUntil > Date.now()) throw failure('Too many sign-in attempts. Please try again later.', 429, 'AUTH_RATE_LIMITED');
+}
+function recordLoginFailure(identifier, ipAddress) {
+  const key = attemptKey(identifier, ipAddress); const now = Date.now(); const previous = loginAttempts.get(key);
+  const count = previous && now - previous.firstFailureAt < env.auth.loginWindowMs ? previous.count + 1 : 1;
+  loginAttempts.set(key, { count, firstFailureAt: count === 1 ? now : previous.firstFailureAt, blockedUntil: count >= env.auth.loginMaxAttempts ? now + env.auth.loginBlockMs : 0 });
+}
+function clearLoginFailures(identifier, ipAddress) { loginAttempts.delete(attemptKey(identifier, ipAddress)); }
+
+function profileQuery(whereClause) {
+  return `select p.id, p.legacy_user_id, p.username, p.email, p.first_name, p.last_name, p.department, p.status,
+    p.password_hash, p.last_login_at, r.key as role,
+    coalesce(array_agg(distinct perm.key) filter (where perm.key is not null), '{}') as permissions
+    from public.profiles p
+    join public.roles r on r.id = p.role_id
+    left join public.role_permissions rp on rp.role_id = r.id
+    left join public.permissions perm on perm.id = rp.permission_id
+    where ${whereClause}
+    group by p.id, r.key`;
 }
 
-function findUserByIdentifier(identifier) {
-  const normalized = normalizeIdentifier(identifier);
-  if (!normalized) return null;
-
-  return listRows('users').data.find((user) => (
-    normalizeIdentifier(user.email) === normalized
-    || String(user.username || '').toLowerCase() === normalized
-  )) || null;
-}
-
-function findUserById(userId) {
-  return listRows('users', {
-    filters: [{ column: 'id', value: Number(userId) }],
-    single: true
-  }).data;
-}
-
-function digestSessionToken(token) {
-  return crypto.createHash('sha256').update(String(token || '')).digest('hex');
-}
-
-function purgeLegacyPlaintextSessions() {
-  if (legacySessionsPurged) return;
-  legacySessionsPurged = true;
-  const legacySessions = listRows('sessions').data.filter((session) => session.token && !session.tokenHash);
-  for (const session of legacySessions) {
-    deleteRows('sessions', [{ column: 'id', value: session.id }]);
-  }
-  if (legacySessions.length) {
-    writeAuditLog({
-      action: 'auth.legacy_sessions_invalidated',
-      resource: 'auth/sessions',
-      status: 'warning',
-      detail: `Invalidated ${legacySessions.length} legacy plaintext session(s).`
-    });
-  }
-}
-
-function findSessionForToken(token) {
-  if (!token) return null;
-  const tokenHash = digestSessionToken(token);
-  const expected = Buffer.from(tokenHash);
-  return listRows('sessions').data.find((session) => {
-    if (!session.tokenHash) return false;
-    const stored = Buffer.from(String(session.tokenHash));
-    return stored.length === expected.length && crypto.timingSafeEqual(stored, expected);
-  }) || null;
+function toApplicationUser(row) {
+  if (!row || !getRoleConfig(row.role)) return null;
+  return {
+    id: row.id, legacyUserId: row.legacy_user_id, username: row.username, email: row.email,
+    name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username || row.email,
+    initials: [row.first_name, row.last_name].filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
+    role: row.role, department: row.department, status: row.status, disabled: row.status !== 'ACTIVE',
+    permissions: row.permissions?.includes('*') ? ['*'] : row.permissions || []
+  };
 }
 
 export function getBearerToken(req) {
-  const header = req.get('authorization') || '';
-  const match = /^Bearer\s+(.+)$/i.exec(header);
-  return match?.[1] || '';
+  const match = /^Bearer\s+(.+)$/i.exec(req.get('authorization') || ''); return match?.[1] || '';
 }
 
-function attemptKey(identifier, ipAddress) {
-  return `${String(ipAddress || 'unknown')}:${normalizeIdentifier(identifier) || 'unknown'}`;
-}
-
-function assertLoginAllowed(identifier, ipAddress) {
-  const attempt = loginAttempts.get(attemptKey(identifier, ipAddress));
-  if (attempt?.blockedUntil && attempt.blockedUntil > Date.now()) {
-    throw createError('Too many sign-in attempts. Please try again later.', 429);
+export async function login(identifier, password, ipAddress, rememberMe = false) {
+  if (!String(identifier || '').trim() || typeof password !== 'string' || !password) throw failure('Email and password are required.', 400, 'AUTH_REQUIRED_FIELDS');
+  assertLoginAllowed(identifier, ipAddress);
+  const normalized = normalizeIdentifier(identifier);
+  const { rows } = await database().query(profileQuery('lower(p.email) = $1 or lower(coalesce(p.username, \'\')) = $1'), [normalized]);
+  const row = rows[0]; const user = toApplicationUser(row);
+  if (!row || !user || !verifyPassword(password, row.password_hash)) {
+    recordLoginFailure(identifier, ipAddress); throw failure('Invalid email or password.', 401, 'AUTH_INVALID_CREDENTIALS');
   }
-}
-
-function recordLoginFailure(identifier, ipAddress) {
-  const key = attemptKey(identifier, ipAddress);
-  const now = Date.now();
-  const previous = loginAttempts.get(key);
-  const count = previous && now - previous.firstFailureAt < env.auth.loginWindowMs ? previous.count + 1 : 1;
-  loginAttempts.set(key, {
-    count,
-    firstFailureAt: count === 1 ? now : previous.firstFailureAt,
-    blockedUntil: count >= env.auth.loginMaxAttempts ? now + env.auth.loginBlockMs : 0
-  });
-}
-
-function clearLoginFailures(identifier, ipAddress) {
-  loginAttempts.delete(attemptKey(identifier, ipAddress));
-}
-
-export function login(identifier, password, ipAddress, rememberMe = false) {
-  purgeLegacyPlaintextSessions();
-  const normalizedIdentifier = String(identifier || '').trim();
-  if (!normalizedIdentifier || typeof password !== 'string' || !password) {
-    throw createError('Email and password are required.', 400);
-  }
-
-  assertLoginAllowed(normalizedIdentifier, ipAddress);
-  const user = findUserByIdentifier(identifier);
-
-  if (!user || !verifyPassword(password, user.password)) {
-    recordLoginFailure(normalizedIdentifier, ipAddress);
-    writeAuditLog({
-      action: 'auth.login_failed',
-      resource: 'auth',
-      status: 'warning',
-      detail: `Login failed for ${identifier || 'unknown user'}.`
-    });
-    throw createError('Invalid email or password.', 401);
-  }
-
-  if (user.disabled) {
-    writeAuditLog({
-      actorUserId: user.id,
-      action: 'auth.login_disabled',
-      resource: 'auth',
-      status: 'warning',
-      detail: 'Disabled user attempted to log in.'
-    });
-    throw createError('This account is disabled. Contact your administrator.', 403);
-  }
-
-  if (!getRoleConfig(user.role)) {
-    recordLoginFailure(normalizedIdentifier, ipAddress);
-    throw createError('This account does not have an active role. Contact your administrator.', 403);
-  }
-
-  const token = crypto.randomBytes(32).toString('hex');
-  const now = new Date();
-  const ttlMs = rememberMe ? env.auth.rememberSessionTtlMs : env.auth.sessionTtlMs;
-  const session = insertRows('sessions', {
-    tokenHash: digestSessionToken(token),
-    userId: user.id,
-    createdAt: now.toISOString(),
-    lastSeenAt: now.toISOString(),
-    expiresAt: new Date(now.getTime() + ttlMs).toISOString()
-  }).data[0];
-  clearLoginFailures(normalizedIdentifier, ipAddress);
-
-  writeAuditLog({
-    actorUserId: user.id,
-    action: 'auth.login',
-    resource: 'auth',
-    status: 'success',
-    detail: 'User logged in.'
-  });
-
+  if (user.status !== 'ACTIVE') throw failure('This account is disabled. Contact your administrator.', 403, 'AUTH_ACCOUNT_INACTIVE');
+  const token = crypto.randomBytes(32).toString('hex'); const ttlMs = rememberMe ? env.auth.rememberSessionTtlMs : env.auth.sessionTtlMs;
+  await database().query('insert into public.security_sessions(profile_id,token_hash,expires_at,ip_address) values($1,$2,$3,$4)', [user.id, digestSessionToken(token), new Date(Date.now() + ttlMs).toISOString(), ipAddress || null]);
+  await database().query('update public.profiles set last_login_at = now(), updated_at = now() where id = $1', [user.id]);
+  clearLoginFailures(identifier, ipAddress);
   return { token, user: toSafeUser(user), expiresInMs: ttlMs };
 }
 
-export function logout(token, userId = null) {
-  purgeLegacyPlaintextSessions();
-  const session = findSessionForToken(token);
-  if (session) deleteRows('sessions', [{ column: 'id', value: session.id }]);
-
-  writeAuditLog({
-    actorUserId: userId,
-    action: 'auth.logout',
-    resource: 'auth',
-    status: 'info',
-    detail: 'User logged out.'
-  });
-}
-
-export function getUserForToken(token) {
+export async function getUserForToken(token) {
   if (!token) return null;
-  purgeLegacyPlaintextSessions();
-
-  const session = findSessionForToken(token);
-
-  if (!session) return null;
-  if (session.expiresAt && new Date(session.expiresAt).getTime() <= Date.now()) {
-    deleteRows('sessions', [{ column: 'id', value: session.id }]);
-    return null;
-  }
-  const user = findUserById(session.userId);
-  if (!user || user.disabled || !getRoleConfig(user.role)) return null;
-  return user;
+  const { rows } = await database().query(profileQuery('p.id = (select profile_id from public.security_sessions where token_hash = $1 and revoked_at is null and expires_at > now() order by created_at desc limit 1)'), [digestSessionToken(token)]);
+  return toApplicationUser(rows[0]);
 }
 
-export function refreshSession(token) {
-  const user = getUserForToken(token);
-  if (!user) return null;
-  const session = findSessionForToken(token);
-  if (!session) return null;
-  const now = new Date();
-  updateRows('sessions', [{ column: 'id', value: session.id }], {
-    lastSeenAt: now.toISOString(),
-    expiresAt: new Date(now.getTime() + env.auth.sessionTtlMs).toISOString()
-  });
+export async function logout(token) {
+  if (!token) return;
+  await database().query('update public.security_sessions set revoked_at = now() where token_hash = $1 and revoked_at is null', [digestSessionToken(token)]);
+}
+
+export async function refreshSession(token) {
+  const user = await getUserForToken(token); if (!user) return null;
+  await database().query('update public.security_sessions set last_seen_at = now(), expires_at = $2 where token_hash = $1 and revoked_at is null', [digestSessionToken(token), new Date(Date.now() + env.auth.sessionTtlMs).toISOString()]);
   return user;
 }

@@ -16,6 +16,7 @@ import { CalendarPage } from './CalendarPage.jsx';
 import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
 import { StudioAdminPage } from './StudioAdminPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
+import { isProductionFeatureActive } from '@shared/config/productionNavigation.js';
 
 const AccountManagerPortalPage = lazy(() => import('@departments/account-management/frontend/AccountManagerPortalPage.jsx').then((module) => ({ default: module.AccountManagerPortalPage })));
 const AccountManagerAdminPortalPage = lazy(() => import('@departments/account-management/frontend/AccountManagerAdminPortalPage.jsx').then((module) => ({ default: module.AccountManagerAdminPortalPage })));
@@ -65,12 +66,15 @@ function Dashboard({ config }) {
   if (error) return <EmptyState title="Unable to load dashboard" message={error} />;
   if (!dashboard) return <LoadingState label="Loading dashboard" />;
 
-  const actionCards = config.nav.map(([label, path], index) => ({
+  const actionCards = config.nav.filter((entry) => isProductionFeatureActive(config.key, Array.isArray(entry) ? entry[1] : entry.route)).map((entry, index) => {
+    const [label, path] = Array.isArray(entry) ? entry : [entry.label, entry.route];
+    return ({
     label,
     slug: getPathSlug(path),
     path,
     value: dashboard.cards?.[index]?.value || null,
-  }));
+    });
+  });
 
   const cardsBySlug = Object.fromEntries(actionCards.map((card) => [card.slug, card]));
   const adminDashboardTitles = {
@@ -227,6 +231,10 @@ export function PortalPage({ config }) {
   const slug = params['*'] || 'dashboard';
   const title = config.pages[slug] || config.pages.dashboard;
 
+  if (!isProductionFeatureActive(config.key, `/${config.prefix}/${slug}`)) {
+    return <EmptyState title="Feature unavailable" message="This workflow is not enabled in the current production scope." />;
+  }
+
   if (config.key === 'accountManager') {
     return <AccountManagerPortalPage />;
   }
@@ -274,9 +282,6 @@ export function PortalPage({ config }) {
     return <StudioPortalPage slug={slug} title={title} config={config} />;
   }
 
-  if (config.key === 'marketing' && slug === 'tasks') {
-    return <AssignedTasksPage title={title} endpoint="marketing/tasks" />;
-  }
 
   if (slug === 'dashboard') {
     return <Dashboard config={config} />;

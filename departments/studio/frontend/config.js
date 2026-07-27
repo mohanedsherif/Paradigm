@@ -51,7 +51,6 @@ export const studioDepartmentConfigs = {
       ['Publish Packages', '/studio-admin/publications', 'Media Workflow'],
       ['Announcements', '/studio-admin/announcements', 'Communication'],
       ['Upload Activity', '/studio-admin/uploads', 'Operations'],
-      ['OneDrive Status', '/studio-admin/onedrive-status', 'Operations'],
       ['Activity Logs', '/studio-admin/activity', 'Operations']
     ],
     pages: {
@@ -68,8 +67,6 @@ export const studioDepartmentConfigs = {
       publications: 'Publish Studio Packages',
       announcements: 'Studio Announcements',
       uploads: 'Studio Upload Activity',
-      storage: 'OneDrive Storage and Synchronization',
-      'onedrive-status': 'OneDrive Storage and Synchronization',
       activity: 'Studio Activity Logs'
     }
   }
@@ -101,6 +98,7 @@ export const studioPagePermissions = {
   'studioAdmin:events': 'studio.events.view_all',
   'studioAdmin:reviews': 'media.review_ready',
   'studioAdmin:publications': 'studio.packages.publish',
+  'studioAdmin:announcements': 'studio.announcements.create',
   'studioAdmin:uploads': 'studio.uploads.view',
   'studioAdmin:storage': 'studio.storage.status',
   'studioAdmin:activity': 'logs.view_studio'

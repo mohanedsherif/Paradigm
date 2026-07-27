@@ -22468,7 +22468,9 @@
       "photography_categories": 1,
       "photography_deliveries": 1,
       "photography_change_requests": 1,
-      "photography_change_items": 1
+      "photography_change_items": 1,
+      "studio_announcements": 1,
+      "studio_announcement_recipients": 1
     },
     "bootstrap": {
       "mediaWorkspaceV1": true
@@ -24308,5 +24310,8 @@
   "photography_categories": [],
   "photography_deliveries": [],
   "photography_change_requests": [],
-  "photography_change_items": []
+  "photography_change_items": [],
+  "studio_announcements": [],
+  "studio_announcement_recipients": [],
+  "auditLogs": []
 }

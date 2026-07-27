@@ -43,7 +43,6 @@ export default {
       },
       department: {
         studio: 'Studio',
-        marketing: 'Marketing',
         management: 'Management',
         account_management: 'Account Management',
         it: 'IT'

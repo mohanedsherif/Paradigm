@@ -26,14 +26,12 @@ export default {
         studio: 'الاستوديو',
         studio_admin: 'مسؤول الاستوديو',
         manager: 'المدير',
-        marketing: 'التسويق',
         account_manager: 'مدير الحساب',
         account_manager_admin: 'مسؤول إدارة الحسابات',
         super_admin: 'مسؤول النظام / تقنية المعلومات'
       },
       departments: {
         studio: 'الاستوديو',
-        marketing: 'التسويق',
         management: 'الإدارة',
         account_management: 'إدارة الحسابات',
         it: 'تقنية المعلومات'
@@ -43,7 +41,6 @@ export default {
         studio: 'الاستوديو',
         studio_admin: 'إدارة الاستوديو',
         manager: 'المدير',
-        marketing: 'التسويق',
         account_manager: 'مدير الحساب',
         account_manager_admin: 'إدارة الحسابات'
       }
@@ -176,17 +173,13 @@ export default {
       descriptions: {
         media: {
           upload: 'رفع الملفات المصدر إلى مساحة عمل الاستوديو.',
-          upload_marketing: 'رفع أصول الحملات إلى مكتبة التسويق.',
           upload_photographer: 'رفع الأصول التي سلّمها المصور للحسابات المسندة.',
           view_studio: 'استعراض عناصر الوسائط المملوكة للاستوديو.',
-          view_marketing: 'استعراض عناصر الوسائط المملوكة للتسويق.',
           view_assigned: 'استعراض الوسائط المرتبطة بالعملاء والفعاليات المسندة.',
           view_all_departments: 'استعراض الوسائط في مساحات عمل جميع الأقسام.',
           edit: 'تعديل بيانات أصول الاستوديو الوصفية وتنظيمها.',
-          edit_marketing: 'تعديل بيانات أصول التسويق الوصفية وتنظيمها.',
           prepare_pr: 'إعداد حزم وسائط منسقة للنشر أو المراجعة.',
           publish_to_account_manager: 'إتاحة الوسائط المعتمدة لمديري الحسابات.',
-          publish_marketing: 'نشر الأصول من مسارات عمل التسويق.',
           review_ready: 'مراجعة دفعات الوسائط الجاهزة للاعتماد.'
         },
         tasks: {

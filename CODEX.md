@@ -98,7 +98,6 @@ System roles are:
 - `studio`
 - `studio_admin`
 - `manager`
-- `marketing`
 - `account_manager`
 - `account_manager_admin`
 - `super_admin`
@@ -109,7 +108,6 @@ Seeded logins in the local database are usually:
 - `studio@paradigm.local` / `studio123`
 - `studio.admin@paradigm.local` / `studioadmin123`
 - `manager@paradigm.local` / `manager123`
-- `marketing@paradigm.local` / `marketing123`
 - `account.manager@paradigm.local` / `account123`
 - `account.admin@paradigm.local` / check `backend/data/database.json`
 

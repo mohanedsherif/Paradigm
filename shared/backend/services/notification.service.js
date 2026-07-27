@@ -185,12 +185,25 @@ function resourceAuthorization(resourceType, resourceId, actor) {
     return { allowed: batch && (isSupervisor(actor) || actorIsParticipant(actor, batch) || actorHasAssignedResource(actor, batch)), resource: batch };
   }
 
+  if (type === 'announcement') {
+    const announcement = findResource(['studio_announcements', 'account_manager_announcements'], resourceId);
+    const recipient = announcement
+      ? findResource(['studio_announcement_recipients', 'account_manager_announcement_recipients'], resourceId)
+      : null;
+    const allowed = announcement && (
+      isSupervisor(actor)
+      || listRows('studio_announcement_recipients').data.some((item) => sameId(item.announcementId, announcement.id) && sameId(item.userId, actor?.id))
+      || listRows('account_manager_announcement_recipients').data.some((item) => sameId(item.announcementId, announcement.id) && sameId(item.userId, actor?.id))
+    );
+    return { allowed, resource: recipient || announcement };
+  }
+
   return { allowed: false, resource: null };
 }
 
 function authorizedDestination(item, actor) {
   const accountManagerDestination = accountManagerNotificationDestination(item.resourceType, item.resourceId);
-  if (isAccountManagerActor(actor)) return accountManagerDestination || null;
+  if (isAccountManagerActor(actor) && accountManagerDestination) return accountManagerDestination;
 
   const type = String(item.resourceType || '').toLowerCase();
   const id = encodeURIComponent(String(item.resourceId ?? ''));
@@ -199,6 +212,14 @@ function authorizedDestination(item, actor) {
   if (['feedback', 'package_feedback', 'photo_update', 'photo_update_request'].includes(type)) return '/studio/reviews';
   if (type === 'ticket') return `/studio/tickets/${id}`;
   if (type === 'upload_batch') return '/studio/uploads';
+  if (type === 'announcement') {
+    if (actor?.role === 'studio_admin') return '/studio-admin/announcements';
+    if (actor?.role === 'account_manager_admin') return '/account-manager-admin/announcements';
+    if (actor?.role === 'manager') return '/manager/dashboard';
+    if (actor?.role === 'super_admin') return '/admin/dashboard';
+    if (String(actor?.department || '') === 'account_management') return '/account-manager/notifications';
+    return '/studio/notifications';
+  }
   if (['task', 'photographer_task', 'photographer-task'].includes(type)) return `/studio/tasks/${id}`;
   if (['request', 'studio_request'].includes(type)) return `/studio/tasks/${id}`;
   if (['proposal', 'study'].includes(type)) return `/studio/tasks/${id}`;

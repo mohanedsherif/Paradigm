@@ -20,6 +20,15 @@ let databaseCache = null;
 let databaseCacheMtimeMs = 0;
 let databaseCacheSize = 0;
 
+function assertLegacyJsonAllowed() {
+  if (process.env.NODE_ENV === 'production') {
+    const error = new Error('Legacy JSON persistence is disabled in production. Configure PostgreSQL/Supabase and migrate this workflow.');
+    error.code = 'LEGACY_JSON_DISABLED';
+    error.status = 503;
+    throw error;
+  }
+}
+
 const tableNames = [
   'users',
   'sessions',
@@ -88,6 +97,8 @@ const tableNames = [
   'account_manager_task_status_history',
   'account_manager_announcements',
   'account_manager_announcement_recipients',
+  'studio_announcements',
+  'studio_announcement_recipients',
   'studio_requests',
   'studio_request_categories',
   'shared_request_messages',
@@ -110,7 +121,6 @@ function defaultDatabase() {
     studio: 'studio@paradigm.studio',
     'studio.admin': 'studio.admin@paradigm.studio',
     manager: 'manager@paradigm.management',
-    marketing: 'marketing@paradigm.marketing',
     'account.manager': 'account.manager@paradigm.accounts',
     'account.admin': 'account.admin@paradigm.accounts'
   };
@@ -174,20 +184,6 @@ function defaultDatabase() {
         created_at: now
       },
       {
-        id: 5,
-        username: 'marketing',
-        email: seedEmails.marketing,
-        name: 'Marketing User',
-        password: hashPassword('marketing123'),
-        role: 'marketing',
-        department: 'marketing',
-        disabled: false,
-        initials: 'MU',
-        assignedClientIds: [],
-        assignedEventIds: [],
-        created_at: now
-      },
-      {
         id: 6,
         username: 'account.manager',
         email: seedEmails['account.manager'],
@@ -219,7 +215,6 @@ function defaultDatabase() {
     sessions: [],
     departments: [
       { id: 'dept-studio', name: 'Studio', key: 'studio', lead: 'Studio Admin', status: 'active' },
-      { id: 'dept-marketing', name: 'Marketing', key: 'marketing', lead: 'Marketing Lead', status: 'active' },
       { id: 'dept-account', name: 'Account Management', key: 'account_management', lead: 'Account Manager Admin', status: 'active' },
       { id: 'dept-it', name: 'IT', key: 'it', lead: 'Super Admin', status: 'active' }
     ],
@@ -227,7 +222,6 @@ function defaultDatabase() {
       { id: 'task-001', title: 'Prepare Desert Ceremony PR set', department: 'studio', assigneeRole: 'studio', assigneeUserId: 2, status: 'in_progress', priority: 'high', dueDate: '2026-07-15' },
       { id: 'task-002', title: 'Assign winter campaign metadata pass', department: 'studio', assigneeRole: 'studio_admin', assigneeUserId: 3, status: 'open', priority: 'medium', dueDate: '2026-07-12' },
       { id: 'task-003', title: 'Review photographer uploads', department: 'account_management', assigneeRole: 'account_manager', assigneeUserId: 6, status: 'open', priority: 'high', dueDate: '2026-07-10' },
-      { id: 'task-004', title: 'Publish approved marketing assets', department: 'marketing', assigneeRole: 'marketing', assigneeUserId: 5, status: 'open', priority: 'medium', dueDate: '2026-07-18' }
     ],
     comments: [],
     requests: [
@@ -364,6 +358,8 @@ function defaultDatabase() {
     account_manager_task_status_history: [],
     account_manager_announcements: [],
     account_manager_announcement_recipients: [],
+    studio_announcements: [],
+    studio_announcement_recipients: [],
     studio_requests: [],
     studio_request_categories: [],
     shared_request_messages: [],
@@ -447,6 +443,8 @@ function defaultDatabase() {
         account_manager_task_status_history: 1,
         account_manager_announcements: 1,
         account_manager_announcement_recipients: 1,
+        studio_announcements: 1,
+        studio_announcement_recipients: 1,
         studio_requests: 1,
         studio_request_categories: 1,
         shared_request_messages: 1,
@@ -466,6 +464,7 @@ function defaultDatabase() {
 }
 
 function ensureDatabase() {
+  assertLegacyJsonAllowed();
   fs.mkdirSync(path.dirname(databaseFile), { recursive: true });
 
   if (!fs.existsSync(databaseFile)) {
@@ -535,7 +534,6 @@ function ensureDatabase() {
     'studio@paradigm.local': 'studio@paradigm.studio',
     'studio.admin@paradigm.local': 'studio.admin@paradigm.studio',
     'manager@paradigm.local': 'manager@paradigm.management',
-    'marketing@paradigm.local': 'marketing@paradigm.marketing',
     'account.manager@paradigm.local': 'account.manager@paradigm.accounts',
     'account.admin@paradigm.local': 'account.admin@paradigm.accounts'
   };
@@ -602,6 +600,7 @@ function ensureDatabase() {
 }
 
 function readDatabase() {
+  assertLegacyJsonAllowed();
   ensureDataDirOnly();
   const stats = fs.statSync(databaseFile);
 
@@ -623,6 +622,7 @@ function readDatabase() {
 }
 
 function writeDatabase(db) {
+  assertLegacyJsonAllowed();
   fs.mkdirSync(path.dirname(databaseFile), { recursive: true });
   fs.writeFileSync(databaseFile, JSON.stringify(db, null, 2));
   const stats = fs.statSync(databaseFile);
@@ -808,4 +808,7 @@ export function removeStorageObjects(bucket, paths) {
   return { data: paths };
 }
 
-ensureDatabase();
+// Legacy data is still initialized for development and test fixtures, but an
+// application process running in production must be able to start its
+// PostgreSQL-backed authentication routes without touching the JSON file.
+if (process.env.NODE_ENV !== 'production') ensureDatabase();

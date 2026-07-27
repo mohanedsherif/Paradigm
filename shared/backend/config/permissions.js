@@ -1,8 +1,6 @@
-import { listRows } from '../services/localDatabase.service.js';
 
 const departmentEmailDomains = {
   studio: 'paradigm.studio',
-  marketing: 'paradigm.marketing',
   management: 'paradigm.management',
   account_management: 'paradigm.accounts',
   it: 'paradigm.it'
@@ -46,6 +44,7 @@ export const roles = {
       'studio_employee.task.view',
       'studio_employee.media.upload',
       'studio_employee.storage.destination_view'
+      ,'calendar.read','calendar.create','calendar.update','todos.read','todos.create','todos.update','todos.complete'
     ]
   },
   studio_admin: {
@@ -90,6 +89,7 @@ export const roles = {
       'studio_admin.storage.view',
       'studio_admin.storage.retry',
       'studio_admin.storage.reconcile'
+      ,'calendar.read','calendar.create','calendar.update','calendar.delete','todos.read','todos.create','todos.update','todos.complete','todos.assign','tasks.reopen'
     ]
   },
   manager: {
@@ -105,21 +105,7 @@ export const roles = {
       'comments.create',
       'reports.view',
       'logs.view_high_level'
-    ]
-  },
-  marketing: {
-    label: 'Marketing',
-    portal: 'marketing',
-    dashboardPath: '/marketing/dashboard',
-    permissions: [
-      'media.upload_marketing',
-      'media.view_marketing',
-      'media.edit_marketing',
-      'media.prepare_pr',
-      'tasks.view_assigned',
-      'requests.create_studio',
-      'comments.create',
-      'media.publish_marketing'
+      ,'calendar.read','calendar.create','calendar.update','calendar.delete','todos.read','todos.create','todos.update','todos.complete','todos.assign','tasks.reopen'
     ]
   },
   account_manager: {
@@ -171,6 +157,7 @@ export const roles = {
       'account_manager.event.create',
       'account_manager.event.assign_studio',
       'account_manager.event.view_storage'
+      ,'calendar.read','calendar.create','calendar.update','todos.read','todos.create','todos.update','todos.complete'
     ]
   },
   account_manager_admin: {
@@ -242,45 +229,18 @@ export const roles = {
   }
 };
 
-const CUSTOM_ROLES_KEY = 'custom_roles';
-const SYSTEM_ROLE_OVERRIDES_KEY = 'system_role_overrides';
-
-function readStoredRoles(settingKey) {
-  try {
-    const setting = listRows('app_settings', {
-      filters: [{ column: 'key', value: settingKey }],
-      single: true
-    }).data;
-
-    if (!setting?.value) return {};
-    const parsed = JSON.parse(setting.value);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch (_error) {
-    return {};
-  }
-}
-
 export function getManagedRoles() {
-  const customRoles = readStoredRoles(CUSTOM_ROLES_KEY);
-  const systemRoleOverrides = readStoredRoles(SYSTEM_ROLE_OVERRIDES_KEY);
-
-  const systemRoles = Object.fromEntries(
+  return Object.fromEntries(
     Object.entries(roles).map(([key, role]) => [
       key,
       {
         ...role,
-        ...(systemRoleOverrides[key] || {}),
         id: key,
         key,
         isSystem: true
       }
     ])
   );
-
-  return {
-    ...systemRoles,
-    ...customRoles
-  };
 }
 
 export function getRoleConfig(role) {
@@ -312,6 +272,6 @@ export function toSafeUser(user) {
     roleLabel: roleConfig?.label || safeUser.role,
     portal: roleConfig?.portal || null,
     dashboardPath: roleConfig?.dashboardPath || '/unauthorized',
-    permissions: getRolePermissions(safeUser.role)
+    permissions: Array.isArray(safeUser.permissions) ? safeUser.permissions : getRolePermissions(safeUser.role)
   };
 }

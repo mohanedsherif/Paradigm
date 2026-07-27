@@ -8,15 +8,23 @@ import {
   postSyncJob,
   putAssetTags
 } from '../controllers/mediaCrud.controller.js';
+import { getOneDriveMediaSearch } from '../controllers/oneDriveMediaSearch.controller.js';
 import { getWorkspace } from '../controllers/mediaWorkspace.controller.js';
 import { requireAnyRole } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
+function asyncHandler(handler) {
+  return (req, res, next) => {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
+
 // This is the legacy cross-department media workspace. Account Managers must
 // use the assignment- and publication-scoped /account-manager/media API.
-router.use(requireAnyRole(['manager', 'studio', 'studio_admin', 'marketing']));
+router.use(requireAnyRole(['manager', 'studio', 'studio_admin']));
 
+router.get('/onedrive/search', asyncHandler(getOneDriveMediaSearch));
 router.get('/media/workspace', getWorkspace);
 router.post('/media/folders', postFolder);
 router.patch('/media/folders/:folderId', patchFolder);

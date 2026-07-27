@@ -2,13 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource } from '@shared/services/api.js';
 
-const systemRoleKeys = ['studio', 'studio_admin', 'manager', 'marketing', 'account_manager', 'account_manager_admin', 'super_admin'];
+const systemRoleKeys = ['studio', 'studio_admin', 'manager', 'account_manager', 'account_manager_admin', 'super_admin'];
 
-const departments = ['studio', 'marketing', 'management', 'account_management', 'it'];
+const departments = ['studio', 'management', 'account_management', 'it'];
 
 const departmentEmailDomains = {
   studio: 'paradigm.studio',
-  marketing: 'paradigm.marketing',
   management: 'paradigm.management',
   account_management: 'paradigm.accounts',
   it: 'paradigm.it'
@@ -301,7 +300,6 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) 
       }
       if (field === 'role') {
         if (value === 'super_admin') next.department = 'it';
-        if (value === 'marketing') next.department = 'marketing';
         if (value === 'studio' || value === 'studio_admin') next.department = 'studio';
         if (value === 'manager') next.department = 'management';
         if (value.includes('account_manager')) next.department = 'account_management';
@@ -333,10 +331,9 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) 
   }
 
   return (
-    <div className="role-modal-backdrop" onClick={onClose}>
+    <div className="role-modal-backdrop">
       <form
         className="role-modal account-modal"
-        onClick={(event) => event.stopPropagation()}
         onSubmit={(event) => {
           event.preventDefault();
           const name = [form.firstName, form.lastName].map((part) => part.trim()).filter(Boolean).join(' ');

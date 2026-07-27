@@ -19,8 +19,8 @@ function requestToken(req) {
   return getBearerToken(req) || (cookie ? decodeURIComponent(cookie.slice(env.auth.sessionCookieName.length + 1)) : '');
 }
 
-export function postLogin(req, res) {
-  const result = login(req.body.email || req.body.username, req.body.password, req.ip, req.body.rememberMe === true);
+export async function postLogin(req, res) {
+  const result = await login(req.body.email || req.body.username, req.body.password, req.ip, req.body.rememberMe === true);
   res.setHeader('Set-Cookie', sessionCookie(result.token, result.expiresInMs));
   res.status(201).json({ data: { user: result.user } });
 }
@@ -29,15 +29,15 @@ export function getMe(req, res) {
   res.json({ data: req.safeUser });
 }
 
-export function postLogout(req, res) {
-  logout(requestToken(req), req.user?.id || null);
+export async function postLogout(req, res) {
+  await logout(requestToken(req));
   res.setHeader('Set-Cookie', sessionCookie('', 0));
   res.json({ data: { ok: true } });
 }
 
-export function postRefresh(req, res) {
+export async function postRefresh(req, res) {
   const token = requestToken(req);
-  const user = refreshSession(token);
+  const user = await refreshSession(token);
   if (!user) {
     const error = new Error('Session expired. Please sign in again.');
     error.status = 401;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
+import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { StudioTeamManagementPage } from './StudioCollaborationPages.jsx';
@@ -44,6 +44,15 @@ function formatDate(value, t, locale, fallbackKey = 'noDeadline') {
 function formatDateTime(value, t, locale) {
   if (!value) return t('studioAdmin.common.noActivityYet');
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+function formatFileSize(value, locale) {
+  const bytes = Number(value || 0);
+  if (!bytes) return '0 MB';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const amount = bytes / 1024 ** index;
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: index > 1 ? 1 : 0 }).format(amount)} ${units[index]}`;
 }
 
 function isPastDate(value) {
@@ -1251,39 +1260,180 @@ function ReassignTasksPage({ tasks, employees, refresh }) {
 }
 
 function StudioMediaLibraryPage() {
-  const { t } = useTranslation();
-  const [items, setItems] = useState(null);
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState({ category: '', date: '' });
+  const [items, setItems] = useState([]);
+  const [nextCursor, setNextCursor] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [previewItem, setPreviewItem] = useState(null);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const examples = ['Paradigm', 'Cairo ICT', 'podium', 'registration counter', '2026-07-20', 'Four Seasons', 'backdrop'];
+  const categories = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
+
+  function runSearch({ cursor = '', append = false, folderId = '', q = query } = {}) {
+    const isMore = append && cursor;
+    if (isMore) setLoadingMore(true);
+    else setLoading(true);
+    setError('');
+
+    return searchOneDriveMedia({
+      q: folderId ? '' : q,
+      folderId,
+      category: folderId ? '' : filters.category,
+      date: folderId ? '' : filters.date,
+      cursor,
+      limit: 50
+    })
+      .then((response) => {
+        setItems((current) => (append ? [...current, ...(response.items || [])] : response.items || []));
+        setNextCursor(response.nextCursor || '');
+      })
+      .catch((requestError) => setError(requestError.message))
+      .finally(() => {
+        setLoading(false);
+        setLoadingMore(false);
+      });
+  }
 
   useEffect(() => {
-    getPortalResource('studio-admin/media-library')
-      .then((response) => setItems(response.data))
-      .catch((requestError) => setError(requestError.message));
+    runSearch();
   }, []);
 
-  if (error) return <EmptyState title={t('studioAdmin.media.loadError')} message={error} />;
-  if (!items) return <LoadingState label={t('studioAdmin.media.loading')} />;
-  if (!items.length) return <EmptyState title={t('studioAdmin.media.empty')} message={t('studioAdmin.media.emptyDescription')} />;
+  function submit(event) {
+    event.preventDefault();
+    runSearch();
+  }
+
+  function openFolder(item) {
+    setQuery('');
+    setFilters({ category: '', date: '' });
+    runSearch({ folderId: item.id });
+  }
+
+  function toggleSelected(item) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(item.id)) next.delete(item.id);
+      else next.add(item.id);
+      return next;
+    });
+  }
+
+  function copyLink(item) {
+    navigator.clipboard?.writeText(item.webUrl || item.downloadUrl || '');
+  }
 
   return (
-    <div className="studio-media-grid">
-      {items.map((item) => (
-        <article key={item.id} className="studio-media-card">
-          <div className="studio-media-card__preview">{String(item.fileType || '').startsWith('image/') && item.fileUrl ? <img src={item.fileUrl} alt="" /> : <span>{item.fileType || t('studioAdmin.enums.file')}</span>}</div>
-          <strong>{item.fileName}</strong>
-          <span>{item.clientName} / {item.eventName}</span>
-          <span>{item.taskTitle} / {item.versionLabel}</span>
-          <div className="studio-actions">
-            <StudioStatusBadge value={item.status} />
-            {item.isFinal ? <span className="studio-chip studio-chip--completed">{t('studioAdmin.enums.final')}</span> : null}
+    <section className="portal-page studio-onedrive-media">
+      <div className="portal-page__intro portal-page__intro--glass">
+        <p className="eyebrow">{t('studioAdmin.media.eyebrow')}</p>
+        <h2>{t('studioAdmin.media.title')}</h2>
+        <p>{t('studioAdmin.media.subtitle')}</p>
+      </div>
+
+      <form className="portal-panel studio-media-search" onSubmit={submit}>
+        <label className="studio-media-search__box">
+          <span>{t('studioAdmin.media.searchLabel')}</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('studioAdmin.media.searchPlaceholder')}
+          />
+          <button className="primary-button" type="submit" disabled={loading}>{t('studioAdmin.media.searchAction')}</button>
+        </label>
+        <div className="studio-media-examples">
+          {examples.map((example) => (
+            <button key={example} type="button" className="studio-chip" onClick={() => { setQuery(example); runSearch({ q: example }); }}>{example}</button>
+          ))}
+        </div>
+        <div className="studio-media-filters">
+          <label>
+            <span>{t('studioAdmin.media.category')}</span>
+            <select value={filters.category} onChange={(event) => setFilters({ ...filters, category: event.target.value })}>
+              <option value="">{t('studioAdmin.filters.allCategories')}</option>
+              {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>{t('studioAdmin.media.date')}</span>
+            <input type="date" value={filters.date} onChange={(event) => setFilters({ ...filters, date: event.target.value })} />
+          </label>
+        </div>
+      </form>
+
+      {error ? <section className="portal-panel"><EmptyState title={t('studioAdmin.media.loadError')} message={error} /></section> : null}
+      {loading ? <LoadingState label={t('studioAdmin.media.loading')} /> : null}
+      {!loading && !error && !items.length ? <section className="portal-panel"><EmptyState title={t('studioAdmin.media.empty')} message={t('studioAdmin.media.emptyDescription')} /></section> : null}
+
+      {!loading && items.length ? (
+        <>
+          <div className="studio-media-results-meta">
+            <span>{t('studioAdmin.media.resultsCount', { count: items.length })}</span>
+            {selectedIds.size ? <span>{t('studioAdmin.media.selectedCount', { count: selectedIds.size })}</span> : null}
           </div>
-          <div className="studio-row-actions">
-            <a href={item.fileUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.viewVersion')}</a>
-            <a href={item.fileUrl} download={item.fileName}>{t('studioAdmin.media.downloadFile')}</a>
+          <div className="studio-onedrive-grid">
+            {items.map((item) => (
+              <article key={item.id} className={`studio-onedrive-card ${selectedIds.has(item.id) ? 'is-selected' : ''}`}>
+                <button className="studio-onedrive-card__preview" type="button" onClick={() => (item.type === 'folder' ? openFolder(item) : setPreviewItem(item))}>
+                  {item.type === 'folder' ? <span className="studio-onedrive-card__folder">{item.name.slice(0, 2).toUpperCase()}</span> : item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
+                </button>
+                <div className="studio-onedrive-card__body">
+                  <div className="studio-onedrive-card__heading">
+                    <strong title={item.name}>{item.name}</strong>
+                    <span>{item.type === 'folder' ? t('studioAdmin.media.folder') : item.category || t('studioAdmin.media.image')}</span>
+                  </div>
+                  <dl className="studio-onedrive-meta">
+                    <div><dt>{t('studioAdmin.media.event')}</dt><dd>{item.event || '-'}</dd></div>
+                    <div><dt>{t('studioAdmin.media.category')}</dt><dd>{item.category || '-'}</dd></div>
+                    <div><dt>{t('studioAdmin.media.location')}</dt><dd>{item.location || '-'}</dd></div>
+                    <div><dt>{t('studioAdmin.media.size')}</dt><dd>{item.type === 'folder' ? '-' : formatFileSize(item.size, locale)}</dd></div>
+                    <div><dt>{t('studioAdmin.media.date')}</dt><dd>{formatDate(item.date || item.modifiedAt, t, locale, 'noDate')}</dd></div>
+                  </dl>
+                  <span className="studio-onedrive-status">{t('studioAdmin.media.oneDriveAvailable')}</span>
+                </div>
+                <div className="studio-onedrive-actions">
+                  {item.type === 'folder'
+                    ? <button type="button" className="text-button" onClick={() => openFolder(item)}>{t('studioAdmin.media.open')}</button>
+                    : <button type="button" className="text-button" onClick={() => setPreviewItem(item)}>{t('studioAdmin.media.preview')}</button>}
+                  {item.webUrl ? <a className="text-button" href={item.webUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.open')}</a> : null}
+                  {item.downloadUrl ? <a className="text-button" href={item.downloadUrl} download={item.name}>{t('studioAdmin.media.downloadFile')}</a> : null}
+                  <button type="button" className="text-button" onClick={() => copyLink(item)}>{t('studioAdmin.media.copyLink')}</button>
+                  <button type="button" className="text-button" onClick={() => toggleSelected(item)}>{selectedIds.has(item.id) ? t('studioAdmin.media.unselect') : t('studioAdmin.media.select')}</button>
+                </div>
+              </article>
+            ))}
           </div>
-        </article>
-      ))}
-    </div>
+          {nextCursor ? <button className="secondary-button studio-media-load-more" type="button" disabled={loadingMore} onClick={() => runSearch({ cursor: nextCursor, append: true })}>{loadingMore ? t('studioAdmin.media.loading') : t('studioAdmin.media.loadMore')}</button> : null}
+        </>
+      ) : null}
+
+      {previewItem ? (
+        <div className="studio-media-preview-modal" role="dialog" aria-modal="true" aria-label={previewItem.name}>
+          <div className="studio-media-preview-modal__backdrop" onClick={() => setPreviewItem(null)} />
+          <section className="studio-media-preview-modal__panel">
+            <header>
+              <div>
+                <h3>{previewItem.name}</h3>
+                <p>{previewItem.event || previewItem.category || previewItem.folderPath}</p>
+              </div>
+              <button type="button" className="text-button" onClick={() => setPreviewItem(null)}>{t('studioAdmin.common.close')}</button>
+            </header>
+            <div className="studio-media-preview-modal__image">
+              {previewItem.thumbnailUrl ? <img src={previewItem.thumbnailUrl} alt="" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
+            </div>
+            <div className="studio-actions">
+              {previewItem.webUrl ? <a className="secondary-button" href={previewItem.webUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.open')}</a> : null}
+              {previewItem.downloadUrl ? <a className="primary-button" href={previewItem.downloadUrl} download={previewItem.name}>{t('studioAdmin.media.downloadFile')}</a> : null}
+            </div>
+          </section>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -2565,7 +2715,142 @@ function OneDriveStatusPage() {
   );
 }
 
-export function StudioAdminPage({ slug, title, config }) {
+function StudioAnnouncementsPage() {
+  const { t, i18n } = useTranslation();
+  const locale = getLocale(i18n);
+  const [announcements, setAnnouncements] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    title: '',
+    content: '',
+    priority: 'normal',
+    audienceType: 'all_employees',
+    department: 'studio',
+    publishNow: true
+  });
+
+  const load = () => {
+    setLoading(true);
+    return getPortalResource('studio-admin/announcements', { forceRefresh: true })
+      .then((response) => { setAnnouncements(response.data || []); setError(''); })
+      .catch((requestError) => setError(requestError.message))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => { load(); }, []);
+
+  function setField(key, value) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setMessage('');
+    try {
+      const response = await postPortalResource('studio-admin/announcements', {
+        title: form.title,
+        content: form.content,
+        priority: form.priority,
+        audienceType: form.audienceType,
+        department: form.audienceType === 'department' ? form.department : '',
+        status: form.publishNow ? 'published' : 'draft'
+      });
+      setMessage(form.publishNow ? `Announcement sent to ${response.data?.recipientCount || 0} employee(s).` : 'Announcement saved as draft.');
+      setForm((current) => ({ ...current, title: '', content: '' }));
+      await load();
+    } catch (requestError) {
+      setMessage(requestError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function runAction(endpoint, successMessage) {
+    setSubmitting(true);
+    setMessage('');
+    try {
+      const response = await postPortalResource(endpoint, {});
+      setMessage(typeof successMessage === 'function' ? successMessage(response.data) : successMessage);
+      await load();
+    } catch (requestError) {
+      setMessage(requestError.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (loading) return <LoadingState label="Loading announcements" />;
+  if (error) return <EmptyState title="Unable to load announcements" message={error} />;
+
+  return (
+    <div className="studio-workspace">
+      <form className="portal-panel studio-form" onSubmit={submit}>
+        <div className="section-intro">
+          <p className="eyebrow">Broadcast</p>
+          <h3>Send announcement</h3>
+          <p>Publish a one-way notification to employees across departments.</p>
+        </div>
+        <div className="studio-form__grid">
+          <label><span>Title</span><input required value={form.title} onChange={(event) => setField('title', event.target.value)} /></label>
+          <label><span>Priority</span><select value={form.priority} onChange={(event) => setField('priority', event.target.value)}><option value="normal">Normal</option><option value="important">Important</option><option value="urgent">Urgent</option></select></label>
+          <label><span>Audience</span><select value={form.audienceType} onChange={(event) => setField('audienceType', event.target.value)}><option value="all_employees">All employees</option><option value="department">One department</option></select></label>
+          {form.audienceType === 'department' ? <label><span>Department</span><select value={form.department} onChange={(event) => setField('department', event.target.value)}><option value="studio">Studio</option><option value="account_management">Account Management</option><option value="management">Management</option><option value="it">IT</option></select></label> : null}
+        </div>
+        <label><span>Message</span><textarea required rows="5" value={form.content} onChange={(event) => setField('content', event.target.value)} /></label>
+        <label className="studio-checkbox"><input type="checkbox" checked={form.publishNow} onChange={(event) => setField('publishNow', event.target.checked)} /> Publish now and notify recipients</label>
+        <div className="studio-actions">
+          <button className="primary-button" type="submit" disabled={submitting}>{form.publishNow ? 'Send announcement' : 'Save draft'}</button>
+          {message ? <span>{message}</span> : null}
+        </div>
+      </form>
+      <Panel eyebrow="History" title="Announcements">
+        <div className="studio-compact-list">
+          {announcements.length ? announcements.map((announcement) => (
+            <article key={announcement.id} className="studio-list-card studio-list-card--wide">
+              <div>
+                <strong>{announcement.title}</strong>
+                <span>{formatLabel(announcement.audienceType, t)} / {formatLabel(announcement.priority, t)} / {formatDateTime(announcement.publishedAt || announcement.createdAt || announcement.created_at, t, locale)}</span>
+                <p>{announcement.content}</p>
+              </div>
+              <StudioStatusBadge value={announcement.status} />
+              <span className="studio-muted">{formatNumber(announcement.recipientCount, locale)} recipients</span>
+              {announcement.status !== 'published' ? <button type="button" disabled={submitting} onClick={() => runAction(`studio-admin/announcements/${announcement.id}/publish`, (data) => `Announcement sent to ${data?.recipientCount || 0} employee(s).`)}>Publish</button> : null}
+              {announcement.status !== 'archived' ? <button type="button" disabled={submitting} onClick={() => runAction(`studio-admin/announcements/${announcement.id}/archive`, 'Announcement archived.')}>Archive</button> : null}
+            </article>
+          )) : <EmptyState title="No announcements yet" message="Announcements you send will appear here." />}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function StudioAdminStandalonePage({ slug, title, config }) {
+  const { t } = useTranslation();
+  const localizedTitle = t(`studioAdmin.page.titles.${slug.replaceAll('/', '_').replaceAll('-', '_')}`, { defaultValue: title });
+  const pages = {
+    announcements: <StudioAnnouncementsPage />,
+    uploads: <StudioPortalPage slug="uploads" uploadActivityEndpoint="studio-admin/uploads" />
+  };
+
+  return (
+    <section className="portal-page studio-admin-page studio-admin-page--compact">
+      <div className="portal-page__intro portal-page__intro--glass">
+        <p className="eyebrow">{t('studioAdmin.page.portalTitle', { defaultValue: config.title })}</p>
+        <h2>{localizedTitle}</h2>
+        <span className="studio-muted">{t('studioAdmin.page.operationsSubtitle', {
+          defaultValue: 'Operational status and storage activity'
+        })}</span>
+      </div>
+      {pages[slug] || <EmptyState title={t('studioAdmin.page.unavailable')} message={t('studioAdmin.page.unavailableDescription')} />}
+    </section>
+  );
+}
+
+function StudioAdminDataPage({ slug, title, config }) {
   const { t, i18n } = useTranslation();
   const locale = getLocale(i18n);
   const { tasks, employees, loading, error, refresh } = useStudioAdminData();
@@ -2574,11 +2859,11 @@ export function StudioAdminPage({ slug, title, config }) {
     tasks: formatNumber(tasks.length, locale),
     users: formatNumber(employees.length, locale)
   }), [employees.length, locale, t, tasks.length]);
+  const teamDashboard = buildTeamDashboardProps(tasks, employees);
 
   if (loading) return <LoadingState label={t('studioAdmin.page.loading', { title: localizedTitle })} />;
   if (error) return <EmptyState title={t('studioAdmin.page.dataError')} message={error} />;
 
-  const teamDashboard = buildTeamDashboardProps(tasks, employees);
   const pages = {
     dashboard: <StudioAdminDashboardPage tasks={tasks} employees={employees} config={config} />,
     events: <StudioEventsPage />,
@@ -2589,9 +2874,6 @@ export function StudioAdminPage({ slug, title, config }) {
     progress: <StudioProgressPage employees={employees} />,
     reviews: <><ReviewReadyMediaPage refresh={refresh} /><StudioPortalPage slug="reviews" /></>,
     publications: <StudioPortalPage slug="publish" />,
-    uploads: <StudioPortalPage slug="uploads" uploadActivityEndpoint="studio-admin/uploads" />,
-    storage: <OneDriveStatusPage />,
-    'onedrive-status': <OneDriveStatusPage />,
     activity: <ActivityLogsPage tasks={tasks} employees={employees} />
   };
 
@@ -2607,4 +2889,12 @@ export function StudioAdminPage({ slug, title, config }) {
       {pages[slug] || <EmptyState title={t('studioAdmin.page.unavailable')} message={t('studioAdmin.page.unavailableDescription')} />}
     </section>
   );
+}
+
+export function StudioAdminPage({ slug, title, config }) {
+  if (['announcements', 'uploads'].includes(slug)) {
+    return <StudioAdminStandalonePage slug={slug} title={title} config={config} />;
+  }
+
+  return <StudioAdminDataPage slug={slug} title={title} config={config} />;
 }

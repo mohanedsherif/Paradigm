@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import { createRateLimiter } from '../middleware/rateLimit.middleware.js';
+import { addPublicFeedback, approvePublicPackage, getPublicReview, requestPublicChanges } from '../services/packageAccess.service.js';
+import { asyncHandler, data } from '../portals/shared.js';
+const router=Router(); const read=createRateLimiter({scope:'public-package-review-read',windowMs:15*60_000,max:120}); const write=createRateLimiter({scope:'public-package-review-write',windowMs:15*60_000,max:30});
+router.get('/public/review/:token',read,asyncHandler(async(req,res)=>data(res,await getPublicReview(req.params.token))));
+router.post('/public/review/:token/feedback',write,asyncHandler(async(req,res)=>data(res,await addPublicFeedback(req.params.token,req.body||{}),201)));
+router.post('/public/review/:token/request-changes',write,asyncHandler(async(req,res)=>data(res,await requestPublicChanges(req.params.token,req.body||{}))));
+router.post('/public/review/:token/approve',write,asyncHandler(async(req,res)=>data(res,await approvePublicPackage(req.params.token,req.body||{}))));
+export default router;

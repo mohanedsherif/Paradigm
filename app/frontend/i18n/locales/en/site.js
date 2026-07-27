@@ -61,18 +61,13 @@ export default {
     },
     studioAdmin: {
       title: 'Studio Manager Portal', breadcrumb: 'Studio management',
-      nav: { dashboard: 'Dashboard', progress: 'Studio Progress', events: 'Events', tasks: 'Team Tasks', team: 'Team Management', tasks_assign: 'Assign Task', media: 'Media Library', reviews: 'Review Queue', pr_approvals: 'PR Approvals', publications: 'Publish Packages', tickets: 'Tickets', announcements: 'Announcements', uploads: 'Upload Activity', onedrive_status: 'OneDrive Status', activity: 'Activity Logs' },
-      pages: { dashboard: 'Studio Manager Dashboard', events: 'Studio Event Management', tasks: 'Studio Team Tasks', team: 'Studio Team Management', tickets: 'Tickets', tasks_assign: 'Assign Studio Task', media: 'Studio Media Library', progress: 'Studio Progress', reviews: 'Media and Package Review Queue', pr_approvals: 'PR Package Approvals', publications: 'Publish Studio Packages', announcements: 'Studio Announcements', uploads: 'Studio Upload Activity', storage: 'OneDrive Storage and Synchronization', onedrive_status: 'OneDrive Storage and Synchronization', activity: 'Studio Activity Logs' }
+      nav: { dashboard: 'Dashboard', progress: 'Studio Progress', events: 'Events', tasks: 'Team Tasks', team: 'Team Management', tasks_assign: 'Assign Task', media: 'Media Library', reviews: 'Review Queue', pr_approvals: 'PR Approvals', publications: 'Publish Packages', tickets: 'Tickets', announcements: 'Announcements', uploads: 'Upload Activity', activity: 'Activity Logs' },
+      pages: { dashboard: 'Studio Manager Dashboard', events: 'Studio Event Management', tasks: 'Studio Team Tasks', team: 'Studio Team Management', tickets: 'Tickets', tasks_assign: 'Assign Studio Task', media: 'Studio Media Library', progress: 'Studio Progress', reviews: 'Media and Package Review Queue', pr_approvals: 'PR Package Approvals', publications: 'Publish Studio Packages', announcements: 'Studio Announcements', uploads: 'Studio Upload Activity', activity: 'Studio Activity Logs' }
     },
     manager: {
       title: 'Manager Portal', breadcrumb: 'Management',
       nav: { dashboard: 'Dashboard', departments: 'Departments Overview', tasks: 'All Tasks', assign_task: 'Assign Task', progress: 'Task Progress', media: 'Media Overview', reports: 'Reports', activity: 'Department Activity' },
       pages: { dashboard: 'Manager Dashboard', departments: 'Departments Overview', tasks: 'All Tasks', assign_task: 'Assign Task', progress: 'Task Progress', media: 'Media Overview', reports: 'Reports', activity: 'Department Activity' }
-    },
-    marketing: {
-      title: 'Marketing Portal', breadcrumb: 'Marketing',
-      nav: { dashboard: 'Dashboard', media: 'Marketing Media Library', upload: 'Upload Marketing Media', metadata: 'Edit Metadata', pr_material: 'PR Material', studio_requests: 'Studio Requests', tasks: 'My Tasks', comments: 'Comments', published: 'Published Assets' },
-      pages: { dashboard: 'Marketing Dashboard', media: 'Marketing Media Library', upload: 'Upload Marketing Media', metadata: 'Edit Metadata', pr_material: 'PR Material', studio_requests: 'Studio Requests', tasks: 'My Tasks', comments: 'Comments', published: 'Published Assets' }
     },
     accountManager: {
       title: 'Account Manager Portal', breadcrumb: 'Account management',
@@ -116,8 +111,8 @@ export default {
   connectionStatus: { ONLINE: 'Online', OFFLINE: 'Offline', CHECKING: 'Checking…', CONNECTED: 'Connected', DISCONNECTED: 'Disconnected' },
   status: { OPEN: 'Open', IN_PROGRESS: 'In progress', COMPLETED: 'Completed', CLOSED: 'Closed', PENDING: 'Pending', ACTIVE: 'Active', INACTIVE: 'Inactive', ONLINE: 'Online', OFFLINE: 'Offline' },
   priority: { LOW: 'Low', NORMAL: 'Normal', MEDIUM: 'Medium', HIGH: 'High', IMPORTANT: 'Important', URGENT: 'Urgent', CRITICAL: 'Critical' },
-  role: { STUDIO: 'Studio', STUDIO_ADMIN: 'Studio Admin', MANAGER: 'Manager', MARKETING: 'Marketing', ACCOUNT_MANAGER: 'Account Manager', ACCOUNT_MANAGER_ADMIN: 'Account Manager Admin', SUPER_ADMIN: 'Super Admin / IT' },
-  roles: { studio: 'Studio', studio_admin: 'Studio Admin', manager: 'Manager', marketing: 'Marketing', account_manager: 'Account Manager', account_manager_admin: 'Account Manager Admin', super_admin: 'Super Admin / IT', unknown: 'Unknown role' },
-  department: { STUDIO: 'Studio', MANAGEMENT: 'Management', MARKETING: 'Marketing', ACCOUNT_MANAGEMENT: 'Account Management', IT: 'IT' },
+  role: { STUDIO: 'Studio', STUDIO_ADMIN: 'Studio Admin', MANAGER: 'Manager', ACCOUNT_MANAGER: 'Account Manager', ACCOUNT_MANAGER_ADMIN: 'Account Manager Admin', SUPER_ADMIN: 'Super Admin / IT' },
+  roles: { studio: 'Studio', studio_admin: 'Studio Admin', manager: 'Manager', account_manager: 'Account Manager', account_manager_admin: 'Account Manager Admin', super_admin: 'Super Admin / IT', unknown: 'Unknown role' },
+  department: { STUDIO: 'Studio', MANAGEMENT: 'Management', ACCOUNT_MANAGEMENT: 'Account Management', IT: 'IT' },
   notifications: { openPanel: 'Open notifications' }
 };

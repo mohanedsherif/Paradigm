@@ -97,6 +97,62 @@ function getUserLabel(userId) {
   return user?.name || user?.email || (userId ? `User ${userId}` : 'Unassigned');
 }
 
+function isActiveEmployee(user) {
+  return Boolean(user && !user.disabled && user.department && user.role !== 'super_admin');
+}
+
+function getStudioAnnouncementRecipients(announcement) {
+  const users = listRows('users').data.filter(isActiveEmployee);
+  const audienceType = String(announcement.audienceType || 'all_employees');
+
+  if (audienceType === 'selected_users') {
+    const ids = new Set((announcement.audienceUserIds || []).map(String));
+    return users.filter((user) => ids.has(String(user.id)));
+  }
+
+  if (audienceType === 'department') {
+    const department = String(announcement.department || '').trim();
+    return users.filter((user) => String(user.department || '') === department);
+  }
+
+  return users;
+}
+
+function notifyStudioAnnouncementRecipients(announcement) {
+  const recipients = getStudioAnnouncementRecipients(announcement);
+  const priority = announcement.priority === 'urgent'
+    ? 'URGENT'
+    : announcement.priority === 'important'
+      ? 'IMPORTANT'
+      : 'NORMAL';
+
+  recipients.forEach((recipient) => {
+    if (!listRows('studio_announcement_recipients').data.some((item) => (
+      String(item.announcementId) === String(announcement.id)
+      && String(item.userId) === String(recipient.id)
+    ))) {
+      insertRows('studio_announcement_recipients', {
+        announcementId: announcement.id,
+        userId: recipient.id,
+        createdAt: nowIso()
+      });
+    }
+
+    createNotification({
+      userId: recipient.id,
+      type: 'ADMIN_ANNOUNCEMENT',
+      translationKey: 'notifications.adminAnnouncement',
+      translationParamsJson: { title: announcement.title },
+      resourceType: 'announcement',
+      resourceId: announcement.id,
+      priority,
+      eventKey: `studio-announcement:${announcement.id}:${recipient.id}`
+    });
+  });
+
+  return recipients;
+}
+
 function isDoneStatus(status) {
   return ['completed', 'approved'].includes(status);
 }
@@ -280,6 +336,20 @@ function enrichTask(task) {
     trackedSeconds,
     isTimerRunning: Boolean(task.timerStartedAt),
     latestUpdate: task.updatedAt || task.updated_at || task.createdAt || task.created_at
+  };
+}
+
+function summarizeFile(file) {
+  if (!file || typeof file !== 'object') return file;
+  const { fileUrl, url, dataUrl, previewUrl, ...metadata } = file;
+  return metadata;
+}
+
+function summarizeTaskForList(task) {
+  return {
+    ...task,
+    referenceFiles: (task.referenceFiles || []).map(summarizeFile),
+    mediaFiles: (task.mediaFiles || []).map(summarizeFile)
   };
 }
 
@@ -472,6 +542,7 @@ export function listStudioAdminTasks() {
   return listRows('tasks').data
     .filter((task) => task.department === 'studio')
     .map(enrichTask)
+    .map(summarizeTaskForList)
     .sort((a, b) => String(b.createdAt || b.created_at).localeCompare(String(a.createdAt || a.created_at)));
 }
 
@@ -572,6 +643,8 @@ export function reassignStudioAdminTask(taskId, payload, actor) {
   const current = getStudioTask(taskId);
   const nextAssignedTo = Number(payload.assignedTo ?? payload.assigneeUserId ?? 0);
   if (!nextAssignedTo) throw createError('New studio employee is required.');
+  const employee = listRows('users', { filters: [{ column: 'id', value: nextAssignedTo }], single: true }).data;
+  if (!employee || employee.department !== 'studio' || employee.role !== 'studio' || employee.disabled) throw createError('Select an active Studio Employee.');
 
   const oldName = getUserLabel(current.assignedTo || current.assigneeUserId);
   const nextName = getUserLabel(nextAssignedTo);
@@ -589,6 +662,16 @@ export function reassignStudioAdminTask(taskId, payload, actor) {
     'Task reassigned',
     `Task reassigned from ${oldName} to ${nextName}${payload.reason ? `: ${payload.reason}` : '.'}`
   );
+  createNotification({
+    userId: employee.id,
+    type: 'TASK_ASSIGNED',
+    translationKey: 'notifications.taskAssigned',
+    translationParamsJson: { taskNumber: task.id, eventName: task.eventName || '' },
+    resourceType: 'task',
+    resourceId: task.id,
+    priority: 'IMPORTANT',
+    eventKey: `task-reassigned:${task.id}:${employee.id}:${Date.now()}`
+  });
 
   return enrichTask(task);
 }
@@ -1044,6 +1127,77 @@ export function getReviewReadyVersions() {
       })));
 }
 
+export function listStudioAdminAnnouncements() {
+  const recipients = listRows('studio_announcement_recipients').data;
+  return listRows('studio_announcements').data
+    .map((announcement) => ({
+      ...announcement,
+      recipientCount: recipients.filter((item) => String(item.announcementId) === String(announcement.id)).length
+    }))
+    .sort((a, b) => String(b.createdAt || b.created_at).localeCompare(String(a.createdAt || a.created_at)));
+}
+
+export function createStudioAdminAnnouncement(payload = {}, actor) {
+  const title = String(payload.title || '').trim();
+  const content = String(payload.content || '').trim();
+  if (!title) throw createError('Announcement title is required.');
+  if (!content) throw createError('Announcement message is required.');
+
+  const status = payload.status === 'published' ? 'published' : 'draft';
+  const priority = ['normal', 'important', 'urgent'].includes(String(payload.priority)) ? String(payload.priority) : 'normal';
+  const audienceType = ['all_employees', 'department', 'selected_users'].includes(String(payload.audienceType))
+    ? String(payload.audienceType)
+    : 'all_employees';
+  const timestamp = nowIso();
+  const announcement = insertRows('studio_announcements', {
+    title,
+    content,
+    priority,
+    audienceType,
+    department: audienceType === 'department' ? String(payload.department || '').trim() : '',
+    audienceUserIds: Array.isArray(payload.audienceUserIds) ? payload.audienceUserIds : [],
+    status,
+    createdBy: actor.id,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    publishedAt: status === 'published' ? timestamp : null,
+    publishedBy: status === 'published' ? actor.id : null
+  }).data[0];
+
+  const recipients = status === 'published' ? notifyStudioAnnouncementRecipients(announcement) : [];
+  createStudioActivityLog(null, actor, 'Announcement created', `Announcement "${title}" was created for ${audienceType.replaceAll('_', ' ')}.`);
+  return { ...announcement, recipientCount: recipients.length };
+}
+
+export function publishStudioAdminAnnouncement(announcementId, actor) {
+  const current = listRows('studio_announcements', { filters: [{ column: 'id', value: announcementId }], single: true }).data;
+  if (!current) throw createError('Announcement not found.', 404);
+
+  const timestamp = nowIso();
+  const updated = updateRows('studio_announcements', [{ column: 'id', value: current.id }], {
+    status: 'published',
+    publishedAt: current.publishedAt || timestamp,
+    publishedBy: current.publishedBy || actor.id,
+    updatedAt: timestamp
+  }).data[0];
+  const recipients = notifyStudioAnnouncementRecipients(updated);
+  createStudioActivityLog(null, actor, 'Announcement published', `Announcement "${updated.title}" was sent to ${recipients.length} employee(s).`);
+  return { ...updated, recipientCount: recipients.length };
+}
+
+export function archiveStudioAdminAnnouncement(announcementId, actor) {
+  const current = listRows('studio_announcements', { filters: [{ column: 'id', value: announcementId }], single: true }).data;
+  if (!current) throw createError('Announcement not found.', 404);
+
+  const updated = updateRows('studio_announcements', [{ column: 'id', value: current.id }], {
+    status: 'archived',
+    archivedAt: nowIso(),
+    archivedBy: actor.id
+  }).data[0];
+  createStudioActivityLog(null, actor, 'Announcement archived', `Announcement "${updated.title}" was archived.`);
+  return updated;
+}
+
 // This is deliberately a single, compact query surface for the admin shell.
 // Keep navigation counts here so they share the same department-scoping rules as
 // the Studio Admin services instead of being calculated independently in the UI.
@@ -1074,7 +1228,7 @@ export function getStudioAdminNavigationSummary(actor) {
     unreadTicketMessages,
     failedUploads: uploads.reduce((sum, batch) => sum + Number(batch.failedFiles || 0), 0),
     oneDriveErrors: media.filter((item) => item.oneDriveSyncStatus && !['synced', 'registered', 'queued'].includes(item.oneDriveSyncStatus)).length,
-    scheduledAnnouncements: 0
+    scheduledAnnouncements: listRows('studio_announcements').data.filter((item) => ['draft', 'scheduled'].includes(item.status)).length
   };
 }
 

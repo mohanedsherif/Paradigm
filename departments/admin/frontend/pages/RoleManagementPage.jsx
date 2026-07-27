@@ -31,7 +31,6 @@ const systemRoleKeys = new Set([
   'studio',
   'studio_admin',
   'manager',
-  'marketing',
   'account_manager',
   'account_manager_admin',
   'super_admin'

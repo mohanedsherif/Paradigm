@@ -166,6 +166,19 @@ export function getMediaWorkspace() {
   return requestJson('/api/media/workspace');
 }
 
+export function searchOneDriveMedia(params = {}) {
+  const search = new URLSearchParams();
+
+  ['q', 'folderId', 'category', 'date', 'page', 'limit', 'cursor'].forEach((key) => {
+    if (params[key] !== undefined && params[key] !== null && String(params[key]).trim() !== '') {
+      search.set(key, params[key]);
+    }
+  });
+
+  const query = search.toString();
+  return requestJson(`/api/onedrive/search${query ? `?${query}` : ''}`);
+}
+
 export function getOneDriveAuthorizeUrl() {
   return requestJson('/api/integrations/onedrive/authorize-url');
 }

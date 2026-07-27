@@ -6,7 +6,7 @@ This guide publishes the complete Paradigm KMS system as one production service:
 - Super Admin and administration APIs
 - Studio Admin and Studio Employee portals
 - Account Manager portal
-- Manager and Marketing portals
+- Manager portal
 - public photographer upload links
 - notifications, media, package, request, and OneDrive workflows
 

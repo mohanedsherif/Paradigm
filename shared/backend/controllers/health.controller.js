@@ -1,5 +1,6 @@
-import { getAppHealth } from '../services/appInfo.service.js';
+import { checkDatabase } from '../db/client.js';
 
-export function getHealth(_req, res) {
-  res.json(getAppHealth());
+export async function getHealth(_req, res) {
+  const database = await checkDatabase();
+  res.status(database.connected ? 200 : 503).json({ status: database.connected ? 'ok' : 'degraded', database: database.connected ? 'connected' : 'disconnected' });
 }
