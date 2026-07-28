@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
@@ -1263,8 +1264,13 @@ function ReassignTasksPage({ tasks, employees, refresh }) {
 function StudioMediaLibraryPage() {
   const { t, i18n } = useTranslation();
   const locale = getLocale(i18n);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState({ category: '', dateFrom: '', dateTo: '', month: '' });
+  const [currentFolder, setCurrentFolder] = useState(() => ({
+    id: searchParams.get('folderId') || '',
+    path: searchParams.get('folderPath') || ''
+  }));
   const [items, setItems] = useState([]);
   const [nextCursor, setNextCursor] = useState('');
   const [loading, setLoading] = useState(true);
@@ -1274,6 +1280,15 @@ function StudioMediaLibraryPage() {
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const examples = ['Paradigm', 'Cairo ICT', 'podium', 'registration counter', '2026-07-20', 'Four Seasons', 'backdrop'];
   const categories = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
+  const currentFolderSegments = currentFolder.path.split('/').filter(Boolean);
+
+  function folderFullPath(item) {
+    return [item.folderPath, item.name]
+      .join('/')
+      .split('/')
+      .filter(Boolean)
+      .join('/');
+  }
 
   function runSearch({ cursor = '', append = false, folderId = '', q = query } = {}) {
     const isMore = append && cursor;
@@ -1303,6 +1318,13 @@ function StudioMediaLibraryPage() {
   }
 
   useEffect(() => {
+    const folderId = searchParams.get('folderId') || '';
+    const folderPath = searchParams.get('folderPath') || '';
+    if (folderId) {
+      setCurrentFolder({ id: folderId, path: folderPath });
+      runSearch({ folderId });
+      return;
+    }
     runSearch();
   }, []);
 
@@ -1314,13 +1336,18 @@ function StudioMediaLibraryPage() {
   function resetSearch() {
     setQuery('');
     setFilters({ category: '', dateFrom: '', dateTo: '', month: '' });
+    setCurrentFolder({ id: '', path: '' });
     setSelectedIds(new Set());
+    setSearchParams({});
     runSearch({ q: '' });
   }
 
   function openFolder(item) {
     setQuery('');
     setFilters({ category: '', dateFrom: '', dateTo: '', month: '' });
+    const nextFolder = { id: item.id, path: folderFullPath(item) };
+    setCurrentFolder(nextFolder);
+    setSearchParams({ folderId: nextFolder.id, folderPath: nextFolder.path });
     runSearch({ folderId: item.id });
   }
 
@@ -1335,6 +1362,10 @@ function StudioMediaLibraryPage() {
 
   function copyLink(item) {
     navigator.clipboard?.writeText(item.webUrl || item.downloadUrl || '');
+  }
+
+  function copyCurrentFolderUrl() {
+    navigator.clipboard?.writeText(window.location.href);
   }
 
   return (
@@ -1390,6 +1421,19 @@ function StudioMediaLibraryPage() {
           </label>
         </div>
       </form>
+
+      {currentFolder.id ? (
+        <nav className="studio-folder-url" aria-label="Current OneDrive folder">
+          <button type="button" onClick={resetSearch}>Media Library</button>
+          {currentFolderSegments.map((segment, index) => (
+            <span key={`${segment}-${index}`}>
+              <b>/</b>
+              <em>{segment}</em>
+            </span>
+          ))}
+          <button type="button" className="studio-folder-url__copy" onClick={copyCurrentFolderUrl}>Copy page URL</button>
+        </nav>
+      ) : null}
 
       {error ? <section className="portal-panel"><EmptyState title={t('studioAdmin.media.loadError')} message={error} /></section> : null}
       {loading ? <LoadingState label={t('studioAdmin.media.loading')} /> : null}

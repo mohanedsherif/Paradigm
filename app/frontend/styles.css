@@ -3643,6 +3643,57 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
   font-size: 0.9rem;
 }
 
+.studio-folder-url {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 1180px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--portal-accent) 22%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  color: var(--muted-strong);
+  font-size: 0.86rem;
+}
+
+.studio-folder-url button {
+  min-height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-strong) 82%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.studio-folder-url span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.studio-folder-url b {
+  color: var(--portal-accent);
+  font-weight: 900;
+}
+
+.studio-folder-url em {
+  max-width: 240px;
+  overflow: hidden;
+  color: var(--muted-strong);
+  font-style: normal;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-folder-url__copy {
+  margin-left: auto;
+}
+
 .studio-onedrive-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -3981,6 +4032,23 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
 
   .studio-media-filters {
     grid-template-columns: 1fr;
+  }
+
+  .studio-folder-url {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .studio-folder-url span {
+    width: 100%;
+  }
+
+  .studio-folder-url em {
+    max-width: 100%;
+  }
+
+  .studio-folder-url__copy {
+    margin-left: 0;
   }
 
   .studio-onedrive-grid {
