@@ -1,4 +1,5 @@
 import { deleteRows, insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { getDatabasePool } from '../db/client.js';
 import {
   accountManagerNotificationDestination,
   canAccessAccountManagerPackage
@@ -15,6 +16,36 @@ function sameId(left, right) {
   return left !== undefined && left !== null
     && right !== undefined && right !== null
     && String(left) === String(right);
+}
+
+function database() {
+  const db = getDatabasePool();
+  if (!db) {
+    const value = error('NOTIFICATION_DATABASE_UNAVAILABLE', 'PostgreSQL/Supabase persistence is required for notifications.', 503);
+    throw value;
+  }
+  return db;
+}
+
+function profileId(user) {
+  return user?.profileId || user?.id || user;
+}
+
+function toPostgresNotificationDto(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    type: row.type,
+    title: row.title,
+    message: row.message,
+    resourceType: row.entity_type,
+    resourceId: row.entity_id,
+    readAt: row.read_at ? new Date(row.read_at).toISOString() : null,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+    priority: row.type === 'TASK_ASSIGNED' ? 'IMPORTANT' : 'NORMAL',
+    translationKey: row.type === 'TASK_ASSIGNED' ? 'notifications.taskAssigned' : undefined,
+    translationParamsJson: row.type === 'TASK_ASSIGNED' ? { taskNumber: row.entity_id, eventName: '' } : {}
+  };
 }
 
 function isSupervisor(actor) {
@@ -227,6 +258,7 @@ function authorizedDestination(item, actor) {
 }
 
 export function createNotification(input) {
+  if (process.env.NODE_ENV === 'production') return createPostgresNotification(input);
   const eventKey = input.eventKey || `${input.type}:${input.resourceType || ''}:${input.resourceId || ''}`;
   const existing = listRows('notifications', {
     filters: [{ column: 'userId', value: input.userId }, { column: 'eventKey', value: eventKey }],
@@ -246,6 +278,7 @@ export function createNotification(input) {
 }
 
 export function listNotifications(userId, { page = 1, pageSize = 20 } = {}) {
+  if (process.env.NODE_ENV === 'production') return listPostgresNotifications(userId, { page, pageSize });
   const all = listRows('notifications').data
     .filter((item) => String(item.userId) === String(userId) && !item.dismissedAt)
     .sort((a, b) => String(b.createdAt || b.created_at).localeCompare(String(a.createdAt || a.created_at)));
@@ -267,11 +300,13 @@ function owned(id, userId) {
 }
 
 export function markRead(id, userId, read = true) {
+  if (process.env.NODE_ENV === 'production') return markPostgresRead(id, userId, read);
   const item = owned(id, userId);
   return updateRows('notifications', [{ column: 'id', value: item.id }], { readAt: read ? new Date().toISOString() : null }).data[0];
 }
 
 export function markAllRead(userId) {
+  if (process.env.NODE_ENV === 'production') return markAllPostgresRead(userId);
   const items = listRows('notifications').data
     .filter((item) => String(item.userId) === String(userId) && !item.dismissedAt && !item.readAt);
   items.forEach((item) => updateRows('notifications', [{ column: 'id', value: item.id }], { readAt: new Date().toISOString() }));
@@ -279,11 +314,13 @@ export function markAllRead(userId) {
 }
 
 export function dismissNotification(id, userId) {
+  if (process.env.NODE_ENV === 'production') return dismissPostgresNotification(id, userId);
   const item = owned(id, userId);
   return deleteRows('notifications', [{ column: 'id', value: item.id }]).data[0];
 }
 
 export function authorizeNotificationOpen(id, actor) {
+  if (process.env.NODE_ENV === 'production') return authorizePostgresNotificationOpen(id, actor);
   const item = owned(id, actor.id);
   if (!item.resourceType || item.resourceId === undefined || item.resourceId === null) {
     return { ...item, destination: null };
@@ -299,4 +336,80 @@ export function authorizeNotificationOpen(id, actor) {
     throw error('NOTIFICATION_DESTINATION_UNAVAILABLE', 'This notification destination is unavailable.', 409);
   }
   return { ...item, destination };
+}
+
+async function createPostgresNotification(input) {
+  const { rows } = await database().query(`
+    insert into public.notifications (user_id, type, title, message, entity_type, entity_id)
+    values ($1, $2, $3, $4, $5, $6)
+    returning *
+  `, [
+    profileId(input.userId),
+    input.type || 'INFO',
+    input.title || input.type || 'Notification',
+    input.message || '',
+    input.resourceType || input.entityType || null,
+    input.resourceId || input.entityId || null
+  ]);
+  return toPostgresNotificationDto(rows[0]);
+}
+
+async function listPostgresNotifications(userId, { page = 1, pageSize = 20 } = {}) {
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeSize = Math.min(100, Math.max(1, Number(pageSize) || 20));
+  const id = profileId(userId);
+  const [items, count] = await Promise.all([
+    database().query(`
+      select *
+      from public.notifications
+      where user_id = $1
+      order by created_at desc
+      limit $2 offset $3
+    `, [id, safeSize, (safePage - 1) * safeSize]),
+    database().query(`
+      select count(*)::int as total, count(*) filter (where read_at is null)::int as unread
+      from public.notifications
+      where user_id = $1
+    `, [id])
+  ]);
+  return {
+    items: items.rows.map(toPostgresNotificationDto),
+    unreadCount: count.rows[0]?.unread || 0,
+    page: safePage,
+    pageSize: safeSize,
+    total: count.rows[0]?.total || 0
+  };
+}
+
+async function ownPostgresNotification(id, userId) {
+  const { rows } = await database().query('select * from public.notifications where id = $1 and user_id = $2 limit 1', [id, profileId(userId)]);
+  if (!rows[0]) throw error('NOTIFICATION_NOT_FOUND', 'Notification not found.');
+  return rows[0];
+}
+
+async function markPostgresRead(id, userId, read = true) {
+  await ownPostgresNotification(id, userId);
+  const { rows } = await database().query(`
+    update public.notifications
+    set read_at = case when $3 then now() else null end
+    where id = $1 and user_id = $2
+    returning *
+  `, [id, profileId(userId), Boolean(read)]);
+  return toPostgresNotificationDto(rows[0]);
+}
+
+async function markAllPostgresRead(userId) {
+  const { rowCount } = await database().query('update public.notifications set read_at = now() where user_id = $1 and read_at is null', [profileId(userId)]);
+  return { updatedCount: rowCount };
+}
+
+async function dismissPostgresNotification(id, userId) {
+  await ownPostgresNotification(id, userId);
+  const { rows } = await database().query('delete from public.notifications where id = $1 and user_id = $2 returning *', [id, profileId(userId)]);
+  return toPostgresNotificationDto(rows[0]);
+}
+
+async function authorizePostgresNotificationOpen(id, actor) {
+  const item = toPostgresNotificationDto(await ownPostgresNotification(id, actor));
+  return { ...item, destination: authorizedDestination(item, actor) };
 }

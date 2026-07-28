@@ -10630,7 +10630,7 @@ h1 {
 
 .calendar-big-shell .rbc-event {
   min-height: 24px;
-  padding: 3px 7px;
+  padding: 5px 8px;
   border: 0;
   border-radius: 6px;
   color: #f8fafc;
@@ -10639,6 +10639,62 @@ h1 {
   line-height: 1.35;
   box-shadow: 0 4px 10px rgba(2, 6, 23, 0.2);
   cursor: grab;
+}
+
+.calendar-big-shell .rbc-day-slot .rbc-event {
+  min-height: 34px;
+  padding: 4px 8px;
+  border-inline-start-width: 0 !important;
+  box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.38), 0 5px 14px rgba(2, 6, 23, 0.22);
+}
+
+.calendar-big-shell .rbc-addons-dnd-resizable {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
+.calendar-big-shell .rbc-day-slot .rbc-addons-dnd-resizable {
+  cursor: move;
+}
+
+.calendar-big-shell .rbc-day-slot .calendar-event--roomy .rbc-addons-dnd-resizable::after,
+.calendar-big-shell .rbc-day-slot .rbc-event:hover .rbc-addons-dnd-resizable::after,
+.calendar-big-shell .rbc-day-slot .rbc-event:focus-within .rbc-addons-dnd-resizable::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 2px;
+  border-radius: 999px;
+  content: "";
+  background: rgba(255, 255, 255, 0.52);
+  box-shadow: 0 5px 0 rgba(255, 255, 255, 0.36);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.calendar-big-shell .rbc-event-label {
+  flex: 0 0 auto;
+  padding-right: 8px;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.69rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.calendar-big-shell .rbc-event-content {
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.calendar-big-shell .rbc-event.calendar-event--compact {
+  min-height: 22px;
+  padding: 3px 7px;
+}
+
+.calendar-big-shell .rbc-event.calendar-event--compact .rbc-event-label {
+  display: none;
 }
 
 .calendar-big-shell .rbc-event:active {
@@ -10660,9 +10716,10 @@ h1 {
 
 .calendar-big-event {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 6px;
+  width: 100%;
   min-width: 0;
 }
 
@@ -10686,6 +10743,54 @@ h1 {
   color: inherit;
   font: inherit;
   line-height: 1;
+}
+
+.calendar-big-shell .rbc-addons-dnd-resize-ns-anchor {
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.calendar-big-shell .rbc-addons-dnd-resize-ns-anchor:first-child {
+  top: 0;
+}
+
+.calendar-big-shell .rbc-addons-dnd-resize-ns-anchor:last-child {
+  bottom: 0;
+}
+
+.calendar-big-shell .rbc-addons-dnd-resize-ns-icon {
+  display: block;
+  width: 24px;
+  height: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.46);
+  transform: none;
+}
+
+.calendar-big-shell .rbc-addons-dnd-resize-ew-anchor {
+  z-index: 2;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.calendar-big-shell .rbc-addons-dnd-resize-ew-icon {
+  display: block;
+  width: 2px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.46);
+}
+
+.calendar-big-shell .rbc-event:hover .rbc-addons-dnd-resize-ns-icon,
+.calendar-big-shell .rbc-event:hover .rbc-addons-dnd-resize-ew-icon,
+.calendar-big-shell .rbc-event:focus-within .rbc-addons-dnd-resize-ns-icon,
+.calendar-big-shell .rbc-event:focus-within .rbc-addons-dnd-resize-ew-icon {
+  background: rgba(255, 255, 255, 0.82);
 }
 
 .calendar-big-shell .rbc-show-more {

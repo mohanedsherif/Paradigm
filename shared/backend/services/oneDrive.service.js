@@ -68,6 +68,7 @@ function requireOneDriveConfig() {
 }
 
 function getSetting(key) {
+  if (process.env.NODE_ENV === 'production') return null;
   return listRows('app_settings', {
     filters: [{ column: 'key', value: key }],
     single: true
@@ -75,6 +76,7 @@ function getSetting(key) {
 }
 
 function setSetting(key, value, { sensitive = false } = {}) {
+  if (process.env.NODE_ENV === 'production') return null;
   const serialized = JSON.stringify(value);
   return upsertRow(
     'app_settings',
@@ -87,6 +89,7 @@ function setSetting(key, value, { sensitive = false } = {}) {
 }
 
 function deleteSetting(key) {
+  if (process.env.NODE_ENV === 'production') return [];
   return deleteRows('app_settings', [{ column: 'key', value: key }]).data;
 }
 

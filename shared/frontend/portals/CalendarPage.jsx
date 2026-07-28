@@ -816,8 +816,12 @@ export function CalendarPage({ config, title = 'Calendar' }) {
               scrollToTime={new Date(1970, 0, 1, 8)}
               eventPropGetter={(calendarEvent) => {
                 const color = getEventColor(calendarEvent);
+                const start = toDate(calendarEvent.start);
+                const end = toDate(calendarEvent.end);
+                const durationMinutes = start && end ? (end.getTime() - start.getTime()) / 60000 : 0;
+                const sizeClass = durationMinutes && durationMinutes <= 30 ? 'calendar-event--compact' : 'calendar-event--roomy';
                 return {
-                  className: `calendar-event--${calendarEvent.tone}`,
+                  className: `calendar-event--${calendarEvent.tone} ${sizeClass}`,
                   style: {
                     backgroundColor: color,
                     borderInlineStart: `4px solid ${color}`,

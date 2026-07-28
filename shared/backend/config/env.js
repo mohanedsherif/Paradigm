@@ -44,6 +44,10 @@ function loadEnvFiles() {
     const values = parseEnvFile(fs.readFileSync(candidate, 'utf8'));
 
     for (const [key, value] of Object.entries(values)) {
+      if (key === 'NODE_ENV') {
+        continue;
+      }
+
       if (process.env[key] === undefined) {
         process.env[key] = value;
       }

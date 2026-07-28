@@ -17,6 +17,7 @@ function normalizeValue(value) {
 }
 
 function readStoredSetting(key) {
+  if (process.env.NODE_ENV === 'production') return null;
   return listRows('app_settings', {
     filters: [{ column: 'key', value: key }],
     single: true
@@ -29,6 +30,7 @@ function readStoredValue(key, { sensitive = false } = {}) {
 }
 
 function writeStoredValue(key, value, { sensitive = false } = {}) {
+  if (process.env.NODE_ENV === 'production') return null;
   const normalized = normalizeValue(value);
 
   if (!normalized) {
@@ -77,6 +79,10 @@ export function getMicrosoftIntegrationSettings() {
 }
 
 export function updateMicrosoftIntegrationSettings(payload = {}) {
+  if (process.env.NODE_ENV === 'production') {
+    return getMicrosoftIntegrationSettings();
+  }
+
   const updates = {
     [MICROSOFT_SETTING_KEYS.clientId]: payload.clientId,
     [MICROSOFT_SETTING_KEYS.tenantId]: payload.tenantId,
@@ -104,6 +110,10 @@ export function updateMicrosoftIntegrationSettings(payload = {}) {
 }
 
 export function migrateMicrosoftIntegrationSecrets() {
+  if (process.env.NODE_ENV === 'production') {
+    return { migrated: 0, secretStorage: getSensitiveStorageStatus('') };
+  }
+
   const row = readStoredSetting(MICROSOFT_SETTING_KEYS.clientSecret);
   if (!row?.value) return { migrated: 0, secretStorage: getSensitiveStorageStatus('') };
   if (!getSensitiveStorageStatus(row.value).needsMigration) return { migrated: 0, secretStorage: getSensitiveStorageStatus(row.value) };
