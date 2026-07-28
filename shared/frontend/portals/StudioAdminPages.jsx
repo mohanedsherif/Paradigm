@@ -1280,7 +1280,7 @@ function StudioMediaLibraryPage() {
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const examples = ['Paradigm', 'Cairo ICT', 'podium', 'registration counter', '2026-07-20', 'Four Seasons', 'backdrop'];
   const categories = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
-  const currentFolderSegments = currentFolder.path.split('/').filter(Boolean);
+  const folderTrail = parseFolderTrail(searchParams.get('folderTrail'), currentFolder);
 
   function folderFullPath(item) {
     return [item.folderPath, item.name]
@@ -1288,6 +1288,27 @@ function StudioMediaLibraryPage() {
       .split('/')
       .filter(Boolean)
       .join('/');
+  }
+
+  function parseFolderTrail(value, fallbackFolder = currentFolder) {
+    try {
+      const parsed = JSON.parse(value || '[]');
+      if (Array.isArray(parsed) && parsed.every((item) => item?.id && item?.name && item?.path)) return parsed;
+    } catch (_error) {
+      // Ignore malformed URL state and fall back to a display-only breadcrumb.
+    }
+    const segments = fallbackFolder.path.split('/').filter(Boolean);
+    return fallbackFolder.id && segments.length
+      ? [{ id: fallbackFolder.id, name: segments.at(-1), path: fallbackFolder.path }]
+      : [];
+  }
+
+  function updateFolderUrl(folder, trail) {
+    setSearchParams({
+      folderId: folder.id,
+      folderPath: folder.path,
+      folderTrail: JSON.stringify(trail)
+    });
   }
 
   function runSearch({ cursor = '', append = false, folderId = '', q = query } = {}) {
@@ -1346,9 +1367,18 @@ function StudioMediaLibraryPage() {
     setQuery('');
     setFilters({ category: '', dateFrom: '', dateTo: '', month: '' });
     const nextFolder = { id: item.id, path: folderFullPath(item) };
+    const nextTrail = [...folderTrail, { id: item.id, name: item.name, path: nextFolder.path }];
     setCurrentFolder(nextFolder);
-    setSearchParams({ folderId: nextFolder.id, folderPath: nextFolder.path });
+    updateFolderUrl(nextFolder, nextTrail);
     runSearch({ folderId: item.id });
+  }
+
+  function openFolderTrailItem(trailItem, index) {
+    const nextFolder = { id: trailItem.id, path: trailItem.path };
+    const nextTrail = folderTrail.slice(0, index + 1);
+    setCurrentFolder(nextFolder);
+    updateFolderUrl(nextFolder, nextTrail);
+    runSearch({ folderId: trailItem.id });
   }
 
   function toggleSelected(item) {
@@ -1425,10 +1455,10 @@ function StudioMediaLibraryPage() {
       {currentFolder.id ? (
         <nav className="studio-folder-url" aria-label="Current OneDrive folder">
           <button type="button" onClick={resetSearch}>Media Library</button>
-          {currentFolderSegments.map((segment, index) => (
-            <span key={`${segment}-${index}`}>
+          {folderTrail.map((trailItem, index) => (
+            <span key={trailItem.id}>
               <b>/</b>
-              <em>{segment}</em>
+              <button type="button" onClick={() => openFolderTrailItem(trailItem, index)}>{trailItem.name}</button>
             </span>
           ))}
           <button type="button" className="studio-folder-url__copy" onClick={copyCurrentFolderUrl}>Copy page URL</button>
@@ -1462,7 +1492,7 @@ function StudioMediaLibraryPage() {
                         ]}
                       />
                     )
-                    : item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
+                    : item.downloadUrl || item.thumbnailUrl ? <img src={item.downloadUrl || item.thumbnailUrl} alt="" loading="lazy" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
                 </button>
                 <div className="studio-onedrive-card__body">
                   <div className="studio-onedrive-card__heading">
@@ -2897,7 +2927,13 @@ function StudioAnnouncementsPage() {
           {message ? <span>{message}</span> : null}
         </div>
       </form>
-      <Panel eyebrow="History" title="Announcements">
+      <section className="portal-panel studio-portal-panel">
+        <div className="studio-drawer__header">
+          <div>
+            <p className="eyebrow">History</p>
+            <h3>Announcements</h3>
+          </div>
+        </div>
         <div className="studio-compact-list">
           {announcements.length ? announcements.map((announcement) => (
             <article key={announcement.id} className="studio-list-card studio-list-card--wide">
@@ -2913,7 +2949,7 @@ function StudioAnnouncementsPage() {
             </article>
           )) : <EmptyState title="No announcements yet" message="Announcements you send will appear here." />}
         </div>
-      </Panel>
+      </section>
     </div>
   );
 }
