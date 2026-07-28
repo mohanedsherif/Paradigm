@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
+import Folder from '../components/Folder.jsx';
 import { StudioTeamManagementPage } from './StudioCollaborationPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
 
@@ -1263,7 +1264,7 @@ function StudioMediaLibraryPage() {
   const { t, i18n } = useTranslation();
   const locale = getLocale(i18n);
   const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState({ category: '', date: '' });
+  const [filters, setFilters] = useState({ category: '', dateFrom: '', dateTo: '', month: '' });
   const [items, setItems] = useState([]);
   const [nextCursor, setNextCursor] = useState('');
   const [loading, setLoading] = useState(true);
@@ -1284,7 +1285,9 @@ function StudioMediaLibraryPage() {
       q: folderId ? '' : q,
       folderId,
       category: folderId ? '' : filters.category,
-      date: folderId ? '' : filters.date,
+      dateFrom: folderId ? '' : filters.dateFrom,
+      dateTo: folderId ? '' : filters.dateTo,
+      month: folderId ? '' : filters.month,
       cursor,
       limit: 50
     })
@@ -1308,9 +1311,16 @@ function StudioMediaLibraryPage() {
     runSearch();
   }
 
+  function resetSearch() {
+    setQuery('');
+    setFilters({ category: '', dateFrom: '', dateTo: '', month: '' });
+    setSelectedIds(new Set());
+    runSearch({ q: '' });
+  }
+
   function openFolder(item) {
     setQuery('');
-    setFilters({ category: '', date: '' });
+    setFilters({ category: '', dateFrom: '', dateTo: '', month: '' });
     runSearch({ folderId: item.id });
   }
 
@@ -1336,8 +1346,14 @@ function StudioMediaLibraryPage() {
       </div>
 
       <form className="portal-panel studio-media-search" onSubmit={submit}>
+        <div className="studio-media-search__header">
+          <div>
+            <span>{t('studioAdmin.media.searchLabel')}</span>
+            <strong>OneDrive Browser</strong>
+          </div>
+          <button className="secondary-button" type="button" onClick={resetSearch}>Clear</button>
+        </div>
         <label className="studio-media-search__box">
-          <span>{t('studioAdmin.media.searchLabel')}</span>
           <input
             type="search"
             value={query}
@@ -1347,6 +1363,7 @@ function StudioMediaLibraryPage() {
           <button className="primary-button" type="submit" disabled={loading}>{t('studioAdmin.media.searchAction')}</button>
         </label>
         <div className="studio-media-examples">
+          <span>Quick searches</span>
           {examples.map((example) => (
             <button key={example} type="button" className="studio-chip" onClick={() => { setQuery(example); runSearch({ q: example }); }}>{example}</button>
           ))}
@@ -1360,8 +1377,16 @@ function StudioMediaLibraryPage() {
             </select>
           </label>
           <label>
-            <span>{t('studioAdmin.media.date')}</span>
-            <input type="date" value={filters.date} onChange={(event) => setFilters({ ...filters, date: event.target.value })} />
+            <span>From</span>
+            <input type="date" value={filters.dateFrom} onChange={(event) => setFilters({ ...filters, dateFrom: event.target.value, month: '' })} />
+          </label>
+          <label>
+            <span>To</span>
+            <input type="date" value={filters.dateTo} onChange={(event) => setFilters({ ...filters, dateTo: event.target.value, month: '' })} />
+          </label>
+          <label>
+            <span>Month</span>
+            <input type="month" value={filters.month} onChange={(event) => setFilters({ ...filters, month: event.target.value, dateFrom: '', dateTo: '' })} />
           </label>
         </div>
       </form>
@@ -1380,7 +1405,20 @@ function StudioMediaLibraryPage() {
             {items.map((item) => (
               <article key={item.id} className={`studio-onedrive-card ${selectedIds.has(item.id) ? 'is-selected' : ''}`}>
                 <button className="studio-onedrive-card__preview" type="button" onClick={() => (item.type === 'folder' ? openFolder(item) : setPreviewItem(item))}>
-                  {item.type === 'folder' ? <span className="studio-onedrive-card__folder">{item.name.slice(0, 2).toUpperCase()}</span> : item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
+                  {item.type === 'folder'
+                    ? (
+                      <Folder
+                        className="studio-onedrive-card__folder-art"
+                        color="#00c7a7"
+                        size={0.82}
+                        items={[
+                          <span key="event">{item.event || item.name}</span>,
+                          <span key="category">{item.category || t('studioAdmin.media.folder')}</span>,
+                          <span key="date">{item.date || ''}</span>,
+                        ]}
+                      />
+                    )
+                    : item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
                 </button>
                 <div className="studio-onedrive-card__body">
                   <div className="studio-onedrive-card__heading">
@@ -1424,12 +1462,20 @@ function StudioMediaLibraryPage() {
               <button type="button" className="text-button" onClick={() => setPreviewItem(null)}>{t('studioAdmin.common.close')}</button>
             </header>
             <div className="studio-media-preview-modal__image">
-              {previewItem.thumbnailUrl ? <img src={previewItem.thumbnailUrl} alt="" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
+              {previewItem.downloadUrl || previewItem.thumbnailUrl ? <img src={previewItem.downloadUrl || previewItem.thumbnailUrl} alt="" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
             </div>
-            <div className="studio-actions">
-              {previewItem.webUrl ? <a className="secondary-button" href={previewItem.webUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.open')}</a> : null}
-              {previewItem.downloadUrl ? <a className="primary-button" href={previewItem.downloadUrl} download={previewItem.name}>{t('studioAdmin.media.downloadFile')}</a> : null}
-            </div>
+            <footer className="studio-media-preview-modal__footer">
+              <dl>
+                <div><dt>{t('studioAdmin.media.event')}</dt><dd>{previewItem.event || '-'}</dd></div>
+                <div><dt>{t('studioAdmin.media.category')}</dt><dd>{previewItem.category || '-'}</dd></div>
+                <div><dt>{t('studioAdmin.media.location')}</dt><dd>{previewItem.location || '-'}</dd></div>
+                <div><dt>{t('studioAdmin.media.size')}</dt><dd>{formatFileSize(previewItem.size, locale)}</dd></div>
+              </dl>
+              <div className="studio-actions">
+                {previewItem.webUrl ? <a className="secondary-button" href={previewItem.webUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.open')}</a> : null}
+                {previewItem.downloadUrl ? <a className="primary-button" href={previewItem.downloadUrl} download={previewItem.name}>{t('studioAdmin.media.downloadFile')}</a> : null}
+              </div>
+            </footer>
           </section>
         </div>
       ) : null}

@@ -100,10 +100,14 @@ function humanizeToken(value = '') {
     .trim();
 }
 
+function isEventFolderName(value = '') {
+  return String(value || '').split('_').some((part) => /^\d{4}-\d{2}-\d{2}$/.test(part));
+}
+
 function extractEventMetadata(item = {}) {
   const segments = getFolderSegments(item);
   const category = isSupportedImage(item) ? segments.at(-1) || '' : item.name || segments.at(-1) || '';
-  const eventFolder = segments.length >= 2 ? segments.at(-2) : segments.at(-1) || '';
+  const eventFolder = [...segments, item.name].find(isEventFolderName) || segments.at(-1) || '';
   const eventParts = String(eventFolder || '').split('_').filter(Boolean);
   const dateIndex = eventParts.findIndex((part) => /^\d{4}-\d{2}-\d{2}$/.test(part));
 
@@ -119,7 +123,7 @@ function extractEventMetadata(item = {}) {
   return {
     event: humanizeToken(eventParts.slice(0, dateIndex).join(' ')),
     category: humanizeToken(category),
-    location: humanizeToken(eventParts.slice(dateIndex + 1, -1).join(' ')),
+    location: humanizeToken(eventParts.slice(dateIndex + 1).join(' ')),
     date: eventParts[dateIndex]
   };
 }
@@ -181,6 +185,16 @@ function buildSearchEndpoint({ driveId, searchText, limit }) {
   return `/drives/${encodeURIComponent(driveId)}/root/search(q='${encodeODataSearchText(searchText || '*')}')?${params}`;
 }
 
+function buildChildrenEndpoint({ driveId, folderId, limit = 100 }) {
+  const params = new URLSearchParams({
+    '$top': String(clampLimit(limit)),
+    '$select': itemSelect,
+    '$expand': 'thumbnails'
+  });
+
+  return `/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(folderId)}/children?${params}`;
+}
+
 function buildBrowseEndpoint({ driveId, folderId, limit }) {
   const params = new URLSearchParams({
     '$top': String(limit),
@@ -195,11 +209,144 @@ function buildBrowseEndpoint({ driveId, folderId, limit }) {
   return `/drives/${encodeURIComponent(driveId)}${itemPath}/children?${params}`;
 }
 
+function normalizeSearchValue(value = '') {
+  return humanizeToken(value).toLowerCase();
+}
+
+function toIsoDateToken(value = '') {
+  const text = clean(value);
+  if (!text) return '';
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+
+  const slashMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  if (slashMatch) {
+    const month = slashMatch[1].padStart(2, '0');
+    const day = slashMatch[2].padStart(2, '0');
+    return `${slashMatch[3]}-${month}-${day}`;
+  }
+
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime()) ? text : parsed.toISOString().slice(0, 10);
+}
+
+function monthBounds(value = '') {
+  const text = clean(value);
+  const match = /^(\d{4})-(\d{2})$/.exec(text);
+  if (!match) return { from: '', to: '' };
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const first = new Date(Date.UTC(year, monthIndex, 1));
+  const last = new Date(Date.UTC(year, monthIndex + 1, 0));
+  return {
+    from: first.toISOString().slice(0, 10),
+    to: last.toISOString().slice(0, 10)
+  };
+}
+
+function extractDateTokens(value = '') {
+  return String(value || '').match(/\d{4}-\d{2}-\d{2}/g) || [];
+}
+
+function itemDateTokens(item = {}) {
+  const summary = toMediaSearchItem(item);
+  return new Set([
+    summary.date,
+    toIsoDateToken(summary.createdAt),
+    toIsoDateToken(summary.modifiedAt),
+    ...extractDateTokens(item.name),
+    ...extractDateTokens(summary.folderPath)
+  ].filter(Boolean));
+}
+
+function itemMatchesDate(item, date = '') {
+  const selected = toIsoDateToken(date);
+  if (!selected) return true;
+  const tokens = itemDateTokens(item);
+  return tokens.has(selected);
+}
+
+function itemMatchesDateRange(item, { date = '', dateFrom = '', dateTo = '', month = '' } = {}) {
+  if (date) return itemMatchesDate(item, date);
+
+  const bounds = monthBounds(month);
+  const from = toIsoDateToken(dateFrom) || bounds.from;
+  const to = toIsoDateToken(dateTo) || bounds.to;
+  if (!from && !to) return true;
+
+  return [...itemDateTokens(item)].some((token) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(token)) return false;
+    return (!from || token >= from) && (!to || token <= to);
+  });
+}
+
+function itemSearchText(item = {}) {
+  const summary = toMediaSearchItem(item);
+  return normalizeSearchValue([
+    item.name,
+    summary.folderPath,
+    summary.event,
+    summary.category,
+    summary.location,
+    summary.date,
+    summary.createdAt,
+    summary.modifiedAt
+  ].filter(Boolean).join(' '));
+}
+
+function itemMatchesFilters(item, { q = '', category = '', date = '', dateFrom = '', dateTo = '', month = '' } = {}) {
+  const text = itemSearchText(item);
+  const query = normalizeSearchValue(q);
+  const categoryText = normalizeSearchValue(category);
+
+  return (!query || text.includes(query))
+    && (!categoryText || text.includes(categoryText))
+    && itemMatchesDateRange(item, { date, dateFrom, dateTo, month });
+}
+
+async function listFolderChildren({ driveId, folderId, limit = 100 }) {
+  const payload = await graphRequest(buildChildrenEndpoint({ driveId, folderId, limit }));
+  return Array.isArray(payload?.value) ? payload.value : [];
+}
+
+async function collectDescendantMedia({ driveId, folders, filters, limit, maxDepth = 6, maxFolders = 40 }) {
+  const collected = [];
+  const queue = folders.map((folder) => ({ folder, depth: 0 }));
+  const visited = new Set();
+
+  while (queue.length && collected.length < limit && visited.size < maxFolders) {
+    const { folder, depth } = queue.shift();
+    if (!folder?.id || visited.has(folder.id) || depth > maxDepth) continue;
+    visited.add(folder.id);
+
+    const children = await listFolderChildren({ driveId, folderId: folder.id, limit: 100 });
+    for (const child of children) {
+      if (isSupportedImage(child) && itemMatchesFilters(child, filters)) {
+        collected.push(child);
+        if (collected.length >= limit) break;
+      }
+
+      if (isFolder(child) && depth < maxDepth) {
+        const childMatches = itemMatchesFilters(child, filters);
+        const parentMatches = itemMatchesFilters(folder, filters);
+        if (childMatches || parentMatches || filters.category || filters.date || filters.dateFrom || filters.dateTo || filters.month) {
+          queue.push({ folder: child, depth: depth + 1 });
+        }
+      }
+    }
+  }
+
+  return collected;
+}
+
 export async function searchOneDriveMedia({
   q = '',
   folderId = '',
   category = '',
   date = '',
+  dateFrom = '',
+  dateTo = '',
+  month = '',
   page = '',
   limit = 50,
   cursor = ''
@@ -207,7 +354,7 @@ export async function searchOneDriveMedia({
   const resolvedLimit = clampLimit(limit);
   const nextLink = decodeCursor(cursor || page);
   const { drive } = await resolveDrive();
-  const searchText = buildSearchText({ q, category, date });
+  const searchText = buildSearchText({ q });
   const endpoint = nextLink || (
     searchText
       ? buildSearchEndpoint({ driveId: drive.id, searchText, limit: resolvedLimit })
@@ -215,11 +362,33 @@ export async function searchOneDriveMedia({
   );
   const payload = await graphRequest(endpoint);
   const rawItems = Array.isArray(payload?.value) ? payload.value : [];
-  const items = filterSearchResults(rawItems).map(toMediaSearchItem);
+  const hasDateFilter = Boolean(clean(date) || clean(dateFrom) || clean(dateTo) || clean(month));
+  let resultItems = rawItems
+    .filter((item) => filterSearchResults([item]).length && itemMatchesFilters(item, { q, category, date, dateFrom, dateTo, month }))
+    .map(toMediaSearchItem);
+
+  if (!nextLink && (searchText || clean(category) || hasDateFilter)) {
+    const folders = rawItems.filter(isFolder);
+    const descendantItems = await collectDescendantMedia({
+      driveId: drive.id,
+      folders,
+      filters: { q, category, date, dateFrom, dateTo, month },
+      limit: resolvedLimit
+    });
+    const seen = new Set(resultItems.map((item) => item.id));
+    resultItems = [
+      ...resultItems,
+      ...descendantItems.map(toMediaSearchItem).filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      })
+    ].slice(0, resolvedLimit);
+  }
 
   return {
-    items,
+    items: resultItems,
     nextCursor: encodeCursor(payload?.['@odata.nextLink'] || ''),
-    total: items.length
+    total: resultItems.length
   };
 }

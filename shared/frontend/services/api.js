@@ -175,7 +175,7 @@ export function getMediaWorkspace() {
 export function searchOneDriveMedia(params = {}) {
   const search = new URLSearchParams();
 
-  ['q', 'folderId', 'category', 'date', 'page', 'limit', 'cursor'].forEach((key) => {
+  ['q', 'folderId', 'category', 'date', 'dateFrom', 'dateTo', 'month', 'page', 'limit', 'cursor'].forEach((key) => {
     if (params[key] !== undefined && params[key] !== null && String(params[key]).trim() !== '') {
       search.set(key, params[key]);
     }

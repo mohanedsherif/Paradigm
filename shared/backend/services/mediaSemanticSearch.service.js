@@ -1,6 +1,7 @@
 import { embedText } from './clipEmbedding.service.js';
 import { searchAuthorizedMediaByEmbedding } from '../db/repositories/mediaEmbeddings.repository.js';
 import { createSignedMediaAccessPath } from './mediaAccessToken.service.js';
+import { searchOneDriveMedia } from './oneDriveMediaSearch.service.js';
 
 function clampLimit(limit) {
   const value = Number(limit || 50);
@@ -56,6 +57,74 @@ function toResult(row, actor) {
   };
 }
 
+function toOneDriveFallbackResult(item = {}) {
+  return {
+    id: `onedrive:${item.id}`,
+    mediaId: '',
+    name: item.name,
+    mimeType: item.mimeType,
+    size: item.size,
+    width: null,
+    height: null,
+    folderPath: item.folderPath,
+    oneDrive: {
+      driveId: item.driveId,
+      itemId: item.id,
+      webUrl: item.webUrl,
+    },
+    thumbnailUrl: item.thumbnailUrl,
+    previewUrl: item.thumbnailUrl,
+    authorizedPreviewUrl: item.thumbnailUrl,
+    downloadUrl: item.downloadUrl,
+    allowDownload: Boolean(item.downloadUrl),
+    event: item.event ? {
+      id: '',
+      name: item.event,
+      location: item.location,
+    } : null,
+    client: null,
+    similarity: 1,
+    embeddingStatus: 'onedrive_keyword_fallback',
+    createdAt: item.createdAt,
+    uploadedAt: item.createdAt,
+    metadata: {
+      fallback: 'onedrive_keyword',
+      category: item.category,
+      date: item.date,
+    },
+  };
+}
+
+function shouldUseOneDriveFallback(error) {
+  return error?.code === 'CLIP_EMBEDDING_NOT_CONFIGURED'
+    || error?.code === 'CLIP_EMBEDDING_REQUEST_FAILED'
+    || error?.code === 'CLIP_EMBEDDING_TIMEOUT'
+    || error?.code === 'CLIP_EMBEDDING_DIMENSION_MISMATCH'
+    || error?.code === 'CLIP_EMBEDDING_INVALID'
+    || error?.code === '42P01'
+    || error?.code === '42703'
+    || error?.code === '42883';
+}
+
+async function searchOneDriveFallback(trimmedQuery, limit) {
+  const fallback = await searchOneDriveMedia({
+    q: trimmedQuery,
+    limit: clampLimit(limit),
+  });
+
+  return {
+    query: trimmedQuery,
+    modelName: 'OneDrive',
+    modelVersion: 'keyword fallback',
+    embeddingSpace: 'onedrive-keyword',
+    searchMode: 'onedrive_keyword_fallback',
+    items: (fallback.items || [])
+      .filter((item) => item.type !== 'folder')
+      .map(toOneDriveFallbackResult),
+    total: fallback.total || 0,
+  };
+}
+
 export async function searchMediaSemantically({ query, limit, clientId, eventId }, actor) {
   const trimmedQuery = String(query || '').trim();
   if (!trimmedQuery) {
@@ -65,15 +134,29 @@ export async function searchMediaSemantically({ query, limit, clientId, eventId 
     throw error;
   }
 
-  const embedded = await embedText(trimmedQuery);
-  const rows = await searchAuthorizedMediaByEmbedding({
-    actor,
-    embedding: embedded.embedding,
-    embeddingSpace: embedded.embeddingSpace,
-    limit: clampLimit(limit),
-    clientId: nullableUuid(clientId),
-    eventId: nullableUuid(eventId),
-  });
+  let embedded;
+  let rows;
+
+  try {
+    embedded = await embedText(trimmedQuery);
+    rows = await searchAuthorizedMediaByEmbedding({
+      actor,
+      embedding: embedded.embedding,
+      embeddingSpace: embedded.embeddingSpace,
+      limit: clampLimit(limit),
+      clientId: nullableUuid(clientId),
+      eventId: nullableUuid(eventId),
+    });
+  } catch (error) {
+    if (shouldUseOneDriveFallback(error)) {
+      return searchOneDriveFallback(trimmedQuery, limit);
+    }
+    throw error;
+  }
+
+  if (!rows.length) {
+    return searchOneDriveFallback(trimmedQuery, limit);
+  }
 
   return {
     query: trimmedQuery,

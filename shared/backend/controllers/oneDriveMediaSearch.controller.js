@@ -6,6 +6,9 @@ export async function getOneDriveMediaSearch(req, res) {
     folderId: req.query.folderId,
     category: req.query.category,
     date: req.query.date,
+    dateFrom: req.query.dateFrom,
+    dateTo: req.query.dateTo,
+    month: req.query.month,
     page: req.query.page,
     limit: req.query.limit,
     cursor: req.query.cursor
