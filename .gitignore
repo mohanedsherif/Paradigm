@@ -12,3 +12,13 @@ shared/backend/data/*.test.json
 *.swp
 *.swo
 *.swn
+__pycache__/
+*.py[cod]
+AI_models/**/.hf-cache/
+AI_models/**/.pip-cache/
+AI_models/**/.torch/
+AI_models/**/.ultralytics/
+AI_models/**/.matplotlib/
+AI_models/**/outputs/
+AI_models/**/*.pt
+AI_models/**/*.ts

@@ -1,5 +1,7 @@
+import crypto from 'crypto';
 import { searchOneDriveMedia } from './oneDriveMediaSearch.service.js';
 import { upsertOneDriveMediaMetadata } from '../db/repositories/media.repository.js';
+import { getItemContentBuffer } from './graphDrive.service.js';
 
 function clean(value = '') {
   return String(value || '').trim();
@@ -10,12 +12,15 @@ function isImage(item = {}) {
 }
 
 function toMediaInput(item = {}, driveId) {
+  const extension = String(item.name || '').match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || null;
   return {
     oneDriveDriveId: driveId,
     oneDriveItemId: item.id,
+    oneDriveParentId: item.folderId || null,
     folderId: item.folderId || null,
     folderPath: item.folderPath || null,
     fileName: item.name,
+    extension,
     mimeType: item.mimeType || null,
     fileSize: item.size || null,
     uploadedAt: item.createdAt || null,
@@ -29,6 +34,20 @@ function toMediaInput(item = {}, driveId) {
       date: item.date || '',
       modifiedAt: item.modifiedAt || '',
     },
+  };
+}
+
+async function hashOriginalOneDriveContent(driveId, itemId) {
+  const startedAt = performance.now();
+  const body = await getItemContentBuffer(driveId, itemId);
+  const downloadMs = performance.now() - startedAt;
+  const hashStartedAt = performance.now();
+  const sha256 = crypto.createHash('sha256').update(body).digest('hex');
+  return {
+    sha256,
+    downloadMs,
+    hashMs: performance.now() - hashStartedAt,
+    bytes: body.length,
   };
 }
 
@@ -48,6 +67,13 @@ export async function syncOneDriveMediaToPostgres({
   const folderLimit = Math.min(1000, Math.max(1, Number(maxFolders) || 100));
   const imported = [];
   const skipped = [];
+  const metrics = {
+    downloadedBytes: 0,
+    downloadMs: 0,
+    sha256Ms: 0,
+    databaseWriteMs: 0,
+  };
+  let duplicatesSkipped = 0;
   const folders = [clean(folderId)];
   const visitedFolders = new Set();
 
@@ -84,7 +110,35 @@ export async function syncOneDriveMediaToPostgres({
         }
 
         const input = toMediaInput(item, driveId);
-        imported.push(dryRun ? { ...input, dryRun: true } : await upsertOneDriveMediaMetadata(input));
+        if (dryRun) {
+          imported.push({ ...input, dryRun: true });
+          continue;
+        }
+
+        try {
+          const hashed = await hashOriginalOneDriveContent(driveId, item.id);
+          input.sha256 = hashed.sha256;
+          input.metadata = {
+            ...input.metadata,
+            sha256: hashed.sha256,
+            contentBytes: hashed.bytes,
+          };
+          metrics.downloadedBytes += hashed.bytes;
+          metrics.downloadMs += hashed.downloadMs;
+          metrics.sha256Ms += hashed.hashMs;
+          const writeStartedAt = performance.now();
+          const row = await upsertOneDriveMediaMetadata(input);
+          metrics.databaseWriteMs += performance.now() - writeStartedAt;
+          if (row.duplicate_of_media_id) duplicatesSkipped += 1;
+          imported.push(row);
+        } catch (error) {
+          skipped.push({
+            id: item.id,
+            name: item.name,
+            reason: error.code || 'ingestion_failed',
+            message: error.message,
+          });
+        }
       }
 
       cursor = result.nextCursor || '';
@@ -97,6 +151,10 @@ export async function syncOneDriveMediaToPostgres({
     visitedFolderCount: visitedFolders.size,
     importedCount: imported.length,
     skippedCount: skipped.length,
+    duplicatesSkipped,
+    metrics: Object.fromEntries(
+      Object.entries(metrics).map(([key, value]) => [key, Math.round(value * 100) / 100]),
+    ),
     imported,
     skipped,
   };

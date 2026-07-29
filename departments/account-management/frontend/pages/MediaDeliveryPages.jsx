@@ -117,7 +117,16 @@ function OneDriveImageSearchPanel() {
 
 function SemanticMediaSearchPanel() {
   const { t } = useTranslation();
-  const [form, setForm] = useState({ query: '', clientId: '', eventId: '' });
+  const [form, setForm] = useState({
+    query: '',
+    clientId: '',
+    eventId: '',
+    category: '',
+    location: '',
+    dateFrom: '',
+    dateTo: '',
+    fileType: '',
+  });
   const [state, setState] = useState({ loading: false, error: '', items: [], searched: false, model: '' });
 
   async function submit(event) {
@@ -130,6 +139,11 @@ function SemanticMediaSearchPanel() {
         query,
         clientId: form.clientId.trim(),
         eventId: form.eventId.trim(),
+        category: form.category.trim(),
+        location: form.location.trim(),
+        dateFrom: form.dateFrom,
+        dateTo: form.dateTo,
+        fileType: form.fileType,
         limit: 24,
       });
       setState({
@@ -150,6 +164,11 @@ function SemanticMediaSearchPanel() {
         <AccountManagerField label={t('accountManager.media.semanticQuery')}><input dir="auto" value={form.query} onChange={(event) => setForm({ ...form, query: event.target.value })} placeholder={t('accountManager.media.semanticPlaceholder')} /></AccountManagerField>
         <AccountManagerField label={t('accountManager.labels.clientId')}><input value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })} placeholder={t('accountManager.media.optionalUuid')} /></AccountManagerField>
         <AccountManagerField label={t('accountManager.labels.eventId')}><input value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })} placeholder={t('accountManager.media.optionalUuid')} /></AccountManagerField>
+        <AccountManagerField label={t('accountManager.labels.category')}><input value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} /></AccountManagerField>
+        <AccountManagerField label={t('accountManager.labels.location')}><input value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></AccountManagerField>
+        <AccountManagerField label={t('accountManager.labels.eventDate')}><input type="date" value={form.dateFrom} onChange={(event) => setForm({ ...form, dateFrom: event.target.value })} /></AccountManagerField>
+        <AccountManagerField label={t('accountManager.labels.endDate')}><input type="date" value={form.dateTo} onChange={(event) => setForm({ ...form, dateTo: event.target.value })} /></AccountManagerField>
+        <AccountManagerField label={t('accountManager.labels.mediaType')}><select value={form.fileType} onChange={(event) => setForm({ ...form, fileType: event.target.value })}><option value="">{t('common.all')}</option><option value="jpg">JPG</option><option value="png">PNG</option><option value="webp">WEBP</option></select></AccountManagerField>
         <button className="primary-button" type="submit" disabled={state.loading || !form.query.trim()}>{state.loading ? t('accountManager.media.searching') : t('accountManager.media.searchSemantic')}</button>
       </form>
       {state.error ? <p className="message--warning" role="alert">{state.error}</p> : null}
@@ -165,7 +184,7 @@ function SemanticMediaSearchPanel() {
               <div className="onedrive-media-card__body">
                 <strong>{item.name}</strong>
                 <span>{[item.folderPath, formatFileSize(item.size)].filter(Boolean).join(' / ')}</span>
-                <span>{t('accountManager.media.similarity', { score: Math.round(Number(item.similarity || 0) * 100) })}</span>
+                <span>{[item.event?.name, item.category || item.primaryCategory].filter(Boolean).join(' / ')}</span>
                 <div className="studio-actions">
                   {item.oneDrive?.webUrl ? <a className="secondary-button" href={item.oneDrive.webUrl} target="_blank" rel="noreferrer">{t('accountManager.media.openInOneDrive')}</a> : null}
                   {item.downloadUrl ? <a className="primary-button" href={resolveApiAssetUrl(item.downloadUrl)}>{t('accountManager.actions.download')}</a> : null}

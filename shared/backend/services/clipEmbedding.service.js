@@ -62,6 +62,25 @@ function validateEmbedding(values, dimensions) {
   return normalizeEmbedding(values);
 }
 
+function validateIdentity(payload, config) {
+  const responseSpace = String(payload.embeddingSpace || '');
+  const responseModel = String(payload.modelName || '');
+  const responseVersion = String(payload.modelVersion || `${payload.architecture || ''}:${payload.pretrained || ''}`);
+  if (responseSpace !== config.embeddingSpace) {
+    throw createError(
+      `CLIP embedding space mismatch: expected ${config.embeddingSpace}.`,
+      502,
+      'CLIP_EMBEDDING_SPACE_MISMATCH',
+    );
+  }
+  if (responseModel !== config.modelName || responseVersion !== config.modelVersion) {
+    throw createError('CLIP service model identity does not match backend configuration.', 502, 'CLIP_MODEL_MISMATCH');
+  }
+  if (Number(payload.dimensions) !== config.dimensions) {
+    throw createError('CLIP service reported an unexpected embedding dimension.', 502, 'CLIP_EMBEDDING_DIMENSION_MISMATCH');
+  }
+}
+
 async function postEmbedding(path, body) {
   const config = getConfig();
   requireConfigured(config);
@@ -75,7 +94,7 @@ async function postEmbedding(path, body) {
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
-        ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
+        ...(config.apiKey ? { 'X-API-Key': config.apiKey } : {}),
       },
       body: JSON.stringify({
         modelName: config.modelName,
@@ -88,17 +107,21 @@ async function postEmbedding(path, body) {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       throw createError(
-        payload?.message || payload?.error || `CLIP service returned HTTP ${response.status}.`,
+        payload?.detail || payload?.message || payload?.error || `CLIP service returned HTTP ${response.status}.`,
         response.status,
         payload?.code || 'CLIP_EMBEDDING_REQUEST_FAILED',
       );
     }
 
+    validateIdentity(payload, config);
     return {
       embedding: validateEmbedding(payload.embedding || payload.vector, config.dimensions),
-      modelName: payload.modelName || config.modelName,
-      modelVersion: payload.modelVersion || config.modelVersion,
-      embeddingSpace: payload.embeddingSpace || config.embeddingSpace,
+      modelName: payload.modelName,
+      modelVersion: payload.modelVersion,
+      architecture: payload.architecture,
+      pretrained: payload.pretrained,
+      dimensions: Number(payload.dimensions),
+      embeddingSpace: payload.embeddingSpace,
     };
   } catch (error) {
     if (error.name === 'AbortError') {
@@ -111,8 +134,9 @@ async function postEmbedding(path, body) {
 }
 
 export async function embedText(text) {
-  const query = String(text || '').trim();
+  const query = String(text || '').replace(/\s+/g, ' ').trim();
   if (!query) throw createError('Semantic search query is required.', 400, 'SEMANTIC_QUERY_REQUIRED');
+  if (query.length > 2_000) throw createError('Semantic search query is too long.', 400, 'SEMANTIC_QUERY_TOO_LONG');
   return postEmbedding('/embed-text', { text: query });
 }
 
@@ -129,4 +153,20 @@ export async function embedImageFromBuffer(imageBuffer, mimeType = 'application/
     imageBase64: imageBuffer.toString('base64'),
     mimeType,
   });
+}
+
+export async function getEmbeddingHealth() {
+  const config = getConfig();
+  requireConfigured(config);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), Math.min(config.requestTimeoutMs, 10_000));
+  try {
+    const response = await fetch(endpointUrl('/health'), { signal: controller.signal });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw createError('CLIP health check failed.', 503, 'CLIP_HEALTH_FAILED');
+    validateIdentity(payload, config);
+    return payload;
+  } finally {
+    clearTimeout(timeout);
+  }
 }

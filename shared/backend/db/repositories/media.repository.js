@@ -1,4 +1,4 @@
-import { getDatabasePool } from '../client.js';
+import { getDatabasePool, withTransaction } from '../client.js';
 
 function database() {
   const db = getDatabasePool();
@@ -14,17 +14,48 @@ export async function createMediaMetadata(input) {
 }
 
 export async function upsertOneDriveMediaMetadata(input) {
-  const db = database();
-  const { rows } = await db.query(
-    `insert into public.media (
+  database();
+  const sha256 = String(input.sha256 || '').trim().toLowerCase() || null;
+  if (sha256 && !/^[0-9a-f]{64}$/.test(sha256)) {
+    throw new Error('OneDrive media SHA-256 must be 64 lowercase hexadecimal characters.');
+  }
+
+  return withTransaction(async (db) => {
+    if (sha256) {
+      await db.query('select pg_advisory_xact_lock(hashtext($1))', [sha256]);
+    }
+
+    const existingLocation = await db.query(
+      `select id from public.media
+       where onedrive_drive_id = $1 and onedrive_item_id = $2
+       limit 1`,
+      [input.oneDriveDriveId, input.oneDriveItemId],
+    );
+    const canonical = sha256
+      ? await db.query(
+        `select id from public.media
+         where sha256 = $1
+           and duplicate_of_media_id is null
+           and ($2::uuid is null or id <> $2::uuid)
+         order by created_at
+         limit 1`,
+        [sha256, existingLocation.rows[0]?.id || null],
+      )
+      : { rows: [] };
+    const duplicateOfMediaId = canonical.rows[0]?.id || null;
+
+    const { rows } = await db.query(
+      `insert into public.media (
        event_id,
        client_id,
        category_id,
        onedrive_item_id,
        onedrive_drive_id,
+       onedrive_parent_id,
        folder_id,
        folder_path,
        file_name,
+       extension,
        mime_type,
        file_size,
        width,
@@ -33,22 +64,34 @@ export async function upsertOneDriveMediaMetadata(input) {
        uploaded_at,
        uploaded_by,
        metadata,
+       sha256,
+       duplicate_of_media_id,
        status,
        embedding_status,
+       classification_status,
+       processing_status,
        embedding_queued_at,
        updated_at
      )
      values (
        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-       $11, $12, $13, $14, $15, $16::jsonb, 'ACTIVE', 'pending', now(), now()
+       $11, $12, $13, $14, $15, $16, $17, $18::jsonb, $19, $20,
+       'ACTIVE',
+       case when $20::uuid is null then 'pending' else 'skipped_duplicate' end,
+       case when $20::uuid is null then 'pending' else 'skipped_duplicate' end,
+       case when $20::uuid is null then 'queued' else 'skipped_duplicate' end,
+       case when $20::uuid is null then now() else null end,
+       now()
      )
      on conflict (onedrive_drive_id, onedrive_item_id) do update
        set event_id = coalesce(excluded.event_id, public.media.event_id),
            client_id = coalesce(excluded.client_id, public.media.client_id),
            category_id = coalesce(excluded.category_id, public.media.category_id),
+           onedrive_parent_id = excluded.onedrive_parent_id,
            folder_id = excluded.folder_id,
            folder_path = excluded.folder_path,
            file_name = excluded.file_name,
+           extension = excluded.extension,
            mime_type = excluded.mime_type,
            file_size = excluded.file_size,
            width = excluded.width,
@@ -57,43 +100,84 @@ export async function upsertOneDriveMediaMetadata(input) {
            uploaded_at = coalesce(excluded.uploaded_at, public.media.uploaded_at),
            uploaded_by = coalesce(excluded.uploaded_by, public.media.uploaded_by),
            metadata = public.media.metadata || excluded.metadata,
+           sha256 = excluded.sha256,
+           duplicate_of_media_id = excluded.duplicate_of_media_id,
            status = 'ACTIVE',
            embedding_status = case
-             when public.media.embedding_status = 'completed'
-              and public.media.file_size is not distinct from excluded.file_size
-              and public.media.metadata->>'eTag' is not distinct from excluded.metadata->>'eTag'
+             when excluded.duplicate_of_media_id is not null then 'skipped_duplicate'
+             when public.media.sha256 is not distinct from excluded.sha256
              then public.media.embedding_status
              else 'pending'
            end,
+           embedding_retry_count = case
+             when public.media.sha256 is not distinct from excluded.sha256
+             then public.media.embedding_retry_count else 0
+           end,
+           embedding_last_error = case
+             when public.media.sha256 is not distinct from excluded.sha256
+             then public.media.embedding_last_error else null
+           end,
+           classification_status = case
+             when excluded.duplicate_of_media_id is not null then 'skipped_duplicate'
+             when public.media.sha256 is not distinct from excluded.sha256
+             then public.media.classification_status
+             else 'pending'
+           end,
+           processing_status = case
+             when excluded.duplicate_of_media_id is not null then 'skipped_duplicate'
+             when public.media.sha256 is not distinct from excluded.sha256
+             then public.media.processing_status
+             else 'queued'
+           end,
            embedding_queued_at = case
-             when public.media.embedding_status = 'completed'
-              and public.media.file_size is not distinct from excluded.file_size
-              and public.media.metadata->>'eTag' is not distinct from excluded.metadata->>'eTag'
-             then public.media.embedding_queued_at
-             else now()
+             when excluded.duplicate_of_media_id is not null then null
+             when public.media.sha256 is not distinct from excluded.sha256
+             then public.media.embedding_queued_at else now()
            end,
            updated_at = now()
      returning *`,
-    [
-      input.eventId || null,
-      input.clientId || null,
-      input.categoryId || null,
-      input.oneDriveItemId,
-      input.oneDriveDriveId,
-      input.folderId || null,
-      input.folderPath || null,
-      input.fileName,
-      input.mimeType || null,
-      input.fileSize || null,
-      input.width || null,
-      input.height || null,
-      input.capturedAt || null,
-      input.uploadedAt || null,
-      input.uploadedBy || null,
-      JSON.stringify(input.metadata || {}),
-    ],
-  );
-  return rows[0];
+      [
+        input.eventId || null,
+        input.clientId || null,
+        input.categoryId || null,
+        input.oneDriveItemId,
+        input.oneDriveDriveId,
+        input.oneDriveParentId || null,
+        input.folderId || null,
+        input.folderPath || null,
+        input.fileName,
+        input.extension || null,
+        input.mimeType || null,
+        input.fileSize || null,
+        input.width || null,
+        input.height || null,
+        input.capturedAt || null,
+        input.uploadedAt || null,
+        input.uploadedBy || null,
+        JSON.stringify(input.metadata || {}),
+        sha256,
+        duplicateOfMediaId,
+      ],
+    );
+    if (sha256 && !duplicateOfMediaId) {
+      if (rows[0].embedding_status === 'pending') {
+        await db.query(
+          `update public.media_embeddings
+           set is_active = false, updated_at = now()
+           where media_id = $1 and content_sha256 is distinct from $2`,
+          [rows[0].id, sha256],
+        );
+      } else {
+        await db.query(
+          `update public.media_embeddings
+           set content_sha256 = $2, updated_at = now()
+           where media_id = $1 and content_sha256 is null`,
+          [rows[0].id, sha256],
+        );
+      }
+    }
+    return rows[0];
+  });
 }
 
 export async function getMediaMetadataById(mediaId) {

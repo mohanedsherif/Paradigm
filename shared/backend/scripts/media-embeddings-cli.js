@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'url';
-import { embedImageFromBuffer, embedImageFromUrl } from '../services/clipEmbedding.service.js';
-import { getItemContentBuffer, getTemporaryDownloadReference } from '../services/graphDrive.service.js';
+import { embedImageFromBuffer } from '../services/clipEmbedding.service.js';
+import { getItemContentBuffer } from '../services/graphDrive.service.js';
 import {
   findMediaNeedingEmbedding,
   markMediaEmbeddingStatus,
@@ -45,13 +45,10 @@ export async function embedMedia(media) {
   }
 
   await markMediaEmbeddingStatus(media.id, 'processing');
-  const downloadUrl = await getTemporaryDownloadReference(media.onedrive_drive_id, media.onedrive_item_id);
-  const embedded = downloadUrl
-    ? await embedImageFromUrl(downloadUrl)
-    : await embedImageFromBuffer(
-      await getItemContentBuffer(media.onedrive_drive_id, media.onedrive_item_id),
-      media.mime_type || 'application/octet-stream',
-    );
+  const embedded = await embedImageFromBuffer(
+    await getItemContentBuffer(media.onedrive_drive_id, media.onedrive_item_id),
+    media.mime_type || 'application/octet-stream',
+  );
   await upsertMediaEmbedding({
     mediaId: media.id,
     embedding: embedded.embedding,
@@ -59,8 +56,11 @@ export async function embedMedia(media) {
     embeddingModel: embedded.modelVersion,
     modelName: embedded.modelName,
     modelVersion: embedded.modelVersion,
+    architecture: embedded.architecture,
+    pretrained: embedded.pretrained,
+    dimensions: embedded.dimensions,
     source: 'image',
-    contentSha256: media.metadata?.sha256 || media.metadata?.contentSha256 || null,
+    contentSha256: media.sha256,
   });
 }
 

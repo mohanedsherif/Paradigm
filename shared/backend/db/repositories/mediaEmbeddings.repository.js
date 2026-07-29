@@ -1,9 +1,9 @@
 import { getDatabasePool } from '../client.js';
 
 export const MULTIMODAL_EMBEDDING_DIMENSIONS = 768;
-export const DEFAULT_MULTIMODAL_EMBEDDING_SPACE = 'clip-vit-large-patch14';
+export const DEFAULT_MULTIMODAL_EMBEDDING_SPACE = 'ViT-L-14:openai';
 export const DEFAULT_EMBEDDING_MODEL_NAME = 'open_clip';
-export const DEFAULT_EMBEDDING_MODEL_VERSION = 'ViT-L-14:clip-vit-large-patch14';
+export const DEFAULT_EMBEDDING_MODEL_VERSION = 'ViT-L-14:openai';
 
 function requireDatabase() {
   const database = getDatabasePool();
@@ -28,22 +28,34 @@ export async function upsertMediaEmbedding({
   embeddingModel = DEFAULT_MULTIMODAL_EMBEDDING_SPACE,
   modelName = DEFAULT_EMBEDDING_MODEL_NAME,
   modelVersion = DEFAULT_EMBEDDING_MODEL_VERSION,
+  architecture = 'ViT-L-14',
+  pretrained = 'openai',
+  dimensions = MULTIMODAL_EMBEDDING_DIMENSIONS,
   source = 'image',
   contentSha256 = null,
 }) {
   const database = requireDatabase();
   const { rows } = await database.query(
     `insert into public.media_embeddings
-       (media_id, embedding_space, embedding_model, source, embedding, content_sha256, is_active, updated_at)
-     values ($1, $2, $3, $4, $5::extensions.vector, $6, true, now())
+       (media_id, embedding_space, embedding_model, source, embedding, content_sha256,
+        model_name, architecture, pretrained, model_version, dimensions, is_active, updated_at)
+     values ($1, $2, $3, $4, $5::extensions.vector, $6, $7, $8, $9, $10, $11, true, now())
      on conflict (media_id, embedding_space, source) do update
        set embedding_model = excluded.embedding_model,
            embedding = excluded.embedding,
            content_sha256 = excluded.content_sha256,
+           model_name = excluded.model_name,
+           architecture = excluded.architecture,
+           pretrained = excluded.pretrained,
+           model_version = excluded.model_version,
+           dimensions = excluded.dimensions,
            is_active = true,
            updated_at = now()
      returning *`,
-    [mediaId, embeddingSpace, embeddingModel, source, toVectorLiteral(embedding), contentSha256],
+    [
+      mediaId, embeddingSpace, embeddingModel, source, toVectorLiteral(embedding), contentSha256,
+      modelName, architecture, pretrained, modelVersion, dimensions,
+    ],
   );
   await database.query(
     `update public.media
@@ -56,7 +68,21 @@ export async function upsertMediaEmbedding({
            embedded_at = now(),
            updated_at = now()
      where id = $1`,
-    [mediaId, modelName, modelVersion, MULTIMODAL_EMBEDDING_DIMENSIONS, contentSha256],
+    [mediaId, modelName, modelVersion, dimensions, contentSha256],
+  );
+  await database.query(
+    `update public.media
+     set processing_status = case
+           when classification_status in ('completed', 'review') then 'completed'
+           else 'partial'
+         end,
+         processed_at = case
+           when classification_status in ('completed', 'review') then now()
+           else processed_at
+         end,
+         updated_at = now()
+     where id = $1`,
+    [mediaId],
   );
   return rows[0];
 }
@@ -85,6 +111,13 @@ export async function searchAuthorizedMediaByEmbedding({
   limit = 50,
   clientId = null,
   eventId = null,
+  location = null,
+  accountManagerId = null,
+  dateFrom = null,
+  dateTo = null,
+  fileType = null,
+  category = null,
+  detectionClass = null,
 }) {
   const actorProfileId = actor?.profileId || actor?.id;
   if (!actorProfileId) throw new Error('Authenticated user is required for semantic media search.');
@@ -99,7 +132,7 @@ export async function searchAuthorizedMediaByEmbedding({
   }
 
   const authorizationClause = elevated
-    ? 'true'
+    ? '$6::uuid is null'
     : actor.role === 'studio'
       ? 'media.uploaded_by = $6::uuid'
       : 'clients.account_manager_id = $6::uuid';
@@ -109,12 +142,13 @@ export async function searchAuthorizedMediaByEmbedding({
     safeLimit,
     clientId,
     eventId,
+    elevated ? null : actorProfileId,
   ];
-  if (!elevated) values.push(actorProfileId);
   const { rows } = await database.query(
     `select
        media.id as media_id,
        media.file_name,
+       media.extension,
        media.mime_type,
        media.file_size,
        media.width,
@@ -126,26 +160,79 @@ export async function searchAuthorizedMediaByEmbedding({
        media.created_at,
        media.uploaded_at,
        media.embedding_status,
+       media.sha256,
+       media.duplicate_of_media_id,
+       media.primary_category,
+       media.manual_category,
+       media.classification_status,
+       media.classification_confidence,
+       media.captured_at,
        events.id as event_id,
+       events.event_date,
        events.name as event_name,
        events.location as event_location,
        clients.id as client_id,
        clients.name as client_name,
+       clients.account_manager_id,
+       categories.slug as category_slug,
+       categories.name as category_name,
+       coalesce(media.manual_category, media.primary_category, categories.slug) as effective_category,
+       coalesce(detection_data.detections, '[]'::jsonb) as detections,
        1 - (embeddings.embedding <=> $1::extensions.vector) as similarity
-     from public.media_embeddings embeddings
-     join public.media media on media.id = embeddings.media_id
+     from public.media media
+     join public.media_embeddings embeddings
+       on embeddings.media_id = coalesce(media.duplicate_of_media_id, media.id)
      left join public.events events on events.id = media.event_id
      left join public.clients clients on clients.id = coalesce(media.client_id, events.client_id)
+     left join public.media_categories categories on categories.id = media.category_id
+     left join lateral (
+       select jsonb_agg(jsonb_build_object(
+         'className', detections.class_name,
+         'confidence', detections.confidence,
+         'boundingBox', case when detections.x1 is null then null else jsonb_build_object(
+           'x1', detections.x1, 'y1', detections.y1, 'x2', detections.x2, 'y2', detections.y2
+         ) end,
+         'modelName', detections.model_name,
+         'modelVersion', detections.model_version
+       ) order by detections.confidence desc) as detections
+       from public.media_detections detections
+       where detections.media_id = coalesce(media.duplicate_of_media_id, media.id)
+     ) detection_data on true
      where embeddings.is_active
        and embeddings.embedding_space = $2
        and media.status = 'ACTIVE'
+       and media.source_status = 'available'
        and media.mime_type like 'image/%'
+       and (
+         media.embedding_status = 'completed'
+         or (media.duplicate_of_media_id is not null and embeddings.is_active)
+       )
        and ($4::uuid is null or media.client_id = $4::uuid)
        and ($5::uuid is null or media.event_id = $5::uuid)
+       and ($7::text is null or coalesce(events.location, media.metadata->>'location', '') ilike '%' || $7 || '%')
+       and ($8::uuid is null or clients.account_manager_id = $8::uuid)
+       and ($9::date is null or coalesce(media.captured_at::date, events.event_date, media.uploaded_at::date) >= $9::date)
+       and ($10::date is null or coalesce(media.captured_at::date, events.event_date, media.uploaded_at::date) <= $10::date)
+       and ($11::text is null or lower(coalesce(media.extension, split_part(media.file_name, '.', 2), media.mime_type)) = lower($11))
+       and ($12::text is null or lower(coalesce(media.manual_category, media.primary_category, categories.slug, categories.name)) = lower($12))
+       and ($13::text is null or exists (
+         select 1 from public.media_detections filter_detection
+         where filter_detection.media_id = coalesce(media.duplicate_of_media_id, media.id)
+           and filter_detection.class_name = lower($13)
+       ))
        and ${authorizationClause}
      order by embeddings.embedding <=> $1::extensions.vector
      limit $3`,
-    values,
+    [
+      ...values,
+      location || null,
+      accountManagerId || null,
+      dateFrom || null,
+      dateTo || null,
+      fileType ? String(fileType).replace(/^\./, '').toLowerCase() : null,
+      category || null,
+      detectionClass || null,
+    ],
   );
   return rows;
 }
@@ -166,6 +253,14 @@ export async function markMediaEmbeddingStatus(mediaId, status, patch = {}) {
      returning *`,
     [mediaId, status, patch.lastError || null],
   );
+  if (status === 'failed') {
+    await database.query(
+      `update public.media_embeddings
+       set is_active = false, updated_at = now()
+       where media_id = $1 and is_active`,
+      [mediaId],
+    );
+  }
   return rows[0] || null;
 }
 
@@ -186,6 +281,8 @@ export async function findMediaNeedingEmbedding({
      from public.media media
      where media.status = 'ACTIVE'
        and media.mime_type like 'image/%'
+       and media.duplicate_of_media_id is null
+       and media.sha256 is not null
        and ($2::uuid is null or media.event_id = $2::uuid)
        and ($3::uuid is null or media.client_id = $3::uuid)
        and (

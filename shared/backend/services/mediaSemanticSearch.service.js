@@ -1,7 +1,8 @@
 import { embedText } from './clipEmbedding.service.js';
 import { searchAuthorizedMediaByEmbedding } from '../db/repositories/mediaEmbeddings.repository.js';
 import { createSignedMediaAccessPath } from './mediaAccessToken.service.js';
-import { searchOneDriveMedia } from './oneDriveMediaSearch.service.js';
+import { hybridRank } from './mediaSearchRanking.service.js';
+import { env } from '../config/env.js';
 
 function clampLimit(limit) {
   const value = Number(limit || 50);
@@ -11,6 +12,12 @@ function clampLimit(limit) {
 
 function nullableUuid(value) {
   const text = String(value || '').trim();
+  if (text && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(text)) {
+    const error = new Error('Invalid UUID search filter.');
+    error.status = 400;
+    error.code = 'SEMANTIC_FILTER_INVALID';
+    throw error;
+  }
   return text || null;
 }
 
@@ -44,12 +51,21 @@ function toResult(row, actor) {
       id: row.event_id,
       name: row.event_name,
       location: row.event_location,
+      date: row.event_date,
     } : null,
     client: row.client_id ? {
       id: row.client_id,
       name: row.client_name,
     } : null,
     similarity: Number(row.similarity || 0),
+    primaryCategory: row.primary_category,
+    manualCategory: row.manual_category,
+    category: row.effective_category,
+    classificationStatus: row.classification_status,
+    classificationConfidence: row.classification_confidence == null ? null : Number(row.classification_confidence),
+    detections: Array.isArray(row.detections) ? row.detections : [],
+    capturedAt: row.captured_at,
+    fileType: row.extension || String(row.file_name || '').split('.').pop().toLowerCase(),
     embeddingStatus: row.embedding_status,
     createdAt: row.created_at,
     uploadedAt: row.uploaded_at,
@@ -57,113 +73,106 @@ function toResult(row, actor) {
   };
 }
 
-function toOneDriveFallbackResult(item = {}) {
-  return {
-    id: `onedrive:${item.id}`,
-    mediaId: '',
-    name: item.name,
-    mimeType: item.mimeType,
-    size: item.size,
-    width: null,
-    height: null,
-    folderPath: item.folderPath,
-    oneDrive: {
-      driveId: item.driveId,
-      itemId: item.id,
-      webUrl: item.webUrl,
-    },
-    thumbnailUrl: item.thumbnailUrl,
-    previewUrl: item.thumbnailUrl,
-    authorizedPreviewUrl: item.thumbnailUrl,
-    downloadUrl: item.downloadUrl,
-    allowDownload: Boolean(item.downloadUrl),
-    event: item.event ? {
-      id: '',
-      name: item.event,
-      location: item.location,
-    } : null,
-    client: null,
-    similarity: 1,
-    embeddingStatus: 'onedrive_keyword_fallback',
-    createdAt: item.createdAt,
-    uploadedAt: item.createdAt,
-    metadata: {
-      fallback: 'onedrive_keyword',
-      category: item.category,
-      date: item.date,
-    },
-  };
+function cleanOptional(value, maxLength = 200) {
+  const text = String(value || '').trim();
+  if (text.length > maxLength) {
+    const error = new Error('Search filter is too long.');
+    error.status = 400;
+    error.code = 'SEMANTIC_FILTER_INVALID';
+    throw error;
+  }
+  return text || null;
 }
 
-function shouldUseOneDriveFallback(error) {
-  return error?.code === 'CLIP_EMBEDDING_NOT_CONFIGURED'
-    || error?.code === 'CLIP_EMBEDDING_REQUEST_FAILED'
-    || error?.code === 'CLIP_EMBEDDING_TIMEOUT'
-    || error?.code === 'CLIP_EMBEDDING_DIMENSION_MISMATCH'
-    || error?.code === 'CLIP_EMBEDDING_INVALID'
-    || error?.code === '42P01'
-    || error?.code === '42703'
-    || error?.code === '42883';
+function cleanDate(value) {
+  const text = cleanOptional(value, 10);
+  if (text && !/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const error = new Error('Date filters must use YYYY-MM-DD.');
+    error.status = 400;
+    error.code = 'SEMANTIC_FILTER_INVALID';
+    throw error;
+  }
+  return text;
 }
 
-async function searchOneDriveFallback(trimmedQuery, limit) {
-  const fallback = await searchOneDriveMedia({
-    q: trimmedQuery,
-    limit: clampLimit(limit),
-  });
-
-  return {
-    query: trimmedQuery,
-    modelName: 'OneDrive',
-    modelVersion: 'keyword fallback',
-    embeddingSpace: 'onedrive-keyword',
-    searchMode: 'onedrive_keyword_fallback',
-    items: (fallback.items || [])
-      .filter((item) => item.type !== 'folder')
-      .map(toOneDriveFallbackResult),
-    total: fallback.total || 0,
-  };
-}
-
-export async function searchMediaSemantically({ query, limit, clientId, eventId }, actor) {
-  const trimmedQuery = String(query || '').trim();
+export async function searchMediaSemantically(input, actor) {
+  const startedAt = performance.now();
+  const trimmedQuery = String(input.query || '').replace(/\s+/g, ' ').trim();
   if (!trimmedQuery) {
     const error = new Error('A semantic search query is required.');
     error.status = 400;
     error.code = 'SEMANTIC_QUERY_REQUIRED';
     throw error;
   }
-
-  let embedded;
-  let rows;
-
-  try {
-    embedded = await embedText(trimmedQuery);
-    rows = await searchAuthorizedMediaByEmbedding({
-      actor,
-      embedding: embedded.embedding,
-      embeddingSpace: embedded.embeddingSpace,
-      limit: clampLimit(limit),
-      clientId: nullableUuid(clientId),
-      eventId: nullableUuid(eventId),
-    });
-  } catch (error) {
-    if (shouldUseOneDriveFallback(error)) {
-      return searchOneDriveFallback(trimmedQuery, limit);
-    }
+  if (trimmedQuery.length > 2_000) {
+    const error = new Error('Semantic search query is too long.');
+    error.status = 400;
+    error.code = 'SEMANTIC_QUERY_TOO_LONG';
     throw error;
   }
 
-  if (!rows.length) {
-    return searchOneDriveFallback(trimmedQuery, limit);
-  }
+  const resultLimit = clampLimit(input.limit);
+  const embeddingStartedAt = performance.now();
+  const embedded = await embedText(trimmedQuery);
+  const textEmbeddingMs = performance.now() - embeddingStartedAt;
+  const vectorStartedAt = performance.now();
+  const rows = await searchAuthorizedMediaByEmbedding({
+    actor,
+    embedding: embedded.embedding,
+    embeddingSpace: embedded.embeddingSpace,
+    limit: Math.min(100, resultLimit * Math.max(1, env.mediaSearch.candidateMultiplier)),
+    clientId: nullableUuid(input.clientId),
+    eventId: nullableUuid(input.eventId),
+    location: cleanOptional(input.location),
+    accountManagerId: nullableUuid(input.accountManagerId),
+    dateFrom: cleanDate(input.dateFrom),
+    dateTo: cleanDate(input.dateTo),
+    fileType: cleanOptional(input.fileType, 20),
+    category: cleanOptional(input.category),
+    detectionClass: cleanOptional(input.detectionClass),
+  });
+  const vectorSearchMs = performance.now() - vectorStartedAt;
+  const items = hybridRank(
+    rows.map((row) => toResult(row, actor)),
+    trimmedQuery,
+    {
+      vector: env.mediaSearch.vectorWeight,
+      detection: env.mediaSearch.detectionWeight,
+      metadata: env.mediaSearch.metadataWeight,
+    },
+  ).slice(0, resultLimit);
+  const metrics = {
+    textEmbeddingMs: Math.round(textEmbeddingMs * 100) / 100,
+    vectorSearchMs: Math.round(vectorSearchMs * 100) / 100,
+    totalMs: Math.round((performance.now() - startedAt) * 100) / 100,
+  };
+  console.log(JSON.stringify({
+    event: 'semantic_media_search_completed',
+    actorId: actor?.profileId || actor?.id,
+    actorRole: actor?.role,
+    resultCount: items.length,
+    embeddingSpace: embedded.embeddingSpace,
+    ...metrics,
+  }));
 
-  return {
+  const response = {
     query: trimmedQuery,
     modelName: embedded.modelName,
     modelVersion: embedded.modelVersion,
     embeddingSpace: embedded.embeddingSpace,
-    items: rows.map((row) => toResult(row, actor)),
-    total: rows.length,
+    searchMode: 'hybrid_vector_yolo_metadata',
+    items,
+    total: items.length,
   };
+  if (input.debug && ['super_admin', 'manager', 'studio_admin'].includes(actor?.role)) {
+    response.diagnostics = {
+      weights: {
+        vector: env.mediaSearch.vectorWeight,
+        detection: env.mediaSearch.detectionWeight,
+        metadata: env.mediaSearch.metadataWeight,
+      },
+      metrics,
+    };
+  }
+  return response;
 }

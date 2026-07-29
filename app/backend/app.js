@@ -84,13 +84,15 @@ function asyncHandler(handler) {
 app.use('/api', healthRoutes);
 app.use('/api', messageRoutes);
 app.use('/api', authRoutes);
+// Capability-signed media links and public review links must be mounted before
+// routers that install a catch-all authentication middleware.
+app.use('/api', mediaPublicRoutes);
+app.use('/api', publicReviewRoutes);
 app.use('/api', preferencesRoutes);
 app.use('/api', workflowRoutes);
-app.use('/api', publicReviewRoutes);
 app.get('/api/integrations/onedrive/callback', asyncHandler(getOneDriveCallback));
 app.use('/api', storageRoutes);
 app.use('/api', portalRoutes);
-app.use('/api', mediaPublicRoutes);
 app.use('/api', requireAuth, mediaRoutes);
 app.use('/api', requireAuth, requireAnyRole(['super_admin']), integrationsRoutes);
 app.use('/api', requireAuth, requireAnyRole(['super_admin']), databaseRoutes);

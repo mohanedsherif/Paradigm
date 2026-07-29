@@ -117,10 +117,16 @@ export const env = {
     endpoint: process.env.CLIP_EMBEDDING_ENDPOINT || '',
     apiKey: process.env.CLIP_EMBEDDING_API_KEY || '',
     modelName: process.env.CLIP_EMBEDDING_MODEL_NAME || 'open_clip',
-    modelVersion: process.env.CLIP_EMBEDDING_MODEL_VERSION || 'ViT-L-14:clip-vit-large-patch14',
-    embeddingSpace: process.env.CLIP_EMBEDDING_SPACE || 'clip-vit-large-patch14',
+    modelVersion: process.env.CLIP_EMBEDDING_MODEL_VERSION || 'ViT-L-14:openai',
+    embeddingSpace: process.env.CLIP_EMBEDDING_SPACE || 'ViT-L-14:openai',
     dimensions: Number(process.env.CLIP_EMBEDDING_DIMENSIONS) || 768,
     requestTimeoutMs: Number(process.env.CLIP_EMBEDDING_REQUEST_TIMEOUT_MS) || 120_000
+  },
+  mediaSearch: {
+    vectorWeight: Number(process.env.VECTOR_WEIGHT) || 0.7,
+    detectionWeight: Number(process.env.DETECTION_WEIGHT) || 0.2,
+    metadataWeight: Number(process.env.METADATA_WEIGHT) || 0.1,
+    candidateMultiplier: Number(process.env.SEARCH_CANDIDATE_MULTIPLIER) || 4
   }
 };
 

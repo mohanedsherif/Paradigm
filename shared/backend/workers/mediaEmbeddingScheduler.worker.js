@@ -2,6 +2,7 @@
 import '../config/env.js';
 import { syncOneDriveMediaToPostgres } from '../services/oneDriveMediaIngestion.service.js';
 import { runEmbeddingBackfill } from '../scripts/media-embeddings-cli.js';
+import { runYoloBackfill } from '../services/yoloProcessing.service.js';
 
 function numberEnv(name, fallback) {
   const value = Number(process.env[name]);
@@ -33,6 +34,10 @@ const workerConfig = {
     maxRetries: numberEnv('MEDIA_EMBEDDING_MAX_RETRIES', 3),
     failedOnly: booleanEnv('MEDIA_EMBEDDING_FAILED_ONLY', false),
   },
+  yolo: {
+    limit: numberEnv('MEDIA_YOLO_BACKFILL_LIMIT', 16),
+    maxRetries: numberEnv('MEDIA_YOLO_MAX_RETRIES', 3),
+  },
 };
 
 async function runCycle() {
@@ -46,6 +51,13 @@ async function runCycle() {
     importedCount: syncResult.importedCount,
     skippedCount: syncResult.skippedCount,
     visitedFolderCount: syncResult.visitedFolderCount,
+  }));
+
+  const yoloResult = await runYoloBackfill(workerConfig.yolo);
+  console.log(JSON.stringify({
+    worker: 'media-embedding-scheduler',
+    event: 'yolo_backfill_completed',
+    ...yoloResult,
   }));
 
   const embeddingResult = await runEmbeddingBackfill({ ...workerConfig.embeddings, quiet: true });

@@ -15,7 +15,7 @@ import { getWorkspace } from '../controllers/mediaWorkspace.controller.js';
 import { requireAnyRole } from '../middleware/auth.middleware.js';
 
 const router = Router();
-const semanticMediaRoles = ['manager', 'studio', 'studio_admin', 'account_manager', 'account_manager_admin'];
+const semanticMediaRoles = ['super_admin', 'manager', 'studio', 'studio_admin', 'account_manager', 'account_manager_admin'];
 
 function asyncHandler(handler) {
   return (req, res, next) => {
@@ -26,6 +26,7 @@ function asyncHandler(handler) {
 // This is the legacy cross-department media workspace. Account Managers must
 // use the assignment- and publication-scoped /account-manager/media API.
 router.post('/media/search/semantic', requireAnyRole(semanticMediaRoles), asyncHandler(postSemanticMediaSearch));
+router.post('/media/search', requireAnyRole(semanticMediaRoles), asyncHandler(postSemanticMediaSearch));
 router.post('/media/:mediaId/access-links', requireAnyRole(semanticMediaRoles), asyncHandler(postMediaAccessLinks));
 
 router.use(requireAnyRole(['manager', 'studio', 'studio_admin']));
