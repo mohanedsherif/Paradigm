@@ -814,18 +814,39 @@ function UploadPage() {
 }
 
 function UploadActivity({ uploads, onRefresh, endpoint = 'studio/uploads' }) {
+  const [retryingId, setRetryingId] = useState('');
+  const [message, setMessage] = useState('');
+
   async function retry(batch) {
-    await postPortalResource(`${endpoint}/${batch.id}/retry`);
-    await onRefresh();
+    setRetryingId(batch.id);
+    setMessage('');
+    try {
+      await postPortalResource(`${endpoint}/${batch.id}/retry`);
+      await onRefresh();
+      setMessage(`${batch.name} was added back to the processing queue.`);
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setRetryingId('');
+    }
   }
+
+  const normalizedUploads = uploads.map((batch) => ({ batch, display: normalizeUploadBatchDisplay(batch) }));
+  const completedCount = normalizedUploads.filter(({ display }) => ['completed', 'completed_with_errors'].includes(display.status)).length;
+  const failedCount = normalizedUploads.filter(({ display }) => ['failed', 'completed_with_errors'].includes(display.status)).length;
 
   return (
     <Panel eyebrow="Activity" title="Upload processing queue">
+      {uploads.length ? (
+        <div className="studio-upload-summary" aria-label="Upload queue summary">
+          <div><span>Total batches</span><strong>{uploads.length}</strong></div>
+          <div><span>Completed</span><strong>{completedCount}</strong></div>
+          <div><span>Needs attention</span><strong>{failedCount}</strong></div>
+        </div>
+      ) : null}
+      {message ? <p className="studio-muted" role="status">{message}</p> : null}
       <div className="studio-compact-list">
-        {uploads.map((batch) => {
-          const display = normalizeUploadBatchDisplay(batch);
-
-          return (
+        {normalizedUploads.length ? normalizedUploads.map(({ batch, display }) => (
             <article key={batch.id} className="studio-list-card studio-list-card--wide">
               <div>
                 <strong>{batch.name}</strong>
@@ -833,10 +854,9 @@ function UploadActivity({ uploads, onRefresh, endpoint = 'studio/uploads' }) {
               </div>
               <div className="studio-progress-bar"><span style={{ width: `${display.progress}%` }} /></div>
               <StatusChip value={display.status} />
-              {display.retryEnabled ? <button type="button" onClick={() => retry(batch)}>Retry failed</button> : <span className="studio-muted">No OneDrive upload</span>}
+              {display.retryEnabled ? <button type="button" disabled={Boolean(retryingId)} onClick={() => retry(batch)}>{retryingId === batch.id ? 'Retrying…' : 'Retry failed'}</button> : <span className="studio-muted">{display.status === 'registered_locally' ? 'Local registration only' : `${display.progress}% complete`}</span>}
             </article>
-          );
-        })}
+          )) : <EmptyState title="No upload activity yet" message="Registered uploads and OneDrive processing batches will appear here." />}
       </div>
     </Panel>
   );

@@ -3,8 +3,10 @@ import { getDatabasePool } from '../db/client.js';
 import { getRoleConfig, toSafeUser } from '../config/permissions.js';
 import { verifyPassword } from './password.service.js';
 import { env } from '../config/env.js';
+import { getAdminSetting } from './adminSettings.service.js';
 
 const loginAttempts = new Map();
+const twoFactorChallenges = new Map();
 const legacyEmailAliases = {
   'admin@paradigm.local': 'admin@paradigm.it',
   'studio@paradigm.local': 'studio@paradigm.studio',
@@ -42,6 +44,7 @@ function normalizeIdentifier(identifier) {
   return legacyEmailAliases[value] || value;
 }
 function digestSessionToken(token) { return crypto.createHash('sha256').update(String(token || '')).digest('hex'); }
+function digestCode(code) { return crypto.createHash('sha256').update(String(code || '')).digest('hex'); }
 function attemptKey(identifier, ipAddress) { return `${String(ipAddress || 'unknown')}:${normalizeIdentifier(identifier) || 'unknown'}`; }
 function assertLoginAllowed(identifier, ipAddress) {
   const attempt = loginAttempts.get(attemptKey(identifier, ipAddress));
@@ -80,6 +83,42 @@ function toApplicationUser(row) {
   };
 }
 
+async function createSession(user, ipAddress, rememberMe = false) {
+  const token = crypto.randomBytes(32).toString('hex'); const ttlMs = rememberMe ? env.auth.rememberSessionTtlMs : env.auth.sessionTtlMs;
+  await authQuery('insert into public.security_sessions(profile_id,token_hash,expires_at,ip_address) values($1,$2,$3,$4)', [user.profileId || user.id, digestSessionToken(token), new Date(Date.now() + ttlMs).toISOString(), ipAddress || null]);
+  await authQuery('update public.profiles set last_login_at = now(), updated_at = now() where id = $1', [user.profileId || user.id]);
+  return { token, user: toSafeUser(user), expiresInMs: ttlMs };
+}
+
+function twoFactorApplies(user, settings) {
+  if (!settings?.enabled) return false;
+  const roles = Array.isArray(settings.requiredRoles) ? settings.requiredRoles : [];
+  return roles.length === 0 || roles.includes(user.role);
+}
+
+async function createTwoFactorChallenge(user, ipAddress, rememberMe) {
+  const settings = await getAdminSetting('two_factor');
+  if (!twoFactorApplies(user, settings)) return null;
+  const code = String(crypto.randomInt(100000, 1000000));
+  const ttlMinutes = Math.max(1, Number(settings.codeTtlMinutes || 10));
+  const challengeId = crypto.randomBytes(24).toString('hex');
+  twoFactorChallenges.set(challengeId, {
+    user,
+    rememberMe,
+    ipAddress,
+    codeHash: digestCode(code),
+    expiresAt: Date.now() + ttlMinutes * 60 * 1000,
+    attempts: 0
+  });
+  const { sendTwoFactorCodeEmail } = await import('./microsoftMail.service.js');
+  const delivery = await sendTwoFactorCodeEmail({ user, code, ttlMinutes });
+  if (delivery.skipped) {
+    twoFactorChallenges.delete(challengeId);
+    throw failure('Two-factor email could not be sent because Microsoft email is not configured.', 503, 'AUTH_2FA_EMAIL_UNAVAILABLE');
+  }
+  return { challengeId, method: 'email', destination: user.email };
+}
+
 export function getBearerToken(req) {
   const match = /^Bearer\s+(.+)$/i.exec(req.get('authorization') || ''); return match?.[1] || '';
 }
@@ -94,11 +133,26 @@ export async function login(identifier, password, ipAddress, rememberMe = false)
     recordLoginFailure(identifier, ipAddress); throw failure('Invalid email or password.', 401, 'AUTH_INVALID_CREDENTIALS');
   }
   if (user.status !== 'ACTIVE') throw failure('This account is disabled. Contact your administrator.', 403, 'AUTH_ACCOUNT_INACTIVE');
-  const token = crypto.randomBytes(32).toString('hex'); const ttlMs = rememberMe ? env.auth.rememberSessionTtlMs : env.auth.sessionTtlMs;
-  await authQuery('insert into public.security_sessions(profile_id,token_hash,expires_at,ip_address) values($1,$2,$3,$4)', [user.profileId || user.id, digestSessionToken(token), new Date(Date.now() + ttlMs).toISOString(), ipAddress || null]);
-  await authQuery('update public.profiles set last_login_at = now(), updated_at = now() where id = $1', [user.profileId || user.id]);
   clearLoginFailures(identifier, ipAddress);
-  return { token, user: toSafeUser(user), expiresInMs: ttlMs };
+  const challenge = await createTwoFactorChallenge(user, ipAddress, rememberMe);
+  if (challenge) return { requiresTwoFactor: true, ...challenge };
+  return createSession(user, ipAddress, rememberMe);
+}
+
+export async function verifyTwoFactorChallenge(challengeId, code, ipAddress) {
+  const challenge = twoFactorChallenges.get(String(challengeId || ''));
+  if (!challenge || challenge.expiresAt < Date.now()) {
+    if (challenge) twoFactorChallenges.delete(challengeId);
+    throw failure('Verification code expired. Please sign in again.', 401, 'AUTH_2FA_EXPIRED');
+  }
+  if (challenge.attempts >= 5) {
+    twoFactorChallenges.delete(challengeId);
+    throw failure('Too many verification attempts. Please sign in again.', 429, 'AUTH_2FA_RATE_LIMITED');
+  }
+  challenge.attempts += 1;
+  if (digestCode(code) !== challenge.codeHash) throw failure('Invalid verification code.', 401, 'AUTH_2FA_INVALID');
+  twoFactorChallenges.delete(challengeId);
+  return createSession(challenge.user, ipAddress || challenge.ipAddress, challenge.rememberMe);
 }
 
 export async function getUserForToken(token) {

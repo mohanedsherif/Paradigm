@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia } from '../services/api.js';
@@ -277,6 +277,7 @@ function AssignTaskPage({ employees, refresh }) {
   const [events, setEvents] = useState([]);
   const [categories, setCategories] = useState([]);
   const [draggedItem, setDraggedItem] = useState(null);
+  const [dragOverTarget, setDragOverTarget] = useState(null);
   const studioEmployees = employees.filter((employee) => employee.role === 'studio');
 
   useEffect(() => {
@@ -314,6 +315,11 @@ function AssignTaskPage({ employees, refresh }) {
     setMessage(t('studioAdmin.assignment.folderAssigned', {
       employee: studioEmployees.find((employee) => String(employee.id) === String(employeeId))?.name || t('studioAdmin.common.employeeLower')
     }));
+  }
+
+  function clearDragOverTarget(event) {
+    if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) return;
+    setDragOverTarget(null);
   }
 
   async function handleSubmit(event) {
@@ -402,14 +408,19 @@ function AssignTaskPage({ employees, refresh }) {
                 key={category.id}
                 type="button"
                 draggable
-                className={`studio-folder-card${selected ? ' studio-folder-card--selected' : ''}`}
+                className={`studio-folder-card${selected ? ' studio-folder-card--selected' : ''}${dragOverTarget === `category-${category.id}` ? ' studio-folder-card--drop-target' : ''}`}
                 onDragStart={() => setDraggedItem({ type: 'category', id: String(category.id) })}
-                onDragEnd={() => setDraggedItem(null)}
-                onDragOver={(event) => event.preventDefault()}
+                onDragEnd={() => { setDraggedItem(null); setDragOverTarget(null); }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (draggedItem?.type === 'employee') setDragOverTarget(`category-${category.id}`);
+                }}
+                onDragLeave={clearDragOverTarget}
                 onDrop={(event) => {
                   event.preventDefault();
                   if (draggedItem?.type === 'employee') assignFolderToEmployee(category.id, draggedItem.id);
                   setDraggedItem(null);
+                  setDragOverTarget(null);
                 }}
                 onClick={() => selectCategory(category.id)}
               ><span className="studio-folder-card__icon" aria-hidden="true">▰</span><span>{category.name}</span><small>{selected ? t('studioAdmin.assignment.included') : category.oneDriveFolderName || category.folderName || t('studioAdmin.assignment.folder')}</small></button>;
@@ -421,14 +432,19 @@ function AssignTaskPage({ employees, refresh }) {
               key={employee.id}
               type="button"
               draggable
-              className={`studio-employee-drop${String(form.assignedTo) === String(employee.id) ? ' studio-employee-drop--selected' : ''}`}
+              className={`studio-employee-drop${String(form.assignedTo) === String(employee.id) ? ' studio-employee-drop--selected' : ''}${dragOverTarget === `employee-${employee.id}` ? ' studio-employee-drop--drop-target' : ''}`}
               onDragStart={() => setDraggedItem({ type: 'employee', id: String(employee.id) })}
-              onDragEnd={() => setDraggedItem(null)}
-              onDragOver={(event) => event.preventDefault()}
+              onDragEnd={() => { setDraggedItem(null); setDragOverTarget(null); }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (draggedItem?.type === 'category') setDragOverTarget(`employee-${employee.id}`);
+              }}
+              onDragLeave={clearDragOverTarget}
               onDrop={(event) => {
                 event.preventDefault();
                 if (draggedItem?.type === 'category') assignFolderToEmployee(draggedItem.id, employee.id);
                 setDraggedItem(null);
+                setDragOverTarget(null);
               }}
               onClick={() => setForm((current) => ({ ...current, assignedTo: String(employee.id) }))}
             ><span className="studio-employee-drop__avatar">{employee.name?.slice(0, 1) || 'S'}</span><span><b>{employee.name}</b><small>{String(form.assignedTo) === String(employee.id) ? t('studioAdmin.assignment.taskAssignee') : t('studioAdmin.assignment.dropFolderHere')}</small></span></button>)}
@@ -1265,8 +1281,17 @@ function StudioMediaLibraryPage() {
   const { t, i18n } = useTranslation();
   const locale = getLocale(i18n);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState({ category: '', dateFrom: '', dateTo: '', month: '' });
+  const initialFilters = {
+    category: searchParams.get('category') || '',
+    dateFrom: searchParams.get('dateFrom') || '',
+    dateTo: searchParams.get('dateTo') || '',
+    month: searchParams.get('month') || ''
+  };
+  const [query, setQuery] = useState(searchParams.get('q') || '');
+  const [filters, setFilters] = useState(initialFilters);
+  const [viewMode, setViewMode] = useState(() => (
+    window.localStorage.getItem('paradigm.mediaView') === 'compact' ? 'compact' : 'gallery'
+  ));
   const [currentFolder, setCurrentFolder] = useState(() => ({
     id: searchParams.get('folderId') || '',
     path: searchParams.get('folderPath') || ''
@@ -1278,6 +1303,8 @@ function StudioMediaLibraryPage() {
   const [error, setError] = useState('');
   const [previewItem, setPreviewItem] = useState(null);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [resultTotal, setResultTotal] = useState(0);
+  const requestSequence = useRef(0);
   const examples = ['Paradigm', 'Cairo ICT', 'podium', 'registration counter', '2026-07-20', 'Four Seasons', 'backdrop'];
   const categories = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
   const folderTrail = parseFolderTrail(searchParams.get('folderTrail'), currentFolder);
@@ -1303,36 +1330,70 @@ function StudioMediaLibraryPage() {
       : [];
   }
 
-  function updateFolderUrl(folder, trail) {
-    setSearchParams({
-      folderId: folder.id,
-      folderPath: folder.path,
-      folderTrail: JSON.stringify(trail)
-    });
+  function updateUrl({ folder = currentFolder, trail = folderTrail, q = query, nextFilters = filters } = {}) {
+    const nextParams = new URLSearchParams();
+    if (folder.id) {
+      nextParams.set('folderId', folder.id);
+      nextParams.set('folderPath', folder.path);
+      nextParams.set('folderTrail', JSON.stringify(trail));
+    } else {
+      if (q.trim()) nextParams.set('q', q.trim());
+      Object.entries(nextFilters).forEach(([key, value]) => {
+        if (value) nextParams.set(key, value);
+      });
+    }
+    setSearchParams(nextParams, { replace: true });
   }
 
-  function runSearch({ cursor = '', append = false, folderId = '', q = query } = {}) {
+  function runSearch({
+    cursor = '',
+    append = false,
+    folderId = '',
+    q = query,
+    nextFilters = filters,
+    syncUrl = true
+  } = {}) {
     const isMore = append && cursor;
+    const sequence = ++requestSequence.current;
     if (isMore) setLoadingMore(true);
-    else setLoading(true);
+    else {
+      setLoading(true);
+      setSelectedIds(new Set());
+    }
     setError('');
+    if (!append && syncUrl) {
+      updateUrl({
+        folder: folderId ? currentFolder : { id: '', path: '' },
+        q,
+        nextFilters,
+      });
+    }
 
     return searchOneDriveMedia({
       q: folderId ? '' : q,
       folderId,
-      category: folderId ? '' : filters.category,
-      dateFrom: folderId ? '' : filters.dateFrom,
-      dateTo: folderId ? '' : filters.dateTo,
-      month: folderId ? '' : filters.month,
+      category: folderId ? '' : nextFilters.category,
+      dateFrom: folderId ? '' : nextFilters.dateFrom,
+      dateTo: folderId ? '' : nextFilters.dateTo,
+      month: folderId ? '' : nextFilters.month,
       cursor,
       limit: 50
     })
       .then((response) => {
+        if (sequence !== requestSequence.current) return;
         setItems((current) => (append ? [...current, ...(response.items || [])] : response.items || []));
         setNextCursor(response.nextCursor || '');
+        setResultTotal((current) => (
+          append
+            ? current + Number(response.items?.length || 0)
+            : Number(response.total ?? response.items?.length ?? 0)
+        ));
       })
-      .catch((requestError) => setError(requestError.message))
+      .catch((requestError) => {
+        if (sequence === requestSequence.current) setError(requestError.message);
+      })
       .finally(() => {
+        if (sequence !== requestSequence.current) return;
         setLoading(false);
         setLoadingMore(false);
       });
@@ -1343,11 +1404,25 @@ function StudioMediaLibraryPage() {
     const folderPath = searchParams.get('folderPath') || '';
     if (folderId) {
       setCurrentFolder({ id: folderId, path: folderPath });
-      runSearch({ folderId });
+      runSearch({ folderId, syncUrl: false });
       return;
     }
-    runSearch();
+    runSearch({ q: searchParams.get('q') || '', nextFilters: initialFilters, syncUrl: false });
   }, []);
+
+  useEffect(() => {
+    if (!previewItem) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setPreviewItem(null);
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [previewItem]);
 
   function submit(event) {
     event.preventDefault();
@@ -1355,12 +1430,13 @@ function StudioMediaLibraryPage() {
   }
 
   function resetSearch() {
+    const emptyFilters = { category: '', dateFrom: '', dateTo: '', month: '' };
     setQuery('');
-    setFilters({ category: '', dateFrom: '', dateTo: '', month: '' });
+    setFilters(emptyFilters);
     setCurrentFolder({ id: '', path: '' });
     setSelectedIds(new Set());
     setSearchParams({});
-    runSearch({ q: '' });
+    runSearch({ q: '', nextFilters: emptyFilters, syncUrl: false });
   }
 
   function openFolder(item) {
@@ -1369,16 +1445,21 @@ function StudioMediaLibraryPage() {
     const nextFolder = { id: item.id, path: folderFullPath(item) };
     const nextTrail = [...folderTrail, { id: item.id, name: item.name, path: nextFolder.path }];
     setCurrentFolder(nextFolder);
-    updateFolderUrl(nextFolder, nextTrail);
-    runSearch({ folderId: item.id });
+    updateUrl({ folder: nextFolder, trail: nextTrail });
+    runSearch({ folderId: item.id, syncUrl: false });
   }
 
   function openFolderTrailItem(trailItem, index) {
     const nextFolder = { id: trailItem.id, path: trailItem.path };
     const nextTrail = folderTrail.slice(0, index + 1);
     setCurrentFolder(nextFolder);
-    updateFolderUrl(nextFolder, nextTrail);
-    runSearch({ folderId: trailItem.id });
+    updateUrl({ folder: nextFolder, trail: nextTrail });
+    runSearch({ folderId: trailItem.id, syncUrl: false });
+  }
+
+  function changeViewMode(nextMode) {
+    setViewMode(nextMode);
+    window.localStorage.setItem('paradigm.mediaView', nextMode);
   }
 
   function toggleSelected(item) {
@@ -1410,9 +1491,12 @@ function StudioMediaLibraryPage() {
         <div className="studio-media-search__header">
           <div>
             <span>{t('studioAdmin.media.searchLabel')}</span>
-            <strong>OneDrive Browser</strong>
+            <strong>Search and browse OneDrive media</strong>
           </div>
-          <button className="secondary-button" type="button" onClick={resetSearch}>Clear</button>
+          <div className="studio-media-search__header-actions">
+            <span>{Object.values(filters).filter(Boolean).length ? `${Object.values(filters).filter(Boolean).length} active filters` : 'No active filters'}</span>
+            <button className="secondary-button" type="button" onClick={resetSearch}>Clear all</button>
+          </div>
         </div>
         <label className="studio-media-search__box">
           <input
@@ -1471,13 +1555,24 @@ function StudioMediaLibraryPage() {
 
       {!loading && items.length ? (
         <>
-          <div className="studio-media-results-meta">
-            <span>{t('studioAdmin.media.resultsCount', { count: items.length })}</span>
-            {selectedIds.size ? <span>{t('studioAdmin.media.selectedCount', { count: selectedIds.size })}</span> : null}
+          <div className="studio-media-results-toolbar">
+            <div className="studio-media-results-meta" aria-live="polite">
+              <strong>{currentFolder.id ? 'Folder contents' : query || Object.values(filters).some(Boolean) ? 'Search results' : 'Recent media'}</strong>
+              <span>{t('studioAdmin.media.resultsCount', { count: resultTotal || items.length })}{nextCursor ? '+' : ''}</span>
+              {selectedIds.size ? <span>{t('studioAdmin.media.selectedCount', { count: selectedIds.size })}</span> : null}
+            </div>
+            <div className="studio-media-view-toggle" role="group" aria-label="Gallery layout">
+              <button type="button" className={viewMode === 'gallery' ? 'is-active' : ''} aria-pressed={viewMode === 'gallery'} onClick={() => changeViewMode('gallery')}>Gallery</button>
+              <button type="button" className={viewMode === 'compact' ? 'is-active' : ''} aria-pressed={viewMode === 'compact'} onClick={() => changeViewMode('compact')}>Compact</button>
+            </div>
           </div>
-          <div className="studio-onedrive-grid">
+          <div className={`studio-onedrive-grid studio-onedrive-grid--${viewMode}`}>
             {items.map((item) => (
               <article key={item.id} className={`studio-onedrive-card ${selectedIds.has(item.id) ? 'is-selected' : ''}`}>
+                <label className="studio-onedrive-card__select">
+                  <input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => toggleSelected(item)} />
+                  <span className="sr-only">{selectedIds.has(item.id) ? t('studioAdmin.media.unselect') : t('studioAdmin.media.select')} {item.name}</span>
+                </label>
                 <button className="studio-onedrive-card__preview" type="button" onClick={() => (item.type === 'folder' ? openFolder(item) : setPreviewItem(item))}>
                   {item.type === 'folder'
                     ? (
@@ -1515,7 +1610,6 @@ function StudioMediaLibraryPage() {
                   {item.webUrl ? <a className="text-button" href={item.webUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.open')}</a> : null}
                   {item.downloadUrl ? <a className="text-button" href={item.downloadUrl} download={item.name}>{t('studioAdmin.media.downloadFile')}</a> : null}
                   <button type="button" className="text-button" onClick={() => copyLink(item)}>{t('studioAdmin.media.copyLink')}</button>
-                  <button type="button" className="text-button" onClick={() => toggleSelected(item)}>{selectedIds.has(item.id) ? t('studioAdmin.media.unselect') : t('studioAdmin.media.select')}</button>
                 </div>
               </article>
             ))}
@@ -1527,7 +1621,7 @@ function StudioMediaLibraryPage() {
       {previewItem ? (
         <div className="studio-media-preview-modal" role="dialog" aria-modal="true" aria-label={previewItem.name}>
           <div className="studio-media-preview-modal__backdrop" onClick={() => setPreviewItem(null)} />
-          <section className="studio-media-preview-modal__panel">
+          <section className="studio-media-preview-modal__panel" tabIndex="-1">
             <header>
               <div>
                 <h3>{previewItem.name}</h3>
@@ -2843,6 +2937,8 @@ function StudioAnnouncementsPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [historyStatus, setHistoryStatus] = useState('');
   const [form, setForm] = useState({
     title: '',
     content: '',
@@ -2903,6 +2999,15 @@ function StudioAnnouncementsPage() {
     }
   }
 
+  const filteredAnnouncements = useMemo(() => {
+    const normalizedQuery = historyQuery.trim().toLowerCase();
+    return announcements.filter((announcement) => (
+      (!historyStatus || announcement.status === historyStatus)
+      && (!normalizedQuery || [announcement.title, announcement.content, announcement.audienceType, announcement.priority]
+        .some((value) => String(value || '').toLowerCase().includes(normalizedQuery)))
+    ));
+  }, [announcements, historyQuery, historyStatus]);
+
   if (loading) return <LoadingState label="Loading announcements" />;
   if (error) return <EmptyState title="Unable to load announcements" message={error} />;
 
@@ -2933,9 +3038,25 @@ function StudioAnnouncementsPage() {
             <p className="eyebrow">History</p>
             <h3>Announcements</h3>
           </div>
+          <span className="studio-muted">{formatNumber(filteredAnnouncements.length, locale)} of {formatNumber(announcements.length, locale)}</span>
+        </div>
+        <div className="studio-announcement-filters">
+          <label>
+            <span className="sr-only">Search announcement history</span>
+            <input type="search" value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder="Search title or message" />
+          </label>
+          <label>
+            <span className="sr-only">Filter announcement status</span>
+            <select value={historyStatus} onChange={(event) => setHistoryStatus(event.target.value)}>
+              <option value="">All statuses</option>
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+              <option value="archived">Archived</option>
+            </select>
+          </label>
         </div>
         <div className="studio-compact-list">
-          {announcements.length ? announcements.map((announcement) => (
+          {filteredAnnouncements.length ? filteredAnnouncements.map((announcement) => (
             <article key={announcement.id} className="studio-list-card studio-list-card--wide">
               <div>
                 <strong>{announcement.title}</strong>
@@ -2947,7 +3068,7 @@ function StudioAnnouncementsPage() {
               {announcement.status !== 'published' ? <button type="button" disabled={submitting} onClick={() => runAction(`studio-admin/announcements/${announcement.id}/publish`, (data) => `Announcement sent to ${data?.recipientCount || 0} employee(s).`)}>Publish</button> : null}
               {announcement.status !== 'archived' ? <button type="button" disabled={submitting} onClick={() => runAction(`studio-admin/announcements/${announcement.id}/archive`, 'Announcement archived.')}>Archive</button> : null}
             </article>
-          )) : <EmptyState title="No announcements yet" message="Announcements you send will appear here." />}
+          )) : <EmptyState title={announcements.length ? 'No matching announcements' : 'No announcements yet'} message={announcements.length ? 'Try a different search or status filter.' : 'Announcements you send will appear here.'} />}
         </div>
       </section>
     </div>

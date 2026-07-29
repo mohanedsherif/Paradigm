@@ -1,3 +1,4 @@
+import '../config/env.js';
 import { claimDueJob, completeJob, failJob, heartbeat, newWorkerId } from '../services/automationQueue.service.js';
 
 const workerId = newWorkerId();

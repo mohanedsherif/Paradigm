@@ -40,7 +40,7 @@ test('Studio Admin announcements notify active employees across departments', ()
   assert.equal(announcement.recipientCount, activeEmployees.length);
   assert.equal(notifications.length, activeEmployees.length);
   assert.ok(notifications.some((item) => String(item.userId) === '6'));
-  assert.ok(notifications.some((item) => String(item.userId) === '5'));
+  assert.ok(notifications.some((item) => String(item.userId) === '4'));
 
   const accountManager = listRows('users', { filters: [{ column: 'id', value: 6 }], single: true }).data;
   const accountManagerNotification = notifications.find((item) => String(item.userId) === String(accountManager.id));

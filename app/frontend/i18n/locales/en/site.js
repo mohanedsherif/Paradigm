@@ -30,7 +30,11 @@ export default {
       databaseUnavailable: 'Authentication is temporarily unavailable. Check the production database connection and migrations.',
       tooManyAttempts: 'Too many sign-in attempts. Please try again later.',
       disabled: 'This account is disabled. Contact your administrator.',
-      inactiveRole: 'This account does not have an active role. Contact your administrator.'
+      inactiveRole: 'This account does not have an active role. Contact your administrator.',
+      twoFactorEmailUnavailable: 'Two-factor email is not configured yet. Ask an admin to finish Microsoft email setup.',
+      twoFactorExpired: 'Verification code expired. Please sign in again.',
+      twoFactorInvalid: 'Invalid verification code.',
+      twoFactorRateLimited: 'Too many verification attempts. Please sign in again.'
     }
   },
   portalActions: {

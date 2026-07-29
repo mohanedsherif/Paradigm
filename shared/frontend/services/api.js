@@ -193,6 +193,15 @@ export function searchSemanticMedia(payload = {}) {
   });
 }
 
+export function verifyTwoFactor(challengeId, code) {
+  invalidatePortalCache();
+  return requestJson('/api/auth/2fa/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ challengeId, code })
+  });
+}
+
 export function createMediaAccessLinks(mediaId) {
   return requestJson(`/api/media/${encodeURIComponent(mediaId)}/access-links`, {
     method: 'POST',

@@ -20,6 +20,10 @@ const loginErrorKeys = {
   AUTH_INVALID_CREDENTIALS: 'auth.errors.invalidCredentials',
   AUTH_RATE_LIMITED: 'auth.errors.tooManyAttempts',
   AUTH_ACCOUNT_INACTIVE: 'auth.errors.disabled',
+  AUTH_2FA_EMAIL_UNAVAILABLE: 'auth.errors.twoFactorEmailUnavailable',
+  AUTH_2FA_EXPIRED: 'auth.errors.twoFactorExpired',
+  AUTH_2FA_INVALID: 'auth.errors.twoFactorInvalid',
+  AUTH_2FA_RATE_LIMITED: 'auth.errors.twoFactorRateLimited',
   'Email and password are required.': 'auth.errors.required',
   'Invalid email or password.': 'auth.errors.invalidCredentials',
   'Too many sign-in attempts. Please try again later.': 'auth.errors.tooManyAttempts',
@@ -29,12 +33,14 @@ const loginErrorKeys = {
 
 function LoginRoute() {
   const { t } = useTranslation();
-  const { user, loading, login } = useAuth();
+  const { user, loading, login, verifyTwoFactor } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [twoFactorChallenge, setTwoFactorChallenge] = useState(null);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (loading) return <LoadingState label={t('auth.checking')} />;
@@ -46,7 +52,16 @@ function LoginRoute() {
     setError('');
 
     try {
-      const nextUser = await login(email, password, Boolean(new FormData(event.currentTarget).get('rememberMe')));
+      const rememberMe = Boolean(new FormData(event.currentTarget).get('rememberMe'));
+      const nextUser = twoFactorChallenge
+        ? await verifyTwoFactor(twoFactorChallenge.challengeId, twoFactorCode)
+        : await login(email, password, rememberMe);
+      if (nextUser?.requiresTwoFactor) {
+        setTwoFactorChallenge(nextUser);
+        setPassword('');
+        setTwoFactorCode('');
+        return;
+      }
       const canonicalDashboard = getDashboardPath(nextUser);
       const previousPath = location.state?.from;
       const destination = (
@@ -68,6 +83,9 @@ function LoginRoute() {
       isSubmitting={isSubmitting}
       onEmailChange={setEmail}
       onPasswordChange={setPassword}
+      twoFactorChallenge={twoFactorChallenge}
+      twoFactorCode={twoFactorCode}
+      onTwoFactorCodeChange={setTwoFactorCode}
       onSubmit={handleLogin}
     />
   );

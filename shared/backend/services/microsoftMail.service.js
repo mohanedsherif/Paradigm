@@ -1,4 +1,5 @@
 import { getMicrosoftIntegrationConfig } from './integrationSettings.service.js';
+import { getAdminSetting, getEmailTemplate } from './adminSettings.service.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -132,6 +133,23 @@ function buildTaskAssignmentMessage({ task, assignee, actor, mode }) {
   return { subject, text, html };
 }
 
+function renderTemplate(template, variables) {
+  const render = (value) => String(value || '').replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_match, key) => (
+    variables[key] === undefined || variables[key] === null ? '' : String(variables[key])
+  ));
+  return {
+    subject: render(template?.subject),
+    text: render(template?.text),
+    html: render(template?.html)
+  };
+}
+
+export async function buildEmailTemplateMessage(templateId, variables = {}) {
+  const template = await getEmailTemplate(templateId);
+  if (!template) throw createError('Email template not found.', 404);
+  return renderTemplate(template, variables);
+}
+
 export async function sendMicrosoftMail({ to, subject, text, html }) {
   if (!to) {
     throw createError('A recipient email is required to send Microsoft mail.', 400);
@@ -181,15 +199,39 @@ export async function sendMicrosoftMail({ to, subject, text, html }) {
 }
 
 export async function sendTaskAssignmentEmail({ task, assignee, actor, mode = 'assigned' }) {
+  const notificationSettings = await getAdminSetting('notification_settings').catch(() => null);
+  if (notificationSettings && (!notificationSettings.emailEnabled || !notificationSettings.taskAssignments)) {
+    return { skipped: true, reason: 'email_notifications_disabled' };
+  }
   if (!assignee?.email || !hasMailConfig()) {
     return { skipped: true, reason: assignee?.email ? 'mail_not_configured' : 'missing_assignee_email' };
   }
 
-  const message = buildTaskAssignmentMessage({ task, assignee, actor, mode });
+  const fallbackMessage = buildTaskAssignmentMessage({ task, assignee, actor, mode });
+  const message = await buildEmailTemplateMessage('task_assignment', {
+    modeLabel: mode === 'reassigned' ? 'Task reassigned' : 'New task assigned',
+    taskTitle: task.title,
+    taskDescription: task.description || 'No description provided.',
+    assigneeName: assignee.name || assignee.email || 'team member',
+    actorName: actor?.name || actor?.email || 'Paradigm Admin'
+  }).catch(() => fallbackMessage);
   await sendMicrosoftMail({
     to: assignee.email,
     ...message
   });
 
+  return { skipped: false };
+}
+
+export async function sendTwoFactorCodeEmail({ user, code, ttlMinutes }) {
+  if (!user?.email || !hasMailConfig()) {
+    return { skipped: true, reason: user?.email ? 'mail_not_configured' : 'missing_user_email' };
+  }
+  const message = await buildEmailTemplateMessage('two_factor_code', {
+    name: user.name || user.email,
+    code,
+    ttlMinutes
+  });
+  await sendMicrosoftMail({ to: user.email, ...message });
   return { skipped: false };
 }

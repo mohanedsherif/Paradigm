@@ -368,7 +368,7 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) 
             <span>{t('admin.users.form.username')}</span>
             <input value={form.username} onChange={(event) => updateField('username', event.target.value)} required dir="ltr" />
           </label>
-          <label><span>{t(editing ? 'admin.users.form.newPassword' : 'admin.users.form.temporaryPassword')}</span><input type="text" value={form.password} onChange={(event) => updateField('password', event.target.value)} placeholder={editing ? t('admin.users.form.keepPasswordPlaceholder') : 'changeme123'} dir="ltr" /></label>
+          <label><span>{t(editing ? 'admin.users.form.newPassword' : 'admin.users.form.temporaryPassword')}</span><input type="text" value={form.password} onChange={(event) => updateField('password', event.target.value)} placeholder={editing ? t('admin.users.form.keepPasswordPlaceholder') : 'ChangeMe123!'} dir="ltr" /></label>
           <label>
             <span>{t('admin.users.form.role')}</span>
             <select value={form.role} onChange={(event) => updateField('role', event.target.value)}>

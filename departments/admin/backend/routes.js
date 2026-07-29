@@ -23,6 +23,13 @@ import {
   migrateMicrosoftIntegrationSecrets,
   updateMicrosoftIntegrationSettings
 } from '../../../shared/backend/services/integrationSettings.service.js';
+import {
+  getAdminSetting,
+  getSecurityOverview,
+  updateAdminSetting,
+  updateEmailTemplate
+} from '../../../shared/backend/services/adminSettings.service.js';
+import { buildEmailTemplateMessage, sendMicrosoftMail } from '../../../shared/backend/services/microsoftMail.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 import { migrateOneDriveConnectionSecrets } from '../../../shared/backend/services/oneDrive.service.js';
 
@@ -106,12 +113,63 @@ router.delete('/admin/departments/:id', requireAnyRole(['super_admin']), require
   data(res, { id: req.params.id, deleted: true });
 }));
 
-router.get('/admin/security', requireAnyRole(['super_admin']), requirePermission('security.manage'), asyncHandler((_req, res) => {
-  data(res, { twoFactorEnabled: false, passwordMinLength: 10, passwordComplexity: 'strong' });
+router.get('/admin/security', requireAnyRole(['super_admin']), requirePermission('security.manage'), asyncHandler(async (_req, res) => {
+  data(res, await getSecurityOverview());
 }));
 
-router.patch('/admin/security', requireAnyRole(['super_admin']), requirePermission('security.manage'), asyncHandler((req, res) => {
-  data(res, { ...req.body, updatedAt: new Date().toISOString() });
+router.patch('/admin/security', requireAnyRole(['super_admin']), requirePermission('security.manage'), asyncHandler(async (req, res) => {
+  const [twoFactor, passwordPolicy] = await Promise.all([
+    req.body.twoFactor ? updateAdminSetting('two_factor', req.body.twoFactor, req.user) : getAdminSetting('two_factor'),
+    req.body.passwordPolicy ? updateAdminSetting('password_policy', req.body.passwordPolicy, req.user) : getAdminSetting('password_policy')
+  ]);
+  data(res, { twoFactor, passwordPolicy, updatedAt: new Date().toISOString() });
+}));
+
+router.get('/admin/2fa', requireAnyRole(['super_admin']), requirePermission('security.manage'), asyncHandler(async (_req, res) => {
+  data(res, await getAdminSetting('two_factor'));
+}));
+
+router.patch('/admin/2fa', requireAnyRole(['super_admin']), requirePermission('security.manage'), asyncHandler(async (req, res) => {
+  data(res, await updateAdminSetting('two_factor', req.body, req.user));
+}));
+
+router.get('/admin/password-policy', requireAnyRole(['super_admin']), requirePermission('security.manage'), asyncHandler(async (_req, res) => {
+  data(res, await getAdminSetting('password_policy'));
+}));
+
+router.patch('/admin/password-policy', requireAnyRole(['super_admin']), requirePermission('security.manage'), asyncHandler(async (req, res) => {
+  data(res, await updateAdminSetting('password_policy', req.body, req.user));
+}));
+
+router.get('/admin/notifications', requireAnyRole(['super_admin']), requirePermission('notifications.manage'), asyncHandler(async (_req, res) => {
+  data(res, await getAdminSetting('notification_settings'));
+}));
+
+router.patch('/admin/notifications', requireAnyRole(['super_admin']), requirePermission('notifications.manage'), asyncHandler(async (req, res) => {
+  data(res, await updateAdminSetting('notification_settings', req.body, req.user));
+}));
+
+router.get('/admin/email-templates', requireAnyRole(['super_admin']), requirePermission('email_templates.manage'), asyncHandler(async (_req, res) => {
+  data(res, await getAdminSetting('email_templates'));
+}));
+
+router.patch('/admin/email-templates/:templateId', requireAnyRole(['super_admin']), requirePermission('email_templates.manage'), asyncHandler(async (req, res) => {
+  data(res, await updateEmailTemplate(req.params.templateId, req.body, req.user));
+}));
+
+router.post('/admin/email-templates/:templateId/test', requireAnyRole(['super_admin']), requirePermission('email_templates.manage'), asyncHandler(async (req, res) => {
+  const message = await buildEmailTemplateMessage(req.params.templateId, {
+    name: req.user.name || req.user.email,
+    code: '123456',
+    ttlMinutes: 10,
+    modeLabel: 'New task assigned',
+    taskTitle: 'Template preview task',
+    taskDescription: 'This is a test message from Paradigm.',
+    assigneeName: req.user.name || req.user.email,
+    actorName: req.user.name || req.user.email,
+    ...(req.body.variables || {})
+  });
+  data(res, await sendMicrosoftMail({ to: req.body.to || req.user.email, ...message }));
 }));
 
 router.get('/admin/integrations', requireAnyRole(['super_admin']), requirePermission('integrations.manage'), asyncHandler((_req, res) => {

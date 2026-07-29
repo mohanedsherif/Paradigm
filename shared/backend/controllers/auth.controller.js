@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { getBearerToken, login, logout, refreshSession } from '../services/auth.service.js';
+import { getBearerToken, login, logout, refreshSession, verifyTwoFactorChallenge } from '../services/auth.service.js';
 
 function sessionCookie(token, maxAge = env.auth.sessionTtlMs) {
   const parts = [
@@ -21,6 +21,16 @@ function requestToken(req) {
 
 export async function postLogin(req, res) {
   const result = await login(req.body.email || req.body.username, req.body.password, req.ip, req.body.rememberMe === true);
+  if (result.requiresTwoFactor) {
+    res.status(202).json({ data: result });
+    return;
+  }
+  res.setHeader('Set-Cookie', sessionCookie(result.token, result.expiresInMs));
+  res.status(201).json({ data: { user: result.user } });
+}
+
+export async function postVerifyTwoFactor(req, res) {
+  const result = await verifyTwoFactorChallenge(req.body.challengeId, req.body.code, req.ip);
   res.setHeader('Set-Cookie', sessionCookie(result.token, result.expiresInMs));
   res.status(201).json({ data: { user: result.user } });
 }

@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
 import { getMediaWorkspace } from '../services/api.js';
-import { mockWorkspace } from '../data/mockWorkspace.js';
+
+const emptyWorkspace = {
+  summary: [],
+  filters: { categories: [], photographers: [] },
+  folders: [],
+  assets: [],
+  activity: []
+};
 
 export function useMediaWorkspace() {
-  const [workspace, setWorkspace] = useState(mockWorkspace);
+  const [workspace, setWorkspace] = useState(emptyWorkspace);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -27,7 +34,8 @@ export function useMediaWorkspace() {
         }
       } catch (_error) {
         if (!cancelled) {
-          setError('Using local preview data until the media API is connected.');
+          setWorkspace(emptyWorkspace);
+          setError('The media workspace is unavailable. Retry when the API connection is restored.');
         }
       } finally {
         if (!cancelled) {

@@ -8,6 +8,12 @@ import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { PermissionGate } from '../components/shared/PermissionGate.jsx';
 import { departmentResourceEndpoints, getPagePermission } from '@departments/registry.js';
 import { AdminTaskManagementPage } from '@departments/admin/frontend/pages/AdminTaskManagementPage.jsx';
+import {
+  EmailTemplatesPage,
+  NotificationSettingsPage,
+  PasswordPolicyPage,
+  TwoFactorSettingsPage
+} from '@departments/admin/frontend/pages/AdminSecuritySettingsPage.jsx';
 import { MicrosoftIntegrationPage } from '@departments/admin/frontend/pages/MicrosoftIntegrationPage.jsx';
 import { RoleManagementPage } from '@departments/admin/frontend/pages/RoleManagementPage.jsx';
 import { UserManagementPage } from '@departments/admin/frontend/pages/UserManagementPage.jsx';
@@ -261,6 +267,22 @@ export function PortalPage({ config }) {
 
   if (config.key === 'admin' && slug === 'microsoft') {
     return <MicrosoftIntegrationPage />;
+  }
+
+  if (config.key === 'admin' && slug === '2fa') {
+    return <TwoFactorSettingsPage />;
+  }
+
+  if (config.key === 'admin' && slug === 'password-policy') {
+    return <PasswordPolicyPage />;
+  }
+
+  if (config.key === 'admin' && slug === 'notifications') {
+    return <NotificationSettingsPage />;
+  }
+
+  if (config.key === 'admin' && slug === 'email-templates') {
+    return <EmailTemplatesPage />;
   }
 
   if (slug === 'calendar') {

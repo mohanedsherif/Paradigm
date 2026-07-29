@@ -20,8 +20,19 @@ export async function listCalendarEvents(user, query = {}) {
   const from = query.from ? new Date(query.from) : new Date(Date.now() - 31 * 86400000);
   const to = query.to ? new Date(query.to) : new Date(Date.now() + 62 * 86400000);
   if (Number.isNaN(+from) || Number.isNaN(+to) || from > to) throw failure('INVALID_DATE_RANGE', 'A valid calendar date range is required.');
-  const scope = calendarScope(user, profile); const values = [from.toISOString(), to.toISOString(), ...scope.values];
-  const { rows } = await db().query(`select * from public.calendar_events where starts_at < $2 and coalesce(ends_at, starts_at) >= $1 and ${scope.clause} order by starts_at asc limit 500`, values);
+  const scope = calendarScope(user, profile);
+  const fromParameter = scope.values.length + 1;
+  const toParameter = scope.values.length + 2;
+  const values = [...scope.values, from.toISOString(), to.toISOString()];
+  const { rows } = await db().query(
+    `select * from public.calendar_events
+     where starts_at < $${toParameter}
+       and coalesce(ends_at, starts_at) >= $${fromParameter}
+       and ${scope.clause}
+     order by starts_at asc
+     limit 500`,
+    values
+  );
   return rows;
 }
 

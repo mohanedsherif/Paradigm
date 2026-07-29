@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { getCurrentUser, login as loginRequest, logout as logoutRequest, setAuthToken } from '../services/api.js';
+import { getCurrentUser, login as loginRequest, logout as logoutRequest, setAuthToken, verifyTwoFactor as verifyTwoFactorRequest } from '../services/api.js';
 
 const AuthContext = createContext(null);
 
@@ -31,7 +31,16 @@ export function AuthProvider({ children }) {
 
   async function login(email, password, rememberMe = false) {
     setError('');
-    await loginRequest(email, password, rememberMe);
+    const loginResponse = await loginRequest(email, password, rememberMe);
+    if (loginResponse.data?.requiresTwoFactor) return loginResponse.data;
+    const me = await getCurrentUser();
+    setUser(me.data);
+    return me.data;
+  }
+
+  async function verifyTwoFactor(challengeId, code) {
+    setError('');
+    await verifyTwoFactorRequest(challengeId, code);
     const me = await getCurrentUser();
     setUser(me.data);
     return me.data;
@@ -53,6 +62,7 @@ export function AuthProvider({ children }) {
     error,
     setError,
     login,
+    verifyTwoFactor,
     logout,
     isAuthenticated: Boolean(user)
   }), [user, loading, error]);

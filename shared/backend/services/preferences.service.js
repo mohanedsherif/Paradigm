@@ -15,9 +15,10 @@ function failure(code, message, allowedValues) {
 
 export function getPreferences(userId) {
   if (process.env.NODE_ENV === 'production') return getPostgresPreferences(userId);
-  const found = listRows('user_preferences', { filters: [{ column: 'userId', value: userId }], single: true }).data;
+  const id = localUserId(userId);
+  const found = listRows('user_preferences', { filters: [{ column: 'userId', value: id }], single: true }).data;
   if (found) return found;
-  return insertRows('user_preferences', { userId, ...DEFAULTS, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }).data[0];
+  return insertRows('user_preferences', { userId: id, ...DEFAULTS, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }).data[0];
 }
 
 export function updatePreferences(userId, patch = {}) {
@@ -59,6 +60,10 @@ function database() {
 
 function profileId(user) {
   return user?.profileId || user?.id || user;
+}
+
+function localUserId(user) {
+  return user?.legacyUserId || user?.id || user;
 }
 
 function settingKey(userId) {

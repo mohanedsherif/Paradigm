@@ -7,8 +7,11 @@ export function LoginPage({
   password,
   error,
   isSubmitting,
+  twoFactorChallenge,
+  twoFactorCode,
   onEmailChange,
   onPasswordChange,
+  onTwoFactorCodeChange,
   onSubmit
 }) {
   const { t } = useTranslation();
@@ -46,26 +49,28 @@ export function LoginPage({
         </div>
 
         <form className="stack-form" onSubmit={onSubmit}>
-          <label className="field">
-            <span>{t('auth.email')}</span>
-            <input
-              autoComplete="email"
-              type="email"
-              value={email}
-              onChange={(event) => onEmailChange(event.target.value)}
-              placeholder={t('auth.emailPlaceholder')}
-              required
-            />
-          </label>
+          {!twoFactorChallenge ? (
+            <label className="field">
+              <span>{t('auth.email')}</span>
+              <input
+                autoComplete="email"
+                type="email"
+                value={email}
+                onChange={(event) => onEmailChange(event.target.value)}
+                placeholder={t('auth.emailPlaceholder')}
+                required
+              />
+            </label>
+          ) : null}
 
-          <label className="checkbox-field">
+          {!twoFactorChallenge ? <label className="checkbox-field">
             <input name="rememberMe" type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
             <span>{t('auth.remember')}</span>
-          </label>
+          </label> : null}
 
           <p className="subtle-copy">{t('auth.passwordRecovery')}</p>
 
-          <label className="field">
+          {!twoFactorChallenge ? <label className="field">
             <span>{t('auth.password')}</span>
             <div className="password-field">
               <input
@@ -99,12 +104,27 @@ export function LoginPage({
                 )}
               </button>
             </div>
-          </label>
+          </label> : (
+            <label className="field">
+              <span>Verification code</span>
+              <input
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                maxLength="6"
+                value={twoFactorCode}
+                onChange={(event) => onTwoFactorCodeChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="6-digit code"
+                required
+                dir="ltr"
+              />
+              <small className="subtle-copy">Enter the code sent to {twoFactorChallenge.destination}.</small>
+            </label>
+          )}
 
           {error ? <p className="message message--warning">{error}</p> : null}
 
           <button className="primary-button primary-button--full" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? t('auth.signingIn') : t('auth.signIn')}
+            {isSubmitting ? t('auth.signingIn') : (twoFactorChallenge ? 'Verify code' : t('auth.signIn'))}
           </button>
         </form>
       </section>

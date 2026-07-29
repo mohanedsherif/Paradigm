@@ -1,6 +1,7 @@
 import { getDatabasePool, withTransaction } from '../db/client.js';
 import { getManagedRoles, getRolePermissions, roles, toSafeUser } from '../config/permissions.js';
 import { hashPassword } from './password.service.js';
+import { getAdminSetting, validatePasswordAgainstPolicy } from './adminSettings.service.js';
 
 const SYSTEM_ROLE_KEYS = new Set(Object.keys(roles));
 const CUSTOM_ROLES_KEY = 'custom_roles';
@@ -201,6 +202,9 @@ export async function createAdminUser(payload, actor) {
   const username = String(payload.username || email.split('@')[0] || '').trim().toLowerCase();
   if (!email) throw createError('Email is required.');
   if (!username) throw createError('A user with this username already exists.', 409);
+  const password = payload.password || 'ChangeMe123!';
+  const policyResult = validatePasswordAgainstPolicy(password, await getAdminSetting('password_policy'), { email, username });
+  if (!policyResult.valid) throw createError(`Password policy failed: ${policyResult.failures.join(' ')}`, 422);
 
   return withTransaction(async (client) => {
     const duplicate = await client.query(
@@ -219,7 +223,7 @@ export async function createAdminUser(payload, actor) {
       returning *
     `, [
       username,
-      hashPassword(payload.password || 'changeme123'),
+      hashPassword(password),
       firstName,
       lastName,
       email,
@@ -258,6 +262,13 @@ export async function updateAdminUser(userId, payload, actor) {
     if (payload.username) {
       const duplicate = await client.query('select id from public.profiles where lower(username) = $1 and id <> $2 limit 1', [String(payload.username).trim().toLowerCase(), userId]);
       if (duplicate.rowCount) throw createError('A user with this username already exists.', 409);
+    }
+    if (payload.password) {
+      const policyResult = validatePasswordAgainstPolicy(payload.password, await getAdminSetting('password_policy'), {
+        email: payload.email || currentUser.email,
+        username: payload.username || currentUser.username
+      });
+      if (!policyResult.valid) throw createError(`Password policy failed: ${policyResult.failures.join(' ')}`, 422);
     }
 
     await client.query(`
