@@ -1,0 +1,330 @@
+{
+  "image": "E:\\dev\\yolo\\test\\photo.JPG",
+  "model": "IDEA-Research/grounding-dino-base",
+  "detections": [
+    {
+      "category": "people",
+      "model_label": "person",
+      "score": 0.3425,
+      "bbox": {
+        "xmin": 1412,
+        "ymin": 372,
+        "xmax": 1516,
+        "ymax": 468
+      },
+      "needs_review": true
+    },
+    {
+      "category": "people",
+      "model_label": "person",
+      "score": 0.3393,
+      "bbox": {
+        "xmin": 1717,
+        "ymin": 505,
+        "xmax": 1809,
+        "ymax": 589
+      },
+      "needs_review": true
+    },
+    {
+      "category": "people",
+      "model_label": "person",
+      "score": 0.3385,
+      "bbox": {
+        "xmin": 1577,
+        "ymin": 450,
+        "xmax": 1673,
+        "ymax": 532
+      },
+      "needs_review": true
+    },
+    {
+      "category": "giveaway",
+      "model_label": "branded giveaway item",
+      "score": 0.3379,
+      "bbox": {
+        "xmin": 1489,
+        "ymin": 1669,
+        "xmax": 1848,
+        "ymax": 1944
+      },
+      "needs_review": true
+    },
+    {
+      "category": "led_screen",
+      "model_label": "large stage display screen",
+      "score": 0.3289,
+      "bbox": {
+        "xmin": 1489,
+        "ymin": 1668,
+        "xmax": 1848,
+        "ymax": 1949
+      },
+      "needs_review": true
+    },
+    {
+      "category": "people",
+      "model_label": "person",
+      "score": 0.3266,
+      "bbox": {
+        "xmin": 1951,
+        "ymin": 604,
+        "xmax": 2032,
+        "ymax": 681
+      },
+      "needs_review": true
+    },
+    {
+      "category": "people",
+      "model_label": "person",
+      "score": 0.3219,
+      "bbox": {
+        "xmin": 2043,
+        "ymin": 647,
+        "xmax": 2125,
+        "ymax": 718
+      },
+      "needs_review": true
+    },
+    {
+      "category": "people",
+      "model_label": "person",
+      "score": 0.3161,
+      "bbox": {
+        "xmin": 1218,
+        "ymin": 285,
+        "xmax": 1326,
+        "ymax": 390
+      },
+      "needs_review": true
+    },
+    {
+      "category": "people",
+      "model_label": "person",
+      "score": 0.3137,
+      "bbox": {
+        "xmin": 2210,
+        "ymin": 714,
+        "xmax": 2275,
+        "ymax": 779
+      },
+      "needs_review": true
+    },
+    {
+      "category": "people",
+      "model_label": "person",
+      "score": 0.3113,
+      "bbox": {
+        "xmin": 2132,
+        "ymin": 685,
+        "xmax": 2203,
+        "ymax": 750
+      },
+      "needs_review": true
+    },
+    {
+      "category": "podium",
+      "model_label": "conference lectern",
+      "score": 0.2879,
+      "bbox": {
+        "xmin": 1491,
+        "ymin": 1669,
+        "xmax": 1846,
+        "ymax": 1952
+      },
+      "needs_review": true
+    },
+    {
+      "category": "backdrop",
+      "model_label": "branded backdrop",
+      "score": 0.2873,
+      "bbox": {
+        "xmin": 1490,
+        "ymin": 1668,
+        "xmax": 1847,
+        "ymax": 1946
+      },
+      "needs_review": true
+    },
+    {
+      "category": "gate",
+      "model_label": "branded entrance arch",
+      "score": 0.2849,
+      "bbox": {
+        "xmin": 1490,
+        "ymin": 1668,
+        "xmax": 1846,
+        "ymax": 1945
+      },
+      "needs_review": true
+    },
+    {
+      "category": "led_screen",
+      "model_label": "large LED video wall",
+      "score": 0.2803,
+      "bbox": {
+        "xmin": 7,
+        "ymin": 1398,
+        "xmax": 3124,
+        "ymax": 2646
+      },
+      "needs_review": true
+    },
+    {
+      "category": "registration_counter",
+      "model_label": "conference check-in desk",
+      "score": 0.2685,
+      "bbox": {
+        "xmin": 8,
+        "ymin": 1394,
+        "xmax": 3125,
+        "ymax": 2645
+      },
+      "needs_review": true
+    },
+    {
+      "category": "stage_platform",
+      "model_label": "conference stage platform",
+      "score": 0.2638,
+      "bbox": {
+        "xmin": 9,
+        "ymin": 1394,
+        "xmax": 3121,
+        "ymax": 2647
+      },
+      "needs_review": true
+    },
+    {
+      "category": "backdrop",
+      "model_label": "conference backdrop",
+      "score": 0.2583,
+      "bbox": {
+        "xmin": 3,
+        "ymin": 1390,
+        "xmax": 3122,
+        "ymax": 2644
+      },
+      "needs_review": true
+    },
+    {
+      "category": "registration_counter",
+      "model_label": "conference check-in desk",
+      "score": 0.2574,
+      "bbox": {
+        "xmin": 1492,
+        "ymin": 1670,
+        "xmax": 1846,
+        "ymax": 1952
+      },
+      "needs_review": true
+    },
+    {
+      "category": "stage_platform",
+      "model_label": "conference stage platform",
+      "score": 0.2496,
+      "bbox": {
+        "xmin": 1492,
+        "ymin": 1670,
+        "xmax": 1846,
+        "ymax": 1955
+      },
+      "needs_review": true
+    },
+    {
+      "category": "podium",
+      "model_label": "conference lectern",
+      "score": 0.2388,
+      "bbox": {
+        "xmin": 7,
+        "ymin": 1390,
+        "xmax": 3120,
+        "ymax": 2642
+      },
+      "needs_review": true
+    },
+    {
+      "category": "stage_stairs",
+      "model_label": "stairs leading to a stage",
+      "score": 0.2288,
+      "bbox": {
+        "xmin": 1491,
+        "ymin": 1670,
+        "xmax": 1848,
+        "ymax": 1944
+      },
+      "needs_review": true
+    },
+    {
+      "category": "exhibition_booth",
+      "model_label": "event exhibition stand",
+      "score": 0.2233,
+      "bbox": {
+        "xmin": 1491,
+        "ymin": 1669,
+        "xmax": 1847,
+        "ymax": 1951
+      },
+      "needs_review": true
+    },
+    {
+      "category": "exhibition_booth",
+      "model_label": "event exhibition stand",
+      "score": 0.2187,
+      "bbox": {
+        "xmin": 3151,
+        "ymin": 1380,
+        "xmax": 3246,
+        "ymax": 1499
+      },
+      "needs_review": true
+    },
+    {
+      "category": "led_screen",
+      "model_label": "large LED video wall",
+      "score": 0.2129,
+      "bbox": {
+        "xmin": 1041,
+        "ymin": 305,
+        "xmax": 2366,
+        "ymax": 1573
+      },
+      "needs_review": true
+    },
+    {
+      "category": "exhibition_booth",
+      "model_label": "event exhibition stand",
+      "score": 0.1913,
+      "bbox": {
+        "xmin": 3751,
+        "ymin": 1443,
+        "xmax": 3983,
+        "ymax": 1541
+      },
+      "needs_review": true
+    },
+    {
+      "category": "gate",
+      "model_label": "branded entrance arch",
+      "score": 0.1877,
+      "bbox": {
+        "xmin": 12,
+        "ymin": 1395,
+        "xmax": 3114,
+        "ymax": 2641
+      },
+      "needs_review": true
+    },
+    {
+      "category": "exhibition_booth",
+      "model_label": "trade show booth",
+      "score": 0.1835,
+      "bbox": {
+        "xmin": 4,
+        "ymin": 1393,
+        "xmax": 3123,
+        "ymax": 2640
+      },
+      "needs_review": true
+    }
+  ]
+}
