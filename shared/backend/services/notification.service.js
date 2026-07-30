@@ -228,6 +228,18 @@ function resourceAuthorization(resourceType, resourceId, actor) {
     );
     return { allowed, resource: recipient || announcement };
   }
+  if (type === 'calendar_event') {
+    const prefixByRole = {
+      studio: '/studio',
+      studio_admin: '/studio-admin',
+      manager: '/manager',
+      account_manager: '/account-manager',
+      account_manager_admin: '/account-manager-admin',
+      super_admin: '/admin'
+    };
+    const prefix = prefixByRole[actor?.role];
+    return prefix ? `${prefix}/calendar?event=${id}` : null;
+  }
 
   return { allowed: false, resource: null };
 }

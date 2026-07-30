@@ -1,15 +1,44 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar as BigCalendar, dateFnsLocalizer, Views } from 'react-big-calendar';
 import dragAndDropAddon from 'react-big-calendar/lib/addons/dragAndDrop';
-import { format, getDay, parse, startOfWeek } from 'date-fns';
+import { addMinutes, format, getDay, parse, startOfWeek } from 'date-fns';
 import { enUS } from 'date-fns/locale';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import 'react-big-calendar/lib/addons/dragAndDrop/styles.css';
 import { useAuth } from '../auth/AuthProvider.jsx';
-import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { departmentResourceEndpoints } from '@departments/registry.js';
+import { CalendarHeader } from './calendar/CalendarHeader.jsx';
+import { CalendarSidebar } from './calendar/CalendarSidebar.jsx';
+import { TasksSidebar } from './calendar/TasksSidebar.jsx';
+import { EventDialog } from './calendar/EventDialog.jsx';
+import { EventFormModal } from './calendar/EventFormModal.jsx';
+import {
+  CalendarEvent,
+  elevatedTaskCreation,
+  getTaskId,
+  initialCalendarForm,
+  normalizePersonal,
+  normalizeTask,
+  normalizeTodo,
+  taskEndpointByPortal,
+  taskUpdateByPortal,
+} from './calendar/calendarAdapters.jsx';
+import {
+  CALENDAR_CATEGORIES,
+  CALENDAR_VIEWS,
+  asList,
+  categoryFor,
+  colorFor,
+  isTypingTarget,
+  navigateDate,
+  toDate,
+  toDateKey,
+  toDateTimeInput,
+  visibleRange,
+} from './calendar/calendarUtils.js';
 
 const calendarLocalizer = dateFnsLocalizer({
   format,
@@ -21,1022 +50,569 @@ const calendarLocalizer = dateFnsLocalizer({
 
 const withDragAndDrop = dragAndDropAddon.default ?? dragAndDropAddon;
 const DragAndDropCalendar = withDragAndDrop(BigCalendar);
-const calendarViews = [Views.DAY, Views.WEEK, Views.MONTH, Views.AGENDA];
+const viewMap = { day: Views.DAY, week: Views.WEEK, month: Views.MONTH, agenda: Views.AGENDA };
 
-const taskEndpointByPortal = {
-  studio: 'studio/tasks',
-  studioAdmin: 'studio-admin/tasks',
-  manager: 'manager/tasks',
-  accountManager: 'account-manager/tasks',
-  accountManagerAdmin: 'account-manager-admin/tasks',
-  admin: 'admin/tasks',
-};
-
-const taskUpdateByPortal = {
-  studioAdmin: {
-    path: (taskId) => `studio-admin/tasks/${encodeURIComponent(taskId)}`,
-    payload: ({ dateKey, start, end }) => ({ deadline: dateKey, dueDate: dateKey, startAt: start?.toISOString(), endAt: end?.toISOString() }),
-  },
-  manager: {
-    path: (taskId) => `manager/tasks/${encodeURIComponent(taskId)}`,
-    payload: ({ dateKey, start, end }) => ({ deadline: dateKey, dueDate: dateKey, startAt: start?.toISOString(), endAt: end?.toISOString() }),
-  },
-  accountManager: {
-    path: (taskId) => `account-manager/tasks/${encodeURIComponent(taskId)}`,
-    payload: ({ dateKey, start, end }) => ({ dueDate: dateKey, startAt: start?.toISOString(), endAt: end?.toISOString() }),
-  },
-  accountManagerAdmin: {
-    path: (taskId) => `account-manager-admin/tasks/${encodeURIComponent(taskId)}`,
-    payload: ({ dateKey, start, end }) => ({ dueDate: dateKey, startAt: start?.toISOString(), endAt: end?.toISOString() }),
-  },
-  admin: {
-    path: (taskId) => `admin/tasks/${encodeURIComponent(taskId)}`,
-    payload: ({ dateKey, start, end }) => ({ deadline: dateKey, dueDate: dateKey, startAt: start?.toISOString(), endAt: end?.toISOString() }),
-  },
-};
-
-const statusTone = {
-  completed: 'done',
-  approved: 'done',
-  cancelled: 'muted',
-  archived: 'muted',
-  in_progress: 'active',
-  ready_for_review: 'review',
-  changes_requested: 'review',
-  urgent: 'urgent',
-};
-
-const assigneeColorPalette = [
-  '#1a73e8',
-  '#d93025',
-  '#188038',
-  '#f9ab00',
-  '#a142f4',
-  '#00acc1',
-  '#e8710a',
-  '#c2185b',
-  '#7cb342',
-  '#5f6368',
-];
-
-const calendarTypeColors = {
-  event: '#1a73e8',
-  task: '#f9ab00',
-};
-
-function hashColorIndex(value) {
-  const text = String(value || 'default');
-  let hash = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    hash = (hash * 31 + text.charCodeAt(index)) % assigneeColorPalette.length;
-  }
-  return hash;
-}
-
-function getAssigneeColor(assigneeId) {
-  if (assigneeId === 'personal') return '#00bfa5';
-  return assigneeColorPalette[hashColorIndex(assigneeId)];
-}
-
-function getEventColor(event) {
-  if (event.source === 'personal') return calendarTypeColors.event;
-  if (event.tone === 'urgent') return '#d93025';
-  if (event.tone === 'done') return '#188038';
-  if (event.tone === 'muted') return '#5f6368';
-  return calendarTypeColors.task;
-}
-
-function asList(payload) {
-  if (!payload) return [];
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload.data)) return payload.data;
-  if (Array.isArray(payload.tasks)) return payload.tasks;
-  if (Array.isArray(payload.items)) return payload.items;
-  if (Array.isArray(payload.results)) return payload.results;
-  return [];
-}
-
-function toDate(value) {
-  if (!value) return null;
-  const plainDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
-  const date = plainDate
-    ? new Date(Number(plainDate[1]), Number(plainDate[2]) - 1, Number(plainDate[3]))
-    : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function toDateKey(value) {
-  const date = toDate(value);
-  if (!date) return '';
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function addMinutes(date, minutes) {
-  const nextDate = new Date(date);
-  nextDate.setMinutes(nextDate.getMinutes() + minutes);
-  return nextDate;
-}
-
-function toDateTimeInput(value) {
-  const date = toDate(value);
-  if (!date) return '';
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
-}
-
-function formatDate(value, locale) {
-  const date = toDate(value);
-  if (!date) return 'No date';
-  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
-}
-
-function formatDateTimeRange(event, locale) {
-  const start = toDate(event.start || event.date);
-  const end = toDate(event.end);
-  if (!start) return 'No date';
-  if (event.allDay || !end) return formatDate(start, locale);
-  return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(start)} - ${new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(end)}`;
-}
-
-function isAllDayRange(start, end) {
-  if (!start || !end) return false;
-  return start.getHours() === 0
-    && start.getMinutes() === 0
-    && end.getHours() === 0
-    && end.getMinutes() === 0
-    && end.getTime() - start.getTime() >= 24 * 60 * 60 * 1000;
-}
-
-function getTaskDate(task) {
-  return task.startAt || task.start_at || task.deadline || task.dueDate || task.due_date || task.uploadDeadline || task.eventDate || task.startDate || task.createdAt || task.created_at;
-}
-
-function getTaskEndDate(task) {
-  return task.endAt || task.end_at || null;
-}
-
-function getTaskId(task) {
-  return task.id || task.taskId || task.resourceId || task.taskNumber || task.title;
-}
-
-function getTaskDateFields(task) {
-  return ['deadline', 'dueDate', 'due_date', 'uploadDeadline', 'eventDate', 'startDate']
-    .filter((field) => task[field] !== undefined);
-}
-
-function getAssignee(task, fallbackName) {
-  const name = task.assignedEmployee
-    || task.assignedEmployeeName
-    || task.assigneeName
-    || task.assignedToName
-    || task.ownerName
-    || task.responsible?.name
-    || task.employeeName
-    || fallbackName
-    || 'Unassigned';
-  const id = task.assigneeUserId || task.assignedTo || task.assignedEmployeeId || task.ownerId || task.responsible?.id || name;
-  return { id: String(id || name), name };
-}
-
-function normalizeTaskEvent(task, fallbackName) {
-  const date = getTaskDate(task);
-  const dateKey = toDateKey(date);
-  if (!dateKey) return null;
-  const start = toDate(date);
-  const end = toDate(getTaskEndDate(task));
-  const taskId = getTaskId(task);
-  const assignee = getAssignee(task, fallbackName);
-  const status = String(task.status || task.priority || '').toLowerCase();
-  return {
-    id: `task-${taskId}`,
-    entityId: String(taskId),
-    source: 'task',
-    title: task.title || task.name || task.eventName || 'Assigned task',
-    description: task.description || task.instructions || task.brief || '',
-    date,
-    dateKey,
-    start,
-    end: end && end > start ? end : null,
-    allDay: !(task.startAt || task.start_at),
-    raw: task,
-    assignee,
-    status,
-    tone: task.overdue ? 'urgent' : statusTone[status] || 'active',
-    meta: task.departmentLabel || task.department || task.priority || '',
-  };
-}
-
-function normalizePersonalEvent(event) {
-  const start = toDate(event.starts_at || event.startsAt || event.start || event.date);
-  if (!start) return null;
-  const end = toDate(event.ends_at || event.endsAt || event.end) || addMinutes(start, 60);
-  return {
-    ...event,
-    id: `personal-${event.id}`,
-    source: 'personal',
-    date: event.starts_at || event.startsAt || event.date || event.start,
-    dateKey: toDateKey(start),
-    start,
-    end,
-    allDay: Boolean(event.allDay),
-    assignee: { id: 'personal', name: 'My time' },
-    tone: 'personal',
-  };
-}
-
-function normalizeTodoEvent(todo) {
-  const start = toDate(todo.due_at || todo.dueAt || todo.created_at);
-  if (!start) return null;
-  return {
-    id: `todo-${todo.id}`,
-    entityId: String(todo.id),
-    source: 'todo',
-    title: todo.title || 'To-do',
-    description: todo.description || '',
-    date: todo.due_at || todo.dueAt || todo.created_at,
-    dateKey: toDateKey(start),
-    start,
-    end: addMinutes(start, 30),
-    allDay: false,
-    assignee: { id: 'personal', name: 'My to-dos' },
-    status: String(todo.status || 'PENDING').toLowerCase(),
-    tone: String(todo.status || '').toUpperCase() === 'DONE' ? 'done' : 'personal',
-    meta: todo.priority || '',
-    raw: todo,
-  };
-}
-
-function sortEvents(left, right) {
-  return new Date(left.date) - new Date(right.date) || left.title.localeCompare(right.title);
-}
-
-function CalendarEvent({ event, onRemove }) {
-  return (
-    <span className="calendar-big-event" title={event.description || event.title}>
-      <span>{event.title}</span>
-      {event.source === 'personal' ? (
-        <button
-          type="button"
-          aria-label={`Remove ${event.title}`}
-          onMouseDown={(clickEvent) => clickEvent.stopPropagation()}
-          onClick={(clickEvent) => {
-            clickEvent.stopPropagation();
-            onRemove(event.id);
-          }}
-        >
-          x
-        </button>
-      ) : null}
-    </span>
-  );
-}
-
-export function CalendarPage({ config, title = 'Calendar' }) {
+export function CalendarPage({ config }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const locale = navigator.language || 'en-US';
-  const [calendarDate, setCalendarDate] = useState(() => new Date());
-  const [calendarView, setCalendarView] = useState(Views.DAY);
-  const [selectedAssignee, setSelectedAssignee] = useState('all');
+  const viewStorageKey = `paradigm.calendar.${user?.id || user?.email || 'user'}.view`;
+  const requestedView = searchParams.get('view');
+  const [calendarDate, setCalendarDate] = useState(() => {
+    const date = toDate(searchParams.get('date'));
+    return date || new Date();
+  });
+  const [calendarView, setCalendarViewState] = useState(() => (
+    CALENDAR_VIEWS.includes(requestedView) ? requestedView : window.localStorage.getItem(viewStorageKey) || 'week'
+  ));
   const [tasks, setTasks] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [clients, setClients] = useState([]);
-  const [events, setEvents] = useState([]);
   const [personalEvents, setPersonalEvents] = useState([]);
   const [todos, setTodos] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [projectEvents, setProjectEvents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [calendarLoading, setCalendarLoading] = useState(true);
   const [error, setError] = useState('');
-  const [moveMessage, setMoveMessage] = useState('');
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState(() => initialCalendarForm(calendarDate));
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [detailForm, setDetailForm] = useState({ assigneeUserId: '', status: '', dueDate: '' });
-  const [form, setForm] = useState(() => {
-    const start = new Date();
-    const end = addMinutes(start, 60);
-    return { type: 'personal', title: '', start: toDateTimeInput(start), end: toDateTimeInput(end), note: '', assigneeUserId: '', priority: 'medium', clientId: '', eventId: '', taskType: 'other' };
-  });
+  const [enabledCategories, setEnabledCategories] = useState(() => new Set(CALENDAR_CATEGORIES.map((item) => item.id)));
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(false);
+  const [tasksSidebarOpen, setTasksSidebarOpen] = useState(true);
+  const [taskFilter, setTaskFilter] = useState('active');
+  const [quickFormOpen, setQuickFormOpen] = useState(false);
   const [quickTodo, setQuickTodo] = useState(() => ({ title: '', start: toDateTimeInput(new Date()) }));
-  const endpoint = departmentResourceEndpoints[`${config.key}:calendar`] || taskEndpointByPortal[config.key] || departmentResourceEndpoints[`${config.key}:tasks`];
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [remoteSearchEvents, setRemoteSearchEvents] = useState([]);
+  const [now, setNow] = useState(() => new Date());
+  const calendarRef = useRef(null);
+  const taskEndpoint = departmentResourceEndpoints[`${config.key}:calendar`] || taskEndpointByPortal[config.key] || departmentResourceEndpoints[`${config.key}:tasks`];
+  const range = useMemo(() => visibleRange(calendarDate, calendarView), [calendarDate, calendarView]);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.allSettled([
-      getPortalResource('calendar/events', { forceRefresh: true }),
-      getPortalResource('todos', { forceRefresh: true }),
-    ]).then(([calendarResponse, todoResponse]) => {
-      if (cancelled) return;
-      setPersonalEvents(calendarResponse.status === 'fulfilled' ? asList(calendarResponse.value.data) : []);
-      setTodos(todoResponse.status === 'fulfilled' ? asList(todoResponse.value.data?.items || todoResponse.value.data) : []);
-    });
-    return () => { cancelled = true; };
-  }, []);
+  const loadPersonalData = useCallback(async () => {
+    setCalendarLoading(true);
+    try {
+      const query = new URLSearchParams({ from: range.start.toISOString(), to: range.end.toISOString() });
+      const [eventsResponse, todoResponse] = await Promise.all([
+        getPortalResource(`calendar/events?${query}`, { forceRefresh: true }),
+        getPortalResource('todos?pageSize=100', { forceRefresh: true }),
+      ]);
+      setPersonalEvents(asList(eventsResponse.data));
+      setTodos(asList(todoResponse.data?.items || todoResponse.data));
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load calendar.');
+    } finally {
+      setCalendarLoading(false);
+    }
+  }, [range.end.getTime(), range.start.getTime()]);
 
-  async function loadTasks({ showLoading = true } = {}) {
-    if (!endpoint) {
+  const loadTasks = useCallback(async ({ refresh = false } = {}) => {
+    if (!taskEndpoint) {
       setLoading(false);
       return;
     }
-    if (showLoading) setLoading(true);
-    setError('');
+    setLoading(true);
     try {
-      const response = await getPortalResource(endpoint, { forceRefresh: !showLoading });
+      const response = await getPortalResource(taskEndpoint, { forceRefresh: refresh });
       setTasks(asList(response.data));
     } catch (requestError) {
-      setError(requestError.message);
+      setError(requestError.message || 'Unable to load assigned tasks.');
     } finally {
-      if (showLoading) setLoading(false);
+      setLoading(false);
     }
-  }
+  }, [taskEndpoint]);
+
+  useEffect(() => { void loadPersonalData(); }, [loadPersonalData]);
+  useEffect(() => { void loadTasks(); }, [loadTasks]);
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(Boolean(endpoint));
-    setError('');
-    if (!endpoint) {
-      setLoading(false);
+    if (!elevatedTaskCreation.has(config.key)) return;
+    const requests = config.key === 'admin'
+      ? [getPortalResource('admin/users')]
+      : [
+          getPortalResource('account-manager-admin/team?pageSize=100'),
+          getPortalResource('account-manager-admin/clients?pageSize=100'),
+          getPortalResource('account-manager-admin/events?pageSize=100'),
+        ];
+    Promise.allSettled(requests).then((results) => {
+      setUsers(results[0]?.status === 'fulfilled' ? asList(results[0].value.data).filter((item) => !item.disabled) : []);
+      if (config.key === 'accountManagerAdmin') {
+        setClients(results[1]?.status === 'fulfilled' ? asList(results[1].value.data) : []);
+        setProjectEvents(results[2]?.status === 'fulfilled' ? asList(results[2].value.data) : []);
+      }
+    });
+  }, [config.key]);
+
+  useEffect(() => {
+    window.localStorage.setItem(viewStorageKey, calendarView);
+    const next = new URLSearchParams(searchParams);
+    next.set('view', calendarView);
+    next.set('date', toDateKey(calendarDate));
+    setSearchParams(next, { replace: true });
+  }, [calendarDate, calendarView, viewStorageKey]);
+
+  const allEvents = useMemo(() => {
+    const normalized = [
+      ...tasks.map((task) => normalizeTask(task, user?.name)),
+      ...personalEvents.map(normalizePersonal),
+      ...todos.map(normalizeTodo),
+    ].filter(Boolean);
+    return normalized.map((event) => ({ ...event, category: categoryFor(event) }))
+      .sort((left, right) => left.start - right.start || left.title.localeCompare(right.title));
+  }, [personalEvents, tasks, todos, user?.name]);
+
+  const visibleEvents = useMemo(() => allEvents.filter((event) => {
+    const category = categoryFor(event);
+    return enabledCategories.has(category === 'completed' ? (event.source === 'personal' ? 'personal' : 'task') : category);
+  }), [allEvents, enabledCategories]);
+
+  const eventDateKeys = useMemo(() => new Set(allEvents.map((event) => event.dateKey)), [allEvents]);
+  const taskItems = useMemo(() => allEvents.filter((event) => ['task', 'todo'].includes(event.source) || event.eventType === 'DEADLINE'), [allEvents]);
+  const searchResults = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return [];
+    const remote = remoteSearchEvents.map(normalizePersonal).filter(Boolean).map((event) => ({ ...event, category: categoryFor(event) }));
+    const candidates = [...allEvents, ...remote];
+    const unique = new Map(candidates.map((event) => [event.id, event]));
+    return [...unique.values()].filter((event) => [
+      event.title,
+      event.description,
+      event.raw?.location,
+      event.assignee?.name,
+    ].some((value) => String(value || '').toLowerCase().includes(query))).slice(0, 12);
+  }, [allEvents, remoteSearchEvents, searchQuery]);
+
+  useEffect(() => {
+    if (!searchOpen || searchQuery.trim().length < 2) {
+      setRemoteSearchEvents([]);
       return undefined;
     }
-
-    getPortalResource(endpoint)
-      .then((response) => {
-        if (!cancelled) setTasks(asList(response.data));
-      })
-      .catch((requestError) => {
-        if (!cancelled) setError(requestError.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [endpoint]);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      const from = new Date();
+      from.setFullYear(from.getFullYear() - 2);
+      const to = new Date();
+      to.setFullYear(to.getFullYear() + 3);
+      const query = new URLSearchParams({ q: searchQuery.trim(), from: from.toISOString(), to: to.toISOString() });
+      getPortalResource(`calendar/events?${query}`, { forceRefresh: true })
+        .then((response) => { if (!controller.signal.aborted) setRemoteSearchEvents(asList(response.data)); })
+        .catch(() => { if (!controller.signal.aborted) setRemoteSearchEvents([]); });
+    }, 250);
+    return () => { controller.abort(); window.clearTimeout(timeout); };
+  }, [searchOpen, searchQuery]);
 
   useEffect(() => {
-    let cancelled = false;
-    if (config.key !== 'admin') return undefined;
+    const requestedEvent = searchParams.get('event');
+    if (!requestedEvent || selectedEvent) return;
+    const found = allEvents.find((event) => event.entityId === requestedEvent || event.id === requestedEvent);
+    if (found) setSelectedEvent(found);
+  }, [allEvents, searchParams, selectedEvent]);
 
-    getPortalResource('admin/users')
-      .then((response) => {
-        if (!cancelled) setUsers(asList(response.data).filter((entry) => !entry.disabled && entry.role !== 'super_admin'));
-      })
-      .catch(() => {
-        if (!cancelled) setUsers([]);
-      });
+  function setCalendarView(view) {
+    if (!CALENDAR_VIEWS.includes(view)) return;
+    setCalendarViewState(view);
+  }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [config.key]);
+  function goToDate(date) {
+    setCalendarDate(date);
+    setLeftSidebarOpen(false);
+  }
 
-  useEffect(() => {
-    let cancelled = false;
-    if (config.key !== 'accountManagerAdmin') return undefined;
+  function openCreate(start = new Date(), end) {
+    const next = initialCalendarForm(start);
+    if (end && end > start) next.end = toDateTimeInput(end);
+    setEditingEvent(null);
+    setSelectedEvent(null);
+    setForm(next);
+    setFormOpen(true);
+  }
 
-    Promise.allSettled([
-      getPortalResource('account-manager-admin/team?pageSize=100'),
-      getPortalResource('account-manager-admin/clients?pageSize=100'),
-      getPortalResource('account-manager-admin/events?pageSize=100'),
-    ]).then(([teamResponse, clientsResponse, eventsResponse]) => {
-      if (cancelled) return;
-      setUsers(teamResponse.status === 'fulfilled' ? asList(teamResponse.value.data) : []);
-      setClients(clientsResponse.status === 'fulfilled' ? asList(clientsResponse.value.data) : []);
-      setEvents(eventsResponse.status === 'fulfilled' ? asList(eventsResponse.value.data) : []);
+  function openEdit(event) {
+    const raw = event.raw || {};
+    setEditingEvent(event);
+    setForm({
+      ...initialCalendarForm(event.start),
+      title: event.title,
+      start: toDateTimeInput(event.start),
+      end: toDateTimeInput(event.end),
+      allDay: event.allDay,
+      note: event.description,
+      eventType: raw.event_type || 'EVENT',
+      recurrence: raw.recurrence_rule?.frequency?.toLowerCase() || 'none',
+      location: raw.location || '',
+      reminderMinutes: raw.reminder_minutes ?? '',
+      assigneeUserId: raw.assigned_to || '',
     });
+    setSelectedEvent(null);
+    setFormOpen(true);
+  }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [config.key]);
-
-  useEffect(() => {
-    if (form.type === 'task' && !form.assigneeUserId && users[0]?.id) {
-      setForm((current) => ({ ...current, assigneeUserId: String(users[0].id) }));
-    }
-  }, [form.assigneeUserId, form.type, users]);
-
-  useEffect(() => {
-    if (form.type === 'task' && config.key === 'accountManagerAdmin' && !form.clientId && clients[0]?.id) {
-      setForm((current) => ({ ...current, clientId: String(clients[0].id) }));
-    }
-  }, [clients, config.key, form.clientId, form.type]);
-
-  const taskEvents = useMemo(
-    () => tasks
-      .map((task) => normalizeTaskEvent(task, user?.name))
-      .filter(Boolean),
-    [tasks, user]
-  );
-
-  const personalCalendarEvents = useMemo(() => personalEvents.map(normalizePersonalEvent).filter(Boolean), [personalEvents]);
-
-  const todoCalendarEvents = useMemo(() => todos.map(normalizeTodoEvent).filter(Boolean), [todos]);
-
-  const allEvents = useMemo(
-    () => [...taskEvents, ...personalCalendarEvents, ...todoCalendarEvents].sort(sortEvents),
-    [personalCalendarEvents, taskEvents, todoCalendarEvents]
-  );
-
-  const sharedEvents = useMemo(
-    () => [...taskEvents].sort(sortEvents),
-    [taskEvents]
-  );
-
-  const assignees = useMemo(() => {
-    const map = new Map();
-    taskEvents.forEach((event) => {
-      map.set(event.assignee.id, {
-        ...event.assignee,
-        color: getAssigneeColor(event.assignee.id),
-        count: (map.get(event.assignee.id)?.count || 0) + 1,
-      });
-    });
-    if (personalCalendarEvents.length) {
-      map.set('personal', { id: 'personal', name: 'My time', color: getAssigneeColor('personal'), count: personalCalendarEvents.length });
-    }
-    return [...map.values()].sort((left, right) => left.name.localeCompare(right.name));
-  }, [personalCalendarEvents.length, taskEvents]);
-
-  const visibleEvents = useMemo(() => {
-    if (selectedAssignee === 'all') return allEvents;
-    if (selectedAssignee === 'personal') return personalCalendarEvents;
-
-    return sharedEvents.filter((event) => event.assignee.id === selectedAssignee);
-  }, [allEvents, personalCalendarEvents, selectedAssignee, sharedEvents]);
-
-  const calendarEvents = useMemo(() => visibleEvents.map((event) => {
-    if (event.source === 'personal') return event;
-    const start = toDate(event.start || event.date);
-    const end = event.end ? toDate(event.end) : addMinutes(start, 60);
-    return { ...event, start, end, allDay: Boolean(event.allDay) };
-  }), [visibleEvents]);
-
-  const todayKey = toDateKey(new Date());
-  const upcoming = visibleEvents.filter((event) => event.dateKey >= todayKey).slice(0, 6);
-  const todoItems = useMemo(() => (
-    visibleEvents
-      .map((event) => ({ ...event, completed: ['completed', 'approved', 'done'].includes(event.status) }))
-      .sort((left, right) => Number(left.completed) - Number(right.completed) || sortEvents(left, right))
-      .slice(0, 12)
-  ), [visibleEvents]);
-  const openTodoCount = todoItems.filter((event) => !event.completed).length;
-
-  async function addPlannerEvent(event) {
-    event.preventDefault();
+  async function saveCalendarItem(submitEvent) {
+    submitEvent.preventDefault();
     const start = toDate(form.start);
-    const end = toDate(form.end) || addMinutes(start, 60);
-    const dateKey = toDateKey(start);
-    if (!form.title.trim() || !dateKey) return;
+    const end = toDate(form.end);
+    if (!form.title.trim() || !start || !end || end <= start) {
+      setMessage('Choose a title and a valid end time after the start.');
+      return;
+    }
     setSaving(true);
-    setMoveMessage('');
-
-    if (form.type === 'task' && config.key === 'accountManagerAdmin') {
-      if (!form.assigneeUserId) {
-        setMoveMessage('Choose an employee before assigning the task.');
-        setSaving(false);
-        return;
-      }
-      if (!form.clientId) {
-        setMoveMessage('Choose a client before assigning the task.');
-        setSaving(false);
-        return;
-      }
-
-      try {
+    setMessage('');
+    const reminderMinutes = form.reminderMinutes === '' ? null : Number(form.reminderMinutes);
+    const payload = {
+      title: form.title.trim(),
+      description: form.note.trim(),
+      startsAt: start.toISOString(),
+      endsAt: end.toISOString(),
+      allDay: form.allDay,
+      eventType: form.eventType,
+      location: form.location.trim() || null,
+      assignedTo: form.assigneeUserId || undefined,
+      recurrenceRule: form.recurrence === 'none' ? null : { frequency: form.recurrence.toUpperCase(), interval: 1 },
+      reminderMinutes,
+    };
+    try {
+      if (editingEvent) {
+        const response = await patchPortalResource(`calendar/events/${encodeURIComponent(editingEvent.entityId)}`, payload);
+        setPersonalEvents((current) => current.map((item) => String(item.id) === editingEvent.entityId ? response.data : item));
+        setMessage('Event updated.');
+      } else if (form.type === 'task' && config.key === 'admin') {
+        await postPortalResource('admin/tasks', {
+          title: payload.title,
+          description: payload.description,
+          assigneeUserId: form.assigneeUserId,
+          priority: form.priority,
+          status: 'open',
+          dueDate: toDateKey(start),
+          deadline: toDateKey(start),
+          startAt: payload.startsAt,
+          endAt: payload.endsAt,
+        });
+        await loadTasks({ refresh: true });
+        setMessage('Task assigned.');
+      } else if (form.type === 'task' && config.key === 'accountManagerAdmin') {
+        if (!form.assigneeUserId || !form.clientId) throw new Error('Choose an assignee and client for this task.');
         await postPortalResource('account-manager-admin/tasks', {
-          title: form.title.trim(),
-          instructions: form.note.trim() || form.title.trim(),
-          taskType: form.taskType || 'other',
+          title: payload.title,
+          instructions: payload.description || payload.title,
+          taskType: form.taskType,
           clientId: form.clientId,
           eventId: form.eventId || null,
           assigneeUserId: form.assigneeUserId,
           priority: form.priority === 'medium' ? 'normal' : form.priority,
           status: 'assigned',
-          dueDate: dateKey,
+          dueDate: toDateKey(start),
         });
-        setMoveMessage('Task assigned.');
-        await loadTasks({ showLoading: false });
-        setCreateDialogOpen(false);
-      } catch (requestError) {
-        setMoveMessage(requestError.message || 'Could not assign task.');
-      } finally {
-        setSaving(false);
+        await loadTasks({ refresh: true });
+        setMessage('Task assigned.');
+      } else {
+        const response = await postPortalResource('calendar/events', payload);
+        setPersonalEvents((current) => [...current, response.data]);
+        setMessage('Event created.');
       }
-
-      setForm((current) => ({ ...current, title: '', note: '', start: form.start, end: form.end }));
-      return;
-    }
-
-    if (form.type === 'task' && config.key === 'admin') {
-      if (!form.assigneeUserId) {
-        setMoveMessage('Choose an employee before assigning the task.');
-        setSaving(false);
-        return;
-      }
-
-      try {
-        await postPortalResource('admin/tasks', {
-          title: form.title.trim(),
-          description: form.note.trim(),
-          assigneeUserId: form.assigneeUserId,
-          priority: form.priority,
-          status: 'open',
-          dueDate: dateKey,
-          deadline: dateKey,
-          startAt: start.toISOString(),
-          endAt: (end > start ? end : addMinutes(start, 60)).toISOString(),
-        });
-        setMoveMessage('Task assigned.');
-        await loadTasks({ showLoading: false });
-        setCreateDialogOpen(false);
-      } catch (requestError) {
-        setMoveMessage(requestError.message || 'Could not assign task.');
-      } finally {
-        setSaving(false);
-      }
-
-      setForm((current) => ({ ...current, title: '', note: '', start: form.start, end: form.end }));
-      return;
-    }
-
-    try {
-      const response = await postPortalResource('calendar/events', {
-        title: form.title.trim(), description: form.note.trim(), startsAt: start.toISOString(),
-        endsAt: (end > start ? end : addMinutes(start, 60)).toISOString(), allDay: false,
-      });
-      setPersonalEvents((current) => [...current, response.data]);
-      setForm((current) => ({ ...current, title: '', note: '', start: form.start, end: form.end }));
-      setSelectedAssignee('personal');
-      setCreateDialogOpen(false);
+      setFormOpen(false);
+      setEditingEvent(null);
     } catch (requestError) {
-      setMoveMessage(requestError.message || 'Could not create calendar event.');
-    } finally { setSaving(false); }
-  }
-
-  async function addQuickTodo(event) {
-    event.preventDefault();
-    const start = toDate(quickTodo.start);
-    if (!quickTodo.title.trim() || !start) return;
-    try {
-      const response = await postPortalResource('todos', { title: quickTodo.title.trim(), dueAt: start.toISOString() });
-      setTodos((current) => [...current, response.data]);
-      setQuickTodo({ title: '', start: quickTodo.start });
-      setSelectedAssignee('personal');
-    } catch (requestError) { setMoveMessage(requestError.message || 'Could not add to-do.'); }
-  }
-
-  async function removePersonalEvent(eventId) {
-    const [kind, id] = String(eventId).split('-', 2);
-    try {
-      await deletePortalResource(kind === 'todo' ? `todos/${encodeURIComponent(id)}` : `calendar/events/${encodeURIComponent(id)}`);
-      if (kind === 'todo') setTodos((current) => current.filter((item) => String(item.id) !== id));
-      else setPersonalEvents((current) => current.filter((item) => String(item.id) !== id));
-    } catch (requestError) { setMoveMessage(requestError.message || 'Could not remove item.'); }
-  }
-
-  async function toggleTodo(eventId) {
-    if (!String(eventId).startsWith('todo-')) return;
-    const id = String(eventId).slice(5);
-    const todo = todos.find((item) => String(item.id) === id);
-    if (!todo) return;
-    const status = String(todo.status).toUpperCase() === 'DONE' ? 'PENDING' : 'DONE';
-    try {
-      const response = await patchPortalResource(`todos/${encodeURIComponent(id)}`, { status });
-      setTodos((current) => current.map((item) => String(item.id) === id ? response.data : item));
-    } catch (requestError) { setMoveMessage(requestError.message || 'Could not update to-do.'); }
-  }
-
-  function updateTaskDate(taskId, dateKey, start, end) {
-    setTasks((currentTasks) => currentTasks.map((task) => {
-      if (String(getTaskId(task)) !== String(taskId)) return task;
-      const fields = getTaskDateFields(task);
-      const datePatch = fields.length
-        ? Object.fromEntries(fields.map((field) => [field, dateKey]))
-        : { dueDate: dateKey, deadline: dateKey };
-      return {
-        ...task,
-        ...datePatch,
-        startAt: start?.toISOString(),
-        endAt: (end && end > start ? end : addMinutes(start, 60))?.toISOString(),
-      };
-    }));
-  }
-
-  async function persistTaskDate(taskId, dateKey, start, end) {
-    const updateConfig = taskUpdateByPortal[config.key];
-    if (!updateConfig) {
-      setMoveMessage('Moved on this calendar. This role does not have a task deadline update route yet.');
-      return;
-    }
-
-    await patchPortalResource(updateConfig.path(taskId), updateConfig.payload({ dateKey, start, end }));
-    setMoveMessage('Task date updated.');
-  }
-
-  async function updatePersonalEventTime(eventId, start, end) {
-    const dateKey = toDateKey(start);
-    const id = String(eventId).slice('personal-'.length);
-    const response = await patchPortalResource(`calendar/events/${encodeURIComponent(id)}`, {
-      startsAt: start.toISOString(), endsAt: (end || addMinutes(start, 60)).toISOString(), allDay: false,
-    });
-    setPersonalEvents((current) => current.map((item) => String(item.id) === id ? response.data : item));
-    return dateKey;
-  }
-
-  async function moveEvent(eventId, start, end) {
-    const event = allEvents.find((item) => item.id === eventId);
-    const dateKey = toDateKey(start);
-    if (!event || !dateKey) return;
-    setMoveMessage('');
-
-    if (event.source === 'personal') {
-      try { await updatePersonalEventTime(eventId, start, end); setMoveMessage('Personal block moved.'); }
-      catch (requestError) { setMoveMessage(requestError.message || 'Could not move calendar event.'); }
-      return;
-    }
-
-    const previousTasks = tasks;
-    updateTaskDate(event.entityId, dateKey, start, end);
-    try {
-      await persistTaskDate(event.entityId, dateKey, start, end);
-    } catch (requestError) {
-      setTasks(previousTasks);
-      setMoveMessage(requestError.message || 'Could not move task.');
-    }
-  }
-
-  function handleEventDrop({ event, start }) {
-    setCalendarDate(start);
-    void moveEvent(event.id, start, event.end);
-  }
-
-  function handleEventResize({ event, start, end }) {
-    if (event.source === 'personal') {
-      void updatePersonalEventTime(event.id, start, end)
-        .then(() => setMoveMessage('Personal block resized.'))
-        .catch((requestError) => setMoveMessage(requestError.message || 'Could not resize calendar event.'));
-      return;
-    }
-
-    void moveEvent(event.id, start, end);
-  }
-
-  function handleSelectSlot({ start, end }) {
-    const nextEnd = end && end > start && !isAllDayRange(start, end) ? end : addMinutes(start, 60);
-    setForm((current) => ({ ...current, start: toDateTimeInput(start), end: toDateTimeInput(nextEnd) }));
-    setQuickTodo((current) => ({ ...current, start: toDateTimeInput(start) }));
-    setSelectedEvent(null);
-    setCreateDialogOpen(true);
-  }
-
-  function openCreateDialog() {
-    const start = new Date();
-    const end = addMinutes(start, 60);
-    setForm((current) => ({ ...current, type: ['admin', 'accountManagerAdmin'].includes(config.key) ? current.type : 'personal', start: toDateTimeInput(start), end: toDateTimeInput(end) }));
-    setSelectedEvent(null);
-    setCreateDialogOpen(true);
-  }
-
-  function openEventDetails(calendarEvent) {
-    setSelectedEvent(calendarEvent);
-    setDetailForm({
-      assigneeUserId: String(calendarEvent.raw?.assigneeUserId || calendarEvent.raw?.assignedTo || ''),
-      status: calendarEvent.raw?.status || '',
-      dueDate: calendarEvent.dateKey || '',
-    });
-  }
-
-  async function saveTaskDetails(event) {
-    event.preventDefault();
-    if (!selectedEvent || selectedEvent.source !== 'task' || config.key !== 'admin') return;
-    setSaving(true);
-    setMoveMessage('');
-
-    try {
-      const payload = {
-        dueDate: detailForm.dueDate,
-        deadline: detailForm.dueDate,
-        status: detailForm.status || selectedEvent.raw?.status || 'open',
-      };
-      if (detailForm.assigneeUserId) payload.assigneeUserId = detailForm.assigneeUserId;
-
-      await patchPortalResource(`admin/tasks/${encodeURIComponent(selectedEvent.entityId)}`, payload);
-      setMoveMessage('Task details updated.');
-      await loadTasks({ showLoading: false });
-      setSelectedEvent(null);
-    } catch (requestError) {
-      setMoveMessage(requestError.message || 'Could not update task.');
+      setMessage(requestError.message || 'Could not save the calendar item.');
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) return <LoadingState label={`Loading ${title}`} />;
+  async function addQuickTodo(submitEvent) {
+    submitEvent.preventDefault();
+    const dueAt = toDate(quickTodo.start);
+    if (!quickTodo.title.trim() || !dueAt) return;
+    try {
+      const response = await postPortalResource('todos', { title: quickTodo.title.trim(), dueAt: dueAt.toISOString() });
+      setTodos((current) => [...current, response.data]);
+      setQuickTodo({ title: '', start: quickTodo.start });
+      setQuickFormOpen(false);
+    } catch (requestError) {
+      setMessage(requestError.message || 'Could not add task.');
+    }
+  }
+
+  async function toggleComplete(event) {
+    if (!['personal', 'todo'].includes(event.source)) return;
+    if (event.source === 'todo') {
+      const previous = todos;
+      const status = event.completed ? 'PENDING' : 'DONE';
+      setTodos((current) => current.map((item) => String(item.id) === event.entityId ? { ...item, status, completed_at: status === 'DONE' ? new Date().toISOString() : null } : item));
+      try {
+        const response = await patchPortalResource(`todos/${encodeURIComponent(event.entityId)}`, { status });
+        setTodos((current) => current.map((item) => String(item.id) === event.entityId ? response.data : item));
+      } catch (requestError) {
+        setTodos(previous);
+        setMessage(requestError.message || 'Could not update task.');
+      }
+    } else {
+      const previous = personalEvents;
+      const completed = !event.completed;
+      setPersonalEvents((current) => current.map((item) => String(item.id) === event.entityId ? { ...item, completed_at: completed ? new Date().toISOString() : null } : item));
+      try {
+        const response = await patchPortalResource(`calendar/events/${encodeURIComponent(event.entityId)}`, { completed });
+        setPersonalEvents((current) => current.map((item) => String(item.id) === event.entityId ? response.data : item));
+      } catch (requestError) {
+        setPersonalEvents(previous);
+        setMessage(requestError.message || 'Could not update event.');
+      }
+    }
+    setSelectedEvent(null);
+  }
+
+  async function deleteSelected() {
+    if (!selectedEvent || !['personal', 'todo'].includes(selectedEvent.source)) return;
+    try {
+      const endpoint = selectedEvent.source === 'todo' ? 'todos' : 'calendar/events';
+      await deletePortalResource(`${endpoint}/${encodeURIComponent(selectedEvent.entityId)}`);
+      if (selectedEvent.source === 'todo') setTodos((current) => current.filter((item) => String(item.id) !== selectedEvent.entityId));
+      else setPersonalEvents((current) => current.filter((item) => String(item.id) !== selectedEvent.entityId));
+      setSelectedEvent(null);
+      setMessage('Item deleted.');
+    } catch (requestError) {
+      setMessage(requestError.message || 'Could not delete item.');
+    }
+  }
+
+  async function persistMove(event, start, end, allDay = false) {
+    const previousPersonal = personalEvents;
+    const previousTodos = todos;
+    const previousTasks = tasks;
+    const safeEnd = end && end > start ? end : addMinutes(start, event.source === 'todo' ? 30 : 60);
+    if (event.source === 'personal') {
+      setPersonalEvents((current) => current.map((item) => String(item.id) === event.entityId
+        ? { ...item, starts_at: start.toISOString(), ends_at: safeEnd.toISOString(), all_day: allDay }
+        : item));
+      try {
+        const response = await patchPortalResource(`calendar/events/${encodeURIComponent(event.entityId)}`, {
+          startsAt: start.toISOString(), endsAt: safeEnd.toISOString(), allDay,
+        });
+        setPersonalEvents((current) => current.map((item) => String(item.id) === event.entityId ? response.data : item));
+      } catch (requestError) {
+        setPersonalEvents(previousPersonal);
+        setMessage(requestError.message || 'Could not move event.');
+      }
+      return;
+    }
+    if (event.source === 'todo') {
+      setTodos((current) => current.map((item) => String(item.id) === event.entityId ? { ...item, due_at: start.toISOString() } : item));
+      try {
+        const response = await patchPortalResource(`todos/${encodeURIComponent(event.entityId)}`, { dueAt: start.toISOString() });
+        setTodos((current) => current.map((item) => String(item.id) === event.entityId ? response.data : item));
+      } catch (requestError) {
+        setTodos(previousTodos);
+        setMessage(requestError.message || 'Could not reschedule task.');
+      }
+      return;
+    }
+    const update = taskUpdateByPortal[config.key];
+    if (!update) return;
+    setTasks((current) => current.map((item) => String(getTaskId(item)) === event.entityId
+      ? { ...item, dueDate: toDateKey(start), deadline: toDateKey(start), startAt: start.toISOString(), endAt: safeEnd.toISOString() }
+      : item));
+    try {
+      await patchPortalResource(update.path(event.entityId), update.payload({ dateKey: toDateKey(start), start, end: safeEnd }));
+    } catch (requestError) {
+      setTasks(previousTasks);
+      setMessage(requestError.message || 'Could not move task.');
+    }
+  }
+
+  function selectSearchResult(event) {
+    setCalendarDate(event.start);
+    setSelectedEvent(event);
+    setSearchOpen(false);
+    setSearchQuery('');
+  }
+
+  function openTask(event) {
+    const base = config.prefix.startsWith('/') ? config.prefix : `/${config.prefix}`;
+    navigate(`${base}/tasks${event.entityId ? `/${encodeURIComponent(event.entityId)}` : ''}`);
+  }
+
+  async function copyEventLink(event) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('event', event.entityId);
+    url.searchParams.set('date', event.dateKey);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setMessage('Event link copied.');
+    } catch {
+      setMessage('Unable to copy the event link.');
+    }
+  }
+
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (isTypingTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 't') setCalendarDate(new Date());
+      if (key === 'd') setCalendarView('day');
+      if (key === 'w') setCalendarView('week');
+      if (key === 'm') setCalendarView('month');
+      if (key === 'a') setCalendarView('agenda');
+      if (key === 'c') openCreate();
+      if (event.key === 'Escape') {
+        setSelectedEvent(null);
+        setFormOpen(false);
+        setSearchOpen(false);
+      }
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const isInitialLoading = loading && !allEvents.length;
 
   return (
-    <section className="portal-page calendar-page">
-      <div className="portal-page__intro portal-page__intro--glass calendar-hero">
-        <div>
-          <p className="eyebrow">{config.title}</p>
-          <h2>{title}</h2>
-        </div>
-        <div className="calendar-hero__stats">
-          <span><strong>{taskEvents.length}</strong> assigned tasks</span>
-          <span><strong>{personalCalendarEvents.length}</strong> private blocks</span>
-          <span><strong>{assignees.length}</strong> people</span>
-        </div>
-      </div>
-
-      {error ? <EmptyState title="Task calendar could not load" message={error} /> : null}
-
-      <div className="calendar-layout">
-        <aside className="calendar-sidebar portal-panel" aria-label="Calendar filters">
-          <div className="calendar-section-heading">
-            <span>Employees</span>
-            <strong>{assignees.length}</strong>
-          </div>
-          <button className={`calendar-person ${selectedAssignee === 'all' ? 'calendar-person--active' : ''}`} type="button" onClick={() => setSelectedAssignee('all')}>
-            <span className="calendar-person__avatar">All</span>
-            <span><strong>Everyone</strong><small>{allEvents.length} calendar items</small></span>
-          </button>
-          {assignees.map((assignee) => (
-            <button className={`calendar-person ${selectedAssignee === assignee.id ? 'calendar-person--active' : ''}`} type="button" key={assignee.id} onClick={() => setSelectedAssignee(assignee.id)}>
-              <span className="calendar-person__avatar" style={{ '--calendar-person-color': assignee.color }}>{assignee.name.slice(0, 2).toUpperCase()}</span>
-              <span><strong>{assignee.name}</strong><small>{assignee.count} items</small></span>
+    <section className="calendar-page calendar-productivity-app" ref={calendarRef}>
+      <CalendarHeader
+        date={calendarDate}
+        view={calendarView}
+        locale={locale}
+        searchOpen={searchOpen}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        onToggleSearch={() => { setSearchOpen((current) => !current); setSearchQuery(''); }}
+        onToday={() => setCalendarDate(new Date())}
+        onNavigate={(direction) => setCalendarDate((date) => navigateDate(date, calendarView, direction))}
+        onView={setCalendarView}
+        onToggleSidebar={() => setLeftSidebarOpen((current) => !current)}
+        onToggleTasks={() => setTasksSidebarOpen((current) => !current)}
+      />
+      {searchOpen && searchQuery ? (
+        <div className="calendar-search-results" role="listbox" aria-label="Calendar search results">
+          {!searchResults.length ? <p>No matching calendar items.</p> : searchResults.map((event) => (
+            <button type="button" key={event.id} onClick={() => selectSearchResult(event)}>
+              <span className={`calendar-event-dot calendar-event-dot--${event.category}`} />
+              <span><strong>{event.title}</strong><small>{format(event.start, 'EEE, MMM d · p')} · {event.source}</small></span>
             </button>
           ))}
-
-          <div className="calendar-create-panel">
-            <button className="primary-button calendar-create-button" type="button" onClick={openCreateDialog}>Create</button>
-            <p>Select time on the calendar to create an item. Every employee has their own reminders here.</p>
-          </div>
-        </aside>
-
-        <div className="calendar-main">
-          <section className="calendar-big-shell portal-panel" aria-label="Interactive calendar">
-            <div className="calendar-big-heading">
-              <div>
-                <span>Schedule</span>
-                <p>Switch views, select a date, or drag an item to reschedule it.</p>
-              </div>
-              <strong>{calendarEvents.length} items</strong>
-            </div>
-            {moveMessage ? <p className="calendar-move-message" role="status">{moveMessage}</p> : null}
-            <DragAndDropCalendar
-              localizer={calendarLocalizer}
-              culture="en-US"
-              date={calendarDate}
-              view={calendarView}
-              views={calendarViews}
-              events={calendarEvents}
-              startAccessor="start"
-              endAccessor="end"
-              allDayAccessor="allDay"
-              titleAccessor="title"
-              onNavigate={setCalendarDate}
-              onView={setCalendarView}
-              onEventDrop={handleEventDrop}
-              onEventResize={handleEventResize}
-              onSelectEvent={openEventDetails}
-              onSelectSlot={handleSelectSlot}
-              draggableAccessor={() => true}
-              resizable
-              selectable
-              popup
-              step={30}
-              timeslots={2}
-              scrollToTime={new Date(1970, 0, 1, 8)}
-              eventPropGetter={(calendarEvent) => {
-                const color = getEventColor(calendarEvent);
-                const start = toDate(calendarEvent.start);
-                const end = toDate(calendarEvent.end);
-                const durationMinutes = start && end ? (end.getTime() - start.getTime()) / 60000 : 0;
-                const sizeClass = durationMinutes && durationMinutes <= 30 ? 'calendar-event--compact' : 'calendar-event--roomy';
-                return {
-                  className: `calendar-event--${calendarEvent.tone} ${sizeClass}`,
-                  style: {
-                    backgroundColor: color,
-                    borderInlineStart: `4px solid ${color}`,
-                  },
-                };
-              }}
-              components={{
-                event: (eventProps) => <CalendarEvent {...eventProps} onRemove={removePersonalEvent} />,
-              }}
-              messages={{ showMore: (count) => `+${count} more` }}
-              min={new Date(1970, 0, 1, 0)}
-              max={new Date(1970, 0, 1, 23, 59)}
-            />
-          </section>
         </div>
-
-        <aside className="calendar-agenda portal-panel" aria-label="To-do list">
-          <div className="calendar-section-heading">
-            <span>Tasks</span>
-            <strong>{openTodoCount}</strong>
-          </div>
-          <form className="calendar-todo-form" onSubmit={addQuickTodo}>
-            <label>
-              <span>Task</span>
-              <input value={quickTodo.title} onChange={(event) => setQuickTodo({ ...quickTodo, title: event.target.value })} placeholder="Add a task" />
-            </label>
-            <label>
-              <span>When</span>
-              <input type="datetime-local" value={quickTodo.start} onChange={(event) => setQuickTodo({ ...quickTodo, start: event.target.value })} />
-            </label>
-            <button className="primary-button" type="submit">Add task</button>
-          </form>
-          {!todoItems.length ? (
-            <EmptyState title="No to-do items" message="Assigned tasks and personal to-dos will appear here." />
-          ) : todoItems.map((event) => (
-            <article className={`calendar-agenda-item calendar-agenda-item--${event.tone} ${event.completed ? 'calendar-agenda-item--complete' : ''}`} key={event.id} style={{ '--calendar-item-color': getEventColor(event) }}>
-              <label className="calendar-todo-check">
-                <input type="checkbox" checked={event.completed} onChange={() => toggleTodo(event.id)} />
-                <span>
-                  <time dateTime={event.dateKey}>{formatDateTimeRange(event, locale)}</time>
-                  <strong>{event.title}</strong>
-                  <small>{event.assignee.name}{event.meta ? ` / ${event.meta}` : ''}</small>
-                </span>
-              </label>
-              {['personal', 'todo'].includes(event.source) ? <button className="calendar-todo-remove" type="button" onClick={() => removePersonalEvent(event.id)} aria-label={`Remove ${event.title}`}>x</button> : null}
-            </article>
-          ))}
-          {upcoming.length ? (
-            <div className="calendar-upcoming-summary">
-              <span>Upcoming</span>
-              <strong>{upcoming.length}</strong>
+      ) : null}
+      <div className={`calendar-app-body ${tasksSidebarOpen ? '' : 'calendar-app-body--tasks-hidden'}`}>
+        <CalendarSidebar
+          open={leftSidebarOpen}
+          selectedDate={calendarDate}
+          eventDateKeys={eventDateKeys}
+          enabledCategories={enabledCategories}
+          onCreate={() => openCreate()}
+          onSelectDate={goToDate}
+          onToggleCategory={(category) => setEnabledCategories((current) => {
+            const next = new Set(current);
+            if (next.has(category)) next.delete(category); else next.add(category);
+            return next;
+          })}
+          onClose={() => setLeftSidebarOpen(false)}
+        />
+        <main className="calendar-canvas" aria-label="Interactive calendar">
+          {message ? <div className="calendar-status-message" role="status">{message}<button type="button" onClick={() => setMessage('')} aria-label="Dismiss message">×</button></div> : null}
+          {error ? (
+            <div className="calendar-error-state" role="alert">
+              <strong>Unable to load calendar.</strong><span>{error}</span><button type="button" onClick={() => { setError(''); void loadPersonalData(); void loadTasks({ refresh: true }); }}>Retry</button>
             </div>
           ) : null}
-        </aside>
+          {isInitialLoading ? <LoadingState label="Loading calendar" /> : (
+            <div className={`calendar-grid-shell ${calendarLoading ? 'is-refreshing' : ''}`}>
+              <DragAndDropCalendar
+                localizer={calendarLocalizer}
+                date={calendarDate}
+                view={viewMap[calendarView]}
+                views={Object.values(viewMap)}
+                events={visibleEvents}
+                startAccessor="start"
+                endAccessor="end"
+                titleAccessor="title"
+                toolbar={false}
+                popup
+                selectable
+                resizable
+                step={15}
+                timeslots={4}
+                showMultiDayTimes
+                longPressThreshold={120}
+                min={new Date(1970, 0, 1, 0, 0)}
+                max={new Date(1970, 0, 1, 23, 59)}
+                scrollToTime={new Date(1970, 0, 1, new Date().getHours() > 6 ? Math.max(0, new Date().getHours() - 2) : 7)}
+                getNow={() => now}
+                onNavigate={setCalendarDate}
+                onView={(view) => setCalendarView(Object.entries(viewMap).find(([, mapped]) => mapped === view)?.[0] || 'week')}
+                onSelectSlot={({ start, end }) => openCreate(start, end)}
+                onDoubleClickEvent={openEdit}
+                onSelectEvent={setSelectedEvent}
+                onEventDrop={({ event, start, end, isAllDay }) => void persistMove(event, start, end, isAllDay)}
+                onEventResize={({ event, start, end }) => void persistMove(event, start, end, event.allDay)}
+                draggableAccessor={(event) => event.source !== 'task' || Boolean(taskUpdateByPortal[config.key])}
+                resizableAccessor={(event) => event.source !== 'todo'}
+                components={{ event: CalendarEvent }}
+                formats={{
+                  dayHeaderFormat: (date, culture, localizer) => localizer.format(date, 'EEEE, MMMM d', culture),
+                  dayRangeHeaderFormat: () => '',
+                  timeGutterFormat: (date, culture, localizer) => localizer.format(date, 'HH:mm', culture),
+                  agendaHeaderFormat: () => '',
+                }}
+                messages={{ agenda: 'Schedule', noEventsInRange: 'No events scheduled.' }}
+                eventPropGetter={(event) => ({
+                  className: `calendar-rbc-event calendar-rbc-event--${event.category} ${event.completed ? 'is-complete' : ''}`,
+                  style: { '--calendar-item-color': colorFor(event) },
+                })}
+              />
+            </div>
+          )}
+        </main>
+        <TasksSidebar
+          open={tasksSidebarOpen}
+          items={taskItems}
+          filter={taskFilter}
+          quickFormOpen={quickFormOpen}
+          quickTodo={quickTodo}
+          locale={locale}
+          onFilter={setTaskFilter}
+          onToggleQuickForm={() => setQuickFormOpen((current) => !current)}
+          onQuickTodoChange={setQuickTodo}
+          onAdd={addQuickTodo}
+          onToggle={toggleComplete}
+          onSelect={(event) => { setCalendarDate(event.start); setSelectedEvent(event); }}
+        />
       </div>
-
-      {createDialogOpen ? (
-        <div className="calendar-detail-backdrop" role="presentation" onMouseDown={() => setCreateDialogOpen(false)}>
-          <section
-            className="calendar-detail-modal calendar-create-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Create calendar item"
-            style={{
-              '--calendar-create-accent': form.type === 'task' ? calendarTypeColors.task : calendarTypeColors.event,
-              '--calendar-create-ink': form.type === 'task' ? '#1f2937' : '#ffffff',
-            }}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className="calendar-create-modal__bar">
-              <span aria-hidden="true">-</span>
-              <button className="calendar-modal-close" type="button" onClick={() => setCreateDialogOpen(false)} aria-label="Close create item">x</button>
-            </div>
-            <form className="calendar-create-form" onSubmit={addPlannerEvent}>
-              <input className="calendar-create-title" autoFocus value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Add title" />
-              {['admin', 'accountManagerAdmin'].includes(config.key) ? (
-                <div className="calendar-create-tabs" role="tablist" aria-label="Calendar item type">
-                  <button className={form.type === 'personal' ? 'calendar-create-tab calendar-create-tab--event calendar-create-tab--active' : 'calendar-create-tab calendar-create-tab--event'} type="button" onClick={() => setForm({ ...form, type: 'personal' })}>Event</button>
-                  <button className={form.type === 'task' ? 'calendar-create-tab calendar-create-tab--task calendar-create-tab--active' : 'calendar-create-tab calendar-create-tab--task'} type="button" onClick={() => setForm({ ...form, type: 'task' })}>Task</button>
-                </div>
-              ) : (
-                <div className="calendar-create-tabs" role="tablist" aria-label="Calendar item type">
-                  <button className="calendar-create-tab calendar-create-tab--event calendar-create-tab--active" type="button">Event</button>
-                  <button className="calendar-create-tab calendar-create-tab--task" type="button" disabled>Task</button>
-                </div>
-              )}
-              <div className="calendar-create-row calendar-create-row--time">
-                <span className="calendar-create-icon" aria-hidden="true">o</span>
-                <label>
-                  <span>Start</span>
-                  <input type="datetime-local" value={form.start} onChange={(event) => setForm({ ...form, start: event.target.value })} />
-                </label>
-                {form.type !== 'task' ? (
-                  <label>
-                    <span>End</span>
-                    <input type="datetime-local" value={form.end} onChange={(event) => setForm({ ...form, end: event.target.value })} />
-                  </label>
-                ) : null}
-              </div>
-              {config.key === 'admin' && form.type === 'task' ? (
-                <label className="calendar-create-row">
-                  <span className="calendar-create-icon" aria-hidden="true">+</span>
-                  <span>Assign To</span>
-                  <select required value={form.assigneeUserId} onChange={(event) => setForm({ ...form, assigneeUserId: event.target.value })}>
-                    <option value="">Choose employee</option>
-                    {users.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} / {employee.role}</option>)}
-                  </select>
-                </label>
-              ) : null}
-              {config.key === 'accountManagerAdmin' && form.type === 'task' ? (
-                <>
-                  <label className="calendar-create-row">
-                    <span className="calendar-create-icon" aria-hidden="true">+</span>
-                    <span>Assign To</span>
-                    <select required value={form.assigneeUserId} onChange={(event) => setForm({ ...form, assigneeUserId: event.target.value })}>
-                      <option value="">Choose account manager</option>
-                      {users.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} / {String(employee.state || employee.role || 'account_manager').replaceAll('_', ' ')}</option>)}
-                    </select>
-                  </label>
-                  <label className="calendar-create-row">
-                    <span className="calendar-create-icon" aria-hidden="true">#</span>
-                    <span>Client</span>
-                    <select required value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value, eventId: '' })}>
-                      <option value="">Choose client</option>
-                      {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
-                    </select>
-                  </label>
-                  <label className="calendar-create-row">
-                    <span className="calendar-create-icon" aria-hidden="true">@</span>
-                    <span>Event</span>
-                    <select value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })}>
-                      <option value="">No event</option>
-                      {events
-                        .filter((item) => !form.clientId || String(item.clientId) === String(form.clientId))
-                        .map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
-                  </label>
-                  <label className="calendar-create-row">
-                    <span className="calendar-create-icon" aria-hidden="true">*</span>
-                    <span>Task Type</span>
-                    <select value={form.taskType} onChange={(event) => setForm({ ...form, taskType: event.target.value })}>
-                      {['client_follow_up', 'create_event_brief', 'upload_photographer_images', 'create_studio_request', 'provide_missing_information', 'review_published_package', 'request_media_update', 'prepare_proposal', 'client_delivery', 'photographer_follow_up', 'internal_coordination', 'other'].map((value) => <option value={value} key={value}>{value.replaceAll('_', ' ')}</option>)}
-                    </select>
-                  </label>
-                </>
-              ) : null}
-              {form.type === 'task' ? (
-                <label className="calendar-create-row">
-                  <span className="calendar-create-icon" aria-hidden="true">!</span>
-                  <span>Priority</span>
-                  <select value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}>
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                  </select>
-                </label>
-              ) : null}
-              <label className="calendar-create-row calendar-create-form__wide">
-                <span className="calendar-create-icon" aria-hidden="true">=</span>
-                <span>Note</span>
-                <textarea value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} placeholder="Optional note" />
-              </label>
-              <div className="calendar-create-footer">
-                <span>{user?.name || 'My calendar'}</span>
-                <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Saving...' : form.type === 'task' ? 'Save task' : 'Save'}</button>
-              </div>
-            </form>
-          </section>
-        </div>
-      ) : null}
-
-      {selectedEvent ? (
-        <div className="calendar-detail-backdrop" role="presentation" onMouseDown={() => setSelectedEvent(null)}>
-          <section className="calendar-detail-modal" role="dialog" aria-modal="true" aria-label={`${selectedEvent.title} details`} onMouseDown={(event) => event.stopPropagation()}>
-            <div className="calendar-detail-header">
-              <div>
-                <p className="eyebrow">{selectedEvent.source === 'task' ? 'Task Details' : 'Reminder Details'}</p>
-                <h3>{selectedEvent.title}</h3>
-              </div>
-              <button className="calendar-modal-close" type="button" onClick={() => setSelectedEvent(null)} aria-label="Close details">x</button>
-            </div>
-            <dl className="calendar-detail-list">
-              <div><dt>When</dt><dd>{formatDateTimeRange(selectedEvent, locale)}</dd></div>
-              <div><dt>Assigned</dt><dd>{selectedEvent.assignee?.name || 'Unassigned'}</dd></div>
-              {selectedEvent.status ? <div><dt>Status</dt><dd>{selectedEvent.status.replaceAll('_', ' ')}</dd></div> : null}
-              {selectedEvent.meta ? <div><dt>Department</dt><dd>{selectedEvent.meta}</dd></div> : null}
-              {selectedEvent.description ? <div><dt>Details</dt><dd>{selectedEvent.description}</dd></div> : null}
-            </dl>
-            {selectedEvent.source === 'task' && config.key === 'admin' ? (
-              <form className="calendar-detail-form" onSubmit={saveTaskDetails}>
-                <label>
-                  <span>Assign To</span>
-                  <select value={detailForm.assigneeUserId} onChange={(event) => setDetailForm({ ...detailForm, assigneeUserId: event.target.value })}>
-                    <option value="">Unassigned</option>
-                    {users.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} / {employee.role}</option>)}
-                  </select>
-                </label>
-                <label>
-                  <span>Due Date</span>
-                  <input type="date" value={detailForm.dueDate} onChange={(event) => setDetailForm({ ...detailForm, dueDate: event.target.value })} />
-                </label>
-                <label>
-                  <span>Status</span>
-                  <select value={detailForm.status} onChange={(event) => setDetailForm({ ...detailForm, status: event.target.value })}>
-                    <option value="open">Open</option>
-                    <option value="in_progress">In progress</option>
-                    <option value="completed">Completed</option>
-                  </select>
-                </label>
-                <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save task'}</button>
-              </form>
-            ) : null}
-          </section>
-        </div>
-      ) : null}
+      <EventDialog
+        event={selectedEvent}
+        locale={locale}
+        canDelete={Boolean(selectedEvent
+          && ['personal', 'todo'].includes(selectedEvent.source)
+          && (selectedEvent.source === 'todo'
+            || user?.permissions?.includes('*')
+            || user?.permissions?.includes('calendar.delete')))}
+        onClose={() => setSelectedEvent(null)}
+        onEdit={() => openEdit(selectedEvent)}
+        onDelete={deleteSelected}
+        onToggleComplete={() => void toggleComplete(selectedEvent)}
+        onOpenTask={() => openTask(selectedEvent)}
+        onCopyLink={() => void copyEventLink(selectedEvent)}
+      />
+      <EventFormModal
+        open={formOpen}
+        editing={Boolean(editingEvent)}
+        form={form}
+        users={users}
+        clients={clients}
+        projectEvents={projectEvents}
+        saving={saving}
+        supportsTaskCreation={elevatedTaskCreation.has(config.key)}
+        onChange={setForm}
+        onClose={() => { setFormOpen(false); setEditingEvent(null); }}
+        onSubmit={saveCalendarItem}
+      />
     </section>
   );
 }

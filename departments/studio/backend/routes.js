@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { listRows } from '../../../shared/backend/services/localDatabase.service.js';
+import { insertRows, listRows } from '../../../shared/backend/services/localDatabase.service.js';
+import { getDatabasePool } from '../../../shared/backend/db/client.js';
 import { requireAnyRole, requirePermission } from '../../../shared/backend/middleware/auth.middleware.js';
 import {
   createTask,
@@ -10,10 +11,16 @@ import {
   updateTask
 } from '../../../shared/backend/services/portalData.service.js';
 import {
+  createProductionTask,
+  createTaskMessage,
+  getProductionTask,
+  listProductionStudioEmployees,
   listProductionTasks,
+  listTaskMessages,
   listProductionNotifications,
   markAllProductionNotificationsRead,
   markProductionNotificationRead,
+  updateTaskChecklistItem,
   updateProductionTask
 } from '../../../shared/backend/services/productionTaskWorkflow.service.js';
 import {
@@ -94,6 +101,95 @@ import { bootstrapConnectedStudioFolders, getStudioStorageStatus, reconcileStudi
 
 const router = Router();
 const studioRoles = ['studio', 'studio_admin'];
+const usesProductionTasks = () => Boolean(getDatabasePool());
+const connectionErrorCodes = new Set(['EACCES', 'ECONNREFUSED', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH', 'ETIMEDOUT']);
+let localTaskFallbackActive = false;
+
+function isConnectionError(error) {
+  if (connectionErrorCodes.has(error?.code)) return true;
+  return Array.isArray(error?.errors) && error.errors.some(isConnectionError);
+}
+
+async function taskPersistence(productionWork, localWork) {
+  if (!usesProductionTasks() || localTaskFallbackActive) return localWork();
+  try {
+    return await productionWork();
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production' && isConnectionError(error)) {
+      localTaskFallbackActive = true;
+      return localWork();
+    }
+    throw error;
+  }
+}
+
+function assertLocalTaskAccess(task, actor) {
+  if (actor.role === 'studio_admin') return;
+  if (String(task.assignedTo || task.assigneeUserId || '') !== String(actor.id)) {
+    const error = new Error('You do not have permission to access this task.');
+    error.status = 403;
+    error.code = 'TASK_ACCESS_DENIED';
+    throw error;
+  }
+}
+
+function listLocalTaskMessages(taskId, actor) {
+  const task = getStudioAdminTask(taskId);
+  assertLocalTaskAccess(task, actor);
+  const users = new Map(listRows('users').data.map((user) => [String(user.id), user]));
+  return listRows('task_messages').data
+    .filter((message) => String(message.taskId) === String(task.id) && !message.deletedAt)
+    .sort((left, right) => String(left.createdAt || left.created_at).localeCompare(String(right.createdAt || right.created_at)))
+    .map((message) => {
+      const sender = users.get(String(message.senderUserId));
+      return {
+        ...message,
+        senderName: sender?.name || sender?.email || 'System',
+        senderRole: sender?.role || '',
+        messageType: message.messageType || 'TEXT',
+        content: message.content || '',
+        attachments: message.attachments || []
+      };
+    });
+}
+
+function createLocalTaskMessage(taskId, payload, actor) {
+  const task = getStudioAdminTask(taskId);
+  assertLocalTaskAccess(task, actor);
+  const content = String(payload.content || '').trim();
+  if (!content) {
+    const error = new Error('Message content is required.');
+    error.status = 400;
+    error.code = 'TASK_MESSAGE_REQUIRED';
+    throw error;
+  }
+  if (payload.replyToMessageId) {
+    const replyExists = listRows('task_messages').data.some((message) => (
+      String(message.id) === String(payload.replyToMessageId)
+      && String(message.taskId) === String(task.id)
+    ));
+    if (!replyExists) {
+      const error = new Error('Reply target was not found in this task conversation.');
+      error.status = 404;
+      error.code = 'TASK_REPLY_NOT_FOUND';
+      throw error;
+    }
+  }
+  const message = insertRows('task_messages', {
+    taskId: task.id,
+    senderUserId: actor.id,
+    content,
+    messageType: 'TEXT',
+    replyToMessageId: payload.replyToMessageId || null,
+    createdAt: new Date().toISOString(),
+    attachments: []
+  }).data[0];
+  return {
+    ...message,
+    senderName: actor.name || actor.email,
+    senderRole: actor.role
+  };
+}
 
 router.get('/studio/dashboard', requireAnyRole(studioRoles), requirePermission('studio.dashboard.view'), asyncHandler((req, res) => {
   data(res, getStudioDashboard(req.user));
@@ -116,7 +212,35 @@ router.get('/studio/events', requireAnyRole(studioRoles), requirePermission('stu
 }));
 
 router.get('/studio/tasks', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
-  data(res, await listProductionTasks(req.user, 'assigned'));
+  data(res, await taskPersistence(
+    () => listProductionTasks(req.user, 'assigned'),
+    () => listStudioTasksForEmployee(req.user)
+  ));
+}));
+
+router.get('/studio/tasks/:taskId', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => getProductionTask(req.params.taskId, req.user),
+    () => {
+      const task = getStudioAdminTask(req.params.taskId);
+      assertLocalTaskAccess(task, req.user);
+      return task;
+    }
+  ));
+}));
+
+router.get('/studio/tasks/:taskId/messages', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => listTaskMessages(req.params.taskId, req.user, req.query),
+    () => listLocalTaskMessages(req.params.taskId, req.user)
+  ));
+}));
+
+router.post('/studio/tasks/:taskId/messages', requireAnyRole(studioRoles), requirePermission('studio.tasks.comment'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => createTaskMessage(req.params.taskId, req.body, req.user),
+    () => createLocalTaskMessage(req.params.taskId, req.body, req.user)
+  ), 201);
 }));
 
 router.get('/studio/event-area-categories', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((_req, res) => {
@@ -146,7 +270,22 @@ router.post('/studio/submissions/:submissionId/files/:fileId/retry', requireAnyR
 }));
 
 router.patch('/studio/tasks/:id/status', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {
-  data(res, await updateProductionTask(req.params.id, { status: req.body.status || 'in_progress' }, req.user, { requireAssigned: true }));
+  data(res, await taskPersistence(
+    () => updateProductionTask(req.params.id, { status: req.body.status || 'in_progress' }, req.user, { requireAssigned: true }),
+    () => updateStudioTaskWorkflow(req.params.id, { status: req.body.status || 'in_progress' }, req.user)
+  ));
+}));
+
+router.patch('/studio/tasks/:taskId/checklist/:itemId', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => updateTaskChecklistItem(req.params.taskId, req.params.itemId, req.body, req.user),
+    () => {
+      const error = new Error('Persistent task checklists require the PostgreSQL task migration.');
+      error.status = 503;
+      error.code = 'TASK_CHECKLIST_DATABASE_REQUIRED';
+      throw error;
+    }
+  ));
 }));
 
 router.post('/studio/tasks/:id/versions', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
@@ -345,35 +484,77 @@ router.post('/studio-admin/uploads/:id/retry', requireAnyRole(['studio_admin']),
   throw error;
 }));
 
-router.get('/studio-admin/team/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
-  data(res, listStudioAdminTasks());
+router.get('/studio-admin/team/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => listProductionTasks(req.user, 'all'),
+    () => listStudioAdminTasks()
+  ));
 }));
 
-router.get('/studio-admin/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((_req, res) => {
-  data(res, {
-    tasks: listStudioAdminTasks(),
-    employees: listStudioEmployees()
-  });
+router.get('/studio-admin/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    async () => ({
+      tasks: await listProductionTasks(req.user, 'all'),
+      employees: await listProductionStudioEmployees()
+    }),
+    () => ({ tasks: listStudioAdminTasks(), employees: listStudioEmployees() })
+  ));
 }));
 
-router.post('/studio-admin/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler((req, res) => {
-  data(res, createStudioAdminTask(req.body, req.user), 201);
+router.post('/studio-admin/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => createProductionTask({
+      ...req.body,
+      assigneeUserId: req.body.assigneeUserId || req.body.assignedTo,
+      instructions: req.body.instructions || req.body.notes,
+      description: req.body.description || req.body.brief
+    }, req.user),
+    () => createStudioAdminTask(req.body, req.user)
+  ), 201);
 }));
 
-router.get('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {
-  data(res, getStudioAdminTask(req.params.id));
+router.get('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => getProductionTask(req.params.id, req.user),
+    () => getStudioAdminTask(req.params.id)
+  ));
 }));
 
-router.patch('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler((req, res) => {
-  data(res, updateStudioAdminTask(req.params.id, req.body, req.user));
+router.patch('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => updateProductionTask(req.params.id, req.body, req.user),
+    () => updateStudioAdminTask(req.params.id, req.body, req.user)
+  ));
 }));
 
-router.delete('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler((req, res) => {
-  data(res, deleteStudioAdminTask(req.params.id, req.user));
+router.delete('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => updateProductionTask(req.params.id, { status: 'cancelled' }, req.user),
+    () => deleteStudioAdminTask(req.params.id, req.user)
+  ));
 }));
 
-router.patch('/studio-admin/tasks/:id/reassign', requireAnyRole(['studio_admin']), requirePermission('tasks.reassign_studio'), asyncHandler((req, res) => {
-  data(res, reassignStudioAdminTask(req.params.id, req.body, req.user));
+router.patch('/studio-admin/tasks/:id/reassign', requireAnyRole(['studio_admin']), requirePermission('tasks.reassign_studio'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => updateProductionTask(req.params.id, {
+      assignedTo: req.body.assignedTo || req.body.assigneeUserId
+    }, req.user),
+    () => reassignStudioAdminTask(req.params.id, req.body, req.user)
+  ));
+}));
+
+router.get('/studio-admin/tasks/:taskId/messages', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => listTaskMessages(req.params.taskId, req.user, req.query),
+    () => listLocalTaskMessages(req.params.taskId, req.user)
+  ));
+}));
+
+router.post('/studio-admin/tasks/:taskId/messages', requireAnyRole(['studio_admin']), requirePermission('studio.tasks.comment'), asyncHandler(async (req, res) => {
+  data(res, await taskPersistence(
+    () => createTaskMessage(req.params.taskId, req.body, req.user),
+    () => createLocalTaskMessage(req.params.taskId, req.body, req.user)
+  ), 201);
 }));
 
 router.post('/studio-admin/tasks/:id/versions', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler((req, res) => {

@@ -34,6 +34,7 @@ const tableNames = [
   'sessions',
   'departments',
   'tasks',
+  'task_messages',
   'comments',
   'requests',
   'studies',
@@ -223,6 +224,7 @@ function defaultDatabase() {
       { id: 'task-002', title: 'Assign winter campaign metadata pass', department: 'studio', assigneeRole: 'studio_admin', assigneeUserId: 3, status: 'open', priority: 'medium', dueDate: '2026-07-12' },
       { id: 'task-003', title: 'Review photographer uploads', department: 'account_management', assigneeRole: 'account_manager', assigneeUserId: 6, status: 'open', priority: 'high', dueDate: '2026-07-10' },
     ],
+    task_messages: [],
     comments: [],
     requests: [
       { id: 'req-001', title: 'Need final desert ceremony selects', type: 'studio_request', department: 'account_management', requestedByUserId: 6, status: 'pending', detail: 'Account manager requested final selects from studio.' }
@@ -380,6 +382,7 @@ function defaultDatabase() {
         sessions: 1,
         departments: 1,
         tasks: 1,
+        task_messages: 1,
         comments: 1,
         requests: 1,
         studies: 1,

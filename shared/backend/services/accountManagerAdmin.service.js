@@ -21,6 +21,8 @@ import {
   getAccountManagerProposal,
   listAccountManagerPhotographerTasks,
   listAccountManagerProposals,
+  regenerateAccountManagerPhotographerTaskLink,
+  disableAccountManagerPhotographerTaskLink,
 } from './accountManagerCommercial.service.js';
 import { retryPhotographerUploadRequest } from './photographerUpload.service.js';
 import { ensureOneDriveFolderPath } from './oneDrive.service.js';
@@ -924,6 +926,50 @@ export function getAccountManagerAdminReports(actor, query = {}) {
     },
     teamWorkload: accountManagers().map((member) => ({ name: member.name, ...calculateAccountManagerWorkload(member.id) })),
   };
+}
+
+export async function regenerateAccountManagerAdminPhotographerTaskLink(actor, taskId) {
+  assertAdmin(actor, 'account_manager_admin.photographer_tasks.manage');
+  getAccountManagerAdminPhotographerTask(actor, taskId);
+  return regenerateAccountManagerPhotographerTaskLink(actor, taskId);
+}
+
+export function revokeAccountManagerAdminPhotographerTaskLink(actor, taskId) {
+  assertAdmin(actor, 'account_manager_admin.photographer_tasks.manage');
+  getAccountManagerAdminPhotographerTask(actor, taskId);
+  return disableAccountManagerPhotographerTaskLink(actor, taskId);
+}
+
+export function reassignAccountManagerAdminPhotographerTask(actor, taskId, payload = {}) {
+  assertAdmin(actor, 'account_manager_admin.photographer_tasks.manage');
+  const current = getAccountManagerAdminPhotographerTask(actor, taskId);
+  const assignee = listRows('users', { filters: [{ column: 'id', value: payload.accountManagerId }], single: true }).data;
+  if (!assignee || assignee.disabled || !['account_manager', 'account_manager_admin'].includes(assignee.role) || assignee.department !== DEPARTMENT) {
+    throw adminError('ACCOUNT_MANAGER_NOT_FOUND', 'An active Account Manager in this department is required.', 400);
+  }
+  const updated = updateRows('photographer_tasks', [{ column: 'id', value: current.id }], {
+    assignedBy: assignee.id,
+    accountManagerId: assignee.id,
+    updatedAt: nowIso()
+  }).data[0];
+  audit(actor, 'account_manager_admin.photographer_task.reassign', `photographer_tasks/${taskId}`, `Reassigned ${current.taskNumber} to ${assignee.name}.`);
+  createNotification({
+    userId: assignee.id,
+    type: 'PHOTOGRAPHER_TASK_REASSIGNED',
+    title: 'Photographer task reassigned',
+    message: `${current.taskNumber} · ${current.eventName || current.title}`,
+    resourceType: 'photographer_task',
+    resourceId: current.id
+  });
+  return getAccountManagerAdminPhotographerTask(actor, updated.id);
+}
+
+export function retryAccountManagerAdminPhotographerTask(actor, taskId) {
+  assertAdmin(actor, 'account_manager_admin.photographer_tasks.manage');
+  const current = getAccountManagerAdminPhotographerTask(actor, taskId);
+  const requestId = current.currentLink?.id || current.uploadRequests?.at(-1)?.id;
+  if (!requestId) throw adminError('UPLOAD_REQUEST_NOT_FOUND', 'This task has no upload request to retry.', 409);
+  return retryPhotographerUploadRequest(requestId, actor);
 }
 
 function managerName(userId) {

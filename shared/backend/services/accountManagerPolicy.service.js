@@ -184,7 +184,10 @@ export function assertOwnedPhotoUpdate(actor, requestId) {
 
 export function assertOwnedPhotographerTask(actor, taskId) {
   const task = listRows('photographer_tasks', { filters: [{ column: 'id', value: taskId }], single: true }).data;
-  if (!task || (!isAccountManagerSupervisor(actor) && String(task.assignedBy ?? task.createdBy) !== String(actor.id))) {
+  const assignedEvents = assignedEventIdSet(actor);
+  if (!task || (!isAccountManagerSupervisor(actor)
+    && String(task.assignedBy ?? task.createdBy) !== String(actor.id)
+    && !assignedEvents.has(String(task.eventId)))) {
     throw accountManagerError('PHOTOGRAPHER_TASK_NOT_FOUND', 'Photographer task not found.', 404);
   }
   return task;

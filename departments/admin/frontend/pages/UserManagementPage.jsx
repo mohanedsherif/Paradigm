@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource } from '@shared/services/api.js';
 
 const systemRoleKeys = ['studio', 'studio_admin', 'manager', 'account_manager', 'account_manager_admin', 'super_admin'];
@@ -35,6 +36,22 @@ function splitName(name) {
     firstName: parts[0] || '',
     lastName: parts.slice(1).join(' ')
   };
+}
+
+function PasswordVisibilityIcon({ visible }) {
+  return visible ? (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 3l18 18" />
+      <path d="M10.58 10.58a2 2 0 0 0 2.83 2.83" />
+      <path d="M9.88 4.24A10.94 10.94 0 0 1 12 4c5 0 8.5 4.5 10 8a16.33 16.33 0 0 1-2.13 3.31" />
+      <path d="M6.61 6.61A15.5 15.5 0 0 0 2 12c1.5 3.5 5 8 10 8a10.94 10.94 0 0 0 5.39-1.39" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 12s3.5-8 10-8 10 8 10 8-3.5 8-10 8S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
 }
 
 function initialsFromName(name) {
@@ -273,11 +290,12 @@ function UserTable({ users, roles, loading, error, onRetry, onEdit, onDisable, o
   );
 }
 
-function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) {
+function AccountFormModal({ user, roles, clients, events, error, onClearError, onClose, onSave, t }) {
   const editing = Boolean(user);
   const [form, setForm] = useState(user ? { ...createEmptyForm(), ...user, ...splitName(user.name), password: '' } : createEmptyForm());
   const [emailTouched, setEmailTouched] = useState(editing);
   const [usernameTouched, setUsernameTouched] = useState(editing);
+  const [showPassword, setShowPassword] = useState(false);
   const roleOptions = useMemo(() => [...new Set([...systemRoleKeys, ...Object.keys(roles)])], [roles]);
   const needsClientScope = ['account_manager', 'account_manager_admin'].includes(form.role);
   const fullName = [form.firstName, form.lastName].map((part) => part.trim()).filter(Boolean).join(' ');
@@ -334,7 +352,7 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) 
     <div className="role-modal-backdrop">
       <form
         className="role-modal account-modal"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
           const name = [form.firstName, form.lastName].map((part) => part.trim()).filter(Boolean).join(' ');
           const payload = {
@@ -346,7 +364,7 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) 
           delete payload.firstName;
           delete payload.lastName;
           if (editing && !payload.password) delete payload.password;
-          onSave(payload);
+          await onSave(payload);
         }}
       >
         <header>
@@ -368,7 +386,15 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) 
             <span>{t('admin.users.form.username')}</span>
             <input value={form.username} onChange={(event) => updateField('username', event.target.value)} required dir="ltr" />
           </label>
-          <label><span>{t(editing ? 'admin.users.form.newPassword' : 'admin.users.form.temporaryPassword')}</span><input type="text" value={form.password} onChange={(event) => updateField('password', event.target.value)} placeholder={editing ? t('admin.users.form.keepPasswordPlaceholder') : 'ChangeMe123!'} dir="ltr" /></label>
+          <label>
+            <span>{t(editing ? 'admin.users.form.newPassword' : 'admin.users.form.temporaryPassword')}</span>
+            <div className="password-field admin-password-field">
+              <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={form.password} onChange={(event) => updateField('password', event.target.value)} placeholder={editing ? t('admin.users.form.keepPasswordPlaceholder') : 'ChangeMe123!'} dir="ltr" />
+              <button className="password-toggle" type="button" aria-label={t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')} title={t(showPassword ? 'auth.hidePassword' : 'auth.showPassword')} onClick={() => setShowPassword((visible) => !visible)}>
+                <PasswordVisibilityIcon visible={showPassword} />
+              </button>
+            </div>
+          </label>
           <label>
             <span>{t('admin.users.form.role')}</span>
             <select value={form.role} onChange={(event) => updateField('role', event.target.value)}>
@@ -413,6 +439,14 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) 
           <p>{t('admin.users.form.securityMessage')}</p>
         </div>
 
+        {error ? (
+          <div className="role-action-error" role="alert">
+            <strong>{t('admin.common.actionFailed')}</strong>
+            <span>{error}</span>
+            <button type="button" onClick={onClearError}>{t('admin.common.dismiss')}</button>
+          </div>
+        ) : null}
+
         <footer>
           <button className="secondary-button" type="button" onClick={onClose}>{t('admin.common.cancel')}</button>
           <button className="primary-button" type="submit">{t(editing ? 'admin.users.form.save' : 'admin.users.form.createAction')}</button>
@@ -424,6 +458,7 @@ function AccountFormModal({ user, roles, clients, events, onClose, onSave, t }) 
 
 export function UserManagementPage() {
   const { t, i18n } = useTranslation();
+  const { user: currentUser, logout } = useAuth();
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState({});
   const [clients, setClients] = useState([]);
@@ -431,6 +466,7 @@ export function UserManagementPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
+  const [formError, setFormError] = useState('');
   const [editingUser, setEditingUser] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [filters, setFilters] = useState({
@@ -500,17 +536,36 @@ export function UserManagementPage() {
 
   async function saveUser(payload) {
     setActionError('');
+    setFormError('');
     try {
       if (payload.id) {
         await patchPortalResource(`admin/users/${encodeURIComponent(payload.id)}`, payload);
       } else {
         await postPortalResource('admin/users', payload);
       }
+
+      const changedOwnPassword = Boolean(
+        payload.id
+        && payload.password
+        && [currentUser?.profileId, currentUser?.id]
+          .filter((id) => id !== undefined && id !== null)
+          .some((id) => String(id) === String(payload.id))
+      );
+      if (changedOwnPassword) {
+        setShowForm(false);
+        setEditingUser(null);
+        await logout();
+        return;
+      }
+
       await loadData();
       setShowForm(false);
       setEditingUser(null);
     } catch (requestError) {
-      setActionError(userErrorKey(requestError, 'admin.users.errors.save'));
+      const errorKey = userErrorKey(requestError, 'admin.users.errors.save');
+      setFormError(errorKey === 'admin.users.errors.save' && requestError?.message
+        ? requestError.message
+        : t(errorKey));
     }
   }
 
@@ -572,7 +627,7 @@ export function UserManagementPage() {
         loading={loading}
         error={error}
         onRetry={loadData}
-        onEdit={(user) => { setEditingUser(user); setShowForm(true); }}
+        onEdit={(user) => { setFormError(''); setEditingUser(user); setShowForm(true); }}
         onDisable={toggleDisabled}
         onDelete={deleteUser}
         t={t}
@@ -586,7 +641,9 @@ export function UserManagementPage() {
           roles={roles}
           clients={clients}
           events={events}
-          onClose={() => { setShowForm(false); setEditingUser(null); }}
+          error={formError}
+          onClearError={() => setFormError('')}
+          onClose={() => { setFormError(''); setShowForm(false); setEditingUser(null); }}
           onSave={saveUser}
           t={t}
         />

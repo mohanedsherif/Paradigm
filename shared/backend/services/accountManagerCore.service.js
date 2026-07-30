@@ -447,7 +447,11 @@ export function listAccountManagerEvents(actor, query = {}) {
     events = events.filter((event) => `${event.name || event.eventName || ''} ${event.eventCode || event.code || ''}`.toLowerCase().includes(needle));
   }
   events.sort((a, b) => String(b.eventDate || b.date || '').localeCompare(String(a.eventDate || a.date || '')));
-  return paginate(events.map(safeEventDto), query);
+  const clients = listRows('clients').data;
+  return paginate(events.map((event) => ({
+    ...safeEventDto(event),
+    clientName: clients.find((client) => String(client.id) === String(event.clientId))?.name || ''
+  })), query);
 }
 
 export function createAccountManagerEvent(actor, payload = {}) {

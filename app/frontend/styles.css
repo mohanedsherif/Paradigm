@@ -25,6 +25,20 @@
   --radius-xl: 30px;
   --radius-lg: 22px;
   --radius-md: 16px;
+  --calendar-bg: #0b111d;
+  --calendar-surface: #111827;
+  --calendar-surface-raised: #172033;
+  --calendar-border: rgba(148, 163, 184, 0.18);
+  --calendar-muted: #94a3b8;
+  --calendar-today-bg: rgba(0, 229, 163, 0.08);
+  --calendar-current-time: #fb7185;
+  --calendar-event-event: #3788d8;
+  --calendar-event-task: #0f9d73;
+  --calendar-event-deadline: #e8710a;
+  --calendar-event-meeting: #7c5ce7;
+  --calendar-event-personal: #a855f7;
+  --calendar-event-completed: #64748b;
+  --calendar-event-urgent: #e11d48;
   font-family: "Manrope", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -1156,6 +1170,7 @@
     radial-gradient(circle at top, color-mix(in srgb, var(--portal-accent) 14%, transparent), transparent 48%);
   backdrop-filter: blur(24px) saturate(145%);
   -webkit-backdrop-filter: blur(24px) saturate(145%);
+  overflow-x: hidden;
   overflow-y: auto;
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04);
 }
@@ -1226,6 +1241,7 @@
   gap: 16px;
   align-content: start;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding-inline-end: 2px;
 }
@@ -2770,6 +2786,16 @@ html[dir="rtl"] .am-card-link { transform: scaleX(-1); }
 
 /* User-selectable semantic theme layer and direction-safe shared controls. */
 :root[data-theme="light"] { color-scheme: light; --bg:#f5f3ee; --bg-soft:#ebe8e0; --surface:rgba(255,254,250,.94); --surface-strong:rgba(255,254,250,.98); --surface-muted:rgba(15,118,110,.08); --surface-hover:rgba(226,232,240,.84); --border:rgba(30,41,59,.16); --border-strong:rgba(30,41,59,.3); --text:#10243f; --muted:#5e6d80; --muted-strong:#34465d; --primary:#008f83; --primary-deep:#006d65; --primary-soft:rgba(0,143,131,.12); --indigo:#e3e8f1; --indigo-soft:rgba(30,41,59,.08); --success:#008f83; --warning:#ad6500; --danger:#c52d4b; --shadow-xl:0 28px 70px rgba(15,23,42,.18); --shadow-lg:0 18px 42px rgba(15,23,42,.14); --shadow-md:0 10px 24px rgba(15,23,42,.1); }
+:root[data-theme="light"] {
+  --calendar-bg: #ffffff;
+  --calendar-surface: #ffffff;
+  --calendar-surface-raised: #f8fafc;
+  --calendar-border: #e2e8f0;
+  --calendar-muted: #64748b;
+  --calendar-today-bg: rgba(0, 143, 131, 0.08);
+  --calendar-current-time: #dc2626;
+  --calendar-event-completed: #94a3b8;
+}
 :root[data-theme="light"] .portal-shell { background:linear-gradient(145deg,rgba(245,243,238,.78),rgba(235,232,224,.9)); }
 :root[data-theme="light"] .portal-sidebar { background:linear-gradient(180deg,rgba(255,254,250,.97),rgba(245,243,238,.98)); box-shadow:inset -1px 0 0 rgba(15,23,42,.05); }
 :root[data-theme="light"] .portal-brand,
@@ -3018,6 +3044,10 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
 .studio-file-categorization__row select {
   width: 100%;
   min-width: 0;
+}
+
+.studio-employee-submission .studio-file-categorization__row {
+  grid-template-columns: minmax(180px, 1.25fr) minmax(180px, 1fr) auto;
 }
 
 .studio-folder-card,
@@ -4231,6 +4261,493 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
   min-width: 0;
 }
 
+.studio-task-page {
+  gap: 18px;
+}
+
+.studio-task-page__header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.studio-task-controls,
+.studio-task-viewbar,
+.studio-segmented {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.studio-task-controls {
+  flex-wrap: wrap;
+}
+
+.studio-task-controls input,
+.studio-task-controls select {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  min-height: 42px;
+  min-width: 160px;
+  padding: 0 12px;
+}
+
+.studio-task-controls input[type="search"] {
+  flex: 1 1 240px;
+}
+
+.studio-task-viewbar {
+  justify-content: space-between;
+}
+
+.studio-segmented {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+}
+
+.studio-segmented button,
+.studio-task-tabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.studio-segmented button.is-active,
+.studio-task-tabs button.is-active {
+  background: var(--primary);
+  color: #06130f;
+}
+
+.studio-kanban-board {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.studio-kanban-column {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 220px;
+  padding: 12px;
+}
+
+.studio-kanban-column header,
+.studio-deadline-section header,
+.studio-task-conversation header,
+.studio-kanban-card__top,
+.studio-kanban-card__footer,
+.studio-task-workspace__header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.studio-kanban-column header span {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.studio-kanban-column header strong {
+  color: var(--text);
+  font-size: 1.25rem;
+}
+
+.studio-kanban-column__body,
+.studio-message-list,
+.studio-deadline-board,
+.studio-checklist {
+  display: grid;
+  gap: 10px;
+}
+
+.studio-kanban-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.studio-kanban-card:hover {
+  border-color: var(--primary);
+}
+
+.studio-kanban-card h3 {
+  font-size: 1rem;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.studio-kanban-card p,
+.studio-kanban-card span,
+.studio-empty-note {
+  color: var(--muted);
+  margin: 0;
+}
+
+.studio-priority {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  text-transform: uppercase;
+}
+
+.studio-priority--urgent {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.studio-priority--high {
+  border-color: #f59e0b;
+  color: #f59e0b;
+}
+
+.studio-kanban-card__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.studio-kanban-card__actions button {
+  min-height: 32px;
+}
+
+.studio-task-table th button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+}
+
+.studio-task-table tbody tr {
+  cursor: pointer;
+}
+
+.studio-task-table td:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.studio-task-table td:first-child span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.studio-task-row--done {
+  opacity: 0.68;
+}
+
+.studio-deadline-board {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.studio-deadline-section {
+  display: grid;
+  gap: 10px;
+}
+
+.studio-deadline-section h3 {
+  margin: 0;
+}
+
+.studio-deadline-item {
+  align-items: center;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 74px 1fr;
+  padding: 10px;
+  text-align: left;
+}
+
+.studio-deadline-item time,
+.studio-deadline-item small {
+  color: var(--muted);
+}
+
+.studio-deadline-item span {
+  display: grid;
+  gap: 4px;
+}
+
+.studio-task-workspace {
+  display: grid;
+  gap: 16px;
+}
+
+.studio-drawer.portal-panel:has(> .studio-task-workspace) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.studio-task-workspace > .text-button {
+  justify-self: start;
+}
+
+.studio-task-workspace__header {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+}
+
+.studio-task-workspace__header h2 {
+  margin: 4px 0 10px;
+}
+
+.studio-task-workspace__badges,
+.studio-task-workspace__actions,
+.studio-task-tabs {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.studio-task-workspace__body {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+}
+
+.studio-task-main,
+.studio-task-info,
+.studio-task-conversation {
+  display: grid;
+  gap: 16px;
+}
+
+.studio-task-tabs {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+
+.studio-progress-bar--large {
+  height: 12px;
+}
+
+.studio-checklist label {
+  align-items: center;
+  color: var(--text);
+  display: flex;
+  gap: 8px;
+}
+
+.studio-checklist input {
+  accent-color: var(--primary);
+  block-size: 18px;
+  inline-size: 18px;
+}
+
+.studio-activity-summary {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.studio-activity-summary div {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: 120px 1fr;
+}
+
+.studio-activity-summary dt {
+  color: var(--muted);
+}
+
+.studio-activity-summary dd {
+  margin: 0;
+}
+
+.studio-task-info dl {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.studio-task-info div {
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: 3px;
+  padding-bottom: 10px;
+}
+
+.studio-task-info dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+}
+
+.studio-task-info dd {
+  color: var(--text);
+  margin: 0;
+}
+
+.studio-task-conversation {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.studio-task-conversation header > span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.studio-message {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.studio-message--system {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.studio-message div:first-child {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.studio-message div:first-child span,
+.studio-message div:first-child time {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.studio-message p {
+  margin: 0;
+}
+
+.studio-message__reply {
+  border-inline-start: 2px solid var(--primary);
+  color: var(--muted);
+  font-size: 0.78rem;
+  padding-inline-start: 8px;
+}
+
+.studio-message__reply-button {
+  background: transparent;
+  border: 0;
+  color: var(--primary);
+  cursor: pointer;
+  justify-self: start;
+  min-height: 28px;
+  padding: 0;
+}
+
+.studio-reply-preview {
+  align-items: center;
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  border-inline-start: 3px solid var(--primary);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 8px 10px;
+}
+
+.studio-reply-preview span {
+  color: var(--muted);
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-message-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.studio-message-files span {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  padding: 4px 8px;
+}
+
+.studio-message-composer {
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr auto;
+  padding: 8px;
+}
+
+.studio-message-composer input {
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  min-height: 34px;
+  outline: none;
+}
+
+.studio-message-composer button {
+  min-height: 34px;
+}
+
+@media (max-width: 900px) {
+  .studio-task-page__header,
+  .studio-task-viewbar,
+  .studio-task-workspace__header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .studio-task-workspace__body {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-kanban-board {
+    grid-template-columns: repeat(5, minmax(240px, 82vw));
+  }
+
+  .studio-message-composer {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-message-composer button[type="submit"] {
+    inline-size: 100%;
+  }
+}
+
 .studio-summary-grid,
 .studio-two-column,
 .studio-package-grid {
@@ -4657,6 +5174,85 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
 
 .admin-task-feedback--error {
   color: var(--danger);
+}
+
+.admin-email-template-form {
+  gap: 18px;
+}
+
+.admin-email-template-form .role-form-grid {
+  grid-template-columns: repeat(2, minmax(240px, 1fr));
+}
+
+.admin-email-template-form__editors {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-email-template-form__editors label {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-email-template-form__editors label > span {
+  color: var(--muted-strong);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.admin-email-template-form textarea {
+  width: 100%;
+  min-height: 180px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-strong) 84%, #020617);
+  color: var(--text);
+  font: 0.9rem/1.55 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  letter-spacing: 0;
+  outline: none;
+  resize: vertical;
+}
+
+.admin-email-template-form textarea:focus,
+.admin-email-template-form input:focus,
+.admin-email-template-form select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.admin-email-template-form .security-note {
+  border-color: rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.admin-email-template-form .security-note p {
+  margin: 6px 0 0;
+  color: var(--muted-strong);
+}
+
+.admin-email-template-form .admin-task-form__footer {
+  grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto;
+}
+
+.admin-email-template-form .admin-task-form__footer button {
+  width: 100%;
+}
+
+:root[data-theme="light"] .portal-shell--admin .admin-email-template-form textarea {
+  background: #ffffff;
+  color: #10243f;
+  border-color: rgba(30, 41, 59, 0.18);
+}
+
+:root[data-theme="light"] .portal-shell--admin .admin-email-template-form textarea::placeholder {
+  color: #7a8aa0;
+}
+
+:root[data-theme="light"] .portal-shell--admin .admin-email-template-form .security-note {
+  background: #fff7e6;
+  border-color: #f4d58d;
+  color: #4f3b0d;
 }
 
 .admin-task-table-note {
@@ -10857,22 +11453,7 @@ h1 {
 
 .calendar-big-shell .rbc-day-slot .rbc-addons-dnd-resizable {
   cursor: move;
-}
-
-.calendar-big-shell .rbc-day-slot .calendar-event--roomy .rbc-addons-dnd-resizable::after,
-.calendar-big-shell .rbc-day-slot .rbc-event:hover .rbc-addons-dnd-resizable::after,
-.calendar-big-shell .rbc-day-slot .rbc-event:focus-within .rbc-addons-dnd-resizable::after {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 24px;
-  height: 2px;
-  border-radius: 999px;
-  content: "";
-  background: rgba(255, 255, 255, 0.52);
-  box-shadow: 0 5px 0 rgba(255, 255, 255, 0.36);
-  pointer-events: none;
-  transform: translate(-50%, -50%);
+  touch-action: none;
 }
 
 .calendar-big-shell .rbc-event-label {
@@ -10950,12 +11531,14 @@ h1 {
   left: 0;
   right: 0;
   z-index: 2;
-  height: 8px;
+  height: 6px;
   cursor: ns-resize;
 }
 
 .calendar-big-shell .rbc-addons-dnd-resize-ns-anchor:first-child {
   top: 0;
+  pointer-events: none;
+  opacity: 0;
 }
 
 .calendar-big-shell .rbc-addons-dnd-resize-ns-anchor:last-child {
@@ -11116,17 +11699,20 @@ h1 {
 
 .calendar-todo-check {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-columns: 24px minmax(0, 1fr);
   gap: 10px;
   align-items: start;
   min-width: 0;
+  min-height: 44px;
+  cursor: pointer;
 }
 
 .calendar-todo-check input {
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
   accent-color: var(--portal-accent);
+  cursor: pointer;
 }
 
 .calendar-todo-check span {
@@ -11138,6 +11724,19 @@ h1 {
 .calendar-todo-check small {
   color: var(--muted);
   font-size: 0.76rem;
+}
+
+.calendar-todo-check--status {
+  cursor: default;
+}
+
+.calendar-task-status {
+  width: 12px;
+  height: 12px;
+  margin: 5px;
+  border: 2px solid var(--calendar-item-color, var(--portal-accent));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--calendar-item-color, var(--portal-accent)) 25%, transparent);
 }
 
 .calendar-todo-remove {
@@ -11644,6 +12243,1270 @@ h1 {
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-nav a span { background: #f0edff; color: #7055cc; }
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-nav a.active span { background: rgba(255,255,255,.16); color: #fff; }
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-main { background: #f3f5fb; }
+
+/* Productivity calendar */
+.portal-main:has(.calendar-productivity-app) {
+  width: calc(100% - var(--sidebar-width));
+  max-width: calc(100% - var(--sidebar-width));
+  padding: 0;
+  overflow: hidden;
+}
+
+.portal-main:has(.calendar-productivity-app) > .portal-topbar {
+  display: none;
+}
+
+.calendar-productivity-app {
+  position: relative;
+  container-type: inline-size;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  gap: 0;
+  overflow: hidden;
+  background: var(--calendar-bg);
+  color: var(--text);
+}
+
+.calendar-app-header {
+  position: relative;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 238px minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 68px;
+  padding-inline: 18px;
+  border-block-end: 1px solid var(--calendar-border);
+  background: var(--calendar-surface);
+}
+
+.calendar-app-header__identity,
+.calendar-app-header__navigation,
+.calendar-app-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.calendar-app-header__identity strong {
+  font-size: 1.15rem;
+  font-weight: 720;
+}
+
+.calendar-app-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--portal-accent) 16%, var(--calendar-surface-raised));
+  color: var(--portal-accent);
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+
+.calendar-app-header__navigation h2 {
+  margin: 0 0 0 8px;
+  color: var(--text);
+  font-size: clamp(1rem, 1.45vw, 1.35rem);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.calendar-app-header__actions {
+  justify-content: flex-end;
+}
+
+.calendar-icon-button,
+.calendar-today-button,
+.calendar-view-select select {
+  min-height: 38px;
+  border: 1px solid var(--calendar-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-strong);
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 720;
+}
+
+.calendar-icon-button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  padding: 0;
+  border-color: transparent;
+}
+
+.calendar-icon-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.calendar-icon-button:hover,
+.calendar-today-button:hover,
+.calendar-view-select select:hover {
+  border-color: var(--calendar-border);
+  background: var(--calendar-surface-raised);
+  color: var(--text);
+}
+
+.calendar-today-button {
+  padding-inline: 15px;
+}
+
+.calendar-view-select select {
+  min-width: 100px;
+  padding-inline: 11px 30px;
+  background: var(--calendar-surface);
+}
+
+.calendar-search {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+}
+
+.calendar-search input {
+  width: 0;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  border-block-end: 1px solid var(--portal-accent);
+  background: transparent;
+  color: var(--text);
+  opacity: 0;
+  transition: width 160ms ease, opacity 160ms ease, padding 160ms ease;
+}
+
+.calendar-search--open input {
+  width: min(260px, 24vw);
+  padding-inline: 10px;
+  opacity: 1;
+}
+
+.calendar-app-body {
+  display: grid;
+  grid-template-columns: 238px minmax(0, 1fr) 292px;
+  height: calc(100vh - 68px);
+  height: calc(100dvh - 68px);
+  min-height: 0;
+}
+
+.calendar-app-body--tasks-hidden {
+  grid-template-columns: 238px minmax(0, 1fr);
+}
+
+.calendar-app-sidebar,
+.calendar-tasks-sidebar {
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--calendar-surface);
+}
+
+.calendar-app-sidebar {
+  padding: 20px 16px;
+  border-inline-end: 1px solid var(--calendar-border);
+}
+
+.calendar-create-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-block-end: 22px;
+  padding-inline: 18px 22px;
+  border: 1px solid var(--calendar-border);
+  border-radius: 14px;
+  background: var(--calendar-surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 750;
+  box-shadow: 0 5px 15px color-mix(in srgb, var(--bg) 32%, transparent);
+}
+
+.calendar-create-primary span {
+  color: var(--portal-accent);
+  font-size: 1.45rem;
+  font-weight: 400;
+}
+
+.calendar-create-primary:hover {
+  border-color: color-mix(in srgb, var(--portal-accent) 45%, var(--calendar-border));
+  transform: translateY(-1px);
+}
+
+.mini-calendar {
+  display: grid;
+  gap: 10px;
+}
+
+.mini-calendar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 6px;
+}
+
+.mini-calendar__header strong {
+  font-size: 0.82rem;
+}
+
+.mini-calendar__header span {
+  display: flex;
+}
+
+.mini-calendar__header button,
+.mini-calendar__grid button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-strong);
+  font: inherit;
+}
+
+.mini-calendar__header button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 1.2rem;
+}
+
+.mini-calendar__weekdays,
+.mini-calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+}
+
+.mini-calendar__weekdays span {
+  color: var(--calendar-muted);
+  font-size: 0.62rem;
+  font-weight: 850;
+}
+
+.mini-calendar__grid {
+  gap: 2px 0;
+}
+
+.mini-calendar__grid button {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 0.72rem;
+}
+
+.mini-calendar__grid button:hover {
+  background: var(--calendar-surface-raised);
+}
+
+.mini-calendar__day--outside {
+  opacity: 0.32;
+}
+
+.mini-calendar__day--today {
+  box-shadow: inset 0 0 0 1px var(--portal-accent);
+  color: var(--portal-accent) !important;
+  font-weight: 900 !important;
+}
+
+.mini-calendar__day--selected {
+  background: var(--portal-accent) !important;
+  color: #07131b !important;
+  font-weight: 900 !important;
+}
+
+.mini-calendar__day--busy::after {
+  position: absolute;
+  inset-block-end: 2px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.calendar-list {
+  display: grid;
+  gap: 5px;
+  margin-block-start: 24px;
+}
+
+.calendar-list h3 {
+  margin: 0 8px 7px;
+  font-size: 0.83rem;
+}
+
+.calendar-list label {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 9px;
+  align-items: center;
+  min-height: 36px;
+  padding-inline: 8px;
+  border-radius: 7px;
+  color: var(--muted-strong);
+  font-size: 0.79rem;
+  cursor: pointer;
+}
+
+.calendar-list label:hover {
+  background: var(--calendar-surface-raised);
+}
+
+.calendar-list input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--portal-accent);
+}
+
+.calendar-list__dot,
+.calendar-event-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.calendar-list__dot--event,
+.calendar-event-dot--event { background: var(--calendar-event-event); }
+.calendar-list__dot--task,
+.calendar-event-dot--task { background: var(--calendar-event-task); }
+.calendar-list__dot--deadline,
+.calendar-event-dot--deadline { background: var(--calendar-event-deadline); }
+.calendar-list__dot--meeting,
+.calendar-event-dot--meeting { background: var(--calendar-event-meeting); }
+.calendar-list__dot--personal,
+.calendar-event-dot--personal { background: var(--calendar-event-personal); }
+.calendar-event-dot--completed { background: var(--calendar-event-completed); }
+
+.calendar-canvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--calendar-bg);
+}
+
+.calendar-grid-shell {
+  height: 100%;
+  min-height: 0;
+  transition: opacity 120ms ease;
+}
+
+.calendar-grid-shell.is-refreshing {
+  opacity: 0.64;
+}
+
+.calendar-grid-shell .rbc-calendar {
+  height: 100%;
+  color: var(--text);
+}
+
+.calendar-grid-shell .rbc-time-view,
+.calendar-grid-shell .rbc-month-view {
+  border: 0;
+}
+
+.calendar-grid-shell .rbc-header {
+  min-height: 54px;
+  padding: 14px 4px 8px;
+  border-color: var(--calendar-border);
+  color: var(--muted-strong);
+  font-size: 0.72rem;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+
+.calendar-grid-shell .rbc-header.rbc-today {
+  color: var(--portal-accent);
+}
+
+.calendar-grid-shell .rbc-time-header {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  border-color: var(--calendar-border);
+  background: var(--calendar-surface);
+}
+
+.calendar-grid-shell .rbc-time-header-content,
+.calendar-grid-shell .rbc-time-content,
+.calendar-grid-shell .rbc-time-content > * + * > *,
+.calendar-grid-shell .rbc-timeslot-group,
+.calendar-grid-shell .rbc-day-bg + .rbc-day-bg,
+.calendar-grid-shell .rbc-month-row,
+.calendar-grid-shell .rbc-month-view {
+  border-color: var(--calendar-border);
+}
+
+/* Keep 15-minute snapping without drawing every sub-slot like a full row. */
+.calendar-grid-shell .rbc-day-slot .rbc-time-slot {
+  border-top-color: color-mix(in srgb, var(--calendar-border) 28%, transparent);
+}
+
+.calendar-grid-shell .rbc-day-slot .rbc-time-slot:first-child {
+  border-top-color: transparent;
+}
+
+.calendar-grid-shell .rbc-time-content {
+  overflow-y: auto;
+}
+
+.calendar-grid-shell .rbc-time-gutter,
+.calendar-grid-shell .rbc-time-header-gutter {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 6;
+  min-width: 58px;
+  background: var(--calendar-surface);
+}
+
+.calendar-grid-shell .rbc-label,
+.calendar-grid-shell .rbc-agenda-time-cell,
+.calendar-grid-shell .rbc-agenda-date-cell {
+  color: var(--calendar-muted);
+  font-size: 0.68rem;
+}
+
+.calendar-grid-shell .rbc-timeslot-group {
+  min-height: 68px;
+  border-bottom-color: color-mix(in srgb, var(--calendar-border) 86%, transparent);
+}
+
+.calendar-grid-shell .rbc-day-bg,
+.calendar-grid-shell .rbc-month-row {
+  background: var(--calendar-bg);
+}
+
+.calendar-grid-shell .rbc-off-range-bg {
+  background: color-mix(in srgb, var(--calendar-surface-raised) 72%, transparent);
+}
+
+.calendar-grid-shell .rbc-today {
+  background: var(--calendar-today-bg);
+}
+
+.calendar-grid-shell .rbc-current-time-indicator {
+  z-index: 5;
+  height: 2px;
+  background: var(--calendar-current-time);
+}
+
+.calendar-grid-shell .rbc-current-time-indicator::before {
+  position: absolute;
+  inset-inline-start: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: inherit;
+  content: "";
+}
+
+.calendar-grid-shell .rbc-event {
+  min-height: 24px;
+  padding: 3px 6px;
+  border: 0;
+  border-inline-start: 3px solid color-mix(in srgb, #fff 38%, transparent);
+  border-radius: 5px;
+  background: var(--calendar-item-color) !important;
+  color: #fff;
+  box-shadow: 0 2px 7px rgba(2, 6, 23, 0.18);
+}
+
+.calendar-grid-shell .rbc-event.is-complete {
+  opacity: 0.58;
+}
+
+.calendar-grid-shell .rbc-event:focus {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.calendar-event-content {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.calendar-event-content strong,
+.calendar-event-content small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-event-content strong {
+  color: inherit !important;
+  font-size: 0.72rem;
+}
+
+.calendar-event-content small {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 0.64rem;
+}
+
+.calendar-grid-shell .rbc-date-cell {
+  padding: 7px 9px;
+  color: var(--muted-strong);
+  font-size: 0.76rem;
+}
+
+.calendar-grid-shell .rbc-date-cell.rbc-now > a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--portal-accent);
+  color: #07131b;
+}
+
+.calendar-grid-shell .rbc-show-more {
+  margin-inline: 5px;
+  color: var(--portal-accent);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.calendar-grid-shell .rbc-overlay,
+.calendar-grid-shell .rbc-agenda-view {
+  border-color: var(--calendar-border);
+  background: var(--calendar-surface);
+  color: var(--text);
+}
+
+.calendar-grid-shell .rbc-overlay {
+  border-radius: 9px;
+  box-shadow: var(--shadow-lg);
+}
+
+.calendar-grid-shell .rbc-agenda-view {
+  padding: 18px;
+  overflow: auto;
+}
+
+.calendar-grid-shell .rbc-agenda-view table,
+.calendar-grid-shell .rbc-agenda-view td,
+.calendar-grid-shell .rbc-agenda-view th {
+  border-color: var(--calendar-border) !important;
+}
+
+.calendar-grid-shell .rbc-agenda-view th {
+  padding: 10px;
+  background: var(--calendar-surface-raised);
+}
+
+.calendar-grid-shell .rbc-agenda-view td {
+  padding: 13px 10px;
+}
+
+.calendar-tasks-sidebar {
+  border-inline-start: 1px solid var(--calendar-border);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.calendar-tasks-sidebar--hidden {
+  display: none;
+}
+
+.calendar-tasks-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 12px 14px;
+  border-block-end: 1px solid var(--calendar-border);
+}
+
+.calendar-tasks-header > div {
+  display: grid;
+  gap: 2px;
+}
+
+.calendar-tasks-header span {
+  color: var(--calendar-muted);
+  font-size: 0.63rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.calendar-tasks-header strong {
+  font-size: 0.82rem;
+}
+
+.calendar-tasks-header button {
+  min-height: 34px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--calendar-surface-raised);
+  color: var(--portal-accent);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.calendar-task-filters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 12px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--calendar-surface-raised);
+}
+
+.calendar-task-filters button {
+  min-width: 0;
+  min-height: 30px;
+  padding-inline: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--calendar-muted);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+
+@container (max-width: 1180px) {
+  .calendar-app-header {
+    grid-template-columns: 210px minmax(0, 1fr) auto;
+  }
+
+  .calendar-app-body,
+  .calendar-app-body--tasks-hidden {
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+
+  .calendar-tasks-sidebar {
+    position: absolute;
+    z-index: 30;
+    inset-block: 68px 0;
+    inset-inline-end: 0;
+    width: min(320px, 88%);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+.calendar-task-filters button.active {
+  background: var(--calendar-surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(2, 6, 23, 0.16);
+}
+
+.calendar-quick-task {
+  display: grid;
+  gap: 8px;
+  margin: 12px;
+  padding: 12px;
+  border: 1px solid var(--calendar-border);
+  border-radius: 9px;
+  background: var(--calendar-surface-raised);
+}
+
+.calendar-quick-task input {
+  min-width: 0;
+  min-height: 38px;
+  padding-inline: 10px;
+  border: 1px solid var(--calendar-border);
+  border-radius: 7px;
+  background: var(--calendar-surface);
+  color: var(--text);
+}
+
+.calendar-quick-task > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.calendar-quick-task button {
+  min-height: 34px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 7px;
+}
+
+.calendar-task-list {
+  display: grid;
+  padding: 0 12px 16px;
+}
+
+.calendar-task-list article {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--calendar-border);
+}
+
+.calendar-task-check {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  padding: 0;
+  border: 2px solid var(--calendar-event-task);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--calendar-event-task);
+  font-size: 0.68rem;
+}
+
+.calendar-task-check--readonly {
+  border-color: var(--calendar-event-deadline);
+}
+
+.calendar-task-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
+
+.calendar-task-copy strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-task-copy span,
+.calendar-task-copy small {
+  color: var(--calendar-muted);
+  font-size: 0.66rem;
+}
+
+.calendar-task-list article.is-complete {
+  opacity: 0.58;
+}
+
+.calendar-task-list article.is-complete strong {
+  text-decoration: line-through;
+}
+
+.calendar-empty-copy {
+  padding: 18px 6px;
+  color: var(--calendar-muted);
+  font-size: 0.76rem;
+}
+
+.calendar-status-message,
+.calendar-error-state {
+  position: absolute;
+  z-index: 12;
+  inset-inline: 16px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--calendar-border);
+  border-radius: 9px;
+  background: var(--calendar-surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+.calendar-status-message button {
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+  color: var(--calendar-muted);
+}
+
+.calendar-error-state {
+  top: 50%;
+  inset-inline: 50%;
+  display: grid;
+  width: min(420px, calc(100% - 32px));
+  min-height: 160px;
+  padding: 22px;
+  text-align: center;
+  transform: translate(50%, -50%);
+}
+
+[dir="ltr"] .calendar-error-state {
+  transform: translate(-50%, -50%);
+}
+
+.calendar-error-state span {
+  color: var(--calendar-muted);
+  font-size: 0.78rem;
+}
+
+.calendar-error-state button {
+  justify-self: center;
+  min-height: 36px;
+  padding-inline: 15px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--portal-accent);
+  color: #07131b;
+  font-weight: 800;
+}
+
+.calendar-search-results {
+  position: fixed;
+  z-index: 60;
+  inset-block-start: 58px;
+  inset-inline-end: 126px;
+  display: grid;
+  width: min(410px, calc(100vw - 24px));
+  max-height: 440px;
+  overflow: auto;
+  padding: 7px;
+  border: 1px solid var(--calendar-border);
+  border-radius: 10px;
+  background: var(--calendar-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.calendar-search-results > button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
+
+.calendar-search-results > button:hover {
+  background: var(--calendar-surface-raised);
+}
+
+.calendar-search-results > button > span:last-child {
+  display: grid;
+  gap: 3px;
+}
+
+.calendar-search-results strong {
+  font-size: 0.78rem;
+}
+
+.calendar-search-results small,
+.calendar-search-results > p {
+  color: var(--calendar-muted);
+  font-size: 0.68rem;
+}
+
+.calendar-dialog-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(2, 6, 23, 0.44);
+  backdrop-filter: blur(5px);
+}
+
+.calendar-event-popover,
+.calendar-event-form-modal {
+  width: min(520px, 100%);
+  max-height: min(760px, calc(100dvh - 36px));
+  overflow: auto;
+  border: 1px solid var(--calendar-border);
+  border-radius: 12px;
+  background: var(--calendar-surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xl);
+}
+
+.calendar-event-popover {
+  width: min(430px, 100%);
+  padding: 18px;
+}
+
+.calendar-event-popover__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+
+.calendar-event-popover__header .calendar-event-dot {
+  margin-top: 7px;
+}
+
+.calendar-event-popover h3,
+.calendar-event-form-modal h3 {
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.calendar-event-popover p {
+  margin: 5px 0 0;
+  color: var(--calendar-muted);
+  font-size: 0.76rem;
+}
+
+.calendar-event-popover__header > button,
+.calendar-event-form-modal header > button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--calendar-surface-raised);
+  color: var(--calendar-muted);
+  font-size: 1.1rem;
+}
+
+.calendar-event-popover dl {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0;
+}
+
+.calendar-event-popover dl > div {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 10px;
+  padding: 8px 0;
+  border-block-end: 1px solid var(--calendar-border);
+}
+
+.calendar-event-popover dt {
+  color: var(--calendar-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.calendar-event-popover dd {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.calendar-event-popover__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.calendar-event-popover__actions button,
+.calendar-event-form-modal footer button {
+  min-height: 36px;
+  padding-inline: 11px;
+  border: 1px solid var(--calendar-border);
+  border-radius: 7px;
+  background: var(--calendar-surface-raised);
+  color: var(--muted-strong);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.calendar-event-popover__actions button.danger {
+  color: var(--danger);
+}
+
+.calendar-event-form-modal {
+  padding: 0 20px 20px;
+}
+
+.calendar-event-form-modal > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-inline: -20px;
+  margin-block-end: 18px;
+  padding: 16px 20px;
+  border-block-end: 1px solid var(--calendar-border);
+  background: var(--calendar-surface);
+}
+
+.calendar-event-form-modal header span {
+  color: var(--calendar-muted);
+  font-size: 0.65rem;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.calendar-event-form-modal form,
+.calendar-event-form-modal label {
+  display: grid;
+  gap: 7px;
+}
+
+.calendar-event-form-modal form {
+  gap: 14px;
+}
+
+.calendar-event-form-modal label > span {
+  color: var(--calendar-muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
+.calendar-event-form-modal input,
+.calendar-event-form-modal select,
+.calendar-event-form-modal textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: 10px;
+  border: 1px solid var(--calendar-border);
+  border-radius: 7px;
+  background: var(--calendar-surface-raised);
+  color: var(--text);
+}
+
+.calendar-event-form-modal textarea {
+  min-height: 88px;
+  padding-block: 9px;
+  resize: vertical;
+}
+
+.calendar-event-form-modal .calendar-form-title {
+  min-height: 48px;
+  padding-inline: 2px;
+  border: 0;
+  border-block-end: 2px solid var(--portal-accent);
+  border-radius: 0;
+  background: transparent;
+  font-size: 1.28rem;
+}
+
+.calendar-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.calendar-form-tabs {
+  display: flex;
+  gap: 7px;
+}
+
+.calendar-form-tabs button {
+  min-height: 34px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--calendar-surface-raised);
+  color: var(--calendar-muted);
+  font-weight: 800;
+}
+
+.calendar-form-tabs button.active {
+  background: color-mix(in srgb, var(--portal-accent) 18%, var(--calendar-surface-raised));
+  color: var(--portal-accent);
+}
+
+.calendar-event-form-modal .calendar-form-checkbox {
+  display: flex;
+  align-items: center;
+}
+
+.calendar-form-checkbox input {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--portal-accent);
+}
+
+.calendar-event-form-modal footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-block-start: 4px;
+}
+
+.calendar-event-form-modal footer .primary-button {
+  border-color: transparent;
+  background: var(--portal-accent);
+  color: #07131b;
+}
+
+.calendar-mobile-only {
+  display: none;
+}
+
+@media (max-width: 1240px) {
+  .calendar-app-header {
+    grid-template-columns: 210px minmax(0, 1fr) auto;
+  }
+
+  .calendar-app-body,
+  .calendar-app-body--tasks-hidden {
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+
+  .calendar-tasks-sidebar {
+    position: absolute;
+    z-index: 30;
+    inset-block: 68px 0;
+    inset-inline-end: 0;
+    width: min(320px, 88vw);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+@media (max-width: 900px) {
+  .calendar-mobile-only {
+    display: grid;
+  }
+
+  .calendar-desktop-only {
+    display: none;
+  }
+
+  .calendar-app-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    min-height: 60px;
+    padding-inline: 10px;
+  }
+
+  .calendar-app-header__identity .calendar-app-mark,
+  .calendar-app-header__identity > strong {
+    display: none;
+  }
+
+  .calendar-app-header__navigation {
+    justify-content: center;
+  }
+
+  .calendar-app-header__navigation h2 {
+    max-width: 34vw;
+    overflow: hidden;
+    font-size: 0.9rem;
+    text-overflow: ellipsis;
+  }
+
+  .calendar-app-header__navigation .calendar-today-button {
+    display: none;
+  }
+
+  .calendar-app-header__actions .calendar-search,
+  .calendar-view-select select {
+    max-width: 92px;
+  }
+
+  .calendar-app-body,
+  .calendar-app-body--tasks-hidden {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100dvh - 60px);
+  }
+
+  .calendar-app-sidebar {
+    position: fixed;
+    z-index: 80;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: min(280px, 88vw);
+    transform: translateX(-105%);
+    transition: transform 160ms ease;
+    box-shadow: var(--shadow-xl);
+  }
+
+  [dir="rtl"] .calendar-app-sidebar {
+    transform: translateX(105%);
+  }
+
+  .calendar-app-sidebar--open {
+    transform: translateX(0) !important;
+  }
+
+  .calendar-sidebar-close {
+    width: 100%;
+    min-height: 40px;
+    margin-block-start: 18px;
+    border: 1px solid var(--calendar-border);
+    border-radius: 7px;
+    background: var(--calendar-surface-raised);
+    color: var(--text);
+  }
+
+  .calendar-grid-shell .rbc-time-gutter,
+  .calendar-grid-shell .rbc-time-header-gutter {
+    min-width: 48px;
+  }
+
+  .calendar-tasks-sidebar {
+    inset-block-start: 60px;
+  }
+}
+
+@media (max-width: 620px) {
+  .calendar-app-header__actions .calendar-search {
+    display: none;
+  }
+
+  .calendar-app-header__navigation {
+    gap: 2px;
+  }
+
+  .calendar-icon-button {
+    width: 34px;
+  }
+
+  .calendar-app-header__navigation h2 {
+    margin-inline: 2px;
+    max-width: 26vw;
+  }
+
+  .calendar-grid-shell .rbc-calendar {
+    min-width: 0;
+  }
+
+  .calendar-grid-shell .rbc-header {
+    min-height: 46px;
+    padding-inline: 1px;
+    font-size: 0.61rem;
+  }
+
+  .calendar-grid-shell .rbc-event {
+    padding-inline: 3px;
+  }
+
+  .calendar-event-content strong {
+    font-size: 0.64rem;
+  }
+
+  .calendar-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .calendar-event-form-modal {
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+  }
+
+  .calendar-dialog-layer {
+    padding: 8px;
+  }
+}
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-page__intro--glass,
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-panel,
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-card,
@@ -11907,9 +13770,165 @@ h1 {
 }
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__metrics div,
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__chips span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__owner,
 :root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__work button {
   border-color: var(--admin-border);
   background: transparent;
+}
+
+/* Account Manager Admin theme reconciliation. Earlier shared overrides style the
+   shell chrome; these final portal-scoped values keep the page body in the same
+   mode instead of mixing a light sidebar with dark dashboard panels. */
+:root[data-theme="light"] .portal-shell--accountManagerAdmin {
+  --bg: #f3f5fb;
+  --surface: #ffffff;
+  --surface-strong: #ffffff;
+  --surface-muted: #f7f9ff;
+  --surface-hover: #eef2fb;
+  --border: #e2e8f3;
+  --border-strong: #d5deed;
+  --text: #142b68;
+  --muted: #71819b;
+  --muted-strong: #52627c;
+  --primary: #6d5fda;
+  --primary-deep: #5947c7;
+  --primary-soft: rgba(109, 95, 218, 0.12);
+  --portal-accent: #7357d9;
+  --success: #16a978;
+  --warning: #c77a14;
+  --danger: #dc4f63;
+  --shadow-md: 0 5px 18px rgba(37, 58, 112, 0.05);
+  --shadow-lg: 0 12px 30px rgba(37, 58, 112, 0.08);
+  --shadow-xl: 0 22px 48px rgba(37, 58, 112, 0.13);
+  --admin-bg: #f3f5fb;
+  --admin-panel: #ffffff;
+  --admin-panel-2: #f8faff;
+  --admin-border: #e2e8f3;
+  --admin-muted: #71819b;
+  --admin-cyan: #0f91b2;
+  --admin-amber: #b97413;
+  --admin-red: #dc4f63;
+  --admin-green: #159e63;
+  --admin-surface: #ffffff;
+  background: var(--admin-bg);
+  color: var(--text);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-main {
+  background: var(--admin-bg);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-topbar {
+  border-color: var(--admin-border);
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-topbar h1,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-user strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-page__intro h2,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .section-intro h2,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .section-intro h3,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-panel h2,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-panel h3,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-card strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-command-stat strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-section > header h3,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card h3,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__owner strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__metrics dd,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__chips strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__work strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-dashboard-panel > header h3,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-team-load-row__top strong {
+  color: var(--text);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-command-stat--risk strong {
+  color: #b4233a;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-command-stat--watch strong {
+  color: #91560a;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-command-stat--good strong {
+  color: #087a46;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-command-stat--brand strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-summary .portal-card strong:not(.status-pill) {
+  color: #142b68;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-breadcrumbs,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-user span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-page__intro p,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .section-intro p,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-panel p,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-card span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-card small,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-command-stat span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-command-stat small,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-section > header p,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__status,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__owner small,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__metrics dt,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__work span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-dashboard-panel > header p,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-panel-empty,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-attention-row--head,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-recent-row--head,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-team-load-row__top small,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-team-load-row__meta {
+  color: var(--admin-muted);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-page__intro--glass,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-panel,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-card,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .portal-table-wrap,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .empty-state,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .loading-state,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-command-stat,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-dashboard-panel,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-workload-card,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-team-card,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-performance-grid article,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-detail-list div {
+  border-color: var(--admin-border);
+  background: var(--admin-panel);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-page .portal-page__intro--glass {
+  background: #ffffff;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__metrics div,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__chips span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__owner,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__work button,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-attention-row,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-recent-row,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-team-load-row {
+  border-color: var(--admin-border);
+  background: transparent;
+  color: var(--text);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-brand-card__chips span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-load-bar,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-chart-summary {
+  background: var(--admin-panel-2);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-attention-row:not(.admin-attention-row--head):hover,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-team-load-row:hover {
+  background: #f7f4ff;
 }
 @media (max-width: 1040px) {
   .portal-shell--accountManagerAdmin.portal-shell--mobile-menu-open::before { position: fixed; z-index: 35; inset: 0; content: ""; background: rgba(3, 7, 18, .64); }
@@ -11934,6 +13953,201 @@ h1 {
   .admin-filter-bar, .admin-inline-form { align-items: stretch; }
   .admin-filter-bar .field, .admin-inline-form .field { min-width: 100%; }
   .admin-management-form { grid-template-columns: 1fr; }
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio .portal-panel,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio .portal-card,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio .admin-team-load-row {
+  color: var(--text);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio h3,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio dd,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio td strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-summary .portal-card strong {
+  color: #142b68 !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio p,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio small,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio span:not(.status-pill):not(.admin-person-dot),
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-summary .portal-card span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-summary .portal-card small {
+  color: #667897 !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio .eyebrow,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-summary .portal-card > span:first-child {
+  color: #6d5fda !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio .status-pill,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-progress-studio .admin-person-dot {
+  color: inherit;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .portal-panel,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-sidebar,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-main,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-properties,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-command-stat,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-focus-card,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-group__item,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-capacity-item,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-row,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-queue-health span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-properties__grid div {
+  border-color: var(--admin-border);
+  background: #ffffff;
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-task-studio-filters {
+  border-color: var(--admin-border);
+  background: #ffffff;
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-task-studio-filters label span {
+  color: #667897;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-task-studio-filters input,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-task-studio-filters select {
+  border-color: #d8e2ed;
+  background: #ffffff;
+  color: #142b68;
+  box-shadow: inset 0 1px 0 rgba(20, 43, 104, 0.03);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-task-studio-filters input::placeholder {
+  color: #8fa0ba;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-task-studio-filters input:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-task-studio-filters select:focus {
+  border-color: #8b7cf0;
+  box-shadow: 0 0 0 4px rgba(139, 124, 240, 0.12);
+  outline: none;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio h3,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-row__title strong {
+  color: #142b68 !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio p,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio small,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio span:not(.status-pill):not(.admin-person-dot):not(.studio-plane-row__id):not(.avatar),
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-row__title small,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-properties__copy {
+  color: #667897 !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .eyebrow,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-group > strong,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-list__header span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-command-stat span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-focus-card span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-properties__grid span {
+  color: #6d5fda !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-row--active,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-group__item--active,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-capacity-item--active {
+  border-color: #8b7cf0;
+  background: #f4f1ff;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .studio-plane-row__id,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .admin-person-dot,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .account-manager-admin-task-studio .avatar {
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field-grid {
+  color: var(--text);
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .checkbox-field span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form label span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form label span,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar label span {
+  color: #667897 !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field input,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field select,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field textarea,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .compact-select select,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form input,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form select,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form textarea,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form input,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form select,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form textarea,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar input,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar select {
+  border-color: #d8e2ed !important;
+  background: #ffffff !important;
+  color: #142b68 !important;
+  box-shadow: inset 0 1px 0 rgba(20, 43, 104, 0.03) !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field input::placeholder,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field textarea::placeholder,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form input::placeholder,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form textarea::placeholder,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form input::placeholder,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form textarea::placeholder,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar input::placeholder {
+  color: #9aa8bc !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field input:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field select:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .field textarea:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .compact-select select:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form input:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form select:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-inline-form textarea:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form input:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form select:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-form textarea:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar input:focus,
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .admin-filter-bar select:focus {
+  border-color: #8b7cf0 !important;
+  box-shadow: 0 0 0 4px rgba(139, 124, 240, 0.12) !important;
+  outline: none;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .primary-button {
+  border-color: #6654d9 !important;
+  background: linear-gradient(135deg, #6d5fda, #5a49ca) !important;
+  color: #ffffff !important;
+  box-shadow: 0 9px 20px rgba(109, 95, 218, 0.18) !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .secondary-button {
+  border-color: #d8e0ed !important;
+  background: #ffffff !important;
+  color: #405789 !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme="light"] .portal-shell--accountManagerAdmin .text-button {
+  color: #5266c7 !important;
 }
 
 /* Dashboard replica */
@@ -12895,9 +15109,43 @@ h1 {
   margin-inline: auto;
 }
 
+.photographer-intake-grid,
+.photography-processing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.photography-processing-grid {
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+}
+
+.photographer-intake-card {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-height: 17rem;
+}
+
+.photographer-file-button {
+  position: relative;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.photographer-file-button input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 @media (max-width: 760px) {
   .photography-gallery,
-  .photography-category-grid {
+  .photography-category-grid,
+  .photographer-intake-grid {
     grid-template-columns: 1fr;
   }
 }

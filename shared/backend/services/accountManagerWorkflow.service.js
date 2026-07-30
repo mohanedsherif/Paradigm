@@ -98,6 +98,7 @@ const WORKFLOWS = {
     initial: 'draft',
     statuses: new Set([
       'draft', 'link_generated', 'waiting_for_upload', 'uploading', 'submitted',
+      'processing', 'partially_ready', 'ready', 'failed', 'revoked',
       'under_review', 'changes_requested', 'resubmitted', 'am_editing',
       'approved', 'completed', 'cancelled', 'expired', 'archived',
       'assigned', 'accepted', 'in_progress'
@@ -107,7 +108,12 @@ const WORKFLOWS = {
       link_generated: ['waiting_for_upload', 'cancelled', 'expired'],
       waiting_for_upload: ['uploading', 'cancelled', 'expired'],
       uploading: ['submitted', 'resubmitted', 'cancelled'],
-      submitted: ['under_review', 'cancelled'],
+      submitted: ['processing', 'under_review', 'cancelled'],
+      processing: ['partially_ready', 'ready', 'failed', 'under_review', 'cancelled'],
+      partially_ready: ['processing', 'ready', 'failed', 'under_review', 'cancelled'],
+      ready: ['under_review', 'approved', 'completed', 'cancelled'],
+      failed: ['processing', 'partially_ready', 'cancelled'],
+      revoked: ['waiting_for_upload', 'archived'],
       under_review: ['changes_requested', 'am_editing', 'approved', 'cancelled'],
       changes_requested: ['uploading', 'resubmitted', 'cancelled'],
       resubmitted: ['under_review', 'cancelled'],

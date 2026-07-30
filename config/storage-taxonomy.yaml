@@ -7,6 +7,30 @@ defaultAllowedExtensions:
   - .tif
   - .tiff
 categories:
+  setup:
+    order: 90
+    displayName: Setup
+    folderName: Setup
+    photographerUpload: true
+    required: true
+    maxFileCount: 5000
+    synonyms:
+      - Setup
+      - Event Setup
+      - Production Setup
+    description: Stage, podium, backdrop, branding, registration, ballroom, booths, lighting, and signage
+  general:
+    order: 91
+    displayName: General Pictures
+    folderName: General
+    photographerUpload: true
+    required: true
+    maxFileCount: 5000
+    synonyms:
+      - General
+      - General Pictures
+      - Event Photography
+    description: People, speakers, guests, activities, crowd, ceremony, networking, and general event photography
   people:
     order: 1
     displayName: People

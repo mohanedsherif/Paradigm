@@ -8,7 +8,8 @@ const databaseFile = path.join(os.tmpdir(), `paradigm-account-manager-admin-${pr
 process.env.PARADIGM_DATABASE_FILE = databaseFile;
 process.env.NODE_ENV = 'test';
 
-const { insertRows, listRows } = await import('../services/localDatabase.service.js');
+const { insertRows, listRows, updateRows } = await import('../services/localDatabase.service.js');
+const { hashPassword } = await import('../services/password.service.js');
 const service = await import('../services/accountManagerAdmin.service.js');
 const { accountManagerAdminNavigation } = await import('../../../departments/account-management/frontend/config.js');
 const app = (await import('../../../app/backend/app.js')).default;
@@ -144,6 +145,8 @@ test('reports contain actual current counts and workload explanations', () => {
 });
 
 test('HTTP role isolation denies normal Account Manager and allows Admin', async () => {
+  updateRows('users', [{ column: 'id', value: normal.id }], { password: hashPassword('account123'), disabled: false });
+  updateRows('users', [{ column: 'id', value: admin.id }], { password: hashPassword('accountadmin123'), disabled: false });
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;

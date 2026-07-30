@@ -19,24 +19,6 @@ import {
 } from '../components/AccountManagerUi.jsx';
 
 const requestTypes = ['IMAGE_SELECTION', 'IMAGE_EDITING', 'METADATA_CORRECTION', 'PR_PACKAGE', 'PROPOSAL_MEDIA', 'SOCIAL_MEDIA_EXPORT', 'WEBSITE_EXPORT', 'PRESS_EXPORT', 'PHOTO_UPDATE', 'MISSING_MEDIA_SEARCH', 'RE_CATEGORIZATION', 'URGENT_CLIENT_REQUEST', 'OTHER'];
-const defaultPhotographyCategories = [
-  ['people', 'People'],
-  ['podiums', 'Podium'],
-  ['stage_setups', 'Stage Setups'],
-  ['backdrops', 'Backdrop'],
-  ['signage', 'Signage'],
-  ['logos', 'Logos'],
-  ['gates', 'Gates'],
-  ['registration_counters', 'Registration Counter'],
-  ['ballroom_layouts', 'Ballroom Layouts'],
-  ['chairs_and_side_tables', 'Chairs & Side Tables'],
-  ['lighting_systems', 'Lighting System'],
-  ['exhibition_booths', 'Exhibition Booths'],
-  ['mockups', 'Mockups'],
-  ['giveaways', 'Giveaways'],
-  ['other', 'Other'],
-];
-
 function formatBytes(value) {
   const bytes = Number(value || 0);
   if (bytes >= 1024 ** 3) return `${Math.round(bytes / 1024 ** 3 * 10) / 10} GB`;
@@ -249,50 +231,58 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
   const [params] = useSearchParams();
   const [showCreate, setShowCreate] = useState(Boolean(params.get('eventId')) || params.get('create') === '1');
   const [form, setForm] = useState({
-    clientId: params.get('clientId') || '',
     eventId: params.get('eventId') || '',
     title: '',
     photographerName: '',
     photographerEmail: '',
     photographerPhone: '',
-    photographyDate: '',
-    startTime: '',
-    endTime: '',
-    venue: '',
+    photographerAgency: '',
     uploadDeadline: '',
     linkExpirationDate: '',
     instructions: '',
     notes: '',
-    allowExtraCategories: true,
-    requiredCategories: ['people', 'podiums', 'stage_setups', 'backdrops', 'logos', 'registration_counters', 'exhibition_booths'],
-    customCategory: '',
   });
+  const [createdTask, setCreatedTask] = useState(null);
+  const [filters, setFilters] = useState({ search: '', status: '' });
   const [selectedMedia, setSelectedMedia] = useState([]);
   const [targetCategory, setTargetCategory] = useState('');
   const [changeMessage, setChangeMessage] = useState('');
   const [reviewNote, setReviewNote] = useState('');
+  const [extendedExpiry, setExtendedExpiry] = useState('');
   const action = useAccountManagerAction();
-  const resource = useAccountManagerResource(() => taskId ? accountManagerApi.getPhotographerTask(taskId) : accountManagerApi.listPhotographerTasks(), taskId ? `photography-task:${taskId}` : 'photography-tasks');
+  const resource = useAccountManagerResource(() => taskId ? accountManagerApi.getPhotographerTask(taskId) : accountManagerApi.listPhotographerTasks(filters), taskId ? `photography-task:${taskId}` : `photography-tasks:${JSON.stringify(filters)}`);
+  const eventsResource = useAccountManagerResource(() => taskId ? Promise.resolve({ items: [] }) : accountManagerApi.listEvents({ pageSize: 100 }), taskId ? 'photography-events:none' : 'photography-events');
+  const events = asAccountManagerList(eventsResource.data);
+  const selectedEvent = events.find((item) => String(item.id) === String(form.eventId));
   const record = taskId ? resource.data || {} : {};
   const items = taskId ? [] : asAccountManagerList(resource.data);
   const media = record.media || [];
   const categories = record.categories || [];
   const status = String(record.status || '').toLowerCase();
-  const canReview = ['submitted', 'resubmitted', 'under_review', 'am_editing'].includes(status);
+  const canReview = ['submitted', 'resubmitted', 'processing', 'partially_ready', 'ready', 'under_review', 'am_editing'].includes(status);
   const editableByAm = ['under_review', 'am_editing'].includes(status);
 
   function setField(key, value) { setForm((current) => ({ ...current, [key]: value })); }
-  function toggleRequired(key) {
-    setForm((current) => ({ ...current, requiredCategories: current.requiredCategories.includes(key) ? current.requiredCategories.filter((item) => item !== key) : [...current.requiredCategories, key] }));
-  }
   function toggleMedia(mediaId) {
     setSelectedMedia((current) => current.includes(mediaId) ? current.filter((id) => id !== mediaId) : [...current, mediaId]);
   }
-  async function runAndRefresh(fn, success) { const result = await action.run(fn, success); if (result) resource.retry(); }
+  async function runAndRefresh(fn, success) {
+    const result = await action.run(fn, success);
+    if (result?.taskNumber && taskId) resource.setData(result);
+    else if (result) resource.retry();
+  }
   async function createTask(event) {
     event.preventDefault();
-    const result = await action.run(() => accountManagerApi.createPhotographerTask({ ...form, customCategories: form.customCategory ? [form.customCategory] : [] }), t('accountManager.messages.photographerTaskCreated'));
-    if (result) { setShowCreate(false); resource.retry(); }
+    const result = await action.run(() => accountManagerApi.createPhotographerTask({
+      ...form,
+      title: form.title || `${selectedEvent?.name || 'Event'} photography delivery`,
+      clientId: selectedEvent?.clientId,
+      photographyDate: selectedEvent?.eventDate,
+      venue: selectedEvent?.venue || selectedEvent?.location,
+      allowExtraCategories: false,
+      requiredCategories: ['setup', 'general'],
+    }), t('accountManager.messages.photographerTaskCreated'));
+    if (result) { setCreatedTask(result); setShowCreate(false); resource.retry(); }
   }
   async function copyLink() {
     const link = normalizePublicLink(record.currentLink?.publicUrl || record.currentLink?.uploadUrl || '');
@@ -306,7 +296,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
           <AccountManagerSummary items={[
             { label: 'Images', value: record.progress?.imageCount || 0 },
             { label: 'Total Size', value: record.progress?.totalSizeLabel || '0 B' },
-            { label: 'Categories', value: `${record.progress?.completedRequiredCategoryCount || 0} / ${record.progress?.requiredCategoryCount || categories.length || 0}` },
+            { label: 'Upload Buckets', value: `${record.progress?.completedRequiredCategoryCount || 0} / ${record.progress?.requiredCategoryCount || categories.length || 2}` },
             { label: 'Upload Errors', value: record.progress?.failedFiles || 0 },
             { label: 'Delivery', value: `Version ${record.currentDeliveryVersion || Math.max(1, record.deliveries?.length || 1)}` },
             { label: 'Status', value: <AccountManagerStatus value={record.status} /> },
@@ -314,6 +304,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
           <AccountManagerSection title="Overview">
             <dl className="detail-metadata">
               <div><dt>Photographer</dt><dd>{record.photographerName || '-'}</dd></div>
+              <div><dt>Agency</dt><dd>{record.photographerAgency || '-'}</dd></div>
               <div><dt>Client</dt><dd>{record.clientName || '-'}</dd></div>
               <div><dt>Event</dt><dd>{record.eventName || '-'}</dd></div>
               <div><dt>Shoot Date</dt><dd>{formatAccountManagerDate(record.shootDate || record.eventDate)}</dd></div>
@@ -323,16 +314,28 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
             <p dir="auto">{record.instructions}</p>
           </AccountManagerSection>
           <AccountManagerSection title="Secure Photographer Link">
-            {record.currentLink ? <div className="connection-card"><div className="connection-card__copy"><strong>{record.currentLink.linkStatus}</strong><p><a href={normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)} target="_blank" rel="noreferrer">{normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)}</a></p></div></div> : <p>No active link generated.</p>}
+            {record.currentLink ? <div className="connection-card"><div className="connection-card__copy"><strong>{record.currentLink.linkStatus}</strong><p>{record.currentLink.publicUrl || record.currentLink.uploadUrl ? <a href={normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)} target="_blank" rel="noreferrer">{normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)}</a> : 'For security, the secret link is only shown when it is created or regenerated.'}</p></div></div> : <p>No active link generated.</p>}
             <div className="studio-actions">
-              <button className="secondary-button" type="button" onClick={copyLink}>Copy Link</button>
+              <button className="secondary-button" type="button" disabled={!record.currentLink?.publicUrl && !record.currentLink?.uploadUrl} onClick={copyLink}>Copy Link</button>
               {record.currentLink ? <a className="secondary-button" href={normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)} target="_blank" rel="noreferrer">Open Link</a> : null}
               <button className="secondary-button" type="button" onClick={() => runAndRefresh(() => accountManagerApi.regeneratePhotographerTaskLink(taskId), 'Link regenerated')}>Regenerate</button>
               <button className="secondary-button" type="button" onClick={() => runAndRefresh(() => accountManagerApi.disablePhotographerTaskLink(taskId), 'Link disabled')}>Disable</button>
             </div>
+            <div className="field-grid field-grid--double">
+              <AccountManagerField label="Extend expiration"><input type="datetime-local" value={extendedExpiry} onChange={(event) => setExtendedExpiry(event.target.value)} /></AccountManagerField>
+              <button className="secondary-button" type="button" disabled={!extendedExpiry} onClick={() => runAndRefresh(() => accountManagerApi.extendPhotographerTaskLink(taskId, extendedExpiry), 'Expiration extended')}>Extend Link</button>
+            </div>
           </AccountManagerSection>
-          <AccountManagerSection title="Required Categories">
+          <AccountManagerSection title="Photographer Upload Buckets" description="The photographer only chooses Setup or General. Detailed categories are assigned by the media pipeline.">
             <div className="photography-category-grid">{categories.map((category) => <article className="portal-card" key={category.key || category.id}><strong>{category.name}</strong><span>{category.imageCount || 0} images</span><small>{category.required ? (category.completed ? 'Complete' : 'Missing') : 'Optional'}</small></article>)}</div>
+          </AccountManagerSection>
+          <AccountManagerSection title="Processing">
+            <div className="photography-processing-grid">
+              {['UPLOADED', 'QUEUED', 'VALIDATING', 'CLASSIFYING', 'EMBEDDING', 'INDEXING', 'READY', 'NEEDS_REVIEW', 'FAILED'].map((stage) => {
+                const count = media.filter((item) => String(item.processingStatus || item.status || '').toUpperCase() === stage).length;
+                return <article className="portal-card" key={stage}><span>{stage.replaceAll('_', ' ')}</span><strong>{count}</strong></article>;
+              })}
+            </div>
           </AccountManagerSection>
           <AccountManagerSection title="Review Actions">
             <div className="studio-actions">
@@ -355,6 +358,9 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
           </AccountManagerSection>
           <AccountManagerSection title="Delivery Version History">
             <div className="activity-list">{(record.deliveries || []).map((delivery) => <article className="activity-item" key={delivery.id}><span className="activity-dot activity-dot--green" /><div><strong>Version {delivery.version} · {delivery.status}</strong><p>{delivery.imageCount} images · {formatBytes(delivery.totalSize)}</p><small>{formatAccountManagerDate(delivery.reviewedAt || delivery.createdAt)}</small></div></article>)}</div>
+          </AccountManagerSection>
+          <AccountManagerSection title="Activity History">
+            <div className="activity-list">{(record.activity || []).map((item) => <article className="activity-item" key={item.id}><span className="activity-dot activity-dot--blue" /><div><strong>{item.action}</strong><p>{item.detail || item.resource || ''}</p><small>{formatAccountManagerDate(item.createdAt || item.created_at)}</small></div></article>)}</div>
           </AccountManagerSection>
           <AccountManagerActionMessage error={action.error} success={action.success} />
         </AccountManagerResourceState>
@@ -387,31 +393,33 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
     <AccountManagerPermissionBoundary permission="account_manager.photographer_tasks.manage">
       <AccountManagerPage title="Photography Tasks" description="Manage photography assignments, photographer deliveries, media uploads and reviews." actions={<button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)}>+ Create Photography Task</button>}>
         <AccountManagerSummary items={[{ label: 'Total Tasks', value: summary.total }, { label: 'Waiting for Photographer', value: summary.waiting }, { label: 'Upload In Progress', value: summary.uploading }, { label: 'Waiting for Review', value: summary.review }, { label: 'Changes Requested', value: summary.changes }, { label: 'Completed', value: summary.completed }]} />
-        {showCreate ? <AccountManagerSection title="Create Photography Task">
+        {createdTask?.currentLink?.publicUrl || createdTask?.currentLink?.uploadUrl ? <AccountManagerSection title="Secure link created" description="Copy this link now. Paradigm stores only its hash and will not reveal the secret again.">
+          <div className="connection-card"><div className="connection-card__copy"><strong>{createdTask.taskNumber}</strong><p>{`${window.location.origin}${normalizePublicLink(createdTask.currentLink.publicUrl || createdTask.currentLink.uploadUrl)}`}</p></div></div>
+          <div className="studio-actions"><button className="primary-button" type="button" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}${normalizePublicLink(createdTask.currentLink.publicUrl || createdTask.currentLink.uploadUrl)}`)}>Copy secure link</button><AccountManagerLink to={`/account-manager/photography/tasks/${encodeURIComponent(createdTask.id)}`}>Open task</AccountManagerLink></div>
+        </AccountManagerSection> : null}
+        {showCreate ? <AccountManagerSection title="Create Photography Task" description="Select an authorized Paradigm event. Client, date, and location come from the event record.">
           <form className="stack-form" onSubmit={createTask}>
             <div className="field-grid field-grid--triple">
-              <AccountManagerField label="Client *"><input required value={form.clientId} onChange={(event) => setField('clientId', event.target.value)} /></AccountManagerField>
-              <AccountManagerField label="Event *"><input required value={form.eventId} onChange={(event) => setField('eventId', event.target.value)} /></AccountManagerField>
-              <AccountManagerField label="Task Title *"><input required value={form.title} onChange={(event) => setField('title', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Event *"><select required value={form.eventId} onChange={(event) => setField('eventId', event.target.value)}><option value="">Select event</option>{events.map((item) => <option key={item.id} value={item.id}>{item.name} · {formatAccountManagerDate(item.eventDate)}</option>)}</select></AccountManagerField>
+              <AccountManagerField label="Client"><input readOnly value={selectedEvent?.clientName || selectedEvent?.client?.name || selectedEvent?.clientId || ''} /></AccountManagerField>
+              <AccountManagerField label="Event date"><input readOnly value={selectedEvent?.eventDate || ''} /></AccountManagerField>
+              <AccountManagerField label="Location"><input readOnly value={selectedEvent?.venue || selectedEvent?.location || ''} /></AccountManagerField>
+              <AccountManagerField label="Task Title"><input value={form.title} onChange={(event) => setField('title', event.target.value)} placeholder={selectedEvent ? `${selectedEvent.name} photography delivery` : ''} /></AccountManagerField>
               <AccountManagerField label="Photographer Name *"><input required value={form.photographerName} onChange={(event) => setField('photographerName', event.target.value)} /></AccountManagerField>
               <AccountManagerField label="Photographer Email"><input type="email" value={form.photographerEmail} onChange={(event) => setField('photographerEmail', event.target.value)} /></AccountManagerField>
               <AccountManagerField label="Photographer Phone"><input value={form.photographerPhone} onChange={(event) => setField('photographerPhone', event.target.value)} /></AccountManagerField>
-              <AccountManagerField label="Photography Date *"><input required type="date" value={form.photographyDate} onChange={(event) => setField('photographyDate', event.target.value)} /></AccountManagerField>
-              <AccountManagerField label="Start Time"><input type="time" value={form.startTime} onChange={(event) => setField('startTime', event.target.value)} /></AccountManagerField>
-              <AccountManagerField label="End Time"><input type="time" value={form.endTime} onChange={(event) => setField('endTime', event.target.value)} /></AccountManagerField>
-              <AccountManagerField label="Venue *"><input required value={form.venue} onChange={(event) => setField('venue', event.target.value)} /></AccountManagerField>
-              <AccountManagerField label="Upload Deadline *"><input required type="date" value={form.uploadDeadline} onChange={(event) => setField('uploadDeadline', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Company / Agency"><input value={form.photographerAgency} onChange={(event) => setField('photographerAgency', event.target.value)} /></AccountManagerField>
+              <AccountManagerField label="Upload Deadline *"><input required type="datetime-local" value={form.uploadDeadline} onChange={(event) => setField('uploadDeadline', event.target.value)} /></AccountManagerField>
               <AccountManagerField label="Link Expiration Date"><input type="datetime-local" value={form.linkExpirationDate} onChange={(event) => setField('linkExpirationDate', event.target.value)} /></AccountManagerField>
             </div>
             <AccountManagerField label="Instructions"><textarea dir="auto" value={form.instructions} onChange={(event) => setField('instructions', event.target.value)} /></AccountManagerField>
             <AccountManagerField label="Notes"><textarea dir="auto" value={form.notes} onChange={(event) => setField('notes', event.target.value)} /></AccountManagerField>
-            <AccountManagerField label="Allow Extra Categories"><select value={form.allowExtraCategories ? 'yes' : 'no'} onChange={(event) => setField('allowExtraCategories', event.target.value === 'yes')}><option value="yes">Yes</option><option value="no">No</option></select></AccountManagerField>
-            <div className="photography-category-grid">{defaultPhotographyCategories.map(([key, label]) => <label className="portal-card photography-check" key={key}><input type="checkbox" checked={form.requiredCategories.includes(key)} onChange={() => toggleRequired(key)} /><span>{label}</span></label>)}</div>
-            <AccountManagerField label="+ Add Custom Category"><input value={form.customCategory} onChange={(event) => setField('customCategory', event.target.value)} placeholder="VIP Guests" /></AccountManagerField>
-            <button className="primary-button" type="submit" disabled={action.pending}>Create Photography Task</button>
+            <div className="photography-category-grid"><article className="portal-card"><strong>Setup</strong><span>Stage, podium, backdrop, branding, registration, ballroom, booths, lighting and signage.</span></article><article className="portal-card"><strong>General Pictures</strong><span>People, speakers, guests, activities, crowd, ceremony and networking.</span></article></div>
+            <button className="primary-button" type="submit" disabled={action.pending || eventsResource.loading}>Create Task & Generate Link</button>
             <AccountManagerActionMessage error={action.error} success={action.success} />
           </form>
         </AccountManagerSection> : null}
+        <section className="portal-panel"><div className="field-grid field-grid--double"><AccountManagerField label="Search"><input value={filters.search} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))} placeholder="Task, event, client or photographer" /></AccountManagerField><AccountManagerField label="Status"><select value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}><option value="">All statuses</option>{['waiting_for_upload', 'uploading', 'submitted', 'processing', 'partially_ready', 'ready', 'failed', 'expired', 'revoked'].map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></AccountManagerField></div></section>
         <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!items.length} emptyTitle={t('accountManager.states.noPhotographerTasks')} emptyMessage={t('accountManager.states.noPhotographerTasksMessage')}>
           <section className="portal-panel"><AccountManagerTable columns={columns} rows={items} /></section>
         </AccountManagerResourceState>

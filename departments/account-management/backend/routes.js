@@ -54,6 +54,7 @@ import {
   createAccountManagerPhotographerUpload,
   createAccountManagerProposal,
   disableAccountManagerPhotographerTaskLink,
+  extendAccountManagerPhotographerTaskLink,
   getAccountManagerPhotographerTask,
   getAccountManagerPhotographerUpload,
   getAccountManagerPhotographyUploadActivity,
@@ -131,9 +132,13 @@ import {
   reassignAccountManagerPackageReviewer,
   reassignAccountManagerAdminClient,
   reassignAccountManagerAdminEvent,
+  reassignAccountManagerAdminPhotographerTask,
+  regenerateAccountManagerAdminPhotographerTaskLink,
+  revokeAccountManagerAdminPhotographerTaskLink,
   reopenAccountManagerAdminTask,
   retryAccountManagerAdminEventOneDrive,
   retryAccountManagerAdminUpload,
+  retryAccountManagerAdminPhotographerTask,
   remindAccountManagerPackageReviewer,
   updateAccountManagerAdminAnnouncement,
   updateAccountManagerAdminClient,
@@ -331,6 +336,9 @@ router.post('/account-manager/photographer-tasks/:taskId/link/regenerate', accou
 router.post('/account-manager/photographer-tasks/:taskId/link/disable', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
   data(res, disableAccountManagerPhotographerTaskLink(req.user, req.params.taskId));
 }));
+router.post('/account-manager/photographer-tasks/:taskId/link/extend', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
+  data(res, extendAccountManagerPhotographerTaskLink(req.user, req.params.taskId, req.body || {}));
+}));
 router.post('/account-manager/photographer-tasks/:taskId/media/category', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
   data(res, await changeAccountManagerPhotographyMediaCategory(req.user, req.params.taskId, req.body || {}));
 }));
@@ -453,6 +461,10 @@ adminGet('/account-manager-admin/photo-updates', 'account_manager_admin.photo_up
 adminGet('/account-manager-admin/photo-updates/:requestId', 'account_manager_admin.photo_updates.view_all', (req) => getAccountManagerAdminPhotoUpdate(req.user, req.params.requestId));
 adminGet('/account-manager-admin/photographer-tasks', 'account_manager_admin.photographer_tasks.view_all', (req) => listAccountManagerAdminPhotographerTasks(req.user, req.query));
 adminGet('/account-manager-admin/photographer-tasks/:taskId', 'account_manager_admin.photographer_tasks.view_all', (req) => getAccountManagerAdminPhotographerTask(req.user, req.params.taskId));
+router.post('/account-manager-admin/photographer-tasks/:taskId/link/regenerate', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler(async (req, res) => data(res, await regenerateAccountManagerAdminPhotographerTaskLink(req.user, req.params.taskId))));
+router.post('/account-manager-admin/photographer-tasks/:taskId/link/revoke', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler((req, res) => data(res, revokeAccountManagerAdminPhotographerTaskLink(req.user, req.params.taskId))));
+router.post('/account-manager-admin/photographer-tasks/:taskId/reassign', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler((req, res) => data(res, reassignAccountManagerAdminPhotographerTask(req.user, req.params.taskId, req.body || {}))));
+router.post('/account-manager-admin/photographer-tasks/:taskId/retry', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler((req, res) => data(res, retryAccountManagerAdminPhotographerTask(req.user, req.params.taskId))));
 adminGet('/account-manager-admin/uploads', 'account_manager_admin.uploads.manage', (req) => listAccountManagerAdminUploads(req.user, req.query));
 router.post('/account-manager-admin/uploads/:batchId/retry', accountManagerAdmin, requirePermission('account_manager_admin.uploads.manage'), asyncHandler((req, res) => data(res, retryAccountManagerAdminUpload(req.user, req.params.batchId))));
 adminGet('/account-manager-admin/proposals', 'account_manager_admin.proposals.view_all', (req) => listAccountManagerAdminProposals(req.user, req.query));

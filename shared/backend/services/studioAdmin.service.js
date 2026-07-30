@@ -717,6 +717,21 @@ export function updateStudioTaskWorkflow(taskId, payload, actor) {
 
   const nextStatus = payload.status || current.status;
   if (!TASK_STATUSES.has(nextStatus)) throw createError('Invalid task status.');
+  if (actor.role === 'studio') {
+    const employeeTransitions = {
+      pending: new Set(['assigned', 'in_progress']),
+      open: new Set(['in_progress']),
+      assigned: new Set(['in_progress']),
+      in_progress: new Set(['assigned', 'ready_for_review']),
+      changes_requested: new Set(['in_progress', 'ready_for_review']),
+      ready_for_review: new Set()
+    };
+    if (nextStatus !== current.status && !employeeTransitions[current.status]?.has(nextStatus)) {
+      const error = createError('This task status transition is not allowed for your role.', 403);
+      error.code = 'TASK_TRANSITION_DENIED';
+      throw error;
+    }
+  }
 
   const timestamp = nowIso();
   const patch = { updatedAt: timestamp };

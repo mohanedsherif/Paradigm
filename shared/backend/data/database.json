@@ -12,7 +12,9 @@
       "initials": "AD",
       "assignedClientIds": [],
       "assignedEventIds": [],
-      "created_at": "2026-07-08T07:47:54.730Z"
+      "created_at": "2026-07-08T07:47:54.730Z",
+      "lastLoginAt": "2026-07-30T10:23:29.437Z",
+      "updated_at": "2026-07-30T10:23:29.437Z"
     },
     {
       "id": 2,
@@ -26,7 +28,9 @@
       "initials": "SU",
       "assignedClientIds": [],
       "assignedEventIds": [],
-      "created_at": "2026-07-08T07:47:54.730Z"
+      "created_at": "2026-07-08T07:47:54.730Z",
+      "lastLoginAt": "2026-07-30T10:16:19.707Z",
+      "updated_at": "2026-07-30T10:16:19.708Z"
     },
     {
       "id": 3,
@@ -327,6 +331,39 @@
       "createdAt": "2026-07-27T06:53:26.676Z",
       "lastSeenAt": "2026-07-27T06:53:26.676Z",
       "expiresAt": "2026-07-27T14:53:26.676Z"
+    },
+    {
+      "id": 91,
+      "created_at": "2026-07-30T10:15:33.884Z",
+      "userId": 2,
+      "profileId": 2,
+      "tokenHash": "1770a21dd9a7ad1401759dfa98694b2b2236a7e80af309e3f0345862318ced71",
+      "expiresAt": "2026-07-30T18:15:33.883Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-07-30T10:15:33.883Z"
+    },
+    {
+      "id": 92,
+      "created_at": "2026-07-30T10:16:19.662Z",
+      "userId": 2,
+      "profileId": 2,
+      "tokenHash": "47c0a936cf66c7b32ea9d56739ae6a9fa22be7eeadac2de7c9dd27fff9bd8b53",
+      "expiresAt": "2026-07-30T18:16:19.661Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-07-30T10:16:19.661Z"
+    },
+    {
+      "id": 93,
+      "created_at": "2026-07-30T10:23:29.404Z",
+      "userId": 1,
+      "profileId": 1,
+      "tokenHash": "6291169e768fb091b9ed451826ef0fa88c7994279c4867a63ed7632a6ed4b060",
+      "expiresAt": "2026-07-30T18:23:29.403Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-07-30T10:23:29.403Z"
     }
   ],
   "departments": [
@@ -22522,7 +22559,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 91,
+      "sessions": 94,
       "departments": 1,
       "tasks": 7,
       "comments": 1,
@@ -22604,7 +22641,8 @@
       "photography_change_requests": 1,
       "photography_change_items": 1,
       "studio_announcements": 1,
-      "studio_announcement_recipients": 1
+      "studio_announcement_recipients": 1,
+      "task_messages": 1
     },
     "bootstrap": {
       "mediaWorkspaceV1": true
@@ -24129,21 +24167,21 @@
       "dateFormatPreference": "locale",
       "notificationSoundEnabled": true,
       "createdAt": "2026-07-14T10:39:27.688Z",
-      "updatedAt": "2026-07-27T06:47:19.324Z",
-      "updated_at": "2026-07-27T06:47:19.325Z"
+      "updatedAt": "2026-07-30T09:18:31.161Z",
+      "updated_at": "2026-07-30T09:18:31.161Z"
     },
     {
       "id": 4,
       "created_at": "2026-07-14T10:40:12.454Z",
       "userId": 7,
-      "themePreference": "DARK",
+      "themePreference": "LIGHT",
       "languagePreference": "en",
       "timezone": "Africa/Cairo",
       "dateFormatPreference": "locale",
       "notificationSoundEnabled": true,
       "createdAt": "2026-07-14T10:40:12.454Z",
-      "updatedAt": "2026-07-26T09:02:21.106Z",
-      "updated_at": "2026-07-26T09:02:21.106Z"
+      "updatedAt": "2026-07-30T08:49:30.195Z",
+      "updated_at": "2026-07-30T08:49:30.196Z"
     },
     {
       "id": 5,
@@ -24162,13 +24200,14 @@
       "id": 6,
       "created_at": "2026-07-15T08:26:01.668Z",
       "userId": 8,
-      "themePreference": "SYSTEM",
+      "themePreference": "LIGHT",
       "languagePreference": "en",
       "timezone": "Africa/Cairo",
       "dateFormatPreference": "locale",
       "notificationSoundEnabled": true,
       "createdAt": "2026-07-15T08:26:01.668Z",
-      "updatedAt": "2026-07-15T08:26:01.668Z"
+      "updatedAt": "2026-07-30T09:20:12.551Z",
+      "updated_at": "2026-07-30T09:20:12.552Z"
     },
     {
       "id": 7,
@@ -25407,5 +25446,6 @@
   "photography_change_items": [],
   "studio_announcements": [],
   "studio_announcement_recipients": [],
-  "auditLogs": []
+  "auditLogs": [],
+  "task_messages": []
 }

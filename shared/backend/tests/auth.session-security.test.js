@@ -9,6 +9,8 @@ const legacyFile = path.join(tempDirectory, 'database.json');
 fs.writeFileSync(legacyFile, JSON.stringify({ users: [{ email: 'legacy@example.test' }], sessions: [] }));
 process.env.PARADIGM_DATABASE_FILE = legacyFile;
 const originalDatabaseUrl = process.env.DATABASE_URL;
+const originalFallback = process.env.AUTH_LEGACY_JSON_FALLBACK;
+process.env.AUTH_LEGACY_JSON_FALLBACK = 'false';
 process.env.DATABASE_URL = '';
 
 const auth = await import('../services/auth.service.js');
@@ -16,6 +18,8 @@ const auth = await import('../services/auth.service.js');
 test.after(() => {
   if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
   else process.env.DATABASE_URL = originalDatabaseUrl;
+  if (originalFallback === undefined) delete process.env.AUTH_LEGACY_JSON_FALLBACK;
+  else process.env.AUTH_LEGACY_JSON_FALLBACK = originalFallback;
   fs.rmSync(tempDirectory, { recursive: true, force: true });
 });
 

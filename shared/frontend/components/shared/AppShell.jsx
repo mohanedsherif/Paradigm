@@ -350,7 +350,6 @@ export function AppShell({ config }) {
     const actions = {
       media: ['Upload Media', '/studio/upload'],
       upload: ['View Upload Activity', '/studio/uploads'],
-      tasks: ['Open Current Task', '/studio/tasks'],
       pr: ['Create Package', '/studio/pr'],
       tickets: ['Create Ticket', '/studio/tickets']
     };

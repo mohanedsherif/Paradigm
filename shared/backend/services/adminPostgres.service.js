@@ -294,7 +294,14 @@ export async function updateAdminUser(userId, payload, actor) {
       payload.disabled === undefined ? null : normalizeStatus(Boolean(payload.disabled)),
       payload.password ? hashPassword(payload.password) : null
     ]);
-    await writeAdminAudit(client, actor, 'users.update', 'profile', userId, currentUser, payload);
+    if (payload.password) {
+      await client.query(
+        'update public.security_sessions set revoked_at = now() where profile_id = $1 and revoked_at is null',
+        [userId]
+      );
+    }
+    const auditPayload = payload.password ? { ...payload, password: '[REDACTED]' } : payload;
+    await writeAdminAudit(client, actor, 'users.update', 'profile', userId, currentUser, auditPayload);
     const updated = await client.query(`select p.*, r.key as role from public.profiles p left join public.roles r on r.id = p.role_id where p.id = $1`, [userId]);
     return toUserDto(updated.rows[0]);
   });

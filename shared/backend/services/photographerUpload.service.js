@@ -473,8 +473,8 @@ export function revokePhotographerUploadRequest(requestId, actor) {
   return toRequestContract(updated);
 }
 
-export function extendPhotographerUploadRequest(requestId, payload, actor) {
-  assertManager(actor);
+export function extendPhotographerUploadRequest(requestId, payload, actor, { authorized = false } = {}) {
+  if (!authorized) assertManager(actor);
   const request = getRequestById(requestId);
   const expiresAt = validatedUploadExpiration(payload.expiresAt);
   const updated = updateRows('photographer_upload_requests', [{ column: 'id', value: request.id }], {
@@ -915,12 +915,19 @@ export async function completePublicUploadFile(publicToken, mediaFileId, payload
   createStorageEvent('IMAGE_STORAGE_COMPLETED', {
     mediaFileId: updated.id,
     eventId: updated.event_id,
+    clientId: listRows('events', { filters: [{ column: 'id', value: updated.event_id }], single: true }).data?.clientId || null,
+    photographerTaskId: request.photographer_task_id || null,
     submissionId: updated.submission_id,
     categoryKey: updated.category_key,
     driveId: updated.drive_id,
     driveItemId: updated.drive_item_id,
+    parentDriveItemId: updated.parent_drive_item_id,
+    fileName: updated.stored_filename,
+    originalFileName: updated.original_filename,
+    extension: updated.extension,
     fileSizeBytes: updated.file_size_bytes,
     mimeType: updated.mime_type,
+    uploadedAt: updated.uploaded_at,
     embeddingStatus: 'pending'
   });
   advanceLinkedPhotographerTask(request, 'uploading', {

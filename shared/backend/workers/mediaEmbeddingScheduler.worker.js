@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import '../config/env.js';
-import { syncOneDriveMediaToPostgres } from '../services/oneDriveMediaIngestion.service.js';
+import { ingestOneDriveMediaItem, syncOneDriveMediaToPostgres } from '../services/oneDriveMediaIngestion.service.js';
 import { runEmbeddingBackfill } from '../scripts/media-embeddings-cli.js';
 import { runYoloBackfill } from '../services/yoloProcessing.service.js';
+import { listRows, updateRows } from '../services/localDatabase.service.js';
+import { getDatabasePool } from '../db/client.js';
 
 function numberEnv(name, fallback) {
   const value = Number(process.env[name]);
@@ -17,7 +19,7 @@ function booleanEnv(name, fallback = false) {
 }
 
 const workerConfig = {
-  intervalMs: numberEnv('MEDIA_WORKER_INTERVAL_MS', 60 * 60 * 1000),
+  intervalMs: numberEnv('MEDIA_WORKER_INTERVAL_MS', 60 * 1000),
   sync: {
     dryRun: false,
     recursive: booleanEnv('MEDIA_SYNC_RECURSIVE', true),
@@ -40,9 +42,83 @@ const workerConfig = {
   },
 };
 
+async function ingestCompletedPhotographerUploads(limit = 100) {
+  const events = listRows('storage_events').data
+    .filter((event) => event.type === 'IMAGE_STORAGE_COMPLETED' && !event.processed_at)
+    .slice(0, limit);
+  let completed = 0;
+  let failed = 0;
+  for (const event of events) {
+    try {
+      await ingestOneDriveMediaItem(event.payload || {});
+      updateRows('storage_events', [{ column: 'id', value: event.id }], {
+        processed_at: new Date().toISOString(),
+        processing_error: ''
+      });
+      completed += 1;
+    } catch (error) {
+      updateRows('storage_events', [{ column: 'id', value: event.id }], {
+        processing_attempts: Number(event.processing_attempts || 0) + 1,
+        processing_error: String(error?.message || error).slice(0, 2000)
+      });
+      failed += 1;
+    }
+  }
+  return { queued: events.length, completed, failed };
+}
+
+async function refreshPhotographerTaskProcessingState() {
+  const database = getDatabasePool();
+  if (!database) return { updated: 0 };
+  const { rows } = await database.query(`
+    select
+      metadata->>'photographerTaskId' as task_id,
+      count(*)::integer as total,
+      count(*) filter (where processing_status in ('completed','skipped_duplicate'))::integer as ready,
+      count(*) filter (
+        where processing_status = 'failed'
+           or classification_status = 'failed'
+           or embedding_status = 'failed'
+      )::integer as failed,
+      count(*) filter (where classification_status = 'review')::integer as needs_review
+    from public.media
+    where metadata ? 'photographerTaskId'
+    group by metadata->>'photographerTaskId'
+  `);
+  let updated = 0;
+  for (const row of rows) {
+    const task = listRows('photographer_tasks', { filters: [{ column: 'id', value: row.task_id }], single: true }).data;
+    if (!task || ['approved', 'completed', 'cancelled', 'archived'].includes(String(task.status))) continue;
+    const total = Number(row.total || 0);
+    const ready = Number(row.ready || 0);
+    const failed = Number(row.failed || 0);
+    const needsReview = Number(row.needs_review || 0);
+    const status = failed > 0 && ready === 0
+      ? 'failed'
+      : ready === total && needsReview === 0
+        ? 'ready'
+        : ready > 0 || needsReview > 0 || failed > 0
+          ? 'partially_ready'
+          : 'processing';
+    updateRows('photographer_tasks', [{ column: 'id', value: task.id }], {
+      status,
+      updatedAt: new Date().toISOString()
+    });
+    updated += 1;
+  }
+  return { updated };
+}
+
 async function runCycle() {
   const startedAt = new Date().toISOString();
   console.log(JSON.stringify({ worker: 'media-embedding-scheduler', event: 'cycle_started', startedAt }));
+
+  const photographerIngestion = await ingestCompletedPhotographerUploads(workerConfig.sync.limit);
+  console.log(JSON.stringify({
+    worker: 'media-embedding-scheduler',
+    event: 'photographer_upload_ingestion_completed',
+    ...photographerIngestion,
+  }));
 
   const syncResult = await syncOneDriveMediaToPostgres(workerConfig.sync);
   console.log(JSON.stringify({
@@ -65,6 +141,13 @@ async function runCycle() {
     worker: 'media-embedding-scheduler',
     event: 'embedding_backfill_completed',
     ...embeddingResult,
+  }));
+
+  const taskStates = await refreshPhotographerTaskProcessingState();
+  console.log(JSON.stringify({
+    worker: 'media-embedding-scheduler',
+    event: 'photographer_task_states_refreshed',
+    ...taskStates,
   }));
 }
 

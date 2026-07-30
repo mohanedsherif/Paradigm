@@ -5,7 +5,7 @@ import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
 import { ParadigmLogoLockup } from '@shared/components/ParadigmLogoLockup.jsx';
 import { cancelTemporaryUpload, publicPhotographerUploadApi, fileToBase64, sha256File, temporaryUploadOffset, uploadTemporaryChunks } from '../services/publicPhotographerUploadApi.js';
-import { AccountManagerActionMessage, AccountManagerField, AccountManagerStatus, useAccountManagerAction, useAccountManagerResource } from '../components/AccountManagerUi.jsx';
+import { AccountManagerActionMessage, AccountManagerStatus, useAccountManagerAction, useAccountManagerResource } from '../components/AccountManagerUi.jsx';
 
 function categoryValue(category) {
   return typeof category === 'string' ? category : category.key || category.code || category.id || category.name;
@@ -16,7 +16,6 @@ export function PublicPhotographerUploadPage() {
   const { t } = useTranslation();
   const resource = useAccountManagerResource(() => publicPhotographerUploadApi.getContext(publicToken), `public-upload:${publicToken}`);
   const action = useAccountManagerAction();
-  const [category, setCategory] = useState('');
   const [files, setFiles] = useState([]);
   const [submitted, setSubmitted] = useState(false);
   const uploadControls = useRef(new Map());
@@ -47,12 +46,12 @@ export function PublicPhotographerUploadPage() {
     })));
   }, [resource.data, t]);
 
-  function selectFiles(event) {
+  function selectFiles(event, categoryOverride) {
     if (readOnly) return;
     const selected = Array.from(event.target.files || []);
     const allowedExtensions = new Set((limits.allowedExtensions || []).map((value) => String(value).toLowerCase().replace(/^\./, '')));
     const maximum = Number(limits.maximumFileBytes || limits.maximumTotalBytes) || Number.POSITIVE_INFINITY;
-    const selectedCategory = category || categoryValue(categories[0] || '');
+    const selectedCategory = categoryOverride || categoryValue(categories[0] || '');
     setFiles((current) => {
       const replacedIds = new Set();
       const next = selected.map((file, index) => {
@@ -248,7 +247,15 @@ export function PublicPhotographerUploadPage() {
 
   async function uploadReady() {
     const pending = files.filter((item) => item.canUpload !== false && ['READY', 'FAILED'].includes(item.status) && !item.error?.includes(t('accountManager.publicUpload.invalidType')) && !item.error?.includes(t('accountManager.publicUpload.fileTooLarge')));
-    for (const item of pending) await uploadFile(item);
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(3, pending.length) }, async () => {
+      while (cursor < pending.length) {
+        const item = pending[cursor];
+        cursor += 1;
+        await uploadFile(item);
+      }
+    });
+    await Promise.all(workers);
   }
 
   async function finalize() {
@@ -298,20 +305,20 @@ export function PublicPhotographerUploadPage() {
         })}</div>
       </section>
       <section className="portal-panel">
-        <div className="section-intro"><h2>Upload Media</h2><p>{readOnly ? 'This delivery has been submitted and is view-only until changes are requested.' : 'Select images, choose a folder, or drag batches into your browser file picker.'}</p></div>
-        <div className="field-grid field-grid--triple">
-          <AccountManagerField label={t('accountManager.labels.category')}>
-            <select required value={category} onChange={(event) => setCategory(event.target.value)} disabled={readOnly}>
-              <option value="">{t('accountManager.actions.select')}</option>
-              {categories.map((item) => <option key={categoryValue(item)} value={categoryValue(item)}>{typeof item === 'string' ? item : item.displayName || item.label || item.name || item.key}</option>)}
-            </select>
-          </AccountManagerField>
-          <AccountManagerField label={t('accountManager.publicUpload.chooseFiles')}>
-            <input type="file" accept={(limits.allowedExtensions || []).map((value) => `.${String(value).replace(/^\./, '')}`).join(',') || 'image/*,video/*'} multiple onChange={selectFiles} disabled={readOnly || (!category && categories.length > 0)} />
-          </AccountManagerField>
-          <AccountManagerField label={t('accountManager.publicUpload.chooseFolder')}>
-            <input type="file" accept={(limits.allowedExtensions || []).map((value) => `.${String(value).replace(/^\./, '')}`).join(',') || 'image/*,video/*'} multiple webkitdirectory="" onChange={selectFiles} disabled={readOnly || (!category && categories.length > 0)} />
-          </AccountManagerField>
+        <div className="section-intro"><h2>Upload Photography</h2><p>{readOnly ? 'This delivery has been submitted and is view-only until changes are requested.' : 'Choose one of the two delivery buckets. Paradigm will classify the detailed content automatically.'}</p></div>
+        <div className="photographer-intake-grid">
+          {categories.map((item) => {
+            const key = categoryValue(item);
+            const isSetup = key === 'setup';
+            return <article className="portal-card photographer-intake-card" key={key}>
+              <span className="eyebrow">{isSetup ? '01' : '02'}</span>
+              <h3>{item.displayName || item.name || key}</h3>
+              <p>{item.description || (isSetup ? 'Stage, podium, backdrop, branding, registration, ballroom, booths, lighting and signage.' : 'People, speakers, guests, activities, crowd, ceremony and networking.')}</p>
+              <strong>{files.filter((file) => file.category === key && file.status === 'COMPLETED').length} uploaded</strong>
+              <label className="secondary-button photographer-file-button">{t('accountManager.publicUpload.chooseFiles')}<input type="file" accept={(limits.allowedExtensions || []).map((value) => `.${String(value).replace(/^\./, '')}`).join(',') || 'image/*'} multiple onChange={(event) => selectFiles(event, key)} disabled={readOnly} /></label>
+              <label className="text-button photographer-file-button">{t('accountManager.publicUpload.chooseFolder')}<input type="file" accept={(limits.allowedExtensions || []).map((value) => `.${String(value).replace(/^\./, '')}`).join(',') || 'image/*'} multiple webkitdirectory="" onChange={(event) => selectFiles(event, key)} disabled={readOnly} /></label>
+            </article>;
+          })}
         </div>
         <p>{t('accountManager.publicUpload.privacyNotice')}</p>
       </section>

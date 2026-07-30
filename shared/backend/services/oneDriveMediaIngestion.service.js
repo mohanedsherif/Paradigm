@@ -51,6 +51,36 @@ async function hashOriginalOneDriveContent(driveId, itemId) {
   };
 }
 
+export async function ingestOneDriveMediaItem(input = {}) {
+  const driveId = clean(input.oneDriveDriveId || input.driveId);
+  const itemId = clean(input.oneDriveItemId || input.driveItemId);
+  if (!driveId || !itemId) throw new Error('OneDrive drive and item IDs are required for targeted media ingestion.');
+  const hashed = await hashOriginalOneDriveContent(driveId, itemId);
+  return upsertOneDriveMediaMetadata({
+    eventId: input.eventId || null,
+    clientId: input.clientId || null,
+    oneDriveDriveId: driveId,
+    oneDriveItemId: itemId,
+    oneDriveParentId: input.oneDriveParentId || input.parentDriveItemId || null,
+    folderId: input.folderId || input.parentDriveItemId || null,
+    folderPath: input.folderPath || null,
+    fileName: input.fileName || input.originalFileName || itemId,
+    extension: input.extension || String(input.fileName || '').match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || null,
+    mimeType: input.mimeType || null,
+    fileSize: input.fileSizeBytes || null,
+    uploadedAt: input.uploadedAt || new Date().toISOString(),
+    sha256: hashed.sha256,
+    metadata: {
+      source: 'photographer-upload',
+      photographerTaskId: input.photographerTaskId || null,
+      submissionId: input.submissionId || null,
+      intakeCategory: input.categoryKey || null,
+      originalFileName: input.originalFileName || input.fileName || '',
+      contentBytes: hashed.bytes,
+    },
+  });
+}
+
 export async function syncOneDriveMediaToPostgres({
   q = '',
   folderId = '',

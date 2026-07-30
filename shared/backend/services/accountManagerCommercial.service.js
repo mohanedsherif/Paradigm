@@ -2,6 +2,7 @@ import { hasPermission } from '../config/permissions.js';
 import { insertRows, listRows, updateRows } from './localDatabase.service.js';
 import {
   createPhotographerUploadRequest,
+  extendPhotographerUploadRequest,
   getPhotographerUploadRequest,
   getUploadRequestProgress,
   retryPhotographerUploadRequest
@@ -14,6 +15,7 @@ import {
   assertAuthorizedMediaVersion,
   assertOwnedPhotographerTask,
   assertOwnedProposal,
+  assignedEventIdSet,
   isAccountManagerSupervisor,
   safeClientDto,
   safeEventDto,
@@ -40,6 +42,12 @@ function date(value, field) {
   if (value === undefined || value === null || value === '') return '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value)) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) throw accountManagerError('VALIDATION_FAILED', `${field} must use YYYY-MM-DD.`, 400);
   return String(value);
+}
+function dateTime(value, field) {
+  if (value === undefined || value === null || value === '') return '';
+  const parsed = Date.parse(String(value));
+  if (!Number.isFinite(parsed)) throw accountManagerError('VALIDATION_FAILED', `${field} must be a valid date and time.`, 400);
+  return new Date(parsed).toISOString();
 }
 function json(value, fallback = []) {
   if (Array.isArray(value)) return value;
@@ -70,6 +78,8 @@ function taskCategories(taskId) {
     position: index + 1
   }));
 }
+
+const PHOTOGRAPHER_INTAKE_CATEGORY_KEYS = new Set(['setup', 'general']);
 function mediaForTask(taskId, { includeDeleted = false } = {}) {
   const requests = listRows('photographer_upload_requests').data.filter((request) => String(request.photographer_task_id || '') === String(taskId));
   const requestIds = new Set(requests.map((request) => String(request.id)));
@@ -99,6 +109,10 @@ function mediaDto(file) {
     uploadedByName: file.uploaded_by_name || file.photographer_name || '',
     status: file.upload_status || 'queued',
     syncStatus: file.sync_status || (file.upload_status === 'completed' ? 'synced' : file.upload_status || 'queued'),
+    processingStatus: file.processing_status || (file.upload_status === 'completed' ? 'QUEUED' : file.upload_status || 'UPLOADED'),
+    classificationStatus: file.classification_status || (file.upload_status === 'completed' ? 'PENDING' : 'NOT_READY'),
+    embeddingStatus: file.embedding_status || (file.upload_status === 'completed' ? 'PENDING' : 'NOT_READY'),
+    ocrStatus: file.ocr_status || 'NOT_STARTED',
     uploadedAt: file.uploaded_at || file.created_at || null,
     createdAt: file.created_at || null,
     replacedMediaId: file.replaced_media_id || null,
@@ -178,6 +192,7 @@ function photographerTaskDto(task) {
     photographerName: task.photographerName || '',
     photographerEmail: task.photographerEmail || '',
     photographerPhone: task.photographerPhone || '',
+    photographerAgency: task.photographerAgency || '',
     assignedBy: task.assignedBy,
     title: task.title,
     instructions: task.instructions || '',
@@ -219,13 +234,34 @@ function photographerTaskDto(task) {
 }
 
 function accessiblePhotographerTasks(actor) {
-  return listRows('photographer_tasks').data.filter((task) => isAccountManagerSupervisor(actor) || String(task.assignedBy ?? task.createdBy) === String(actor.id));
+  const eventIds = assignedEventIdSet(actor);
+  return listRows('photographer_tasks').data.filter((task) => isAccountManagerSupervisor(actor)
+    || String(task.assignedBy ?? task.createdBy) === String(actor.id)
+    || eventIds.has(String(task.eventId)));
 }
 
 export function listAccountManagerPhotographerTasks(actor, query = {}) {
   let items = accessiblePhotographerTasks(actor);
   if (query.eventId) { assertAssignedEvent(actor, query.eventId); items = items.filter((item) => String(item.eventId) === String(query.eventId)); }
   if (query.status) items = items.filter((item) => item.status === code(query.status));
+  if (query.clientId) items = items.filter((item) => String(item.clientId) === String(query.clientId));
+  if (query.accountManagerId) items = items.filter((item) => String(item.assignedBy ?? item.accountManagerId) === String(query.accountManagerId));
+  if (query.photographer) {
+    const needle = text(query.photographer, 180).toLowerCase();
+    items = items.filter((item) => String(item.photographerName || '').toLowerCase().includes(needle));
+  }
+  if (query.search) {
+    const needle = text(query.search, 180).toLowerCase();
+    items = items.filter((item) => {
+      const dto = photographerTaskDto(item);
+      return [dto.taskNumber, dto.title, dto.eventName, dto.clientName, dto.photographerName, dto.photographerAgency]
+        .some((value) => String(value || '').toLowerCase().includes(needle));
+    });
+  }
+  if (query.eventDateFrom) items = items.filter((item) => String(item.eventDate || item.shootDate || '') >= String(query.eventDateFrom));
+  if (query.eventDateTo) items = items.filter((item) => String(item.eventDate || item.shootDate || '') <= String(query.eventDateTo));
+  if (query.deadlineFrom) items = items.filter((item) => String(item.uploadDeadline || '') >= String(query.deadlineFrom));
+  if (query.deadlineTo) items = items.filter((item) => String(item.uploadDeadline || '') <= String(query.deadlineTo));
   items.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
   return paginate(items.map(photographerTaskDto), query);
 }
@@ -235,8 +271,13 @@ async function createSecureTaskLink(actor, task, payload = {}) {
     .filter((category) => category.required || !task.allowExtraCategories)
     .map((category) => category.key || category.id)
     .filter(Boolean);
+  const deadlineTime = Date.parse(task.uploadDeadline || '');
+  const defaultExpirationTime = Math.min(
+    Number.isFinite(deadlineTime) ? deadlineTime : Number.POSITIVE_INFINITY,
+    Date.now() + 14 * 24 * 60 * 60 * 1000
+  );
   const expiresAt = payload.expiresAt || task.linkExpirationDate || (
-    task.uploadDeadline ? new Date(`${task.uploadDeadline}T23:59:59.000Z`).toISOString() : undefined
+    Number.isFinite(defaultExpirationTime) ? new Date(defaultExpirationTime).toISOString() : undefined
   );
   const result = await createPhotographerUploadRequest(task.eventId, {
     ...payload,
@@ -252,19 +293,16 @@ async function createSecureTaskLink(actor, task, payload = {}) {
   if (rawRequest) {
     updateRows('photographer_upload_requests', [{ column: 'id', value: rawRequest.id }], {
       photographer_task_id: task.id,
-      batch_name: task.title,
-      publicUrl: publicTaskUrl(result.uploadUrl),
-      uploadUrl: publicTaskUrl(result.uploadUrl)
+      batch_name: task.title
     });
   }
   return { ...result, uploadUrl: publicTaskUrl(result.uploadUrl), publicUrl: publicTaskUrl(result.uploadUrl) };
 }
 
 function createTaskCategories(taskId, payload = {}) {
-  const requiredKeys = new Set(list(payload.requiredCategories || payload.categories).map((item) => String(item?.key || item).trim()).filter(Boolean));
+  const requiredKeys = new Set(['setup', 'general']);
   const minimums = payload.minimumImagesByCategory && typeof payload.minimumImagesByCategory === 'object' ? payload.minimumImagesByCategory : {};
-  const custom = list(payload.customCategories).map((name, index) => ({ key: `custom_${String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || index}`, displayName: text(name, 80), folderName: text(name, 80), custom: true }));
-  const base = [...getPhotographerCategories(), ...custom];
+  const base = getPhotographerCategories().filter((category) => PHOTOGRAPHER_INTAKE_CATEGORY_KEYS.has(category.key));
   base.forEach((category, index) => {
     const key = category.key;
     insertRows('photography_categories', {
@@ -284,24 +322,28 @@ function createTaskCategories(taskId, payload = {}) {
 
 export async function createAccountManagerPhotographerTask(actor, payload = {}) {
   const event = assertAssignedEvent(actor, payload.eventId);
-  const client = assertAssignedClient(actor, payload.clientId || event.clientId);
+  const client = assertAssignedClient(actor, event.clientId);
   if (String(client.id) !== String(event.clientId)) throw accountManagerError('EVENT_CLIENT_MISMATCH', 'Event does not belong to the selected client.', 400);
   if (payload.photographerId) {
     const photographer = listRows('users', { filters: [{ column: 'id', value: Number(payload.photographerId) }], single: true }).data;
     if (!photographer || photographer.disabled || photographer.role !== 'photographer') throw accountManagerError('PHOTOGRAPHER_NOT_FOUND', 'Photographer not found.', 404);
   }
-  const title = text(payload.title, 180);
-  if (!title) throw accountManagerError('VALIDATION_FAILED', 'Task title is required.', 400);
+  const title = text(payload.title || `${event.eventName || event.name} photography delivery`, 180);
+  const photographerName = text(payload.photographerName, 180);
+  if (!photographerName) throw accountManagerError('VALIDATION_FAILED', 'Photographer name is required.', 400);
+  if (!payload.uploadDeadline) throw accountManagerError('VALIDATION_FAILED', 'Upload deadline is required.', 400);
+  if (Date.parse(payload.uploadDeadline) <= Date.now()) throw accountManagerError('VALIDATION_FAILED', 'Upload deadline must be in the future.', 400);
   const timestamp = nowIso();
   const status = assertWorkflowStatus('photographer_task', payload.status || 'waiting_for_upload');
   const task = insertRows('photographer_tasks', {
-    taskNumber: sequence('PT', 'photographer_tasks', 'taskNumber'),
+    taskNumber: sequence('PHT', 'photographer_tasks', 'taskNumber'),
     clientId: client.id,
     eventId: event.id,
     photographerId: payload.photographerId || null,
-    photographerName: text(payload.photographerName, 180),
+    photographerName,
     photographerEmail: text(payload.photographerEmail, 254).toLowerCase(),
     photographerPhone: text(payload.photographerPhone, 80),
+    photographerAgency: text(payload.photographerAgency || payload.photographyCompany, 180),
     assignedBy: actor.id,
     title,
     instructions: text(payload.instructions, 8000),
@@ -314,9 +356,9 @@ export async function createAccountManagerPhotographerTask(actor, payload = {}) 
     endTime: text(payload.endTime, 20),
     venue: text(payload.venue || payload.location || event.venue || event.location, 300),
     location: text(payload.venue || payload.location || event.location, 300),
-    uploadDeadline: date(payload.uploadDeadline, 'uploadDeadline'),
+    uploadDeadline: dateTime(payload.uploadDeadline, 'uploadDeadline'),
     linkExpirationDate: payload.linkExpirationDate || '',
-    allowExtraCategories: payload.allowExtraCategories !== false,
+    allowExtraCategories: false,
     currentDeliveryVersion: 0,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -332,9 +374,21 @@ export async function createAccountManagerPhotographerTask(actor, payload = {}) 
     linkedTask = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'draft', linkGenerationError: error?.message || String(error), updatedAt: nowIso() }).data[0] || task;
   }
   recordAccountManagerAction({ actor, action: 'PHOTOGRAPHY_TASK_CREATED', resourceType: 'photographer_tasks', resourceId: task.id, next: photographerTaskDto(linkedTask), detail: `Created photographer task ${task.taskNumber}.` });
-  if (link) recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_GENERATED', resourceType: 'photographer_tasks', resourceId: task.id, next: { uploadUrl: link.uploadUrl, expiresAt: link.expiresAt }, detail: 'Generated secure photographer task link.' });
+  if (link) recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_GENERATED', resourceType: 'photographer_tasks', resourceId: task.id, next: { uploadRequestId: link.id, expiresAt: link.expiresAt }, detail: 'Generated secure photographer task link.' });
   notifyAccountManagerResource({ userId: task.photographerId, type: 'PHOTOGRAPHER_TASK_ASSIGNED', translationKey: 'notifications.photographerTaskAssigned', translationParamsJson: { taskNumber: task.taskNumber, eventName: event.name || event.eventName }, resourceType: 'photographer_task', resourceId: task.id, priority: task.priority === 'urgent' ? 'URGENT' : 'IMPORTANT', eventKey: `photographer-task:${task.id}` });
-  return photographerTaskDto(linkedTask);
+  const dto = photographerTaskDto(linkedTask);
+  return link ? {
+    ...dto,
+    currentLink: {
+      ...(dto.currentLink || {}),
+      id: link.id,
+      linkStatus: 'ACTIVE',
+      expiresAt: link.expiresAt,
+      uploadUrl: link.uploadUrl,
+      publicUrl: link.publicUrl
+    },
+    linkOneTimeOnly: true
+  } : dto;
 }
 
 export function getAccountManagerPhotographerTask(actor, taskId) {
@@ -348,7 +402,7 @@ export function updateAccountManagerPhotographerTask(actor, taskId, payload = {}
     if (payload.title !== undefined) patch.title = text(payload.title, 180);
     if (payload.instructions !== undefined) patch.instructions = text(payload.instructions, 8000);
     if (payload.priority !== undefined) patch.priority = code(payload.priority);
-    if (payload.uploadDeadline !== undefined) patch.uploadDeadline = date(payload.uploadDeadline, 'uploadDeadline');
+    if (payload.uploadDeadline !== undefined) patch.uploadDeadline = dateTime(payload.uploadDeadline, 'uploadDeadline');
     if (payload.photographerName !== undefined) patch.photographerName = text(payload.photographerName, 180);
     if (payload.photographerEmail !== undefined) patch.photographerEmail = text(payload.photographerEmail, 254).toLowerCase();
   }
@@ -467,15 +521,42 @@ export async function regenerateAccountManagerPhotographerTaskLink(actor, taskId
   if (current) updateRows('photographer_upload_requests', [{ column: 'id', value: current.id }], { status: 'revoked', revoked_at: nowIso() });
   const link = await createSecureTaskLink(actor, task, { expiresAt: task.linkExpirationDate || undefined });
   const updated = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'waiting_for_upload', updatedAt: nowIso() }).data[0] || task;
-  recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_REGENERATED', resourceType: 'photographer_tasks', resourceId: task.id, next: { uploadUrl: link.uploadUrl }, detail: 'Regenerated secure photographer link.' });
-  return photographerTaskDto(updated);
+  recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_REGENERATED', resourceType: 'photographer_tasks', resourceId: task.id, next: { uploadRequestId: link.id, expiresAt: link.expiresAt }, detail: 'Regenerated secure photographer link.' });
+  const dto = photographerTaskDto(updated);
+  return {
+    ...dto,
+    currentLink: {
+      ...(dto.currentLink || {}),
+      id: link.id,
+      linkStatus: 'ACTIVE',
+      expiresAt: link.expiresAt,
+      uploadUrl: link.uploadUrl,
+      publicUrl: link.publicUrl
+    },
+    linkOneTimeOnly: true
+  };
 }
 
 export function disableAccountManagerPhotographerTaskLink(actor, taskId) {
   const task = assertOwnedPhotographerTask(actor, taskId);
   const current = latestUploadRequest(task.id);
   if (current) updateRows('photographer_upload_requests', [{ column: 'id', value: current.id }], { status: 'revoked', revoked_at: nowIso() });
+  const updated = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'revoked', updatedAt: nowIso() }).data[0] || task;
   recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_DISABLED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Disabled secure photographer link.' });
+  return photographerTaskDto(updated);
+}
+
+export function extendAccountManagerPhotographerTaskLink(actor, taskId, payload = {}) {
+  const task = assertOwnedPhotographerTask(actor, taskId);
+  const current = latestUploadRequest(task.id);
+  if (!current) throw accountManagerError('UPLOAD_REQUEST_NOT_FOUND', 'This task has no upload link to extend.', 409);
+  const result = extendPhotographerUploadRequest(current.id, payload, actor, { authorized: true });
+  updateRows('photographer_tasks', [{ column: 'id', value: task.id }], {
+    linkExpirationDate: result.expiresAt,
+    status: task.status === 'expired' || task.status === 'revoked' ? 'waiting_for_upload' : task.status,
+    updatedAt: nowIso()
+  });
+  recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_EXTENDED', resourceType: 'photographer_tasks', resourceId: task.id, next: { uploadRequestId: current.id, expiresAt: result.expiresAt }, detail: 'Extended secure photographer link expiry.' });
   return photographerTaskDto(task);
 }
 

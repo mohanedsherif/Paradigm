@@ -23,12 +23,48 @@ const detailLoaders = { clients: accountManagerAdminApi.client, events: accountM
 export function AccountManagerAdminMonitoringPage({ type, resourceId }) {
   const { t } = useTranslation(); const navigate = useNavigate(); const definition = definitions[type];
   const [search, setSearch] = useState(''); const [query, setQuery] = useState('');
+  const [reassignTo, setReassignTo] = useState('');
   const resource = useAdminResource(() => resourceId && detailLoaders[type] ? detailLoaders[type](resourceId) : definition.loader({ search: query, pageSize: 100 }), `${type}:${resourceId || query}`);
   const action = useAdminAction();
   const columns = definition.columns.map((key) => ({ key, label: humanize(key), render: ['status', 'priority', 'approvalState', 'oneDriveStatus'].includes(key) ? (value) => <AdminStatus value={value} /> : undefined }));
   const rows = adminItems(resource.data);
   const onOpen = ['clients', 'events', 'studioRequests', 'packages', 'photoUpdates', 'photographerTasks', 'proposals'].includes(type) ? (row) => navigate(`/account-manager-admin/${type === 'studioRequests' ? 'studio-requests' : type === 'photoUpdates' ? 'photo-updates' : type === 'photographerTasks' ? 'photographer-tasks' : type}/${row.id}`) : undefined;
   const extraAction = type === 'uploads' ? (row) => <button className="text-button" type="button" onClick={() => action.run(() => accountManagerAdminApi.retryUpload(row.id), t('accountManagerAdmin.messages.actionCompleted'))}>{t('accountManagerAdmin.actions.retryUpload')}</button> : null;
+  if (resourceId && type === 'photographerTasks') {
+    const task = resource.data || {};
+    const refreshAfter = async (operation) => {
+      const result = await action.run(operation, t('accountManagerAdmin.messages.actionCompleted'));
+      if (result?.taskNumber) resource.setData(result);
+      else if (result) resource.retry();
+    };
+    return <AdminPage title={task.taskNumber || task.title || 'Photographer Task'} description={`${task.clientName || ''}${task.eventName ? ` · ${task.eventName}` : ''}`}>
+      <AdminActionMessage action={action} />
+      <AdminResourceState resource={resource}>
+        <AdminSummaryCards items={[
+          { label: 'Status', value: task.status || '—' },
+          { label: 'Images', value: task.progress?.imageCount || 0 },
+          { label: 'Uploaded', value: `${task.progress?.percentage || 0}%` },
+          { label: 'Failed', value: task.progress?.failedFiles || 0 },
+          { label: 'Ready Buckets', value: `${task.progress?.completedRequiredCategoryCount || 0} / ${task.progress?.requiredCategoryCount || 2}` },
+        ]} />
+        <AdminSection title="Command Center">
+          {task.currentLink?.publicUrl || task.currentLink?.uploadUrl ? <div className="connection-card"><div className="connection-card__copy"><strong>Copy this regenerated secret now</strong><p>{`${window.location.origin}${task.currentLink.publicUrl || task.currentLink.uploadUrl}`}</p></div><button className="primary-button" type="button" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}${task.currentLink.publicUrl || task.currentLink.uploadUrl}`)}>Copy secure link</button></div> : null}
+          <div className="studio-actions">
+            <button className="secondary-button" type="button" onClick={() => refreshAfter(() => accountManagerAdminApi.regeneratePhotographerTaskLink(resourceId))}>Regenerate secure link</button>
+            <button className="secondary-button" type="button" onClick={() => refreshAfter(() => accountManagerAdminApi.revokePhotographerTaskLink(resourceId))}>Revoke link</button>
+            <button className="secondary-button" type="button" onClick={() => refreshAfter(() => accountManagerAdminApi.retryPhotographerTask(resourceId))}>Retry failed upload</button>
+          </div>
+          <div className="field-grid field-grid--double">
+            <label className="field"><span>Account Manager ID</span><input value={reassignTo} onChange={(event) => setReassignTo(event.target.value)} /></label>
+            <button className="secondary-button" type="button" disabled={!reassignTo} onClick={() => refreshAfter(() => accountManagerAdminApi.reassignPhotographerTask(resourceId, reassignTo))}>Reassign Account Manager</button>
+          </div>
+        </AdminSection>
+        <AdminSection title="Task Overview"><dl className="admin-detail-list">{Object.entries(task).filter(([, value]) => typeof value !== 'object').map(([key, value]) => <div key={key}><dt>{humanize(key)}</dt><dd>{String(value ?? '—')}</dd></div>)}</dl></AdminSection>
+        <AdminSection title="Processing Queue"><AdminTable rows={task.media || []} columns={['originalFileName', 'categoryKey', 'status', 'processingStatus', 'classificationStatus', 'embeddingStatus'].map((key) => ({ key, label: humanize(key), render: key.toLowerCase().includes('status') ? (value) => <AdminStatus value={value} /> : undefined }))} /></AdminSection>
+        <AdminSection title="Audit History"><AdminTable rows={task.activity || []} columns={['createdAt', 'actorName', 'action', 'detail'].map((key) => ({ key, label: humanize(key) }))} /></AdminSection>
+      </AdminResourceState>
+    </AdminPage>;
+  }
   return <AdminPage title={resourceId && resource.data?.name ? resource.data.name : t(`accountManagerAdmin.pages.${pageKey[type]}`)} description={t(`accountManagerAdmin.descriptions.${pageKey[type]}`)}><AdminActionMessage action={action} />{!resourceId ? <AdminFilters search={search} setSearch={setSearch} onSubmit={() => setQuery(search)} /> : null}<AdminResourceState resource={resource} emptyMessage={type === 'packages' ? t('accountManagerAdmin.states.packageEmpty') : type === 'uploads' ? t('accountManagerAdmin.states.uploadEmpty') : undefined}>{resourceId && resource.data ? <AdminSection title={resource.data.title || resource.data.name || resource.data.requestNumber || humanize(type)}><dl className="admin-detail-list">{Object.entries(resource.data).filter(([, value]) => typeof value !== 'object').map(([key, value]) => <div key={key}><dt>{humanize(key)}</dt><dd>{String(value ?? '—')}</dd></div>)}</dl></AdminSection> : <AdminTable rows={rows} columns={extraAction ? [...columns, { key: '__action', label: '', render: (_value, row) => extraAction(row) }] : columns} onOpen={onOpen} caption={t(`accountManagerAdmin.pages.${pageKey[type]}`)} />}</AdminResourceState></AdminPage>;
 }
 

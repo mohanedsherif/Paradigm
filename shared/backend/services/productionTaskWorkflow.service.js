@@ -1,8 +1,11 @@
 import { getDatabasePool, withTransaction } from '../db/client.js';
 
-const MANAGER_ROLES = new Set(['super_admin', 'manager']);
+const MANAGER_ROLES = new Set(['super_admin', 'manager', 'studio_admin']);
 const STUDIO_ROLES = new Set(['studio', 'studio_admin']);
+const ACCOUNT_ROLES = new Set(['account_manager', 'account_manager_admin']);
 const OPEN_STATUSES = new Set(['pending', 'assigned', 'open']);
+const REVIEW_STATUSES = new Set(['SUBMITTED']);
+const TERMINAL_STATUSES = new Set(['DONE', 'CANCELLED']);
 
 function workflowError(message, status = 400, code = 'WORKFLOW_ERROR') {
   const error = new Error(message);
@@ -24,6 +27,11 @@ function database() {
   return pool;
 }
 
+function productionTransaction(work) {
+  database();
+  return withTransaction(work);
+}
+
 function normalizeTaskStatus(status, fallback = 'PENDING') {
   const value = String(status || fallback).trim().toUpperCase().replaceAll('-', '_').replaceAll(' ', '_');
   const aliases = {
@@ -33,6 +41,7 @@ function normalizeTaskStatus(status, fallback = 'PENDING') {
     IN_PROGRESS: 'IN_PROGRESS',
     READY_FOR_REVIEW: 'SUBMITTED',
     SUBMITTED: 'SUBMITTED',
+    CHANGES_REQUESTED: 'WAITING_FOR_INFO',
     COMPLETED: 'DONE',
     DONE: 'DONE',
     CANCELLED: 'CANCELLED',
@@ -69,6 +78,66 @@ function actorProfileId(actor) {
   return actor?.profileId || actor?.id;
 }
 
+function canAccessTask(row, actor) {
+  if (!row || !actor) return false;
+  if (isElevated(actor)) return true;
+  const actorId = String(actorProfileId(actor));
+  return [
+    row.assigned_to,
+    row.assigned_by,
+    row.created_by_user_id,
+    row.account_manager_id,
+    row.studio_admin_id
+  ].filter(Boolean).some((value) => String(value) === actorId);
+}
+
+function requireTaskAccess(row, actor) {
+  if (!canAccessTask(row, actor)) {
+    throw workflowError('You do not have permission to access this task.', 403, 'TASK_ACCESS_DENIED');
+  }
+}
+
+function requireTaskTransition(existing, nextStatus, actor) {
+  const current = normalizeTaskStatus(existing.status, existing.status);
+  const next = normalizeTaskStatus(nextStatus, current);
+  const isAssignedEmployee = String(existing.assigned_to || '') === String(actorProfileId(actor));
+  const elevated = isElevated(actor);
+
+  if (current === next) return next;
+  if (TERMINAL_STATUSES.has(current) && !elevated) {
+    throw workflowError('Only Studio Admin can reopen or change completed/cancelled tasks.', 403, 'TASK_TRANSITION_DENIED');
+  }
+
+  const employeeTransitions = {
+    PENDING: new Set(['ASSIGNED', 'IN_PROGRESS']),
+    ASSIGNED: new Set(['IN_PROGRESS']),
+    IN_PROGRESS: new Set(['SUBMITTED', 'ASSIGNED']),
+    WAITING_FOR_INFO: new Set(['IN_PROGRESS', 'SUBMITTED']),
+    SUBMITTED: new Set(['IN_PROGRESS'])
+  };
+
+  const adminTransitions = {
+    PENDING: new Set(['ASSIGNED', 'IN_PROGRESS', 'CANCELLED']),
+    ASSIGNED: new Set(['IN_PROGRESS', 'WAITING_FOR_INFO', 'CANCELLED']),
+    IN_PROGRESS: new Set(['SUBMITTED', 'WAITING_FOR_INFO', 'DONE', 'CANCELLED']),
+    SUBMITTED: new Set(['WAITING_FOR_INFO', 'DONE', 'IN_PROGRESS', 'CANCELLED']),
+    WAITING_FOR_INFO: new Set(['IN_PROGRESS', 'SUBMITTED', 'DONE', 'CANCELLED']),
+    DONE: new Set(['IN_PROGRESS', 'WAITING_FOR_INFO']),
+    CANCELLED: new Set(['ASSIGNED'])
+  };
+
+  const allowed = elevated ? adminTransitions[current] : employeeTransitions[current];
+  if (!allowed?.has(next) || (!elevated && !isAssignedEmployee)) {
+    throw workflowError('This task status transition is not allowed for your role.', 403, 'TASK_TRANSITION_DENIED');
+  }
+
+  if (!elevated && REVIEW_STATUSES.has(current) && next === 'DONE') {
+    throw workflowError('Studio Employee cannot approve their own submitted work.', 403, 'TASK_APPROVAL_DENIED');
+  }
+
+  return next;
+}
+
 function requireStudioAssignee(profile) {
   if (!profile) throw workflowError('Selected employee was not found.', 404, 'ASSIGNEE_NOT_FOUND');
   if (profile.status !== 'ACTIVE') {
@@ -85,6 +154,7 @@ function toTaskDto(row) {
   const dueDate = row.due_at ? new Date(row.due_at).toISOString() : '';
   return {
     id: row.id,
+    taskNumber: row.task_number || `TSK-${new Date(row.created_at || Date.now()).getFullYear()}-${String(row.id).slice(0, 8).toUpperCase()}`,
     eventId: row.event_id,
     title: row.title,
     description: row.description || '',
@@ -92,9 +162,14 @@ function toTaskDto(row) {
     assigneeRole: row.assignee_role || '',
     assigneeUserId: row.assigned_to,
     assignedTo: row.assigned_to,
+    accountManagerId: row.account_manager_id || row.assigned_by,
+    studioAdminId: row.studio_admin_id || row.assigned_by,
+    createdByUserId: row.created_by_user_id || row.assigned_by,
     assignedEmployeeName: row.assignee_name || '',
     assignedEmployeeEmail: row.assignee_email || '',
     assignedByName: row.assigner_name || '',
+    accountManagerName: row.account_manager_name || row.assigner_name || '',
+    studioAdminName: row.studio_admin_name || '',
     status,
     priority: uiPriority(row.priority),
     dueDate,
@@ -103,7 +178,10 @@ function toTaskDto(row) {
     completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : null,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
-    progressPercentage: status === 'completed' ? 100 : status === 'ready_for_review' ? 90 : status === 'in_progress' ? 50 : 0,
+    progressPercentage: row.progress_percentage ?? (status === 'completed' ? 100 : status === 'ready_for_review' ? 90 : status === 'in_progress' ? 50 : 0),
+    unreadMessageCount: Number(row.unread_message_count || 0),
+    messageCount: Number(row.message_count || 0),
+    attachmentCount: Number(row.attachment_count || 0),
     trackedSeconds: 0,
     isTimerRunning: status === 'in_progress',
     timerStartedAt: row.started_at ? new Date(row.started_at).toISOString() : null,
@@ -112,9 +190,13 @@ function toTaskDto(row) {
     location: row.event_location || '',
     requiredOutputType: 'task',
     brief: row.description || '',
+    instructions: row.instructions || '',
+    oneDriveFolderId: row.onedrive_folder_id || '',
+    oneDriveFolderUrl: row.onedrive_folder_url || '',
     notes: '',
     referenceFiles: [],
-    versions: []
+    versions: [],
+    checklist: Array.isArray(row.checklist) ? row.checklist : []
   };
 }
 
@@ -128,17 +210,87 @@ function taskSelect(whereClause = 'true') {
       concat_ws(' ', assignee.first_name, assignee.last_name) as assignee_name,
       assigner.email as assigner_email,
       concat_ws(' ', assigner.first_name, assigner.last_name) as assigner_name,
+      concat_ws(' ', account_manager.first_name, account_manager.last_name) as account_manager_name,
+      concat_ws(' ', studio_admin.first_name, studio_admin.last_name) as studio_admin_name,
       e.name as event_name,
       e.location as event_location,
-      c.name as client_name
+      c.name as client_name,
+      (select count(*) from public.task_messages message_count where message_count.task_id = t.id and message_count.deleted_at is null) as message_count,
+      (select count(*) from public.task_attachments attachment_count where attachment_count.task_id = t.id) as attachment_count
     from public.tasks t
     left join public.profiles assignee on assignee.id = t.assigned_to
     left join public.roles assignee_role on assignee_role.id = assignee.role_id
     left join public.profiles assigner on assigner.id = t.assigned_by
+    left join public.profiles account_manager on account_manager.id = t.account_manager_id
+    left join public.profiles studio_admin on studio_admin.id = t.studio_admin_id
     left join public.events e on e.id = t.event_id
     left join public.clients c on c.id = e.client_id
     where ${whereClause}
   `;
+}
+
+async function addTaskChecklists(client, rows) {
+  if (!rows.length) return rows;
+
+  const availability = await client.query(
+    `select to_regclass('public.task_checklist_items') is not null as available`
+  );
+  if (!availability.rows[0]?.available) {
+    return rows.map((row) => ({ ...row, checklist: [] }));
+  }
+
+  const taskIds = rows.map((row) => row.id);
+  const result = await client.query(`
+    select
+      checklist_item.task_id,
+      checklist_item.id,
+      checklist_item.label,
+      checklist_item.position,
+      checklist_item.is_completed,
+      checklist_item.completed_by,
+      checklist_item.completed_at
+    from public.task_checklist_items checklist_item
+    where checklist_item.task_id = any($1::uuid[])
+    order by checklist_item.task_id, checklist_item.position, checklist_item.created_at
+  `, [taskIds]);
+
+  const checklists = new Map();
+  for (const item of result.rows) {
+    const taskId = String(item.task_id);
+    const checklist = checklists.get(taskId) || [];
+    checklist.push({
+      id: item.id,
+      label: item.label,
+      position: item.position,
+      isCompleted: item.is_completed,
+      completedByUserId: item.completed_by,
+      completedAt: item.completed_at
+    });
+    checklists.set(taskId, checklist);
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    checklist: checklists.get(String(row.id)) || []
+  }));
+}
+
+async function addUnreadCounts(client, rows, actor) {
+  if (!rows.length) return rows;
+  const taskIds = rows.map((row) => row.id);
+  const result = await client.query(`
+    select message.task_id, count(*)::int as unread_count
+    from public.task_messages message
+    left join public.task_message_reads read_state
+      on read_state.task_id = message.task_id and read_state.user_id = $2
+    where message.task_id = any($1::uuid[])
+      and message.deleted_at is null
+      and message.sender_id <> $2
+      and message.created_at > coalesce(read_state.read_at, 'epoch'::timestamptz)
+    group by message.task_id
+  `, [taskIds, actorProfileId(actor)]);
+  const counts = new Map(result.rows.map((row) => [String(row.task_id), Number(row.unread_count || 0)]));
+  return rows.map((row) => ({ ...row, unread_message_count: counts.get(String(row.id)) || 0 }));
 }
 
 export async function listProductionTasks(actor, scope = 'assigned') {
@@ -146,10 +298,53 @@ export async function listProductionTasks(actor, scope = 'assigned') {
   let where = 'true';
   if (scope !== 'all' || !isElevated(actor)) {
     values.push(actorProfileId(actor));
-    where = 't.assigned_to = $1';
+    where = '(t.assigned_to = $1 or t.assigned_by = $1 or t.account_manager_id = $1 or t.studio_admin_id = $1)';
   }
-  const { rows } = await database().query(`${taskSelect(where)} order by t.updated_at desc, t.created_at desc`, values);
-  return rows.map(toTaskDto);
+  const client = database();
+  const { rows } = await client.query(`${taskSelect(where)} order by t.updated_at desc, t.created_at desc`, values);
+  const rowsWithChecklists = await addTaskChecklists(client, rows);
+  return (await addUnreadCounts(client, rowsWithChecklists, actor)).map(toTaskDto);
+}
+
+export async function getProductionTask(taskId, actor) {
+  const client = database();
+  const { rows } = await client.query(`${taskSelect('t.id = $1')} limit 1`, [taskId]);
+  const task = rows[0];
+  if (!task) throw workflowError('Task not found.', 404, 'TASK_NOT_FOUND');
+  requireTaskAccess(task, actor);
+  const tasksWithChecklists = await addTaskChecklists(client, [task]);
+  return toTaskDto((await addUnreadCounts(client, tasksWithChecklists, actor))[0]);
+}
+
+export async function listProductionStudioEmployees() {
+  const { rows } = await database().query(`
+    select
+      p.id,
+      p.email,
+      p.first_name,
+      p.last_name,
+      p.department,
+      p.status,
+      r.key as role,
+      count(t.id) filter (where t.status in ('PENDING', 'ASSIGNED', 'IN_PROGRESS', 'WAITING_FOR_INFO', 'SUBMITTED'))::int as active_task_count
+    from public.profiles p
+    join public.roles r on r.id = p.role_id
+    left join public.tasks t on t.assigned_to = p.id
+    where r.key in ('studio', 'studio_admin') and p.status = 'ACTIVE'
+    group by p.id, r.key
+    order by p.first_name, p.last_name, p.email
+  `);
+  return rows.map((row) => ({
+    id: row.id,
+    email: row.email,
+    name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    department: row.department || 'studio',
+    role: row.role,
+    status: String(row.status || '').toLowerCase(),
+    activeTaskCount: row.active_task_count
+  }));
 }
 
 export async function getProductionDashboard(actor, portal) {
@@ -192,29 +387,44 @@ export async function createProductionTask(payload, actor) {
   const assigneeId = payload.assigneeUserId || payload.assignedTo;
   if (!assigneeId) throw workflowError('Please choose an employee for this task.', 400, 'ASSIGNEE_REQUIRED');
 
-  return withTransaction(async (client) => {
+  return productionTransaction(async (client) => {
     const assignee = await findProfile(client, assigneeId);
     requireStudioAssignee(assignee);
 
     const title = String(payload.title || 'New task').trim();
     if (!title) throw workflowError('Task title is required.', 400, 'TASK_TITLE_REQUIRED');
 
+    const taskNumberResult = await client.query(`select nextval('public.task_number_seq')::int as value`);
+    const taskNumber = `TSK-${new Date().getFullYear()}-${String(taskNumberResult.rows[0].value).padStart(5, '0')}`;
+
     const taskResult = await client.query(`
-      insert into public.tasks (event_id, title, description, assigned_by, assigned_to, status, priority, due_at)
-      values ($1, $2, $3, $4, $5, $6, $7, $8)
+      insert into public.tasks (task_number, event_id, title, description, instructions, assigned_by, assigned_to, created_by_user_id, account_manager_id, studio_admin_id, status, priority, due_at)
+      values ($1, $2, $3, $4, $5, $6, $7, $6, $8, $6, $9, $10, $11)
       returning *
     `, [
+      taskNumber,
       payload.eventId || null,
       title,
       String(payload.description || payload.brief || '').trim() || null,
+      String(payload.instructions || payload.notes || '').trim() || null,
       actorProfileId(actor),
       assignee.id,
+      ACCOUNT_ROLES.has(actor?.role) ? actorProfileId(actor) : null,
       normalizeTaskStatus(payload.status, 'ASSIGNED'),
       normalizeTaskPriority(payload.priority),
       payload.dueAt || payload.dueDate || payload.deadline || null
     ]);
 
     const task = taskResult.rows[0];
+    const checklist = Array.isArray(payload.checklist) ? payload.checklist : [];
+    for (let index = 0; index < checklist.length; index += 1) {
+      const label = String(checklist[index]?.label || checklist[index] || '').trim();
+      if (!label) continue;
+      await client.query(`
+        insert into public.task_checklist_items (task_id, label, position)
+        values ($1, $2, $3)
+      `, [task.id, label, index]);
+    }
     await client.query(`
       insert into public.notifications (user_id, type, title, message, entity_type, entity_id)
       values ($1, $2, $3, $4, $5, $6)
@@ -226,6 +436,10 @@ export async function createProductionTask(payload, actor) {
       'task',
       task.id
     ]);
+    await client.query(`
+      insert into public.audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+      values ($1, 'TASK_CREATED', 'task', $2, $3::jsonb)
+    `, [actorProfileId(actor), task.id, JSON.stringify({ taskNumber, assignedTo: assignee.id, status: task.status })]);
 
     const { rows } = await client.query(`${taskSelect('t.id = $1')} limit 1`, [task.id]);
     return toTaskDto(rows[0]);
@@ -233,7 +447,7 @@ export async function createProductionTask(payload, actor) {
 }
 
 export async function updateProductionTask(taskId, payload, actor, options = {}) {
-  return withTransaction(async (client) => {
+  return productionTransaction(async (client) => {
     const existingResult = await client.query(`${taskSelect('t.id = $1')} limit 1`, [taskId]);
     const existing = existingResult.rows[0];
     if (!existing) throw workflowError('Task not found.', 404, 'TASK_NOT_FOUND');
@@ -247,8 +461,23 @@ export async function updateProductionTask(taskId, payload, actor, options = {})
     }
 
     const nextStatus = payload.status ? normalizeTaskStatus(payload.status, existing.status) : null;
+    if (nextStatus) requireTaskTransition(existing, nextStatus, actor);
     const nextPriority = payload.priority ? normalizeTaskPriority(payload.priority, existing.priority) : null;
     const nextDueAt = payload.dueAt ?? payload.dueDate ?? payload.deadline;
+    let nextAssigneeId = payload.assigneeUserId || payload.assignedTo || null;
+    if (nextAssigneeId && String(nextAssigneeId) !== String(existing.assigned_to)) {
+      if (!isElevated(actor)) {
+        throw workflowError('Only Studio Admin can reassign this task.', 403, 'TASK_REASSIGN_DENIED');
+      }
+      const assignee = await findProfile(client, nextAssigneeId);
+      requireStudioAssignee(assignee);
+      nextAssigneeId = assignee.id;
+    } else {
+      nextAssigneeId = null;
+    }
+    const nextProgress = payload.progressPercentage === undefined
+      ? null
+      : Math.min(100, Math.max(0, Number(payload.progressPercentage) || 0));
 
     const { rows } = await client.query(`
       update public.tasks set
@@ -257,7 +486,12 @@ export async function updateProductionTask(taskId, payload, actor, options = {})
         status = coalesce($4, status),
         priority = coalesce($5, priority),
         due_at = coalesce($6, due_at),
+        instructions = coalesce($7, instructions),
+        assigned_to = coalesce($8, assigned_to),
+        progress_percentage = coalesce($9, progress_percentage),
         started_at = case when $4 = 'IN_PROGRESS' and started_at is null then now() else started_at end,
+        submitted_at = case when $4 = 'SUBMITTED' then now() else submitted_at end,
+        reviewed_at = case when $4 in ('DONE', 'WAITING_FOR_INFO') then now() else reviewed_at end,
         completed_at = case when $4 = 'DONE' then now() when $4 is not null and $4 <> 'DONE' then null else completed_at end,
         updated_at = now()
       where id = $1
@@ -268,26 +502,221 @@ export async function updateProductionTask(taskId, payload, actor, options = {})
       payload.description !== undefined ? String(payload.description || '').trim() : null,
       nextStatus,
       nextPriority,
-      nextDueAt || null
+      nextDueAt || null,
+      payload.instructions !== undefined ? String(payload.instructions || '').trim() : null,
+      nextAssigneeId,
+      nextProgress
     ]);
 
     const updated = rows[0];
-    if (updated.assigned_to && updated.assigned_by && nextStatus && String(updated.assigned_by) !== String(actorProfileId(actor))) {
+    if (nextStatus) {
+      const participantIds = [
+        updated.assigned_to,
+        updated.assigned_by,
+        updated.account_manager_id,
+        updated.studio_admin_id
+      ]
+        .filter(Boolean)
+        .filter((id, index, values) => values.findIndex((value) => String(value) === String(id)) === index)
+        .filter((id) => String(id) !== String(actorProfileId(actor)));
+      for (const userId of participantIds) {
       await client.query(`
         insert into public.notifications (user_id, type, title, message, entity_type, entity_id)
         values ($1, $2, $3, $4, $5, $6)
       `, [
-        updated.assigned_by,
+        userId,
         'TASK_STATUS_UPDATED',
         'Task status updated',
         `${updated.title} is now ${uiStatus(updated.status).replaceAll('_', ' ')}.`,
         'task',
         updated.id
       ]);
+      }
     }
+
+    if (nextStatus) {
+      await createTaskSystemMessage(client, updated.id, actorProfileId(actor), `Status changed to ${uiStatus(updated.status).replaceAll('_', ' ')}.`);
+    }
+    if (nextAssigneeId) {
+      await createTaskSystemMessage(client, updated.id, actorProfileId(actor), 'Task reassigned.');
+      await client.query(`
+        insert into public.notifications (user_id, type, title, message, entity_type, entity_id)
+        values ($1, 'TASK_ASSIGNED', 'Task assigned', $2, 'task', $3)
+      `, [nextAssigneeId, `You were assigned: ${updated.title}`, updated.id]);
+    }
+    await client.query(`
+      insert into public.audit_logs (actor_user_id, action, entity_type, entity_id, old_values, new_values)
+      values ($1, 'TASK_UPDATED', 'task', $2, $3::jsonb, $4::jsonb)
+    `, [
+      actorProfileId(actor),
+      updated.id,
+      JSON.stringify({ status: existing.status, assignedTo: existing.assigned_to, priority: existing.priority, dueAt: existing.due_at }),
+      JSON.stringify({ status: updated.status, assignedTo: updated.assigned_to, priority: updated.priority, dueAt: updated.due_at })
+    ]);
 
     const refreshed = await client.query(`${taskSelect('t.id = $1')} limit 1`, [updated.id]);
     return toTaskDto(refreshed.rows[0]);
+  });
+}
+
+async function createTaskSystemMessage(client, taskId, senderId, content) {
+  await client.query(`
+    insert into public.task_messages (task_id, sender_id, message, message_type)
+    values ($1, $2, $3, 'SYSTEM')
+  `, [taskId, senderId, content]);
+}
+
+function toTaskMessageDto(row) {
+  return {
+    id: row.id,
+    taskId: row.task_id,
+    senderUserId: row.sender_id,
+    senderName: row.sender_name || row.sender_email || 'System',
+    senderRole: row.sender_role || '',
+    messageType: row.message_type || 'TEXT',
+    content: row.message || '',
+    replyToMessageId: row.reply_to_message_id || null,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+    editedAt: row.edited_at ? new Date(row.edited_at).toISOString() : null,
+    deletedAt: row.deleted_at ? new Date(row.deleted_at).toISOString() : null,
+    attachments: row.attachments || []
+  };
+}
+
+export async function listTaskMessages(taskId, actor, { page = 1, pageSize = 50 } = {}) {
+  const taskResult = await database().query(`${taskSelect('t.id = $1')} limit 1`, [taskId]);
+  const task = taskResult.rows[0];
+  if (!task) throw workflowError('Task not found.', 404, 'TASK_NOT_FOUND');
+  requireTaskAccess(task, actor);
+
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeSize = Math.min(100, Math.max(1, Number(pageSize) || 50));
+  const { rows } = await database().query(`
+    select
+      m.*,
+      concat_ws(' ', sender.first_name, sender.last_name) as sender_name,
+      sender.email as sender_email,
+      sender_role.key as sender_role,
+      coalesce(jsonb_agg(jsonb_build_object(
+        'id', a.id,
+        'fileName', a.file_name,
+        'mimeType', a.mime_type,
+        'fileSize', a.file_size,
+        'oneDriveItemId', a.onedrive_item_id
+      )) filter (where a.id is not null), '[]'::jsonb) as attachments
+    from public.task_messages m
+    left join public.profiles sender on sender.id = m.sender_id
+    left join public.roles sender_role on sender_role.id = sender.role_id
+    left join public.task_attachments a on a.message_id = m.id
+    where m.task_id = $1 and m.deleted_at is null
+    group by m.id, sender.id, sender_role.key
+    order by m.created_at desc
+    limit $2 offset $3
+  `, [taskId, safeSize, (safePage - 1) * safeSize]);
+
+  await database().query(`
+    insert into public.task_message_reads (task_id, user_id, read_at)
+    values ($1, $2, now())
+    on conflict (task_id, user_id) do update set read_at = excluded.read_at
+  `, [taskId, actorProfileId(actor)]);
+
+  return rows.reverse().map(toTaskMessageDto);
+}
+
+export async function createTaskMessage(taskId, payload, actor) {
+  const content = String(payload.content || '').trim();
+  if (!content) throw workflowError('Message content is required.', 400, 'TASK_MESSAGE_REQUIRED');
+
+  return productionTransaction(async (client) => {
+    const taskResult = await client.query(`${taskSelect('t.id = $1')} limit 1`, [taskId]);
+    const task = taskResult.rows[0];
+    if (!task) throw workflowError('Task not found.', 404, 'TASK_NOT_FOUND');
+    requireTaskAccess(task, actor);
+
+    if (payload.replyToMessageId) {
+      const replyResult = await client.query('select id from public.task_messages where id = $1 and task_id = $2 and deleted_at is null limit 1', [payload.replyToMessageId, taskId]);
+      if (!replyResult.rows[0]) throw workflowError('Reply target was not found in this task conversation.', 404, 'TASK_REPLY_NOT_FOUND');
+    }
+
+    const { rows } = await client.query(`
+      insert into public.task_messages (task_id, sender_id, message, message_type, reply_to_message_id)
+      values ($1, $2, $3, 'TEXT', $4)
+      returning *
+    `, [taskId, actorProfileId(actor), content, payload.replyToMessageId || null]);
+    await client.query(`
+      insert into public.audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+      values ($1, 'TASK_MESSAGE_CREATED', 'task', $2, $3::jsonb)
+    `, [actorProfileId(actor), task.id, JSON.stringify({ messageId: rows[0].id, messageType: 'TEXT' })]);
+
+    const participantIds = [task.assigned_to, task.assigned_by, task.account_manager_id, task.studio_admin_id]
+      .filter(Boolean)
+      .filter((id, index, values) => values.findIndex((value) => String(value) === String(id)) === index)
+      .filter((id) => String(id) !== String(actorProfileId(actor)));
+
+    for (const userId of participantIds) {
+      await client.query(`
+        insert into public.notifications (user_id, type, title, message, entity_type, entity_id)
+        values ($1, 'TASK_MESSAGE_SENT', 'New task message', $2, 'task', $3)
+      `, [userId, `New message on ${task.task_number || task.title}.`, task.id]);
+    }
+
+    const messageResult = await client.query(`
+      select m.*, concat_ws(' ', sender.first_name, sender.last_name) as sender_name, sender.email as sender_email, sender_role.key as sender_role, '[]'::jsonb as attachments
+      from public.task_messages m
+      left join public.profiles sender on sender.id = m.sender_id
+      left join public.roles sender_role on sender_role.id = sender.role_id
+      where m.id = $1
+      limit 1
+    `, [rows[0].id]);
+    return toTaskMessageDto(messageResult.rows[0]);
+  });
+}
+
+export async function updateTaskChecklistItem(taskId, checklistItemId, payload, actor) {
+  return productionTransaction(async (client) => {
+    const taskResult = await client.query(`${taskSelect('t.id = $1')} limit 1`, [taskId]);
+    const task = taskResult.rows[0];
+    if (!task) throw workflowError('Task not found.', 404, 'TASK_NOT_FOUND');
+    requireTaskAccess(task, actor);
+    const assignedEmployee = String(task.assigned_to || '') === String(actorProfileId(actor));
+    if (!assignedEmployee && !isElevated(actor)) {
+      throw workflowError('You cannot update this task checklist.', 403, 'TASK_CHECKLIST_ACCESS_DENIED');
+    }
+
+    const isCompleted = Boolean(payload.isCompleted);
+    const { rows } = await client.query(`
+      update public.task_checklist_items
+      set
+        is_completed = $3,
+        completed_by = case when $3 then $4 else null end,
+        completed_at = case when $3 then now() else null end,
+        updated_at = now()
+      where id = $2 and task_id = $1
+      returning *
+    `, [taskId, checklistItemId, isCompleted, actorProfileId(actor)]);
+    if (!rows[0]) throw workflowError('Checklist item not found.', 404, 'TASK_CHECKLIST_ITEM_NOT_FOUND');
+
+    const progressResult = await client.query(`
+      select count(*)::int as total, count(*) filter (where is_completed)::int as completed
+      from public.task_checklist_items
+      where task_id = $1
+    `, [taskId]);
+    const totals = progressResult.rows[0];
+    const progress = totals.total > 0 ? Math.round((totals.completed / totals.total) * 100) : 0;
+    await client.query('update public.tasks set progress_percentage = $2, updated_at = now() where id = $1', [taskId, progress]);
+    await client.query(`
+      insert into public.audit_logs (actor_user_id, action, entity_type, entity_id, new_values)
+      values ($1, 'TASK_CHECKLIST_UPDATED', 'task', $2, $3::jsonb)
+    `, [actorProfileId(actor), taskId, JSON.stringify({ checklistItemId, isCompleted, progressPercentage: progress })]);
+    return {
+      id: rows[0].id,
+      label: rows[0].label,
+      position: rows[0].position,
+      isCompleted: rows[0].is_completed,
+      completedByUserId: rows[0].completed_by,
+      completedAt: rows[0].completed_at,
+      progressPercentage: progress
+    };
   });
 }
 

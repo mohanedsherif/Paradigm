@@ -631,14 +631,27 @@ function StudioTasksPage() {
 }
 
 function StudioMediaPage({ mode = 'library' }) {
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const mediaEndpoint = useMemo(() => {
+    if (mode !== 'library') return mode === 'archive' ? 'studio/archive' : 'studio/trash';
+    const query = debouncedSearch.trim();
+    return `studio/media?limit=200${query ? `&search=${encodeURIComponent(query)}` : ''}`;
+  }, [debouncedSearch, mode]);
   const { data, loading, error, refresh } = useStudioResource(
-    mode === 'archive' ? 'studio/archive' : mode === 'trash' ? 'studio/trash' : 'studio/media',
+    mediaEndpoint,
     mode === 'library' ? { assets: [], pagination: {} } : []
   );
   const [selected, setSelected] = useState(null);
-  const [search, setSearch] = useState('');
   const assets = Array.isArray(data) ? data : data.assets || [];
-  const rows = assets.filter((asset) => !search || [asset.originalFileName, asset.clientName, asset.eventName, asset.photographer].some((value) => String(value || '').toLowerCase().includes(search.toLowerCase())));
+  const normalizedSearch = search.trim().toLowerCase();
+  const rows = assets.filter((asset) => !normalizedSearch || [asset.originalFileName, asset.clientName, asset.eventName, asset.photographer]
+    .some((value) => String(value || '').toLowerCase().includes(normalizedSearch)));
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   async function archive(asset) {
     if (!window.confirm(`Archive ${asset.originalFileName}?`)) return;
@@ -657,8 +670,8 @@ function StudioMediaPage({ mode = 'library' }) {
     await refresh();
   }
 
-  if (loading) return <LoadingState label="Loading media library" />;
-  if (error) return <EmptyState title="Unable to load media" message={error} />;
+  if (loading && !search) return <LoadingState label="Loading media library" />;
+  if (error && !search) return <EmptyState title="Unable to load media" message={error} />;
 
   return (
     <section className="studio-workspace studio-portal">
@@ -668,11 +681,13 @@ function StudioMediaPage({ mode = 'library' }) {
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="File, event, photographer" />
         </label>
         <div className="studio-queue-health">
-          <span>{rows.length} visible</span>
+          <span>{loading ? 'Searching...' : `${rows.length} visible`}</span>
           {data.pagination ? <span>{data.pagination.total || rows.length} total</span> : null}
         </div>
       </div>
-      <div className="studio-media-grid studio-media-grid--library">
+      {error ? <EmptyState title="Unable to search media" message={error} /> : null}
+      {!loading && !error && !rows.length ? <EmptyState title="No media found" message={search ? `No media matches "${search}".` : 'No media is available.'} /> : null}
+      <div className="studio-media-grid studio-media-grid--library" aria-busy={loading}>
         {rows.map((asset) => (
           <article key={asset.id} className="studio-media-card">
             <button className="studio-media-card__preview" type="button" onClick={() => setSelected(asset)}>

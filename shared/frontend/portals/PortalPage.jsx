@@ -21,6 +21,7 @@ import { AssignedTasksPage } from './AssignedTasksPage.jsx';
 import { CalendarPage } from './CalendarPage.jsx';
 import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
 import { StudioAdminPage } from './StudioAdminPages.jsx';
+import { StudioEmployeeTasksPage } from './StudioEmployeePages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
 import { isProductionFeatureActive } from '@shared/config/productionNavigation.js';
 
@@ -297,9 +298,13 @@ export function PortalPage({ config }) {
     return <Navigate to={slug === 'metadata' ? '/studio/media' : '/studio/tasks'} replace />;
   }
 
+  if (config.key === 'studio' && (slug === 'tasks' || slug.startsWith('tasks/'))) {
+    return <StudioEmployeeTasksPage title={config.pages.tasks} config={config} />;
+  }
+
   if (
     config.key === 'studio'
-    && ['dashboard', 'tasks', 'media', 'publish', 'uploads', 'notifications', 'archive', 'trash'].includes(slug)
+    && ['dashboard', 'media', 'publish', 'uploads', 'notifications', 'archive', 'trash'].includes(slug)
   ) {
     return <StudioPortalPage slug={slug} title={title} config={config} />;
   }

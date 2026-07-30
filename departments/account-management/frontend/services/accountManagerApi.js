@@ -100,6 +100,7 @@ export const accountManagerApi = {
   startPhotographySelfEdit: (taskId) => post(`photographer-tasks/${encodeURIComponent(taskId)}/review/edit-myself`, {}),
   regeneratePhotographerTaskLink: (taskId) => post(`photographer-tasks/${encodeURIComponent(taskId)}/link/regenerate`, {}),
   disablePhotographerTaskLink: (taskId) => post(`photographer-tasks/${encodeURIComponent(taskId)}/link/disable`, {}),
+  extendPhotographerTaskLink: (taskId, expiresAt) => post(`photographer-tasks/${encodeURIComponent(taskId)}/link/extend`, { expiresAt }),
   changePhotographyMediaCategory: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/category`, payload),
   removePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/remove`, payload),
   updatePhotographyMediaMetadata: (taskId, mediaId, payload) => patch(`photographer-tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}`, payload),

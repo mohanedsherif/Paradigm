@@ -59,7 +59,7 @@ function useSetting(endpoint, emptyValue) {
   }
 
   useEffect(() => { load(); }, [endpoint]);
-  return { value, setValue, loading, error, message, setMessage, save };
+  return { value, setValue, loading, error, setError, message, setMessage, save };
 }
 
 export function TwoFactorSettingsPage() {
@@ -144,6 +144,7 @@ export function EmailTemplatesPage() {
   const setting = useSetting('admin/email-templates', { templates: [] });
   const [selectedId, setSelectedId] = useState('');
   const [testTo, setTestTo] = useState('');
+  const [busyAction, setBusyAction] = useState('');
   const selected = useMemo(() => setting.value.templates?.find((template) => template.id === selectedId) || setting.value.templates?.[0], [selectedId, setting.value.templates]);
   const [draft, setDraft] = useState(null);
 
@@ -153,28 +154,54 @@ export function EmailTemplatesPage() {
 
   async function save(event) {
     event.preventDefault();
-    const response = await patchPortalResource(`admin/email-templates/${encodeURIComponent(draft.id)}`, draft);
-    setting.setValue(response.data);
+    setBusyAction('save');
+    setting.setMessage('');
+    setting.setError('');
+    try {
+      const response = await patchPortalResource(`admin/email-templates/${encodeURIComponent(draft.id)}`, draft);
+      setting.setValue(response.data);
+      setting.setMessage('Template saved.');
+    } catch (requestError) {
+      setting.setError(requestError.message);
+    } finally {
+      setBusyAction('');
+    }
   }
 
   async function sendTest() {
-    await postPortalResource(`admin/email-templates/${encodeURIComponent(draft.id)}/test`, { to: testTo });
-    setting.setMessage('Test email queued.');
+    setBusyAction('test');
+    setting.setMessage('');
+    setting.setError('');
+    try {
+      await postPortalResource(`admin/email-templates/${encodeURIComponent(draft.id)}/test`, { to: testTo });
+      setting.setMessage('Test email queued.');
+    } catch (requestError) {
+      setting.setError(requestError.message);
+    } finally {
+      setBusyAction('');
+    }
   }
 
   return (
     <SettingsPage title="Email Templates" eyebrow="Microsoft email">
-      <form className="portal-panel admin-task-form" onSubmit={save}>
+      <form className="portal-panel admin-task-form admin-email-template-form" onSubmit={save}>
         <div className="role-form-grid">
           <Field label="Template"><select value={draft.id} onChange={(event) => setSelectedId(event.target.value)}>{(setting.value.templates || []).map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select></Field>
           <Field label="Name"><input value={draft.name || ''} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
           <Field label="Subject"><input value={draft.subject || ''} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} /></Field>
           <Field label="Test recipient"><input type="email" value={testTo} onChange={(event) => setTestTo(event.target.value)} placeholder="Leave blank to send to yourself" /></Field>
         </div>
-        <Field label="HTML body"><textarea rows="8" value={draft.html || ''} onChange={(event) => setDraft({ ...draft, html: event.target.value })} dir="ltr" /></Field>
-        <Field label="Text body"><textarea rows="6" value={draft.text || ''} onChange={(event) => setDraft({ ...draft, text: event.target.value })} dir="ltr" /></Field>
+        <div className="admin-email-template-form__editors">
+          <Field label="HTML body"><textarea rows="10" value={draft.html || ''} onChange={(event) => setDraft({ ...draft, html: event.target.value })} dir="ltr" spellCheck="false" /></Field>
+          <Field label="Text body"><textarea rows="8" value={draft.text || ''} onChange={(event) => setDraft({ ...draft, text: event.target.value })} dir="ltr" spellCheck="false" /></Field>
+        </div>
         <div className="security-note"><strong>Variables</strong><p>{'{{name}}, {{code}}, {{ttlMinutes}}, {{taskTitle}}, {{taskDescription}}, {{assigneeName}}, {{actorName}}, {{modeLabel}}'}</p></div>
-        <div className="admin-task-form__footer"><button className="primary-button" type="submit">Save template</button><button type="button" onClick={sendTest}>Send test email</button>{setting.message ? <p className="admin-task-feedback admin-task-feedback--success">{setting.message}</p> : null}{setting.error ? <p className="admin-task-feedback admin-task-feedback--error">{setting.error}</p> : null}</div>
+        <div className="admin-task-form__footer">
+          <button className="primary-button" type="submit" disabled={Boolean(busyAction)}>{busyAction === 'save' ? 'Saving...' : 'Save template'}</button>
+          <button className="secondary-button" type="button" disabled={Boolean(busyAction)} onClick={sendTest}>{busyAction === 'test' ? 'Sending...' : 'Send test email'}</button>
+          {setting.message ? <p className="admin-task-feedback admin-task-feedback--success">{setting.message}</p> : null}
+          {setting.error ? <p className="admin-task-feedback admin-task-feedback--error">{setting.error}</p> : null}
+        </div>
       </form>
     </SettingsPage>
   );
