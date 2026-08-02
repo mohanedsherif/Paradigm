@@ -7,27 +7,25 @@ import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { PermissionGate } from '../components/shared/PermissionGate.jsx';
 import { departmentResourceEndpoints, getPagePermission } from '@departments/registry.js';
-import { AdminTaskManagementPage } from '@departments/admin/frontend/pages/AdminTaskManagementPage.jsx';
-import {
-  EmailTemplatesPage,
-  NotificationSettingsPage,
-  PasswordPolicyPage,
-  TwoFactorSettingsPage
-} from '@departments/admin/frontend/pages/AdminSecuritySettingsPage.jsx';
-import { MicrosoftIntegrationPage } from '@departments/admin/frontend/pages/MicrosoftIntegrationPage.jsx';
-import { RoleManagementPage } from '@departments/admin/frontend/pages/RoleManagementPage.jsx';
-import { UserManagementPage } from '@departments/admin/frontend/pages/UserManagementPage.jsx';
-import { AssignedTasksPage } from './AssignedTasksPage.jsx';
-import { CalendarPage } from './CalendarPage.jsx';
-import { PermissionManagementPage } from '@departments/admin/frontend/pages/PermissionManagementPage.jsx';
-import { StudioAdminPage } from './StudioAdminPages.jsx';
-import { StudioEmployeeTasksPage } from './StudioEmployeePages.jsx';
-import { StudioPortalPage } from './StudioPortalPages.jsx';
 import { isProductionFeatureActive } from '@shared/config/productionNavigation.js';
 import { Trans, useTranslation } from 'react-i18next';
 
-const AccountManagerPortalPage = lazy(() => import('@departments/account-management/frontend/AccountManagerPortalPage.jsx').then((module) => ({ default: module.AccountManagerPortalPage })));
-const AccountManagerAdminPortalPage = lazy(() => import('@departments/account-management/frontend/AccountManagerAdminPortalPage.jsx').then((module) => ({ default: module.AccountManagerAdminPortalPage })));
+const lazyNamed = (loader, exportName) => lazy(() => loader().then((module) => ({ default: module[exportName] })));
+const AccountManagerPortalPage = lazyNamed(() => import('@departments/account-management/frontend/AccountManagerPortalPage.jsx'), 'AccountManagerPortalPage');
+const AccountManagerAdminPortalPage = lazyNamed(() => import('@departments/account-management/frontend/AccountManagerAdminPortalPage.jsx'), 'AccountManagerAdminPortalPage');
+const AdminTaskManagementPage = lazyNamed(() => import('@departments/admin/frontend/pages/AdminTaskManagementPage.jsx'), 'AdminTaskManagementPage');
+const EmailTemplatesPage = lazyNamed(() => import('@departments/admin/frontend/pages/AdminSecuritySettingsPage.jsx'), 'EmailTemplatesPage');
+const NotificationSettingsPage = lazyNamed(() => import('@departments/admin/frontend/pages/AdminSecuritySettingsPage.jsx'), 'NotificationSettingsPage');
+const PasswordPolicyPage = lazyNamed(() => import('@departments/admin/frontend/pages/AdminSecuritySettingsPage.jsx'), 'PasswordPolicyPage');
+const TwoFactorSettingsPage = lazyNamed(() => import('@departments/admin/frontend/pages/AdminSecuritySettingsPage.jsx'), 'TwoFactorSettingsPage');
+const MicrosoftIntegrationPage = lazyNamed(() => import('@departments/admin/frontend/pages/MicrosoftIntegrationPage.jsx'), 'MicrosoftIntegrationPage');
+const RoleManagementPage = lazyNamed(() => import('@departments/admin/frontend/pages/RoleManagementPage.jsx'), 'RoleManagementPage');
+const UserManagementPage = lazyNamed(() => import('@departments/admin/frontend/pages/UserManagementPage.jsx'), 'UserManagementPage');
+const CalendarPage = lazyNamed(() => import('./CalendarPage.jsx'), 'CalendarPage');
+const PermissionManagementPage = lazyNamed(() => import('@departments/admin/frontend/pages/PermissionManagementPage.jsx'), 'PermissionManagementPage');
+const StudioAdminPage = lazyNamed(() => import('./StudioAdminPages.jsx'), 'StudioAdminPage');
+const StudioEmployeeTasksPage = lazyNamed(() => import('./StudioEmployeePages.jsx'), 'StudioEmployeeTasksPage');
+const StudioPortalPage = lazyNamed(() => import('./StudioPortalPages.jsx'), 'StudioPortalPage');
 
 function normalizeRows(payload) {
   if (!payload) return [];

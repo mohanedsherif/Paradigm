@@ -1,10 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AuthProvider, useAuth } from '@shared/auth/AuthProvider.jsx';
 import { ProtectedRoute, RoleRedirect } from '@shared/auth/ProtectedRoute.jsx';
-import { SideRays } from '@shared/components/SideRays.jsx';
-import { AppShell } from '@shared/components/shared/AppShell.jsx';
 import { canAccessPath, departmentPortalConfigs, getDashboardPath } from '@departments/registry.js';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
@@ -13,6 +11,46 @@ import { NotificationProvider } from './providers/NotificationProvider.jsx';
 
 const PortalPage = lazy(() => import('@shared/portals/PortalPage.jsx').then((module) => ({ default: module.PortalPage })));
 const PublicPhotographerUploadPage = lazy(() => import('@departments/account-management/frontend/pages/PublicPhotographerUploadPage.jsx'));
+const AppShell = lazy(() => import('@shared/components/shared/AppShell.jsx').then((module) => ({ default: module.AppShell })));
+const SideRays = lazy(() => import('@shared/components/SideRays.jsx').then((module) => ({ default: module.SideRays })));
+
+function DeferredBackground() {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+
+    const enable = () => setReady(true);
+    if ('requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(enable, { timeout: 1500 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+
+    const timeoutId = window.setTimeout(enable, 500);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
+
+  if (!ready) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <SideRays
+        className="app-background-rays"
+        speed={2.1}
+        rayColor1="#00E5A3"
+        rayColor2="#38BDF8"
+        intensity={1.9}
+        spread={2.15}
+        origin="top-right"
+        tilt={-8}
+        saturation={1.45}
+        blend={0.7}
+        falloff={1.55}
+        opacity={0.8}
+      />
+    </Suspense>
+  );
+}
 
 const loginErrorKeys = {
   AUTH_DATABASE_UNAVAILABLE: 'auth.errors.databaseUnavailable',
@@ -120,7 +158,9 @@ function PortalRoutes({ configKey, t }) {
       path={`${config.prefix}/*`}
       element={(
         <ProtectedRoute allowedRoles={config.allowedRoles} config={config}>
-          <AppShell config={config} />
+          <Suspense fallback={<LoadingState label={t('common.loadingWorkspace')} />}>
+            <AppShell config={config} />
+          </Suspense>
         </ProtectedRoute>
       )}
     >
@@ -141,20 +181,7 @@ export default function App() {
   const { t } = useTranslation();
   return (
     <div className="app-frame">
-      <SideRays
-        className="app-background-rays"
-        speed={2.1}
-        rayColor1="#00E5A3"
-        rayColor2="#38BDF8"
-        intensity={1.9}
-        spread={2.15}
-        origin="top-right"
-        tilt={-8}
-        saturation={1.45}
-        blend={0.7}
-        falloff={1.55}
-        opacity={0.8}
-      />
+      <DeferredBackground />
       <div className="app-content">
         <BrowserRouter>
           <AuthProvider>

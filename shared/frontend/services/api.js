@@ -115,6 +115,7 @@ export function logout() {
 export function getPreferences() { return requestJson('/api/me/preferences'); }
 export function patchPreferences(payload) { return requestJson('/api/me/preferences', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); }
 export function getNotifications(params = {}) { const query = new URLSearchParams(params).toString(); return requestJson(`/api/notifications${query ? `?${query}` : ''}`); }
+export function getNotificationUnreadCount() { return requestJson('/api/notifications/unread-count'); }
 export function postNotificationAction(pathname) { return requestJson(`/api/notifications/${pathname}`, { method: 'POST' }); }
 export function deleteNotification(id) { return requestJson(`/api/notifications/${id}`, { method: 'DELETE' }); }
 

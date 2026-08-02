@@ -4,11 +4,11 @@ import { csrfProtection, issueCsrfToken } from '../middleware/csrf.middleware.js
 import { clearRateLimitBuckets, createRateLimiter } from '../middleware/rateLimit.middleware.js';
 import { env } from '../config/env.js';
 
-function request({ method = 'POST', cookie = '', csrf = '', ip = '127.0.0.1' } = {}) {
+function request({ method = 'POST', path = '/api/example', cookie = '', csrf = '', ip = '127.0.0.1' } = {}) {
   const headers = { cookie, 'x-csrf-token': csrf };
   return {
     method,
-    path: '/api/example',
+    path,
     ip,
     socket: {},
     get(name) { return headers[String(name).toLowerCase()] || ''; }
@@ -55,6 +55,16 @@ test('issued CSRF token permits the matching cookie and request header', () => {
   let continued = false;
   csrfProtection(req, response(), () => { continued = true; });
   assert.equal(continued, true);
+});
+
+test('session establishment ignores a stale session cookie', () => {
+  for (const path of ['/api/auth/login', '/api/auth/2fa/verify']) {
+    let continued = false;
+    csrfProtection(request({ path, cookie: `${env.auth.sessionCookieName}=expired-session` }), response(), () => {
+      continued = true;
+    });
+    assert.equal(continued, true, `${path} should reach its credential or challenge validation`);
+  }
 });
 
 test('auth route limiter applies across identifiers from the same IP', () => {

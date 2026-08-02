@@ -33,17 +33,17 @@ export function AuthProvider({ children }) {
     setError('');
     const loginResponse = await loginRequest(email, password, rememberMe);
     if (loginResponse.data?.requiresTwoFactor) return loginResponse.data;
-    const me = await getCurrentUser();
-    setUser(me.data);
-    return me.data;
+    const nextUser = loginResponse.data?.user;
+    setUser(nextUser);
+    return nextUser;
   }
 
   async function verifyTwoFactor(challengeId, code) {
     setError('');
-    await verifyTwoFactorRequest(challengeId, code);
-    const me = await getCurrentUser();
-    setUser(me.data);
-    return me.data;
+    const response = await verifyTwoFactorRequest(challengeId, code);
+    const nextUser = response.data?.user;
+    setUser(nextUser);
+    return nextUser;
   }
 
   async function logout() {

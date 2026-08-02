@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { env } from '../config/env.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const SESSION_ESTABLISHMENT_PATHS = new Set(['/api/auth/login', '/api/auth/2fa/verify']);
 const CSRF_COOKIE_NAME = 'paradigm_csrf';
 
 function parseCookies(req) {
@@ -47,7 +48,11 @@ export function issueCsrfToken(req, res) {
 }
 
 export function csrfProtection(req, res, next) {
-  if (SAFE_METHODS.has(req.method) || !req.path.startsWith('/api')) return next();
+  if (
+    SAFE_METHODS.has(req.method)
+    || !req.path.startsWith('/api')
+    || SESSION_ESTABLISHMENT_PATHS.has(req.path)
+  ) return next();
 
   const cookies = parseCookies(req);
   // CSRF is a cookie-authentication threat. Bearer-only API clients do not

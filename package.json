@@ -21,6 +21,7 @@
     "test:calendar": "node --test shared/backend/tests/calendar.productivity.test.js",
     "start": "npm --prefix backend run start",
     "db:migrate": "node scripts/apply-supabase-migrations.js",
+    "data:test:reset": "node scripts/reset-test-data.js",
     "storage:inspect": "node shared/backend/scripts/storage-cli.js inspect",
     "storage:validate": "node shared/backend/scripts/storage-cli.js validate",
     "storage:bootstrap": "node shared/backend/scripts/storage-cli.js bootstrap",

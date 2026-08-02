@@ -73,7 +73,7 @@ export function SideRays({
       if (disposed || !containerRef.current) return;
 
       const renderer = new Renderer({
-        dpr: Math.min(window.devicePixelRatio, 2),
+        dpr: Math.min(window.devicePixelRatio, 1.5),
         alpha: true
       });
       rendererRef.current = renderer;
@@ -177,17 +177,21 @@ void main() {
 
       const updateSize = () => {
         if (!containerRef.current || !renderer) return;
-        renderer.dpr = Math.min(window.devicePixelRatio, 2);
+        renderer.dpr = Math.min(window.devicePixelRatio, 1.5);
         const { clientWidth: width, clientHeight: height } = containerRef.current;
         renderer.setSize(width, height);
         uniforms.iResolution.value = [width * renderer.dpr, height * renderer.dpr];
       };
 
+      let lastFrame = 0;
+      const frameInterval = 1000 / 30;
       const loop = (time) => {
         if (!rendererRef.current || !uniformsRef.current || !meshRef.current) return;
+        animationIdRef.current = requestAnimationFrame(loop);
+        if (time - lastFrame < frameInterval) return;
+        lastFrame = time;
         uniforms.iTime.value = time * 0.001;
         renderer.render({ scene: mesh });
-        animationIdRef.current = requestAnimationFrame(loop);
       };
 
       window.addEventListener('resize', updateSize);

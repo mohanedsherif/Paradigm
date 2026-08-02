@@ -1,14 +1,35 @@
+import { lazy } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
-import { AccountManagerDashboardPage, AccountManagerTaskDetailPage, AccountManagerTasksPage } from './pages/DashboardTasksPages.jsx';
-import { AccountManagerClientDetailPage, AccountManagerClientsEventsPage, AccountManagerEventWorkspacePage } from './pages/ClientsEventsPages.jsx';
-import { AccountManagerFeedbackPage, AccountManagerMediaPage, AccountManagerPackageDetailPage, AccountManagerPackagesPage, AccountManagerPhotoUpdatesPage } from './pages/MediaDeliveryPages.jsx';
-import { AccountManagerPhotographerTasksPage, AccountManagerPhotographerUploadsPage, AccountManagerStudioRequestsPage } from './pages/RequestPhotographyPages.jsx';
-import { AccountManagerNotificationsPage, AccountManagerProposalsPage, AccountManagerRequestsPage, AccountManagerTeamPage } from './pages/CommercialTrackingPages.jsx';
-import { CalendarPage } from '@shared/portals/CalendarPage.jsx';
 import { departmentPortalConfigs } from '@departments/registry.js';
-import { AiAssistantPage } from './pages/AiAssistantPages.jsx';
+
+const lazyNamed = (loader, exportName) => lazy(() => loader().then((module) => ({ default: module[exportName] })));
+const dashboardPages = () => import('./pages/DashboardTasksPages.jsx');
+const clientEventPages = () => import('./pages/ClientsEventsPages.jsx');
+const mediaDeliveryPages = () => import('./pages/MediaDeliveryPages.jsx');
+const photographyPages = () => import('./pages/RequestPhotographyPages.jsx');
+const commercialPages = () => import('./pages/CommercialTrackingPages.jsx');
+const AccountManagerDashboardPage = lazyNamed(dashboardPages, 'AccountManagerDashboardPage');
+const AccountManagerTaskDetailPage = lazyNamed(dashboardPages, 'AccountManagerTaskDetailPage');
+const AccountManagerTasksPage = lazyNamed(dashboardPages, 'AccountManagerTasksPage');
+const AccountManagerClientDetailPage = lazyNamed(clientEventPages, 'AccountManagerClientDetailPage');
+const AccountManagerClientsEventsPage = lazyNamed(clientEventPages, 'AccountManagerClientsEventsPage');
+const AccountManagerEventWorkspacePage = lazyNamed(clientEventPages, 'AccountManagerEventWorkspacePage');
+const AccountManagerFeedbackPage = lazyNamed(mediaDeliveryPages, 'AccountManagerFeedbackPage');
+const AccountManagerMediaPage = lazyNamed(mediaDeliveryPages, 'AccountManagerMediaPage');
+const AccountManagerPackageDetailPage = lazyNamed(mediaDeliveryPages, 'AccountManagerPackageDetailPage');
+const AccountManagerPackagesPage = lazyNamed(mediaDeliveryPages, 'AccountManagerPackagesPage');
+const AccountManagerPhotoUpdatesPage = lazyNamed(mediaDeliveryPages, 'AccountManagerPhotoUpdatesPage');
+const AccountManagerPhotographerTasksPage = lazyNamed(photographyPages, 'AccountManagerPhotographerTasksPage');
+const AccountManagerPhotographerUploadsPage = lazyNamed(photographyPages, 'AccountManagerPhotographerUploadsPage');
+const AccountManagerStudioRequestsPage = lazyNamed(photographyPages, 'AccountManagerStudioRequestsPage');
+const AccountManagerNotificationsPage = lazyNamed(commercialPages, 'AccountManagerNotificationsPage');
+const AccountManagerProposalsPage = lazyNamed(commercialPages, 'AccountManagerProposalsPage');
+const AccountManagerRequestsPage = lazyNamed(commercialPages, 'AccountManagerRequestsPage');
+const AccountManagerTeamPage = lazyNamed(commercialPages, 'AccountManagerTeamPage');
+const CalendarPage = lazyNamed(() => import('@shared/portals/CalendarPage.jsx'), 'CalendarPage');
+const AiAssistantPage = lazyNamed(() => import('./pages/AiAssistantPages.jsx'), 'AiAssistantPage');
 
 function legacyRedirect(segment) {
   const redirects = {

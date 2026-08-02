@@ -1,13 +1,28 @@
+import { lazy } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
-import { AccountManagerAdminDashboardPage, AccountManagerAdminProgressPage } from './pages/AccountManagerAdminDashboardPages.jsx';
-import { AccountManagerAdminEventDetailPage, AccountManagerAdminEventsPage } from './pages/AccountManagerAdminEventsPage.jsx';
-import { AccountManagerAdminAssignTaskPage, AccountManagerAdminTaskDetailPage, AccountManagerAdminTasksPage, AccountManagerAdminTeamPage } from './pages/AccountManagerAdminTeamPages.jsx';
-import { AccountManagerAdminAssignmentsPage } from './pages/AccountManagerAdminAssignmentsPage.jsx';
-import { AccountManagerAdminAnnouncementsPage, AccountManagerAdminMonitoringPage, AccountManagerAdminNotificationsPage, AccountManagerAdminReportsPage } from './pages/AccountManagerAdminMonitoringPages.jsx';
-import { CalendarPage } from '@shared/portals/CalendarPage.jsx';
 import { departmentPortalConfigs } from '@departments/registry.js';
+
+const lazyNamed = (loader, exportName) => lazy(() => loader().then((module) => ({ default: module[exportName] })));
+const dashboardPages = () => import('./pages/AccountManagerAdminDashboardPages.jsx');
+const eventPages = () => import('./pages/AccountManagerAdminEventsPage.jsx');
+const teamPages = () => import('./pages/AccountManagerAdminTeamPages.jsx');
+const monitoringPages = () => import('./pages/AccountManagerAdminMonitoringPages.jsx');
+const AccountManagerAdminDashboardPage = lazyNamed(dashboardPages, 'AccountManagerAdminDashboardPage');
+const AccountManagerAdminProgressPage = lazyNamed(dashboardPages, 'AccountManagerAdminProgressPage');
+const AccountManagerAdminEventDetailPage = lazyNamed(eventPages, 'AccountManagerAdminEventDetailPage');
+const AccountManagerAdminEventsPage = lazyNamed(eventPages, 'AccountManagerAdminEventsPage');
+const AccountManagerAdminAssignTaskPage = lazyNamed(teamPages, 'AccountManagerAdminAssignTaskPage');
+const AccountManagerAdminTaskDetailPage = lazyNamed(teamPages, 'AccountManagerAdminTaskDetailPage');
+const AccountManagerAdminTasksPage = lazyNamed(teamPages, 'AccountManagerAdminTasksPage');
+const AccountManagerAdminTeamPage = lazyNamed(teamPages, 'AccountManagerAdminTeamPage');
+const AccountManagerAdminAssignmentsPage = lazyNamed(() => import('./pages/AccountManagerAdminAssignmentsPage.jsx'), 'AccountManagerAdminAssignmentsPage');
+const AccountManagerAdminAnnouncementsPage = lazyNamed(monitoringPages, 'AccountManagerAdminAnnouncementsPage');
+const AccountManagerAdminMonitoringPage = lazyNamed(monitoringPages, 'AccountManagerAdminMonitoringPage');
+const AccountManagerAdminNotificationsPage = lazyNamed(monitoringPages, 'AccountManagerAdminNotificationsPage');
+const AccountManagerAdminReportsPage = lazyNamed(monitoringPages, 'AccountManagerAdminReportsPage');
+const CalendarPage = lazyNamed(() => import('@shared/portals/CalendarPage.jsx'), 'CalendarPage');
 
 export function AccountManagerAdminPortalPage() {
   const { t } = useTranslation();

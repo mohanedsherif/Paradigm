@@ -111,7 +111,16 @@ if (!usingPostgres) {
 }
 
 if (fs.existsSync(env.frontendDist)) {
-  app.use(express.static(env.frontendDist));
+  const assetsDirectory = `${path.join(env.frontendDist, 'assets')}${path.sep}`;
+  app.use(express.static(env.frontendDist, {
+    setHeaders(res, filePath) {
+      if (filePath.startsWith(assetsDirectory)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else if (path.extname(filePath) === '.html') {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    }
+  }));
 
   app.get('*', (_req, res) => {
     res.sendFile(path.join(env.frontendDist, 'index.html'));
