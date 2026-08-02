@@ -1,5 +1,6 @@
-import { insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { insertRows, listRows, updateRows } from './dataStore.service.js';
 import { getDatabasePool } from '../db/client.js';
+import { usingPostgres } from '../config/env.js';
 
 export const THEMES = new Set(['LIGHT', 'DARK', 'SYSTEM']);
 export const LANGUAGES = new Set(['en', 'ar']);
@@ -14,7 +15,7 @@ function failure(code, message, allowedValues) {
 }
 
 export function getPreferences(userId) {
-  if (process.env.NODE_ENV === 'production') return getPostgresPreferences(userId);
+  if (usingPostgres) return getPostgresPreferences(userId);
   const id = localUserId(userId);
   const found = listRows('user_preferences', { filters: [{ column: 'userId', value: id }], single: true }).data;
   if (found) return found;
@@ -22,7 +23,7 @@ export function getPreferences(userId) {
 }
 
 export function updatePreferences(userId, patch = {}) {
-  if (process.env.NODE_ENV === 'production') return updatePostgresPreferences(userId, patch);
+  if (usingPostgres) return updatePostgresPreferences(userId, patch);
   if (patch.themePreference !== undefined && !THEMES.has(patch.themePreference)) throw failure('INVALID_THEME_PREFERENCE', 'Invalid theme preference.', [...THEMES]);
   if (patch.languagePreference !== undefined && !LANGUAGES.has(patch.languagePreference)) throw failure('INVALID_LANGUAGE_PREFERENCE', 'Invalid language preference.', [...LANGUAGES]);
   const current = getPreferences(userId);
@@ -32,12 +33,12 @@ export function updatePreferences(userId, patch = {}) {
 }
 
 export function getNotificationPreferences(userId) {
-  if (process.env.NODE_ENV === 'production') return getPostgresNotificationPreferences(userId);
+  if (usingPostgres) return getPostgresNotificationPreferences(userId);
   return listRows('notification_preferences', { filters: [{ column: 'userId', value: userId }] }).data;
 }
 
 export function updateNotificationPreferences(userId, preferences) {
-  if (process.env.NODE_ENV === 'production') return updatePostgresNotificationPreferences(userId, preferences);
+  if (usingPostgres) return updatePostgresNotificationPreferences(userId, preferences);
   if (!Array.isArray(preferences)) throw failure('INVALID_NOTIFICATION_PREFERENCES', 'Notification preferences must be an array.', []);
   return preferences.map((item) => {
     if (!item.notificationType) throw failure('INVALID_NOTIFICATION_TYPE', 'Notification type is required.', []);

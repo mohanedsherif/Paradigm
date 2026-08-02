@@ -1,4 +1,4 @@
-import { listRows } from './localDatabase.service.js';
+import { listRows } from './dataStore.service.js';
 import { getOneDriveConnection } from './oneDrive.service.js';
 
 function getFolderChildren(folders, parentId) {

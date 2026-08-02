@@ -21,8 +21,8 @@ let databaseCacheMtimeMs = 0;
 let databaseCacheSize = 0;
 
 function assertLegacyJsonAllowed() {
-  if (process.env.NODE_ENV === 'production') {
-    const error = new Error('Legacy JSON persistence is disabled in production. Configure PostgreSQL/Supabase and migrate this workflow.');
+  if (process.env.NODE_ENV === 'production' || process.env.DATABASE_URL) {
+    const error = new Error('Legacy JSON persistence is disabled whenever DATABASE_URL is configured or NODE_ENV=production. Use PostgreSQL/Supabase for this workflow.');
     error.code = 'LEGACY_JSON_DISABLED';
     error.status = 503;
     throw error;
@@ -113,6 +113,9 @@ const tableNames = [
   'photography_change_items',
   'proposals',
   'proposal_media_items'
+  ,'omi_connections','omi_sync_runs','meeting_sessions','meeting_transcript_segments','meeting_summaries'
+  ,'extracted_requirements','extracted_action_items','meeting_reviews','meeting_recordings','meeting_reports'
+  ,'proposed_calendar_items','client_knowledge','integration_audit_logs','omi_webhook_events'
 ];
 
 function defaultDatabase() {
@@ -375,6 +378,20 @@ function defaultDatabase() {
     photography_change_items: [],
     proposals: [],
     proposal_media_items: [],
+    omi_connections: [],
+    omi_sync_runs: [],
+    meeting_sessions: [],
+    meeting_transcript_segments: [],
+    meeting_summaries: [],
+    extracted_requirements: [],
+    extracted_action_items: [],
+    meeting_reviews: [],
+    meeting_recordings: [],
+    meeting_reports: [],
+    proposed_calendar_items: [],
+    client_knowledge: [],
+    integration_audit_logs: [],
+    omi_webhook_events: [],
     storage: {},
     _meta: {
       nextIds: {

@@ -6,6 +6,7 @@ import test from 'node:test';
 
 const databaseFile = path.join(os.tmpdir(), `paradigm-am-proposal-security-${process.pid}-${Date.now()}.json`);
 process.env.PARADIGM_DATABASE_FILE = databaseFile;
+process.env.DATABASE_URL = '';
 process.env.NODE_ENV = 'test';
 
 const { insertRows, listRows, updateRows } = await import('../services/localDatabase.service.js');

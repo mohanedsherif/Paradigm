@@ -157,6 +157,7 @@ export const roles = {
       'account_manager.event.create',
       'account_manager.event.assign_studio',
       'account_manager.event.view_storage'
+      ,'account_manager.omi.connect','account_manager.meetings.import','account_manager.meetings.view','account_manager.meetings.review','account_manager.meetings.create_tasks'
       ,'calendar.read','calendar.create','calendar.update','todos.read','todos.create','todos.update','todos.complete'
     ]
   },

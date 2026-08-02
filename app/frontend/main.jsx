@@ -4,11 +4,14 @@ import App from './App.jsx';
 import './styles.css';
 import './i18n/index.js';
 import { bootstrapPreferences } from './providers/PreferencesProvider.jsx';
+import { AppErrorBoundary } from './components/AppErrorBoundary.jsx';
 
 bootstrapPreferences();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
   </React.StrictMode>
 );

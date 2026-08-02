@@ -14,13 +14,23 @@ function createError(message, status = 500, code = 'CLIP_EMBEDDING_ERROR') {
 }
 
 function getConfig() {
+  const endpoint = env.clip.endpoint;
+  let railwayTinyClip = false;
+  try {
+    railwayTinyClip = new URL(endpoint).hostname === 'clip-embedding-api.railway.internal';
+  } catch {}
   return {
-    endpoint: env.clip.endpoint,
+    endpoint,
+    port: env.clip.port,
     apiKey: env.clip.apiKey,
-    modelName: env.clip.modelName || DEFAULT_EMBEDDING_MODEL_NAME,
-    modelVersion: env.clip.modelVersion || DEFAULT_EMBEDDING_MODEL_VERSION,
-    embeddingSpace: env.clip.embeddingSpace || DEFAULT_MULTIMODAL_EMBEDDING_SPACE,
-    dimensions: env.clip.dimensions || MULTIMODAL_EMBEDDING_DIMENSIONS,
+    modelName: railwayTinyClip ? 'tinyclip' : env.clip.modelName || DEFAULT_EMBEDDING_MODEL_NAME,
+    modelVersion: railwayTinyClip
+      ? 'TinyCLIP-ViT-8M-16-Text-3M-YFCC15M:wkcn'
+      : env.clip.modelVersion || DEFAULT_EMBEDDING_MODEL_VERSION,
+    embeddingSpace: railwayTinyClip
+      ? 'TinyCLIP-ViT-8M-16-Text-3M-YFCC15M:wkcn'
+      : env.clip.embeddingSpace || DEFAULT_MULTIMODAL_EMBEDDING_SPACE,
+    dimensions: railwayTinyClip ? 768 : env.clip.dimensions || MULTIMODAL_EMBEDDING_DIMENSIONS,
     requestTimeoutMs: env.clip.requestTimeoutMs || 120_000,
   };
 }
@@ -36,8 +46,12 @@ function requireConfigured(config = getConfig()) {
 }
 
 function endpointUrl(path) {
-  const base = getConfig().endpoint.replace(/\/+$/, '');
-  return `${base}${path}`;
+  const config = getConfig();
+  const endpoint = new URL(config.endpoint);
+  const port = config.port || (endpoint.hostname.endsWith('.railway.internal') ? 8080 : null);
+  if (port) endpoint.port = String(port);
+  endpoint.pathname = `${endpoint.pathname.replace(/\/+$/, '')}${path}`;
+  return endpoint.toString();
 }
 
 function normalizeEmbedding(values) {
@@ -126,6 +140,14 @@ async function postEmbedding(path, body) {
   } catch (error) {
     if (error.name === 'AbortError') {
       throw createError('CLIP embedding request timed out.', 504, 'CLIP_EMBEDDING_TIMEOUT');
+    }
+    if (error instanceof TypeError && error.cause) {
+      const causeCode = error.cause.code ? ` (${error.cause.code})` : '';
+      throw createError(
+        `CLIP embedding request failed${causeCode}: ${error.cause.message || error.message}`,
+        502,
+        'CLIP_EMBEDDING_NETWORK_ERROR',
+      );
     }
     throw error;
   } finally {

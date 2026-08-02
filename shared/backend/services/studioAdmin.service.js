@@ -1,4 +1,4 @@
-import { deleteRows, insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { deleteRows, insertRows, listRows, updateRows } from './dataStore.service.js';
 import { createNotification } from './notification.service.js';
 import {
   isAccountManagerSharedTicket,

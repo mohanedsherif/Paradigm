@@ -294,7 +294,10 @@ export async function updateAdminUser(userId, payload, actor) {
       payload.disabled === undefined ? null : normalizeStatus(Boolean(payload.disabled)),
       payload.password ? hashPassword(payload.password) : null
     ]);
-    if (payload.password) {
+    // Revoke active sessions whenever the credential changes OR the account
+    // is disabled — a disabled account must not keep working for up to the
+    // 30-day "remember me" session TTL just because only status changed.
+    if (payload.password || payload.disabled === true) {
       await client.query(
         'update public.security_sessions set revoked_at = now() where profile_id = $1 and revoked_at is null',
         [userId]

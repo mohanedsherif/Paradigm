@@ -4,7 +4,7 @@
 
 Supabase forward migrations exist in `supabase/migrations/202607260001_initial_schema.sql` through `202607260004_client_packages.sql`. They create PostgreSQL structures for roles, profiles, clients, events, tasks, task messages/attachments, media, calendar events, todos, notifications, settings, audit logs, automation, and package delivery/review records.
 
-`scripts/migrate-json-to-postgres.js` is an idempotent import for legacy users/profiles, clients, events, and tasks. It does not delete `database.json` and reports imported, duplicate, and failed records.
+`scripts/migrate-json-to-postgres.js` is an idempotent import for normalized users/profiles, clients, events, and tasks, plus every remaining workflow collection and legacy storage object. It does not delete `database.json` and reports imported, duplicate, and failed records.
 
 ## Authentication (P0)
 
@@ -22,7 +22,7 @@ The importer synchronizes the six supported application roles and their current 
 | `events` | `events` | Importer available. |
 | `tasks` | `tasks` | Importer available. |
 | Browser calendar events / to-dos | `calendar_events` / `todos` | UI migrated to `/api/calendar/events` and `/api/todos`. |
-| Media, studio packages/reviews, notifications, photographer data, settings | Corresponding schema tables | Schema is partial; runtime services still require migration. |
+| Media, studio packages/reviews, notifications, photographer data, settings and portal workflow records | `application_records` / `application_storage_objects` compatibility store | PostgreSQL runtime and full importer complete; records can be normalized per domain without a JSON runtime dependency. |
 
 ## Safe execution order
 
@@ -33,6 +33,6 @@ The importer synchronizes the six supported application roles and their current 
 5. Migrate authentication and every remaining service read/write path.
 6. Enable each feature in the production navigation only after its role/API tests pass.
 
-## Known blockers
+## Production persistence rule
 
-Authentication no longer depends on JSON in production. The legacy JSON service remains the implementation for the hidden domain workflows: notifications, studio media/reviews, photographer workflows, packages, settings, and portal data.
+Authentication and all mounted business services require PostgreSQL in production. `dataStore.service.js` conditionally loads the filesystem adapter only outside production; production loads and hydrates `postgresRows.service.js` and waits for queued writes before sending API responses. There is no JSON fallback when PostgreSQL is missing or unavailable.

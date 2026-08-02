@@ -10917,6 +10917,11 @@ h1 {
 .admin-assignment-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr); gap: 20px; align-items: start; }
 .admin-form { display: grid; gap: 14px; }
 .admin-workload-preview { position: sticky; top: 110px; display: grid; gap: 12px; }
+.admin-workload-preview__member { display: grid; gap: 8px; padding-block-end: 12px; border-block-end: 1px solid var(--border); }
+.admin-workload-preview__member:last-child { padding-block-end: 0; border-block-end: none; }
+.admin-assignee-picker { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.admin-assignee-picker legend { padding-inline: 4px; color: var(--muted); font-size: .8rem; text-transform: uppercase; }
+.admin-assignee-picker__option { display: flex; align-items: center; gap: 8px; }
 .admin-detail-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .admin-detail-list div { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
 .admin-detail-list dt { color: var(--muted); font-size: .75rem; text-transform: uppercase; }
@@ -15082,6 +15087,30 @@ h1 {
   box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.22);
 }
 
+.photography-thumb__ai {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+
+.photography-thumb__ai small {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.photography-thumb__detections {
+  overflow-wrap: anywhere;
+}
+
+.photography-thumb__ai .secondary-button {
+  align-self: flex-start;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+}
+
 .admin-settings-page {
   gap: 18px;
 }
@@ -15149,3 +15178,42 @@ h1 {
     grid-template-columns: 1fr;
   }
 }
+
+/* Omi meeting intelligence uses the existing semantic theme tokens. */
+.omi-page { display: grid; gap: 1rem; min-width: 0; }
+.omi-page__hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); }
+.omi-page__hero h1, .omi-panel h2, .omi-meeting-card h2 { margin: 0; color: var(--text); }
+.omi-page__hero p, .omi-panel p, .omi-meeting-card p { color: var(--muted); }
+.omi-panel { display: grid; gap: 1rem; }
+.omi-panel__header, .omi-review-item__heading, .omi-meeting-card > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.omi-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.omi-status, .omi-ai-label { display: inline-flex; align-items: center; width: max-content; border: 1px solid var(--border); border-radius: 999px; padding: .25rem .6rem; background: color-mix(in srgb, var(--surface) 78%, var(--primary) 22%); color: var(--text); font-size: .75rem; font-weight: 800; text-transform: capitalize; }
+.omi-status--failed, .omi-status--rejected { background: color-mix(in srgb, var(--surface) 70%, var(--danger) 30%); }
+.omi-status--ready-for-review, .omi-status--reviewed, .omi-status--connected, .omi-status--approved { background: color-mix(in srgb, var(--surface) 70%, var(--success) 30%); }
+.omi-ai-label { margin-inline-end: .4rem; background: color-mix(in srgb, var(--surface) 65%, var(--primary) 35%); }
+.omi-notice, .omi-consent { display: flex; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: .75rem; background: color-mix(in srgb, var(--surface) 88%, var(--primary) 12%); color: var(--text); }
+.omi-consent { justify-content: flex-start; flex-direction: column; border-inline-start: .3rem solid var(--primary); }
+.omi-notice--error { border-color: var(--danger); }
+.omi-notice--warning { border-color: var(--warning); }
+.omi-definition-grid, .omi-inline-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; }
+.omi-definition-grid div { padding: .75rem; border: 1px solid var(--border); border-radius: .65rem; }
+.omi-definition-grid dt, .omi-review-item small, .omi-field { color: var(--muted); font-size: .8rem; }
+.omi-definition-grid dd { margin: .25rem 0 0; color: var(--text); font-weight: 700; }
+.omi-meeting-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
+.omi-meeting-card { display: grid; gap: .75rem; align-content: start; }
+.omi-meeting-card__date { color: var(--muted); font-size: .8rem; }
+.omi-summary { white-space: pre-wrap; line-height: 1.65; }
+.omi-transcript { display: grid; gap: .75rem; padding: 0; margin: 0; list-style: none; }
+.omi-transcript li { display: grid; grid-template-columns: 3.5rem 1fr; gap: .75rem; padding: .8rem; border-block-end: 1px solid var(--border); }
+.omi-transcript li > span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.omi-transcript p { margin: .25rem 0 0; color: var(--text); }
+.omi-review-list { display: grid; gap: .8rem; }
+.omi-review-item { display: grid; gap: .7rem; padding: 1rem; border: 1px solid var(--border); border-radius: .8rem; background: color-mix(in srgb, var(--surface) 94%, var(--primary) 6%); }
+.omi-review-item input, .omi-review-item textarea, .omi-review-item select, .omi-field select { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: .55rem; background: var(--surface); color: var(--text); padding: .65rem .75rem; }
+.omi-inline-fields label, .omi-field { display: grid; gap: .35rem; color: var(--muted); font-size: .8rem; }
+.omi-confidence { display: inline-flex; flex-direction: column; align-items: flex-end; color: var(--muted); font-size: .7rem; white-space: nowrap; }
+.omi-confidence strong { color: var(--text); font-size: .8rem; }
+.omi-review-footer { position: sticky; inset-block-end: .75rem; z-index: 3; display: flex; flex-wrap: wrap; gap: .65rem; padding: .85rem; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); box-shadow: 0 .5rem 2rem rgba(0,0,0,.2); }
+.omi-knowledge-list { display: grid; gap: .65rem; padding: 0; list-style: none; }
+.omi-knowledge-list li { padding: .8rem; border: 1px solid var(--border); border-radius: .65rem; }
+@media (max-width: 760px) { .omi-page__hero, .omi-panel__header, .omi-review-item__heading { align-items: stretch; flex-direction: column; } .omi-review-footer { position: static; } .omi-transcript li { grid-template-columns: 1fr; } }

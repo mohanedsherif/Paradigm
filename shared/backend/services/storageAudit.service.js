@@ -1,4 +1,4 @@
-import { insertRows } from './localDatabase.service.js';
+import { insertRows } from './dataStore.service.js';
 
 const sensitiveKeys = new Set([
   'accessToken',

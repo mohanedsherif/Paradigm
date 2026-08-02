@@ -16,6 +16,8 @@ const active = (id, label, route, roles) => ({
   productionStatus: PRODUCTION_FEATURE_STATUS.ACTIVE,
 });
 
+const omiNavigationEnabled = import.meta.env?.VITE_OMI_ENABLED === 'true';
+
 // Production submission mode: portal routes are visible after authentication,
 // while backend permissions still enforce the allowed role/API boundary.
 export const productionNavigation = Object.freeze({
@@ -72,6 +74,9 @@ export const productionNavigation = Object.freeze({
     active('am-requests', 'My Requests', '/account-manager/requests', ['account_manager']),
     active('am-notifications', 'Notifications', '/account-manager/notifications', ['account_manager']),
     active('am-team', 'Account Manager Team', '/account-manager/team', ['account_manager']),
+    ...(omiNavigationEnabled ? [
+      active('am-ai-assistant', 'AI Assistant', '/account-manager/ai-assistant', ['account_manager', 'account_manager_admin'])
+    ] : []),
   ],
   accountManagerAdmin: [
     active('ama-dashboard', 'Dashboard', '/account-manager-admin/dashboard', ['account_manager_admin']),

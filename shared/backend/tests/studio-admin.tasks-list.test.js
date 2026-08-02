@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { deleteRows, insertRows } from '../services/localDatabase.service.js';
 import { getStudioAdminTask, listStudioAdminTasks } from '../services/studioAdmin.service.js';
 
+process.env.DATABASE_URL = '';
+
 const databasePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data/database.json');
 
 function restoreNextIds(nextIds) {

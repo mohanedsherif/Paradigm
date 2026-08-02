@@ -1,5 +1,5 @@
 import { hasPermission } from '../config/permissions.js';
-import { insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { insertRows, listRows, updateRows } from './dataStore.service.js';
 import {
   createPhotographerUploadRequest,
   extendPhotographerUploadRequest,
@@ -22,6 +22,7 @@ import {
   safeMediaVersionDto
 } from './accountManagerPolicy.service.js';
 import { notifyAccountManagerResource, recordAccountManagerAction } from './accountManagerActivity.service.js';
+import { listMediaWithDetectionsByPhotographerTask } from '../db/repositories/mediaDetections.repository.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 
 function nowIso() { return new Date().toISOString(); }
@@ -119,7 +120,12 @@ function mediaDto(file) {
     tags: json(file.tags_json, []),
     title: file.display_title || '',
     description: file.description || '',
-    notes: file.notes || ''
+    notes: file.notes || '',
+    // Populated by enrichMediaWithDetections() on the task-detail read path
+    // once the AI pipeline has processed this photo; null/empty otherwise.
+    aiSuggestedCategory: null,
+    aiConfidence: null,
+    detections: []
   };
 }
 function latestUploadRequest(taskId) {
@@ -391,8 +397,59 @@ export async function createAccountManagerPhotographerTask(actor, payload = {}) 
   } : dto;
 }
 
+// AI detection data lives in public.media/public.media_detections, joined to
+// media_files (the generic-collection table photographerTaskDto reads) by
+// submissionId+originalFileName — the same fields ingestOneDriveMediaItem()
+// stamps into public.media.metadata. This is an enhancement layer only: if
+// the AI pipeline hasn't processed a photo yet (or the query fails), the
+// photo still renders with its existing fields untouched.
+async function enrichMediaWithDetections(taskId, media) {
+  if (!media.length) return media;
+  let detectionRows;
+  try {
+    detectionRows = await listMediaWithDetectionsByPhotographerTask(taskId);
+  } catch (error) {
+    console.error('Failed to load AI detections for photographer task review.', { taskId, message: error?.message });
+    return media;
+  }
+  if (!detectionRows.length) return media;
+  const byKey = new Map();
+  for (const row of detectionRows) {
+    const submissionId = row.metadata?.submissionId;
+    const originalFileName = row.metadata?.originalFileName;
+    if (submissionId === undefined || submissionId === null || !originalFileName) continue;
+    byKey.set(`${submissionId}::${originalFileName}`, row);
+  }
+  return media.map((file) => {
+    const match = byKey.get(`${file.submissionId}::${file.originalFileName}`);
+    if (!match) return file;
+    const confidence = Number(match.classification_confidence);
+    return {
+      ...file,
+      classificationStatus: match.classification_status || file.classificationStatus,
+      aiSuggestedCategory: match.primary_category || null,
+      aiConfidence: Number.isFinite(confidence) ? Math.round(confidence * 100) : null,
+      detections: Array.isArray(match.detections)
+        ? match.detections.slice(0, 5).map((item) => ({
+          label: item.label,
+          confidence: Number.isFinite(Number(item.confidence)) ? Math.round(Number(item.confidence) * 100) : null
+        }))
+        : []
+    };
+  });
+}
+
 export function getAccountManagerPhotographerTask(actor, taskId) {
   return photographerTaskDto(assertOwnedPhotographerTask(actor, taskId));
+}
+
+// Kept separate from getAccountManagerPhotographerTask (reused synchronously
+// by 5+ call sites in accountManagerAdmin.service.js) so this AI-enrichment
+// path only touches the two Account Manager-facing review routes that
+// actually need it, rather than making every existing caller async.
+export async function getAccountManagerPhotographerTaskWithAi(actor, taskId) {
+  const dto = getAccountManagerPhotographerTask(actor, taskId);
+  return { ...dto, media: await enrichMediaWithDetections(taskId, dto.media) };
 }
 
 export function updateAccountManagerPhotographerTask(actor, taskId, payload = {}) {

@@ -1,5 +1,12 @@
 #!/usr/bin/env node
-// One-time importer. It is idempotent on legacy_source/legacy_id metadata and never deletes JSON.
+// Safe to re-run against a live database: normalized tables (users/clients/
+// events/tasks, via importRows) update existing rows in place, and the
+// generic collection/storage-object import below only INSERTs rows that
+// don't already exist — it never overwrites data the app has since changed.
+// Pass --overwrite-existing (or MIGRATION_OVERWRITE_EXISTING=true) to force
+// legacy JSON values back over already-migrated generic-collection/storage
+// rows; only do this for a genuine first-time migration, never against a
+// database with real post-migration activity.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
@@ -10,7 +17,8 @@ import { isPasswordHashed } from '../shared/backend/services/password.service.js
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = process.env.LEGACY_DATABASE_FILE || path.join(root, 'shared/backend/data/database.json');
-const report = { source, totals: {}, successful: {}, duplicates: {}, failed: {}, warnings: [] };
+const overwriteExisting = process.argv.includes('--overwrite-existing') || process.env.MIGRATION_OVERWRITE_EXISTING === 'true';
+const report = { source, overwriteExisting, totals: {}, successful: {}, duplicates: {}, failed: {}, warnings: [] };
 const count = (group, key) => { report[group][key] = (report[group][key] || 0) + 1; };
 const idMap = { users: new Map(), clients: new Map(), events: new Map() };
 
@@ -24,8 +32,17 @@ const canonicalRole = (value) => roleAliases[String(value || '').trim().toLowerC
 async function importRows(name, rows, fn) {
   for (const row of rows || []) {
     count('totals', name);
-    try { await fn(row); count('successful', name); }
-    catch (error) { count('failed', name); report.warnings.push(`${name}:${row.id ?? 'unknown'}: ${error.message}`); }
+    await client.query('savepoint legacy_import_row');
+    try {
+      await fn(row);
+      await client.query('release savepoint legacy_import_row');
+      count('successful', name);
+    } catch (error) {
+      await client.query('rollback to savepoint legacy_import_row');
+      await client.query('release savepoint legacy_import_row');
+      count('failed', name);
+      report.warnings.push(`${name}:${row.id ?? 'unknown'}: ${error.message}`);
+    }
   }
 }
 
@@ -76,14 +93,72 @@ try {
   });
   await importRows('tasks', legacy.tasks, async (row) => {
     if (row.department === 'marketing' || row.assigneeRole === 'marketing') { count('duplicates', 'tasks'); return; }
-    const existing = await client.query('select id from public.tasks where title = $1 and created_at = $2::timestamptz', [row.title || 'Untitled task', row.created_at || new Date().toISOString()]);
+    const taskNumber = row.taskNumber || row.task_number || `TSK-MIG-${String(row.id).replace(/[^A-Za-z0-9-]/g, '-').toUpperCase()}`;
+    const createdAt = row.created_at || row.createdAt || new Date().toISOString();
+    const existing = await client.query(
+      'select id from public.tasks where task_number = $1 or (title = $2 and created_at = $3::timestamptz)',
+      [taskNumber, row.title || 'Untitled task', createdAt]
+    );
     if (existing.rowCount) { count('duplicates', 'tasks'); return; }
     const statusMap = { open: 'PENDING', assigned: 'ASSIGNED', in_progress: 'IN_PROGRESS', done: 'DONE', completed: 'DONE', cancelled: 'CANCELLED' };
     const priorityMap = { low: 'LOW', normal: 'MEDIUM', medium: 'MEDIUM', high: 'HIGH', urgent: 'URGENT' };
     const status = statusMap[String(row.status || '').toLowerCase()] || 'PENDING';
     const priority = priorityMap[String(row.priority || '').toLowerCase()] || 'MEDIUM';
-    await client.query('insert into public.tasks (event_id,title,description,assigned_by,assigned_to,status,priority,due_at,completed_at,created_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [idMap.events.get(String(row.eventId || row.event_id)) || null, row.title || 'Untitled task', row.description || null, idMap.users.get(String(row.createdBy || row.assignedBy)) || null, idMap.users.get(String(row.assigneeUserId || row.assignedTo)) || null, status, priority, row.dueDate || row.due_at || null, status === 'DONE' ? (row.completed_at || new Date().toISOString()) : null, row.created_at || new Date().toISOString()]);
+    await client.query('insert into public.tasks (task_number,event_id,title,description,assigned_by,assigned_to,status,priority,due_at,completed_at,created_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)', [taskNumber, idMap.events.get(String(row.eventId || row.event_id)) || null, row.title || 'Untitled task', row.description || null, idMap.users.get(String(row.createdBy || row.assignedBy)) || null, idMap.users.get(String(row.assigneeUserId || row.assignedTo)) || null, status, priority, row.dueDate || row.due_at || null, status === 'DONE' ? (row.completed_at || new Date().toISOString()) : null, createdAt]);
   });
+
+  // Preserve every still-legacy-shaped business record in PostgreSQL. These
+  // records back the portal compatibility store; sessions are deliberately
+  // excluded because production authentication uses security_sessions only.
+  // Default is INSERT-only (do nothing on conflict) so re-running this
+  // script can never clobber a row the running application has since
+  // changed; --overwrite-existing/MIGRATION_OVERWRITE_EXISTING opts into the
+  // old blind-overwrite behavior for a genuine first-time migration.
+  const recordsConflictAction = overwriteExisting
+    ? 'do update set data = excluded.data, updated_at = now()'
+    : 'do nothing';
+  for (const [collection, rows] of Object.entries(legacy)) {
+    if (collection === 'sessions' || collection === '_meta' || collection === 'storage' || !Array.isArray(rows)) continue;
+    const normalizedRows = rows.map((sourceRow, index) => (
+      sourceRow.id === undefined || sourceRow.id === null
+        ? { ...sourceRow, id: `legacy-${index + 1}` }
+        : sourceRow
+    ));
+    for (let offset = 0; offset < normalizedRows.length; offset += 500) {
+      const batch = normalizedRows.slice(offset, offset + 500);
+      const { rows: writtenRows } = await client.query(
+        `insert into public.application_records (collection, record_key, data)
+         select $1, imported.record_key, imported.data::jsonb
+         from unnest($2::text[], $3::text[]) as imported(record_key, data)
+         on conflict (collection, record_key) ${recordsConflictAction}
+         returning record_key`,
+        [collection, batch.map((row) => String(row.id)), batch.map((row) => JSON.stringify(row))]
+      );
+      const writtenCount = writtenRows.length;
+      const skippedCount = batch.length - writtenCount;
+      for (let index = 0; index < batch.length; index += 1) count('totals', `application_records.${collection}`);
+      for (let index = 0; index < writtenCount; index += 1) count('successful', `application_records.${collection}`);
+      for (let index = 0; index < skippedCount; index += 1) count('duplicates', `application_records.${collection}`);
+    }
+  }
+
+  const storageConflictAction = overwriteExisting
+    ? 'do update set payload = excluded.payload, updated_at = now()'
+    : 'do nothing';
+  for (const [storageKey, payload] of Object.entries(legacy.storage || {})) {
+    const slash = storageKey.indexOf('/');
+    if (slash < 1) { report.warnings.push(`storage:${storageKey}: invalid storage key`); continue; }
+    const bucket = storageKey.slice(0, slash);
+    const objectPath = storageKey.slice(slash + 1);
+    count('totals', 'application_storage_objects');
+    const { rowCount } = await client.query(
+      `insert into public.application_storage_objects (bucket, object_path, payload)
+       values ($1, $2, $3::jsonb)
+       on conflict (bucket, object_path) ${storageConflictAction}`,
+      [bucket, objectPath, JSON.stringify(payload)]
+    );
+    count(rowCount > 0 ? 'successful' : 'duplicates', 'application_storage_objects');
+  }
   await client.query('commit');
 } catch (error) { await client.query('rollback'); throw error; }
 finally { client.release(); await database.end(); }

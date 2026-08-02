@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { deleteRows, listRows, upsertRow } from './localDatabase.service.js';
+import { deleteRows, listRows, upsertRow } from './dataStore.service.js';
 import { createSyncJob } from './mediaCrud.service.js';
 import { env } from '../config/env.js';
 import { getMicrosoftIntegrationConfig } from './integrationSettings.service.js';

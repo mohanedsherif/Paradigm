@@ -1,5 +1,5 @@
 import { getMicrosoftStorageConfig } from '../config/env.js';
-import { listRows, updateRows } from './localDatabase.service.js';
+import { listRows, updateRows } from './dataStore.service.js';
 import { getMicrosoftIntegrationSettings } from './integrationSettings.service.js';
 import { ensureOneDriveFolderPath, getOneDriveConnection, listOneDriveItems } from './oneDrive.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';

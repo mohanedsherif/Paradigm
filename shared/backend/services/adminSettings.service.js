@@ -1,4 +1,5 @@
 import { getDatabasePool, withTransaction } from '../db/client.js';
+import { usingPostgres } from '../config/env.js';
 
 const DEFAULT_TWO_FACTOR = {
   enabled: false,
@@ -69,7 +70,7 @@ function mergeSetting(key, value) {
 }
 
 async function readLocalSetting(key) {
-  const { listRows } = await import('./localDatabase.service.js');
+  const { listRows } = await import('./dataStore.service.js');
   const row = listRows('app_settings', { filters: [{ column: 'key', value: key }], single: true }).data;
   if (!row?.value) return mergeSetting(key, {});
   try {
@@ -80,7 +81,7 @@ async function readLocalSetting(key) {
 }
 
 async function writeLocalSetting(key, value) {
-  const { upsertRow } = await import('./localDatabase.service.js');
+  const { upsertRow } = await import('./dataStore.service.js');
   const normalized = mergeSetting(key, value);
   upsertRow('app_settings', { key, value: JSON.stringify(normalized) }, 'key');
   return normalized;
@@ -109,12 +110,12 @@ async function writePostgresSetting(key, value, actor) {
 
 export async function getAdminSetting(key) {
   if (!SETTING_META[key]) throw createError('Unknown admin setting.', 404, 'ADMIN_SETTING_NOT_FOUND');
-  return process.env.NODE_ENV === 'production' ? readPostgresSetting(key) : await readLocalSetting(key);
+  return usingPostgres ? readPostgresSetting(key) : await readLocalSetting(key);
 }
 
 export async function updateAdminSetting(key, payload, actor) {
   if (!SETTING_META[key]) throw createError('Unknown admin setting.', 404, 'ADMIN_SETTING_NOT_FOUND');
-  return process.env.NODE_ENV === 'production' ? writePostgresSetting(key, payload, actor) : await writeLocalSetting(key, payload);
+  return usingPostgres ? writePostgresSetting(key, payload, actor) : await writeLocalSetting(key, payload);
 }
 
 export async function getSecurityOverview() {

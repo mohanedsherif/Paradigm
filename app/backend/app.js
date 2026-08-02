@@ -12,13 +12,16 @@ import portalRoutes from '../../shared/backend/routes/portal.routes.js';
 import preferencesRoutes from '../../shared/backend/routes/preferences.routes.js';
 import storageRoutes from '../../shared/backend/routes/storage.routes.js';
 import workflowRoutes from '../../shared/backend/routes/workflow.routes.js';
+import omiMeetingRoutes from '../../shared/backend/routes/omiMeeting.routes.js';
 import publicReviewRoutes from '../../shared/backend/routes/publicReview.routes.js';
 import { getOneDriveCallback } from '../../shared/backend/controllers/oneDrive.controller.js';
 import { requireAnyRole, requireAuth } from '../../shared/backend/middleware/auth.middleware.js';
 import { errorHandler } from '../../shared/backend/middleware/error.middleware.js';
 import { notFound } from '../../shared/backend/middleware/notFound.middleware.js';
 import { requestContextMiddleware } from '../../shared/backend/middleware/requestContext.middleware.js';
-import { env } from '../../shared/backend/config/env.js';
+import { dataStoreWriteBarrier } from '../../shared/backend/middleware/dataStoreWriteBarrier.middleware.js';
+import { csrfProtection } from '../../shared/backend/middleware/csrf.middleware.js';
+import { env, usingPostgres } from '../../shared/backend/config/env.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -61,7 +64,8 @@ app.use((req, res, next) => {
     return;
   }
 
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key, X-CSRF-Token');
+  res.setHeader('Access-Control-Expose-Headers', 'X-CSRF-Token');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,DELETE,OPTIONS');
 
@@ -74,6 +78,8 @@ app.use((req, res, next) => {
 });
 app.use(requestContextMiddleware);
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '20mb' }));
+app.use(csrfProtection);
+app.use(dataStoreWriteBarrier);
 
 function asyncHandler(handler) {
   return (req, res, next) => {
@@ -90,12 +96,19 @@ app.use('/api', mediaPublicRoutes);
 app.use('/api', publicReviewRoutes);
 app.use('/api', preferencesRoutes);
 app.use('/api', workflowRoutes);
+app.use('/api', omiMeetingRoutes);
 app.get('/api/integrations/onedrive/callback', asyncHandler(getOneDriveCallback));
 app.use('/api', storageRoutes);
 app.use('/api', portalRoutes);
 app.use('/api', requireAuth, mediaRoutes);
 app.use('/api', requireAuth, requireAnyRole(['super_admin']), integrationsRoutes);
-app.use('/api', requireAuth, requireAnyRole(['super_admin']), databaseRoutes);
+// Generic /api/db/:table CRUD is a local-development convenience only: it has
+// no application caller, bypasses every business-rule validation the real
+// admin/service layer enforces, and returns raw rows (including password
+// hashes) for any table. Never mount it when a real database is configured.
+if (!usingPostgres) {
+  app.use('/api', requireAuth, requireAnyRole(['super_admin']), databaseRoutes);
+}
 
 if (fs.existsSync(env.frontendDist)) {
   app.use(express.static(env.frontendDist));

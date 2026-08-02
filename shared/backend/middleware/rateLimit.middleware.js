@@ -38,3 +38,7 @@ export function createRateLimiter({ windowMs = 60_000, max = 120, scope = 'api' 
   };
 }
 
+export function clearRateLimitBuckets() {
+  buckets.clear();
+}
+

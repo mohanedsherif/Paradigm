@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router';
 import { useAuth } from './AuthProvider.jsx';
 import { canAccessPortal, getDashboardPath } from '@departments/registry.js';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';

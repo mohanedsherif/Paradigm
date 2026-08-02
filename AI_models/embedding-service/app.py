@@ -9,16 +9,20 @@ from io import BytesIO
 from typing import List
 from urllib.parse import urljoin, urlparse
 
-import open_clip
 import requests
 import torch
 from fastapi import Depends, FastAPI, Header, HTTPException
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, model_validator
+from transformers import CLIPModel, CLIPProcessor
 
 
-MODEL_NAME = os.getenv("CLIP_MODEL", "ViT-L-14")
-PRETRAINED = os.getenv("CLIP_PRETRAINED", "openai")
+MODEL_NAME = os.getenv("CLIP_MODEL", "TinyCLIP-ViT-8M-16-Text-3M-YFCC15M")
+PRETRAINED = os.getenv("CLIP_PRETRAINED", "wkcn")
+MODEL_ID = os.getenv("CLIP_MODEL_ID", "wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M")
+MODEL_PROVIDER = os.getenv("CLIP_MODEL_PROVIDER", "tinyclip")
+PRECISION = os.getenv("CLIP_PRECISION", "fp32")
+CHECKPOINT_PATH = os.getenv("CLIP_CHECKPOINT_PATH", "")
 EMBEDDING_SPACE = os.getenv("CLIP_EMBEDDING_SPACE", f"{MODEL_NAME}:{PRETRAINED}")
 EXPECTED_DIMENSIONS = int(os.getenv("CLIP_EMBEDDING_DIMENSIONS", "768"))
 API_KEY = os.getenv("EMBEDDING_API_KEY", "")
@@ -41,10 +45,30 @@ ALLOWED_HOST_SUFFIXES = tuple(
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
-model, _, preprocess = open_clip.create_model_and_transforms(MODEL_NAME, pretrained=PRETRAINED)
-tokenizer = open_clip.get_tokenizer(MODEL_NAME)
+MODEL_TORCH_DTYPE = torch.bfloat16 if PRECISION == "bf16" else torch.float16 if PRECISION == "fp16" else torch.float32
+model_source = CHECKPOINT_PATH or MODEL_ID
+model = CLIPModel.from_pretrained(
+    model_source,
+    torch_dtype=MODEL_TORCH_DTYPE,
+    local_files_only=bool(CHECKPOINT_PATH),
+)
+processor = CLIPProcessor.from_pretrained(model_source, local_files_only=bool(CHECKPOINT_PATH))
 model = model.to(DEVICE)
 model.eval()
+MODEL_DTYPE = next(model.parameters()).dtype
+
+
+def encode_text_features(inputs: dict[str, torch.Tensor]) -> torch.Tensor:
+    output = model.text_model(
+        input_ids=inputs["input_ids"],
+        attention_mask=inputs.get("attention_mask"),
+    )
+    return model.text_projection(output.pooler_output)
+
+
+def encode_image_features(pixel_values: torch.Tensor) -> torch.Tensor:
+    output = model.vision_model(pixel_values=pixel_values)
+    return model.visual_projection(output.pooler_output)
 
 
 def inference_context():
@@ -61,13 +85,15 @@ def normalize_tensor(vectors: torch.Tensor) -> torch.Tensor:
 
 
 with torch.inference_mode(), inference_context():
-    _dimension_probe = model.encode_text(tokenizer(["dimension probe"]).to(DEVICE))
+    _probe = processor(text=["dimension probe"], return_tensors="pt", padding=True)
+    _probe = {key: value.to(DEVICE) for key, value in _probe.items()}
+    _dimension_probe = encode_text_features(_probe)
 ACTUAL_DIMENSIONS = int(_dimension_probe.shape[-1])
-del _dimension_probe
-if ACTUAL_DIMENSIONS != EXPECTED_DIMENSIONS:
+del _dimension_probe, _probe
+if ACTUAL_DIMENSIONS > EXPECTED_DIMENSIONS:
     raise RuntimeError(
-        f"Embedding dimension mismatch: model produced {ACTUAL_DIMENSIONS}, "
-        f"but CLIP_EMBEDDING_DIMENSIONS is {EXPECTED_DIMENSIONS}."
+        f"Embedding dimension mismatch: model produced {ACTUAL_DIMENSIONS}, but "
+        f"CLIP_EMBEDDING_DIMENSIONS only allows {EXPECTED_DIMENSIONS}."
     )
 
 
@@ -118,13 +144,15 @@ def verify_api_key(
 
 def model_metadata():
     return {
-        "modelName": "open_clip",
+        "modelName": MODEL_PROVIDER,
         "architecture": MODEL_NAME,
         "pretrained": PRETRAINED,
         "modelVersion": f"{MODEL_NAME}:{PRETRAINED}",
         "embeddingSpace": EMBEDDING_SPACE,
-        "dimensions": ACTUAL_DIMENSIONS,
+        "dimensions": EXPECTED_DIMENSIONS,
+        "modelDimensions": ACTUAL_DIMENSIONS,
         "device": DEVICE,
+        "precision": str(MODEL_DTYPE).removeprefix("torch."),
     }
 
 
@@ -227,7 +255,10 @@ def decode_base64_image(value: str, mime_type: str | None) -> Image.Image:
 
 
 def tensor_to_list(vector: torch.Tensor) -> list[float]:
-    return vector.detach().cpu().float().tolist()
+    vector = vector.detach().cpu().float()
+    if ACTUAL_DIMENSIONS < EXPECTED_DIMENSIONS:
+        vector = torch.nn.functional.pad(vector, (0, EXPECTED_DIMENSIONS - ACTUAL_DIMENSIONS))
+    return vector.tolist()
 
 
 def run_with_oom_split(items, encode):
@@ -252,22 +283,23 @@ def create_text_embeddings(texts: List[str]) -> torch.Tensor:
         raise HTTPException(status_code=400, detail="Text cannot be empty or exceed the configured limit.")
 
     def encode(batch_texts):
-        tokens = tokenizer(batch_texts).to(DEVICE)
+        inputs = processor(text=batch_texts, return_tensors="pt", padding=True, truncation=True)
+        inputs = {key: value.to(DEVICE) for key, value in inputs.items()}
         with torch.inference_mode(), inference_context():
-            return normalize_tensor(model.encode_text(tokens))
+            return normalize_tensor(encode_text_features(inputs))
 
     return run_with_oom_split(clean_texts, encode)
 
 
 def create_image_embeddings(images: List[Image.Image]) -> torch.Tensor:
     def encode(batch_images):
-        tensors = [preprocess(image) for image in batch_images]
-        batch = torch.stack(tensors).to(DEVICE)
+        inputs = processor(images=batch_images, return_tensors="pt")
+        pixels = inputs["pixel_values"].to(device=DEVICE, dtype=MODEL_DTYPE)
         try:
             with torch.inference_mode(), inference_context():
-                return normalize_tensor(model.encode_image(batch))
+                return normalize_tensor(encode_image_features(pixels))
         finally:
-            del batch
+            del pixels
 
     return run_with_oom_split(images, encode)
 

@@ -1,4 +1,4 @@
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
 import { AccountManagerDashboardPage, AccountManagerTaskDetailPage, AccountManagerTasksPage } from './pages/DashboardTasksPages.jsx';
@@ -8,6 +8,7 @@ import { AccountManagerPhotographerTasksPage, AccountManagerPhotographerUploadsP
 import { AccountManagerNotificationsPage, AccountManagerProposalsPage, AccountManagerRequestsPage, AccountManagerTeamPage } from './pages/CommercialTrackingPages.jsx';
 import { CalendarPage } from '@shared/portals/CalendarPage.jsx';
 import { departmentPortalConfigs } from '@departments/registry.js';
+import { AiAssistantPage } from './pages/AiAssistantPages.jsx';
 
 function legacyRedirect(segment) {
   const redirects = {
@@ -30,6 +31,13 @@ export function AccountManagerPortalPage() {
     if (resourceId === 'tasks') return extra ? <AccountManagerPhotographerTasksPage taskId={extra} /> : <AccountManagerPhotographerTasksPage />;
     if (resourceId === 'upload-activity') return <AccountManagerPhotographerUploadsPage activity />;
     return <Navigate to="/account-manager/photography/tasks" replace />;
+  }
+  if (section === 'ai-assistant') {
+    if (!resourceId || resourceId === 'meetings') return <AiAssistantPage view="meetings" meetingId={extra} />;
+    if (resourceId === 'review') return <AiAssistantPage view="review" meetingId={extra} />;
+    if (resourceId === 'client-knowledge' && !extra) return <AiAssistantPage view="knowledge" />;
+    if (resourceId === 'connection' && !extra) return <AiAssistantPage view="connection" />;
+    return <EmptyState title={t('accountManager.states.notFound')} message={t('accountManager.states.notFoundMessage')} />;
   }
   if (extra || segments.length > 2) return <EmptyState title={t('accountManager.states.notFound')} message={t('accountManager.states.notFoundMessage')} />;
 

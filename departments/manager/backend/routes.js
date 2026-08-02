@@ -7,7 +7,7 @@ import {
   listProductionTasks,
   updateProductionTask
 } from '../../../shared/backend/services/productionTaskWorkflow.service.js';
-import { listRows } from '../../../shared/backend/services/localDatabase.service.js';
+import { listRows } from '../../../shared/backend/services/dataStore.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 
 const router = Router();

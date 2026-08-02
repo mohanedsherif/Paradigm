@@ -55,7 +55,26 @@ function loadEnvFiles() {
   }
 }
 
-loadEnvFiles();
+if (process.env.NODE_ENV !== 'production') loadEnvFiles();
+
+// A production process with no DATABASE_URL silently falls back to ephemeral,
+// per-instance persistence elsewhere in the stack (see dataStore.service.js).
+// Refuse to start rather than let that happen invisibly behind a passing
+// healthcheck.
+if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL) {
+  console.error(
+    'FATAL: NODE_ENV=production requires DATABASE_URL to be set. Refusing to start against ephemeral/local persistence in production.'
+  );
+  process.exit(1);
+}
+
+// Single source of truth for "should this process talk to Postgres or the
+// ephemeral local/JSON fallback": keyed on DATABASE_URL presence, never on
+// NODE_ENV alone. Every service that branches between a Postgres-backed path
+// and a local/in-memory path should import this instead of re-checking
+// NODE_ENV, so a misconfigured NODE_ENV can't silently strand a real
+// DATABASE_URL-backed deployment on ephemeral storage.
+export const usingPostgres = Boolean(process.env.DATABASE_URL);
 
 export const env = {
   // Keep the default aligned with the Vite development proxy and local API client.
@@ -80,7 +99,9 @@ export const env = {
     cookieSameSite: process.env.AUTH_COOKIE_SAME_SITE || (process.env.NODE_ENV === 'production' ? 'none' : 'lax'),
     loginMaxAttempts: Number(process.env.AUTH_LOGIN_MAX_ATTEMPTS) || 5,
     loginWindowMs: Number(process.env.AUTH_LOGIN_WINDOW_MS) || 15 * 60 * 1000,
-    loginBlockMs: Number(process.env.AUTH_LOGIN_BLOCK_MS) || 15 * 60 * 1000
+    loginBlockMs: Number(process.env.AUTH_LOGIN_BLOCK_MS) || 15 * 60 * 1000,
+    loginIpMaxAttempts: Number(process.env.AUTH_LOGIN_IP_MAX_ATTEMPTS) || 10,
+    twoFactorIpMaxAttempts: Number(process.env.AUTH_2FA_IP_MAX_ATTEMPTS) || 20
   },
   oneDriveClientId: process.env.AZURE_CLIENT_ID || process.env.ONEDRIVE_CLIENT_ID || '',
   oneDriveClientSecret: process.env.AZURE_CLIENT_SECRET || process.env.ONEDRIVE_CLIENT_SECRET || '',
@@ -115,6 +136,7 @@ export const env = {
   },
   clip: {
     endpoint: process.env.CLIP_EMBEDDING_ENDPOINT || '',
+    port: Number(process.env.CLIP_EMBEDDING_PORT) || null,
     apiKey: process.env.CLIP_EMBEDDING_API_KEY || '',
     modelName: process.env.CLIP_EMBEDDING_MODEL_NAME || 'open_clip',
     modelVersion: process.env.CLIP_EMBEDDING_MODEL_VERSION || 'ViT-L-14:openai',
@@ -127,6 +149,19 @@ export const env = {
     detectionWeight: Number(process.env.DETECTION_WEIGHT) || 0.2,
     metadataWeight: Number(process.env.METADATA_WEIGHT) || 0.1,
     candidateMultiplier: Number(process.env.SEARCH_CANDIDATE_MULTIPLIER) || 4
+  },
+  omi: {
+    enabled: process.env.OMI_ENABLED === 'true',
+    provider: process.env.OMI_PROVIDER === 'mock' ? 'mock' : 'developer_api',
+    apiBaseUrl: process.env.OMI_API_BASE_URL || 'https://api.omi.me',
+    clientId: process.env.OMI_CLIENT_ID || '',
+    clientSecret: process.env.OMI_CLIENT_SECRET || '',
+    redirectUri: process.env.OMI_REDIRECT_URI || '',
+    webhookSecret: process.env.OMI_WEBHOOK_SECRET || '',
+    tokenEncryptionKey: process.env.OMI_TOKEN_ENCRYPTION_KEY || '',
+    devApiKey: process.env.OMI_DEV_API_KEY || '',
+    transcriptRetentionDays: Math.min(3650, Math.max(1, Number(process.env.OMI_TRANSCRIPT_RETENTION_DAYS) || 365)),
+    requestTimeoutMs: Math.min(120_000, Math.max(1_000, Number(process.env.OMI_REQUEST_TIMEOUT_MS) || 30_000))
   }
 };
 

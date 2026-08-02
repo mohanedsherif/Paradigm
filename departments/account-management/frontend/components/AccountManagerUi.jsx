@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { DataTable } from '@shared/components/shared/DataTable.jsx';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';

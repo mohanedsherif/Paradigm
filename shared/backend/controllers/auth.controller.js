@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { getBearerToken, login, logout, refreshSession, verifyTwoFactorChallenge } from '../services/auth.service.js';
+import { issueCsrfToken } from '../middleware/csrf.middleware.js';
 
 function sessionCookie(token, maxAge = env.auth.sessionTtlMs) {
   const parts = [
@@ -26,16 +27,19 @@ export async function postLogin(req, res) {
     return;
   }
   res.setHeader('Set-Cookie', sessionCookie(result.token, result.expiresInMs));
+  issueCsrfToken(req, res);
   res.status(201).json({ data: { user: result.user } });
 }
 
 export async function postVerifyTwoFactor(req, res) {
   const result = await verifyTwoFactorChallenge(req.body.challengeId, req.body.code, req.ip);
   res.setHeader('Set-Cookie', sessionCookie(result.token, result.expiresInMs));
+  issueCsrfToken(req, res);
   res.status(201).json({ data: { user: result.user } });
 }
 
 export function getMe(req, res) {
+  issueCsrfToken(req, res);
   res.json({ data: req.safeUser });
 }
 
@@ -54,5 +58,6 @@ export async function postRefresh(req, res) {
     throw error;
   }
   res.setHeader('Set-Cookie', sessionCookie(token));
+  issueCsrfToken(req, res);
   res.json({ data: { user: req.safeUser } });
 }

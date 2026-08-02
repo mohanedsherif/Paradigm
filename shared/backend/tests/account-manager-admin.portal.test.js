@@ -6,6 +6,7 @@ import test, { after } from 'node:test';
 
 const databaseFile = path.join(os.tmpdir(), `paradigm-account-manager-admin-${process.pid}-${Date.now()}.json`);
 process.env.PARADIGM_DATABASE_FILE = databaseFile;
+process.env.DATABASE_URL = '';
 process.env.NODE_ENV = 'test';
 
 const { insertRows, listRows, updateRows } = await import('../services/localDatabase.service.js');
@@ -70,9 +71,9 @@ test('department resources exclude explicitly foreign department data', () => {
   assert.equal(service.listAccountManagerAdminEvents(admin, { pageSize: 100 }).items.some((item) => item.id === 'marketing-event'), false);
 });
 
-test('Admin task assignment updates weighted workload, notification, audit, and history', () => {
+test('Admin task assignment updates weighted workload, notification, audit, and history', async () => {
   const before = service.calculateAccountManagerWorkload(normal.id);
-  const result = service.createAccountManagerAdminTask(admin, { title: 'Review Valeo package', taskType: 'review_published_package', clientId: 'client-001', assigneeUserId: normal.id, priority: 'urgent', dueDate: '2026-07-20', instructions: 'Review the published package.', estimatedEffort: 8 });
+  const result = await service.createAccountManagerAdminTask(admin, { title: 'Review Valeo package', taskType: 'review_published_package', clientId: 'client-001', assigneeUserId: normal.id, priority: 'urgent', dueDate: '2026-07-20', instructions: 'Review the published package.', estimatedEffort: 8 });
   assert.equal(result.task.assigneeUserId, normal.id);
   assert.ok(result.workload.score > before.score);
   assert.ok(listRows('account_manager_task_status_history').data.some((item) => String(item.taskId) === String(result.task.id)));
@@ -80,8 +81,8 @@ test('Admin task assignment updates weighted workload, notification, audit, and 
   assert.ok(listRows('audit_log').data.some((item) => item.action === 'account_manager_admin.task.create'));
 });
 
-test('active and completed task views remain separate and completion uses server fields', () => {
-  const created = service.createAccountManagerAdminTask(admin, { title: 'Complete me', taskType: 'other', clientId: 'client-001', assigneeUserId: normal.id, priority: 'normal', dueDate: '2026-08-20', instructions: 'Complete the task.' }).task;
+test('active and completed task views remain separate and completion uses server fields', async () => {
+  const created = (await service.createAccountManagerAdminTask(admin, { title: 'Complete me', taskType: 'other', clientId: 'client-001', assigneeUserId: normal.id, priority: 'normal', dueDate: '2026-08-20', instructions: 'Complete the task.' })).task;
   service.completeAccountManagerAdminTask(admin, created.id);
   assert.equal(service.listAccountManagerAdminTasks(admin, { view: 'active', pageSize: 100 }).items.some((item) => String(item.id) === String(created.id)), false);
   const completed = service.listAccountManagerAdminTasks(admin, { view: 'completed', pageSize: 100 }).items.find((item) => String(item.id) === String(created.id));
@@ -89,8 +90,8 @@ test('active and completed task views remain separate and completion uses server
   assert.equal(completed.completedBy, admin.id);
 });
 
-test('reopening a completed task requires and preserves a reason', () => {
-  const task = service.createAccountManagerAdminTask(admin, { title: 'Reopen me', taskType: 'other', clientId: 'client-001', assigneeUserId: normal.id, priority: 'normal', dueDate: '2026-08-20', instructions: 'Complete then reopen the task.' }).task;
+test('reopening a completed task requires and preserves a reason', async () => {
+  const task = (await service.createAccountManagerAdminTask(admin, { title: 'Reopen me', taskType: 'other', clientId: 'client-001', assigneeUserId: normal.id, priority: 'normal', dueDate: '2026-08-20', instructions: 'Complete then reopen the task.' })).task;
   service.completeAccountManagerAdminTask(admin, task.id);
   assert.throws(() => service.reopenAccountManagerAdminTask(admin, task.id, {}), (error) => error.code === 'REOPEN_REASON_REQUIRED');
   const reopened = service.reopenAccountManagerAdminTask(admin, task.id, { reason: 'Client requested another review.' });

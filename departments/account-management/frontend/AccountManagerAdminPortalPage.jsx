@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
 import { AccountManagerAdminDashboardPage, AccountManagerAdminProgressPage } from './pages/AccountManagerAdminDashboardPages.jsx';

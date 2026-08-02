@@ -21,12 +21,12 @@ DEFAULT_IMAGE = BASE_DIR / "test" / "photo.JPG"
 DEFAULT_WEIGHTS = BASE_DIR / "models" / "yoloe-26s-seg.pt"
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
-os.environ["YOLO_CONFIG_DIR"] = str(BASE_DIR / ".ultralytics")
-os.environ["MPLCONFIGDIR"] = str(BASE_DIR / ".matplotlib")
-os.environ["TORCH_HOME"] = str(BASE_DIR / ".torch")
-os.environ["HF_HOME"] = str(BASE_DIR / ".hf-cache")
-os.environ["TRANSFORMERS_CACHE"] = str(BASE_DIR / ".hf-cache")
-os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+os.environ.setdefault("YOLO_CONFIG_DIR", str(BASE_DIR / ".ultralytics"))
+os.environ.setdefault("MPLCONFIGDIR", str(BASE_DIR / ".matplotlib"))
+os.environ.setdefault("TORCH_HOME", str(BASE_DIR / ".torch"))
+os.environ.setdefault("HF_HOME", str(BASE_DIR / ".hf-cache"))
+os.environ.setdefault("TRANSFORMERS_CACHE", str(BASE_DIR / ".hf-cache"))
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 from ultralytics import YOLOE
 
@@ -121,7 +121,9 @@ GENERAL_PROMPTS = {
     ],
 }
 
-GROUNDING_DINO_MODEL_ID = "IDEA-Research/grounding-dino-base"
+GROUNDING_DINO_MODEL_ID = os.environ.get(
+    "GROUNDING_DINO_MODEL_PATH", "IDEA-Research/grounding-dino-base"
+)
 PODIUM_FALLBACK_PROMPTS = [
     "conference lectern",
     "speaker podium",

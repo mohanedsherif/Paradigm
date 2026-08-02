@@ -1,5 +1,5 @@
 import { hasPermission } from '../config/permissions.js';
-import { listRows } from './localDatabase.service.js';
+import { listRows } from './dataStore.service.js';
 
 const PUBLISHED_PACKAGE_STATUSES = new Set([
   'published_to_account_manager',

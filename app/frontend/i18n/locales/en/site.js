@@ -23,6 +23,12 @@ export default {
   apiErrors: {
     generic: 'Something went wrong. Please try again.'
   },
+  errors: {
+    boundaryTitle: 'Something went wrong',
+    boundaryMessage: 'The workspace hit an unexpected error. Reload the page to try again.',
+    reload: 'Reload page',
+    goHome: 'Go to dashboard'
+  },
   auth: {
     errors: {
       required: 'Email and password are required.',
@@ -91,7 +97,14 @@ export default {
     }
   },
   dashboard: {
+    loading: 'Loading dashboard…',
+    loadError: 'Unable to load dashboard',
     centralizedData: 'Centralized data view',
+    assetsPrepared: 'Assets prepared for publishing',
+    assetsNeedingApproval: 'Assets needing approval or metadata',
+    activeCrossTeamRequests: 'Active cross-team requests',
+    cardLabels: { insights: 'Insights', overview: 'Overview', teamwork: 'Teamwork', efficiency: 'Efficiency', connectivity: 'Connectivity', protection: 'Protection' },
+    adminTitles: { dashboard: 'Dashboard', users: 'Users', tasks: 'Tasks', roles: 'Roles', permissions: 'Permissions', departments: 'Departments' },
     goToPage: 'Go straight to {{page}} and continue work.',
     studioMediaDescription: 'Go straight to the Studio media library and continue work.',
     studioAdminTitles: { teamTasks: 'Team Tasks', assignTask: 'Assign Task', reassignTasks: 'Reassign Tasks', mediaLibrary: 'Media Library' }
@@ -107,7 +120,9 @@ export default {
   resource: {
     loading: 'Loading {{title}}…', dataError: 'Access or data error', noRecords: 'No records yet',
     populateFrom: '{{title}} will populate from <technical>{{endpoint}}</technical>.',
-    workspaceDescription: 'This role-specific workspace is isolated under <technical>{{path}}</technical>. Its action API is protected on the server and ready for the next workflow form.'
+    workspaceDescription: 'This role-specific workspace is isolated under <technical>{{path}}</technical>. Its action API is protected on the server and ready for the next workflow form.',
+    featureUnavailable: 'Feature unavailable',
+    featureUnavailableMessage: 'This workflow is not enabled in the current production scope.'
   },
   fields: {
     value: 'Value', id: 'ID', key: 'Key', title: 'Title', name: 'Name', email: 'Email', username: 'Username', firstName: 'First name', lastName: 'Last name', phone: 'Phone', status: 'Status', priority: 'Priority', role: 'Role', department: 'Department', departments: 'Departments', tasks: 'Tasks', media: 'Media', description: 'Description', dueDate: 'Due date', deadline: 'Deadline', createdAt: 'Created at', updatedAt: 'Updated at', occurredAt: 'Occurred at', type: 'Type', count: 'Count', label: 'Label', project: 'Project', folderId: 'Folder ID', clientId: 'Client ID', eventId: 'Event ID', clientName: 'Client', eventName: 'Event', lead: 'Lead', location: 'Location', date: 'Date', assigneeRole: 'Assignee role', assigneeUserId: 'Assignee ID', createdByUserId: 'Created by', actorUserId: 'Actor ID', assignedClients: 'Assigned clients', assignedEvents: 'Assigned events', disabled: 'Disabled', category: 'Category', tags: 'Tags', featured: 'Featured', action: 'Action', resource: 'Resource', detail: 'Details', version: 'Version', items: 'Items', totalAssets: 'Total assets'

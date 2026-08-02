@@ -14,6 +14,9 @@ await build({
   plugins: [react()],
   resolve: {
     alias: {
+      'react-router': path.join(frontendDir, 'node_modules/react-router'),
+      'react-dom': path.join(frontendDir, 'node_modules/react-dom'),
+      react: path.join(frontendDir, 'node_modules/react'),
       '@app': path.join(repoRoot, 'app/frontend'),
       '@shared': path.join(repoRoot, 'shared/frontend'),
       '@departments': path.join(repoRoot, 'departments')

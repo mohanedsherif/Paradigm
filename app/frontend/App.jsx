@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AuthProvider, useAuth } from '@shared/auth/AuthProvider.jsx';
 import { ProtectedRoute, RoleRedirect } from '@shared/auth/ProtectedRoute.jsx';
 import { SideRays } from '@shared/components/SideRays.jsx';

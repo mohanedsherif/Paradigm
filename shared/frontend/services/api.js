@@ -17,6 +17,7 @@ function resolveApiBaseUrl() {
 
 const API_BASE_URL = resolveApiBaseUrl();
 let authToken = '';
+let csrfToken = '';
 const portalResponseCache = new Map();
 const PORTAL_CACHE_TTL_MS = 15_000;
 
@@ -49,7 +50,12 @@ async function requestJson(pathname, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
+  if (csrfToken && !['GET', 'HEAD'].includes(String(options.method || 'GET').toUpperCase())) {
+    headers['X-CSRF-Token'] = csrfToken;
+  }
+
   const response = await fetch(`${API_BASE_URL}${pathname}`, { ...options, headers, credentials: 'include' });
+  csrfToken = response.headers.get('X-CSRF-Token') || csrfToken;
 
   if (!response.ok) {
     if (response.status === 401) {

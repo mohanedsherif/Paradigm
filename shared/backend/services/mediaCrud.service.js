@@ -3,7 +3,7 @@ import {
   insertRows,
   listRows,
   updateRows
-} from './localDatabase.service.js';
+} from './dataStore.service.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);

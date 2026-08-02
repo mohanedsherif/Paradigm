@@ -1,5 +1,5 @@
 import { lazy, useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import MagicBento from '../components/MagicBento.jsx';
 import { getPortalDashboard, getPortalResource } from '../services/api.js';
 import { DataTable } from '../components/shared/DataTable.jsx';
@@ -24,6 +24,7 @@ import { StudioAdminPage } from './StudioAdminPages.jsx';
 import { StudioEmployeeTasksPage } from './StudioEmployeePages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
 import { isProductionFeatureActive } from '@shared/config/productionNavigation.js';
+import { Trans, useTranslation } from 'react-i18next';
 
 const AccountManagerPortalPage = lazy(() => import('@departments/account-management/frontend/AccountManagerPortalPage.jsx').then((module) => ({ default: module.AccountManagerPortalPage })));
 const AccountManagerAdminPortalPage = lazy(() => import('@departments/account-management/frontend/AccountManagerAdminPortalPage.jsx').then((module) => ({ default: module.AccountManagerAdminPortalPage })));
@@ -40,11 +41,11 @@ function normalizeRows(payload) {
   }));
 }
 
-function getColumns(rows) {
+function getColumns(rows, t) {
   const sample = rows[0] || {};
   const keys = Object.keys(sample).filter((key) => !['password', 'passwordHash'].includes(key)).slice(0, 5);
-  if (!keys.length) return [{ key: 'value', label: 'Value' }];
-  return keys.map((key) => ({ key, label: key.replaceAll('_', ' ') }));
+  if (!keys.length) return [{ key: 'value', label: t('fields.value') }];
+  return keys.map((key) => ({ key, label: t(`fields.${key}`, { defaultValue: key.replaceAll('_', ' ') }) }));
 }
 
 function getPathSlug(path) {
@@ -55,6 +56,7 @@ function Dashboard({ config }) {
   const [dashboard, setDashboard] = useState(null);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   useEffect(() => {
     let cancelled = false;
@@ -70,8 +72,8 @@ function Dashboard({ config }) {
     };
   }, [config.prefix]);
 
-  if (error) return <EmptyState title="Unable to load dashboard" message={error} />;
-  if (!dashboard) return <LoadingState label="Loading dashboard" />;
+  if (error) return <EmptyState title={t('dashboard.loadError')} message={error} />;
+  if (!dashboard) return <LoadingState label={t('dashboard.loading')} />;
 
   const actionCards = config.nav.filter((entry) => isProductionFeatureActive(config.key, Array.isArray(entry) ? entry[1] : entry.route)).map((entry, index) => {
     const [label, path] = Array.isArray(entry) ? entry : [entry.label, entry.route];
@@ -85,52 +87,52 @@ function Dashboard({ config }) {
 
   const cardsBySlug = Object.fromEntries(actionCards.map((card) => [card.slug, card]));
   const adminDashboardTitles = {
-    dashboard: 'Dashboard',
-    users: 'Users',
-    tasks: 'Tasks',
-    roles: 'Roles',
-    permissions: 'Permissions',
-    departments: 'Departments'
+    dashboard: t('dashboard.adminTitles.dashboard'),
+    users: t('dashboard.adminTitles.users'),
+    tasks: t('dashboard.adminTitles.tasks'),
+    roles: t('dashboard.adminTitles.roles'),
+    permissions: t('dashboard.adminTitles.permissions'),
+    departments: t('dashboard.adminTitles.departments')
   };
   const studioAdminMagicBentoItems = [
     {
       slug: 'progress',
-      label: 'Overview',
-      title: 'Dashboard',
-      description: 'Centralized data view',
+      label: t('dashboard.cardLabels.overview'),
+      title: t('dashboard.adminTitles.dashboard'),
+      description: t('dashboard.centralizedData'),
       icon: 'dot',
       value: cardsBySlug.progress?.value ?? null,
     },
     {
       slug: 'team-tasks',
-      label: 'Teamwork',
-      title: 'Team Tasks',
-      description: 'Assets prepared for publishing',
+      label: t('dashboard.cardLabels.teamwork'),
+      title: t('dashboard.studioAdminTitles.teamTasks'),
+      description: t('dashboard.assetsPrepared'),
       icon: 'dot',
       value: cardsBySlug['team-tasks']?.value ?? null,
       enableStars: true,
     },
     {
       slug: 'assign-task',
-      label: 'Efficiency',
-      title: 'Assign Task',
-      description: 'Assets needing approval or metadata',
+      label: t('dashboard.cardLabels.efficiency'),
+      title: t('dashboard.studioAdminTitles.assignTask'),
+      description: t('dashboard.assetsNeedingApproval'),
       icon: 'dot',
       value: cardsBySlug['assign-task']?.value ?? null,
     },
     {
       slug: 'reassign',
-      label: 'Connectivity',
-      title: 'Reassign Tasks',
-      description: 'Active cross-team requests',
+      label: t('dashboard.cardLabels.connectivity'),
+      title: t('dashboard.studioAdminTitles.reassignTasks'),
+      description: t('dashboard.activeCrossTeamRequests'),
       icon: 'dot',
       value: cardsBySlug.reassign?.value ?? null,
     },
     {
       slug: 'media',
-      label: 'Protection',
-      title: 'Media Library',
-      description: 'Go straight to studio media library and continue work.',
+      label: t('dashboard.cardLabels.protection'),
+      title: t('dashboard.studioAdminTitles.mediaLibrary'),
+      description: t('dashboard.studioMediaDescription'),
       icon: 'dot',
       value: cardsBySlug.media?.value ?? null,
     },
@@ -147,11 +149,11 @@ function Dashboard({ config }) {
     .filter(Boolean);
 
   const genericItems = actionCards.slice(0, 6).map((card, index) => ({
-    label: ['Insights', 'Overview', 'Teamwork', 'Efficiency', 'Connectivity', 'Protection'][index] || 'Overview',
+    label: t(`dashboard.cardLabels.${['insights', 'overview', 'teamwork', 'efficiency', 'connectivity', 'protection'][index] || 'overview'}`),
     title: config.key === 'admin'
       ? (adminDashboardTitles[card.slug] || card.label)
       : card.label.replace(/^Studio\s+/i, '').replace(/^Assign Studio /i, 'Assign '),
-    description: dashboard.cards?.[index]?.note || `Go straight to ${card.label.toLowerCase()} and continue work.`,
+    description: dashboard.cards?.[index]?.note || t('dashboard.goToPage', { page: card.label.toLocaleLowerCase() }),
     icon: card.slug === 'dashboard' ? 'grid' : card.slug.includes('logs') ? 'list' : 'dot',
     value: card.value,
     enableStars: index === 2,
@@ -178,6 +180,7 @@ function ResourcePage({ config, slug, title }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(Boolean(endpoint));
   const [error, setError] = useState('');
+  const { t } = useTranslation();
 
   useEffect(() => {
     let cancelled = false;
@@ -202,21 +205,18 @@ function ResourcePage({ config, slug, title }) {
 
   const permission = getPagePermission(config, slug);
   const content = useMemo(() => {
-    if (loading) return <LoadingState label={`Loading ${title}`} />;
-    if (error) return <EmptyState title="Access or data error" message={error} />;
-    if (endpoint && rows.length) return <DataTable columns={getColumns(rows)} rows={rows} />;
-    if (endpoint) return <EmptyState title="No records yet" message={`${title} will populate from ${endpoint}.`} />;
+    if (loading) return <LoadingState label={t('resource.loading', { title })} />;
+    if (error) return <EmptyState title={t('resource.dataError')} message={error} />;
+    if (endpoint && rows.length) return <DataTable columns={getColumns(rows, t)} rows={rows} />;
+    if (endpoint) return <EmptyState title={t('resource.noRecords')} message={t('resource.populateFrom', { title, endpoint })} />;
 
     return (
       <div className="portal-panel">
         <h2>{title}</h2>
-        <p>
-          This role-specific workspace is isolated under <code>/{config.prefix}</code>. Its action API is already
-          protected server-side and ready for the next workflow form.
-        </p>
+        <p><Trans i18nKey="resource.workspaceDescription" values={{ path: `/${config.prefix}` }} components={{ technical: <code /> }} /></p>
       </div>
     );
-  }, [config.prefix, endpoint, error, loading, rows, title]);
+  }, [config.prefix, endpoint, error, loading, rows, t, title]);
 
   return (
     <section className="portal-page">
@@ -225,7 +225,7 @@ function ResourcePage({ config, slug, title }) {
         <h2>{title}</h2>
       </div>
       {permission ? (
-        <PermissionGate permission={permission} fallback={<EmptyState title="Permission required" message={`This page requires ${permission}.`} />}>
+        <PermissionGate permission={permission} fallback={<EmptyState title={t('access.permissionRequired')} message={t('access.permissionMessage', { permission })} />}>
           {content}
         </PermissionGate>
       ) : content}
@@ -237,9 +237,10 @@ export function PortalPage({ config }) {
   const params = useParams();
   const slug = params['*'] || 'dashboard';
   const title = config.pages[slug] || config.pages.dashboard;
+  const { t } = useTranslation();
 
   if (!isProductionFeatureActive(config.key, `/${config.prefix}/${slug}`)) {
-    return <EmptyState title="Feature unavailable" message="This workflow is not enabled in the current production scope." />;
+    return <EmptyState title={t('resource.featureUnavailable')} message={t('resource.featureUnavailableMessage')} />;
   }
 
   if (config.key === 'accountManager') {

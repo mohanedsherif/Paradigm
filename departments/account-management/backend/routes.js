@@ -55,7 +55,7 @@ import {
   createAccountManagerProposal,
   disableAccountManagerPhotographerTaskLink,
   extendAccountManagerPhotographerTaskLink,
-  getAccountManagerPhotographerTask,
+  getAccountManagerPhotographerTaskWithAi,
   getAccountManagerPhotographerUpload,
   getAccountManagerPhotographyUploadActivity,
   getAccountManagerProposal,
@@ -306,8 +306,8 @@ router.get('/account-manager/photographer-tasks', accountManager, requirePermiss
 router.post('/account-manager/photographer-tasks', accountManager, requirePermission('account_manager.photographer_tasks.create'), asyncHandler(async (req, res) => {
   data(res, await createAccountManagerPhotographerTask(req.user, req.body || {}), 201);
 }));
-router.get('/account-manager/photographer-tasks/:taskId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
-  data(res, getAccountManagerPhotographerTask(req.user, req.params.taskId));
+router.get('/account-manager/photographer-tasks/:taskId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
+  data(res, await getAccountManagerPhotographerTaskWithAi(req.user, req.params.taskId));
 }));
 router.patch('/account-manager/photographer-tasks/:taskId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
   data(res, updateAccountManagerPhotographerTask(req.user, req.params.taskId, req.body || {}));
@@ -357,8 +357,8 @@ router.get('/account-manager/photography/tasks', accountManager, requirePermissi
 router.post('/account-manager/photography/tasks', accountManager, requirePermission('account_manager.photographer_tasks.create'), asyncHandler(async (req, res) => {
   data(res, await createAccountManagerPhotographerTask(req.user, req.body || {}), 201);
 }));
-router.get('/account-manager/photography/tasks/:taskId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
-  data(res, getAccountManagerPhotographerTask(req.user, req.params.taskId));
+router.get('/account-manager/photography/tasks/:taskId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
+  data(res, await getAccountManagerPhotographerTaskWithAi(req.user, req.params.taskId));
 }));
 
 router.post('/account-manager/photographer-uploads', accountManager, requirePermission('account_manager.photographer_uploads.create'), asyncHandler(async (req, res) => {
@@ -418,10 +418,10 @@ adminGet('/account-manager-admin/progress', 'account_manager_admin.progress.view
 
 adminGet('/account-manager-admin/tasks', 'account_manager_admin.tasks.view_all', (req) => listAccountManagerAdminTasks(req.user, req.query));
 adminGet('/account-manager-admin/tasks/:taskId', 'account_manager_admin.tasks.view_all', (req) => getAccountManagerAdminTask(req.user, req.params.taskId));
-router.post('/account-manager-admin/tasks', accountManagerAdmin, requirePermission('account_manager_admin.tasks.create'), asyncHandler((req, res) => data(res, createAccountManagerAdminTask(req.user, req.body || {}), 201)));
-router.patch('/account-manager-admin/tasks/:taskId', accountManagerAdmin, requirePermission('account_manager_admin.tasks.reassign'), asyncHandler((req, res) => data(res, updateAccountManagerAdminTask(req.user, req.params.taskId, req.body || {}))));
-router.post('/account-manager-admin/tasks/:taskId/assign', accountManagerAdmin, requirePermission('account_manager_admin.tasks.assign'), asyncHandler((req, res) => data(res, updateAccountManagerAdminTask(req.user, req.params.taskId, req.body || {}))));
-router.post('/account-manager-admin/tasks/:taskId/reassign', accountManagerAdmin, requirePermission('account_manager_admin.tasks.reassign'), asyncHandler((req, res) => data(res, updateAccountManagerAdminTask(req.user, req.params.taskId, req.body || {}))));
+router.post('/account-manager-admin/tasks', accountManagerAdmin, requirePermission('account_manager_admin.tasks.create'), asyncHandler(async (req, res) => data(res, await createAccountManagerAdminTask(req.user, req.body || {}), 201)));
+router.patch('/account-manager-admin/tasks/:taskId', accountManagerAdmin, requirePermission('account_manager_admin.tasks.reassign'), asyncHandler(async (req, res) => data(res, await updateAccountManagerAdminTask(req.user, req.params.taskId, req.body || {}))));
+router.post('/account-manager-admin/tasks/:taskId/assign', accountManagerAdmin, requirePermission('account_manager_admin.tasks.assign'), asyncHandler(async (req, res) => data(res, await updateAccountManagerAdminTask(req.user, req.params.taskId, req.body || {}))));
+router.post('/account-manager-admin/tasks/:taskId/reassign', accountManagerAdmin, requirePermission('account_manager_admin.tasks.reassign'), asyncHandler(async (req, res) => data(res, await updateAccountManagerAdminTask(req.user, req.params.taskId, req.body || {}))));
 router.post('/account-manager-admin/tasks/:taskId/complete', accountManagerAdmin, requirePermission('account_manager_admin.tasks.complete'), asyncHandler((req, res) => data(res, completeAccountManagerAdminTask(req.user, req.params.taskId))));
 router.post('/account-manager-admin/tasks/:taskId/reopen', accountManagerAdmin, requirePermission('account_manager_admin.tasks.reopen'), asyncHandler((req, res) => data(res, reopenAccountManagerAdminTask(req.user, req.params.taskId, req.body || {}))));
 router.post('/account-manager-admin/tasks/:taskId/archive', accountManagerAdmin, requirePermission('account_manager_admin.tasks.archive'), asyncHandler((req, res) => data(res, archiveAccountManagerAdminTask(req.user, req.params.taskId))));

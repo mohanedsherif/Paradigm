@@ -292,15 +292,20 @@ export async function findMediaNeedingEmbedding({
            and (
              media.embedding_status in ('pending', 'retrying')
              or media.embedding_status is null
-             or media.embedding_model_name is distinct from $6
-             or media.embedding_model_version is distinct from $7
-             or media.embedding_dimension is distinct from $8
-             or not exists (
-               select 1 from public.media_embeddings embeddings
-               where embeddings.media_id = media.id
-                 and embeddings.embedding_space = $9
-                 and embeddings.source = 'image'
-                 and embeddings.is_active
+             or (
+               media.embedding_retry_count < $5
+               and (
+                 media.embedding_model_name is distinct from $6
+                 or media.embedding_model_version is distinct from $7
+                 or media.embedding_dimension is distinct from $8
+                 or not exists (
+                   select 1 from public.media_embeddings embeddings
+                   where embeddings.media_id = media.id
+                     and embeddings.embedding_space = $9
+                     and embeddings.source = 'image'
+                     and embeddings.is_active
+                 )
+               )
              )
            )
          )

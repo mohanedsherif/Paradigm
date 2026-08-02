@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { deleteRows, listRows, upsertRow } from './localDatabase.service.js';
+import { deleteRows, listRows, upsertRow } from './dataStore.service.js';
 import { decryptSensitiveValue, encryptSensitiveValue, getSensitiveStorageStatus } from './secureValue.service.js';
 
 const MICROSOFT_SETTING_KEYS = {

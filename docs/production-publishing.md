@@ -1,89 +1,72 @@
-# Paradigm KMS Production Publishing Guide
+# Paradigm KMS staged publishing guide
 
-This guide publishes the complete Paradigm KMS system as one production service:
+Paradigm is published as one web service: Express serves both `/api/*` and the
+compiled React application in `frontend/dist`. Production business data is
+PostgreSQL-only. Microsoft Graph stores media binaries; PostgreSQL stores media
+metadata and workflow state. Automation, media, and CLIP processes are separate
+private services.
 
-- shared login and user preferences
-- Super Admin and administration APIs
-- Studio Admin and Studio Employee portals
-- Account Manager portal
-- Manager portal
-- public photographer upload links
-- notifications, media, package, request, and OneDrive workflows
+This is a gated release procedure. A staging deployment is not permission to
+open the production domain. Do not enable the public production domain until
+every gate in section 10 is recorded as passing.
 
-The frontend is built into `frontend/dist`. The Node.js backend serves that
-directory and all `/api/*` routes, so one deployment and one public HTTPS domain
-publish the entire system.
-
-## 1. Production architecture
+## 1. Deployment topology
 
 ```text
-Browser
-  -> HTTPS application domain
-     -> Node.js / Express
-        -> /api/* backend routes
-        -> frontend/dist React application
-        -> persistent database.json volume
-        -> Microsoft Graph / SharePoint / OneDrive
+Browser -> HTTPS web service -> Express + frontend/dist
+                             -> PostgreSQL/pgvector
+                             -> Microsoft Graph/OneDrive
+
+Private automation worker -> PostgreSQL + mail provider
+Private media worker      -> PostgreSQL + Graph + private CLIP API
+Private CLIP API          -> OpenCLIP model
 ```
 
-Use a single application instance while the system uses the JSON database. The
-file store does not support safe concurrent writes from multiple replicas. Move
-the data layer to a managed transactional database before enabling horizontal
-scaling.
+The web service uses the root `railway.json`. Worker configurations live under
+`infrastructure/railway/`; the CLIP configuration lives under
+`AI_models/embedding-service/`. Never assign public domains to workers. Do not
+configure `PARADIGM_DATABASE_FILE` or a JSON database volume in production.
 
-## 2. Prerequisites
+**Do not enable horizontal scaling / multiple replicas on the web service (or
+either worker) yet.** `shared/backend/services/postgresRows.service.js` loads
+its "generic collection" tables (notifications, tickets, tasks, storage
+events, etc.) into an in-memory cache once at process boot and never re-syncs
+across processes — a second replica (or the overlap window during a normal
+rolling deploy) can silently diverge from or clobber the first instance's
+writes. Keep Railway's replica count at 1 for the web service and each worker
+until that cache is re-architected to read/write through Postgres directly.
+See `PRODUCTION_READINESS_REVIEW.md`, finding B2, for the full writeup.
 
-- Node.js 20 or newer
-- npm and the committed root `package-lock.json`
-- an HTTPS domain
-- persistent storage mounted outside the application source tree
-- a Microsoft Entra application and SharePoint/OneDrive drive when storage is enabled
-- a protected backup of the current production database before every release
+## 2. Required isolation
 
-Never publish `node_modules`, `.env`, `.env.local`, local logs, or development
-credentials. Never enable demo seed behavior in production.
+Create a persistent Railway `staging` environment isolated from `production`.
+Staging must have its own PostgreSQL database, Supabase keys when applicable,
+Microsoft test drive/root, encryption and session secrets, CLIP API key, test
+accounts, non-production data, and monitoring notification destination.
 
-## 3. Release validation
+Do not copy production credentials or connect staging to the production
+database. Keep production autodeploy disabled until release approval. Protect
+the staging URL with platform access controls and never point public production
+DNS at staging.
 
-Run from the repository root before publishing:
+## 3. Required web-service variables
 
-```bash
-npm ci
-npm run test:i18n
-npm run test:account-manager
-npm run test:storage
-npm run build
-```
-
-Microsoft Graph integration tests are opt-in and require a safe test tenant:
-
-```bash
-npm run test:storage:integration
-```
-
-The production artifact is `frontend/dist`. Do not deploy a development Vite
-server.
-
-## 4. Required environment variables
-
-Set secrets in the hosting provider's secret manager, not in Git.
+Store values in Railway variables, never in Git.
 
 ```dotenv
 NODE_ENV=production
 HOST=0.0.0.0
-PORT=3002
+# Railway supplies PORT.
+DATABASE_URL=postgresql://...
+FRONTEND_URL=https://staging-host.example
+PUBLIC_API_URL=https://staging-host.example
 
-# Use the same HTTPS origin for the recommended single-service deployment.
-FRONTEND_URL=https://kms.example.com
-PUBLIC_API_URL=https://kms.example.com
+SUPABASE_URL=https://...
+SUPABASE_PUBLISHABLE_KEY=...
+SUPABASE_SECRET_KEY=...
+SUPABASE_JWKS_URL=...
 
-# Mount this directory as persistent storage.
-PARADIGM_DATABASE_FILE=/data/paradigm/database.json
-
-# Generate a long random production-only secret. Never rotate it without a plan
-# for values already encrypted with the previous key.
-STORAGE_ENCRYPTION_KEY=replace-with-a-long-random-production-secret
-
+STORAGE_ENCRYPTION_KEY=...
 AUTH_COOKIE_SECURE=true
 AUTH_COOKIE_SAME_SITE=lax
 AUTH_SESSION_TTL_MS=28800000
@@ -92,203 +75,174 @@ AUTH_LOGIN_MAX_ATTEMPTS=5
 AUTH_LOGIN_WINDOW_MS=900000
 AUTH_LOGIN_BLOCK_MS=900000
 JSON_BODY_LIMIT=20mb
-PARADIGM_ENABLE_DEMO_SEED=false
 ```
 
-The platform normally supplies `PORT`; keep that supplied value. `SameSite=lax`
-is appropriate when the frontend and API use the same origin. If they are hosted
-on different sites, use `AUTH_COOKIE_SAME_SITE=none`, keep
-`AUTH_COOKIE_SECURE=true`, set `FRONTEND_URL` to the exact frontend origin, and
-set `VITE_API_BASE_URL` during the frontend build.
+Use one same-origin URL for the web application and API. Microsoft Graph
+variables are documented in `docs/onedrive/ENTRA_SETUP.md`. Staging write tests
+must target only the isolated staging drive/root.
 
-## 5. Persistent database preparation
+## 4. Pre-release validation
 
-The current data store is a JSON file. Production must point
-`PARADIGM_DATABASE_FILE` at a persistent mounted volume. Do not point it into the
-Git checkout or `frontend/dist`.
-
-For an existing environment:
-
-1. Stop writes to the old service.
-2. Back up the current database file.
-3. Copy it to the mounted path configured by `PARADIGM_DATABASE_FILE`.
-4. Confirm that the runtime user can read and write the file and its directory.
-5. Start exactly one application replica.
-
-If the configured file does not exist, the application creates a starter
-database containing development accounts. Do not expose that deployment to the
-internet. Sign in through a trusted network, replace every starter password,
-disable unused accounts, and verify role assignments before opening access.
-
-Back up the database before every deployment and before changing permissions,
-storage configuration, or workflow data. A code rollback does not restore data;
-database restoration is a separate, deliberate operation.
-
-## 6. Microsoft storage configuration
-
-Account Managers cannot change OneDrive configuration. Configure it through
-deployment secrets and the authorized administrative workflow.
-
-```dotenv
-MICROSOFT_TENANT_ID=your-directory-tenant-id
-MICROSOFT_CLIENT_ID=your-application-client-id
-MICROSOFT_CLIENT_SECRET=your-application-client-secret
-MICROSOFT_AUTH_MODE=client_secret
-
-MICROSOFT_SITE_HOSTNAME=yourtenant.sharepoint.com
-MICROSOFT_SITE_PATH=/sites/YourStudioSite
-MICROSOFT_DRIVE_ID=your-stable-drive-id
-MICROSOFT_LIBRARY_NAME=Documents
-MICROSOFT_ROOT_FOLDER_NAME=Paradigm-Studio
-MICROSOFT_GRAPH_BASE_URL=https://graph.microsoft.com/v1.0
-
-ONEDRIVE_UPLOAD_MODE=direct_upload_session
-ONEDRIVE_UPLOAD_CHUNK_SIZE_BYTES=10485760
-ONEDRIVE_MAX_CONCURRENT_UPLOADS=3
-ONEDRIVE_REQUEST_TIMEOUT_MS=60000
-ONEDRIVE_MAX_RETRIES=5
-ONEDRIVE_DRY_RUN=true
-```
-
-Validate the target before enabling writes:
-
-```bash
-npm run storage:validate
-npm run storage:inspect
-npm run storage:test-connection
-npm run storage:bootstrap -- --dry-run
-```
-
-After the dry run has been reviewed by an authorized administrator:
-
-```bash
-npm run storage:bootstrap -- --apply
-```
-
-Set `ONEDRIVE_DRY_RUN=false` only after validation. The application stores stable
-`driveId` and `itemId` values; paths are display and organization metadata, not
-the only identifiers.
-
-If delegated OAuth is also used, register this exact callback in Microsoft Entra:
-
-```text
-https://kms.example.com/api/integrations/onedrive/callback
-```
-
-and set:
-
-```dotenv
-ONEDRIVE_REDIRECT_URI=https://kms.example.com/api/integrations/onedrive/callback
-```
-
-## 7. Build and start on a Linux server
+From a clean checkout of the candidate commit:
 
 ```bash
 npm ci
+npm audit --audit-level=high
+npm run test:i18n
 npm run build
-npm start
+npm test
+npm run db:migrate
+RUN_DATABASE_INTEGRATION_TESTS=true npm test
 ```
 
-The backend serves the compiled React application automatically when
-`frontend/dist` exists. Terminate TLS at a trusted reverse proxy or hosting
-platform and forward requests to the application port. Preserve the original
-host and HTTPS forwarding headers; Express trusts the first proxy.
-
-Check the service locally from the host:
+Run live integrations only with staging credentials:
 
 ```bash
-curl --fail http://127.0.0.1:3002/api/health
+RUN_AI_INTEGRATION_TESTS=true \
+  node --test shared/backend/tests/media-ai.embedding.integration.test.js
+RUN_MICROSOFT_GRAPH_INTEGRATION_TESTS=true \
+  npm run test:storage:integration
 ```
 
-Use a process supervisor such as systemd, a container orchestrator, or the
-hosting platform's service manager. Do not use `npm run dev:backend` in
-production.
+No required suite may be skipped or failing in the release record.
 
-## 8. Publish the complete system on Railway
+## 5. Backup before deployment
 
-The committed `railway.json` defines the health check and runtime command.
-
-1. Push the reviewed release commit to the production branch.
-2. In Railway, create one service from this GitHub repository.
-3. Set the build command to `npm ci && npm run build`.
-4. Set the start command to `npm start`.
-5. Add a Railway Volume and mount it at `/data/paradigm`.
-6. Add all variables from the required environment section, using
-   `PARADIGM_DATABASE_FILE=/data/paradigm/database.json`.
-7. Add Microsoft variables only after the Entra and SharePoint configuration is ready.
-8. Configure the custom HTTPS domain and update `FRONTEND_URL`, `PUBLIC_API_URL`,
-   and the Microsoft redirect URI to that final domain.
-9. Keep the service replica count at one while using the JSON database.
-10. Deploy and wait for `/api/health` to pass.
-
-The Railway watch path must include the whole repository. Use `/` or remove the
-custom watch pattern so edits under `app/`, `shared/`, `departments/`, and
-`frontend/` all trigger deployment.
-
-## 9. Post-deployment verification
-
-Verify the public health endpoint first:
+Record the candidate commit and current staging deployment ID. Create and
+validate a custom PostgreSQL dump before migrations:
 
 ```bash
-curl --fail https://kms.example.com/api/health
+PARADIGM_BACKUP_DIR=/secure/backups/staging npm run db:backup
+pg_restore --list /secure/backups/staging/paradigm_<timestamp>.dump >/dev/null
 ```
 
-Then verify the system in a private browser session:
+Store backups encrypted outside the application service and apply retention.
+Enable Railway scheduled backups as a second recovery layer and enable
+point-in-time recovery for production when available.
 
-- login, logout, session expiry, and blocked invalid logins
-- Light, Dark, and System themes
-- English and Arabic, including the complete RTL layout
-- Super Admin permissions and user/role administration
-- Studio Admin and Studio Employee workflows
-- Account Manager assigned-client and assigned-event scoping
-- event creation and contextual Studio requests
-- photographer upload link creation and a small test upload
-- preservation of the photographer original after an edited version is created
-- package publishing, immutable version review, approval, and change requests
-- image-level feedback and photo-update version creation
-- proposal creation using only authorized media
-- notification deep links and permission revalidation
-- confirmation that Studio private notes and internal messages are absent from
-  Account Manager responses
-- confirmation that Account Managers cannot access OneDrive administration
+A backup is not verified merely because `pg_dump` succeeds. Restore it into a
+disposable PostgreSQL instance, compare migration versions and critical table
+counts, run `/api/ready`, then remove only the disposable restore target.
 
-Review application logs during these checks without logging cookies, tokens,
-passwords, Microsoft secrets, upload URLs, or private message content.
+## 6. Deploy only to staging
 
-## 10. Publishing an update
+The root Railway configuration builds the frontend, runs migrations as a
+pre-deploy command, starts the web service, and gates activation on `/api/ready`.
+Deploy the exact reviewed candidate commit:
 
-For each update:
+```bash
+railway up --environment staging --service web --ci
+railway deployment list --environment staging --service web --json
+railway logs --environment staging --service web
+```
 
-1. Put the release through the validation commands in section 3.
-2. Back up the production database and verify the backup can be read.
-3. Record the current release commit for rollback.
-4. Deploy the new commit without deleting or replacing the persistent volume.
-5. Wait for the health check.
-6. Run the post-deployment smoke checks for the changed workflows.
-7. Monitor errors, failed uploads, authentication failures, and storage jobs.
+Deploy private workers from their service configurations and confirm none has a
+public domain. Never deploy an uncommitted worktree or an archive containing
+`.env`, local data, test output, or backup files.
 
-Frontend changes, backend changes, shared code, and every department portal are
-published together by the same build. No separate Account Manager deployment is
-required.
+```bash
+curl --fail https://staging-host.example/api/health
+curl --fail https://staging-host.example/api/ready
+```
 
-## 11. Rollback
+`/api/health` proves the process is running; `/api/ready` proves PostgreSQL is
+reachable. Railway deployment health checks do not provide continuous
+monitoring after activation.
 
-If the release is unhealthy:
+## 7. Role-based staging acceptance
 
-1. Stop incoming writes when data compatibility may be affected.
-2. Redeploy the previously recorded release commit.
-3. Keep the persistent volume attached.
-4. Restore the database backup only when the failed release changed data in an
-   incompatible or corrupting way.
-5. Re-run the health and role-based smoke checks.
+Run production-mode automation, then use dedicated staging accounts:
 
-Never roll back by replacing `database.json` with the repository copy. Never
-delete the storage volume as part of an application rollback.
+```bash
+NODE_ENV=production npm run test:production-workflows
+npm run test:browser:production
+```
 
-## 12. Production readiness limitation
+| Role | Required acceptance evidence |
+|---|---|
+| Studio Employee | Assigned events/tasks only; conversation and submission; no approval/admin access. |
+| Studio Admin | Intake, assignment, internal messages, review/approval, announcements, and upload monitoring. |
+| Manager | Department/task/report scope only; no storage or system administration. |
+| Account Manager | Assigned clients/events only; requests, packages, proposals, feedback; no Studio-private content. |
+| Account Manager Admin | Team assignment, monitoring, reports, and scoped supervision; no system storage configuration. |
+| Super Admin | Users, roles, permissions, security, integrations, logs, and protected destructive actions. |
 
-The persistent JSON database is suitable only for a controlled single-instance
-deployment. Before higher traffic, multiple replicas, zero-downtime rolling
-deployments, or stronger disaster-recovery requirements, migrate the database
-to PostgreSQL or another managed transactional database and add a tested schema
-migration and backup strategy.
+For every role verify login/logout, invalid and expired sessions, direct URL
+denials, English/Arabic RTL, themes, notification deep links, and another user's
+inaccessible record. Record actor, time, commit, workflow, expected result,
+actual result, and evidence.
+
+Exercise one isolated media workflow from event creation through photographer
+upload, processing, review, immutable package publishing, and change request.
+Confirm the photographer original remains preserved, then remove the fixture
+through the supported staging workflow.
+
+## 8. Rollback rehearsal
+
+Before production release, rehearse both rollback types in staging:
+
+1. Record the healthy deployment ID and database migration version.
+2. Deploy the candidate and run readiness plus role checks.
+3. Redeploy the recorded previous application deployment.
+4. Confirm readiness, login, and one workflow per role.
+5. Restore the pre-deploy dump into a new disposable database.
+6. Point a temporary staging web instance at the restored database.
+7. Repeat readiness and representative role checks.
+8. Switch staging back only after verification.
+
+Never restore over the only database during a rehearsal. Code rollback does not
+reverse migrations or writes. Prefer forward fixes for additive migrations; use
+data restore only for verified corruption or a rehearsed incompatibility.
+
+## 9. Monitoring gate
+
+Configure continuous external checks for:
+
+- `/api/health` and `/api/ready`;
+- HTTP 5xx rate, latency, crashes, restarts, and deployment failures;
+- PostgreSQL connections, capacity, and query failures;
+- authentication failures and rate limiting;
+- Graph throttling, authentication, and upload failures;
+- automation/media-worker heartbeat, queue depth, retries, and dead jobs;
+- CLIP health, inference failures, and stale embeddings;
+- backup age and the last successful restore rehearsal.
+
+Alerts must reach an owned on-call destination. Observe staging through a full
+scheduled-worker interval and trigger a synthetic alert to prove both failure
+and recovery notification delivery.
+
+## 10. Public production-domain gate
+
+Open the public production domain only when the release record contains:
+
+- reviewed candidate commit and green CI;
+- clean build, translations, audit, and all required tests;
+- successful isolated staging deployment;
+- six-role acceptance sign-off;
+- verified current backup and disposable restore;
+- successful application and data rollback rehearsal;
+- continuous monitors and a received synthetic alert;
+- two-person production-variable review;
+- production migration plan and previous deployment ID;
+- an incident owner and rollback decision maker for the release window.
+
+Deploy the same commit to production, take a fresh backup, wait for
+`/api/ready`, and repeat critical checks on the private Railway domain. Only
+then attach/enable the custom domain or change DNS. Use a short DNS TTL, monitor
+continuously, and keep the previous deployment and backup available. If any gate
+fails, keep the public domain closed.
+
+## 11. Production rollback
+
+On readiness failure, elevated errors, authorization leakage, corrupt writes,
+or worker backlog:
+
+1. disable public traffic or enter maintenance mode;
+2. stop workers when they could continue incompatible writes;
+3. redeploy the recorded previous application deployment;
+4. restore data only through the rehearsed restore/cutover procedure;
+5. verify readiness and representative role access before reopening;
+6. preserve logs and deployment evidence for incident review.
+
+Never delete PostgreSQL, its volume, backups, Graph content, or the previous
+deployment as part of rollback.

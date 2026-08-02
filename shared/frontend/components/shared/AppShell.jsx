@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { getPortalResource } from '@shared/services/api.js';
 import { ParadigmLogoLockup } from '../ParadigmLogoLockup.jsx';

@@ -303,9 +303,17 @@ or remove the custom watch pattern entirely so frontend and shared file changes 
 
 ### 4. Add environment variables in Railway
 
-Set these in the Railway service variables panel:
+Set these in the Railway service variables panel. `NODE_ENV`, `DATABASE_URL`,
+and `STORAGE_ENCRYPTION_KEY` are not optional: the backend refuses to boot if
+`NODE_ENV=production` has no `DATABASE_URL` configured, and persistence-mode
+selection is keyed on `DATABASE_URL` presence (not on `NODE_ENV` alone) to
+prevent silently falling back to ephemeral, per-instance storage — see
+`shared/backend/config/env.js` and `PRODUCTION_READINESS_REVIEW.md`.
 
 ```bash
+NODE_ENV=production
+DATABASE_URL=postgresql://...  # required; see docs/production-publishing.md
+STORAGE_ENCRYPTION_KEY=your-long-random-secret  # required before any integration secret can be saved
 HOST=0.0.0.0
 FRONTEND_URL=https://your-app-name.up.railway.app
 PUBLIC_API_URL=https://your-app-name.up.railway.app
@@ -322,12 +330,20 @@ ONEDRIVE_REDIRECT_URI=https://your-app-name.up.railway.app/api/integrations/oned
 
 ### 5. Important note about the database
 
-This app currently stores data in:
+Production business data is PostgreSQL-only, driven by `DATABASE_URL` (see
+step 4). The legacy local JSON file at `shared/backend/data/database.json` is
+a development/test convenience only — it is git-ignored, refuses to load
+whenever `DATABASE_URL` is configured or `NODE_ENV=production`, and is not
+durable across container restarts. Do not configure `PARADIGM_DATABASE_FILE`
+or a JSON database volume in production. Apply schema migrations with
+`npm run db:migrate` (Railway runs this automatically as the
+`preDeployCommand` in `railway.json`).
 
-```text
-shared/backend/data/database.json
-```
+**Keep the web service and every worker at a single replica for now.** The
+generic workflow-data cache (`shared/backend/services/postgresRows.service.js`)
+is loaded into memory once at process boot and does not sync across processes,
+so horizontal scaling can silently diverge or drop data until that cache is
+re-architected — see finding B2 in `PRODUCTION_READINESS_REVIEW.md`.
 
-That file is local to the container, so on Railway it is not a durable production database. If Railway redeploys or replaces the container, local file changes may be lost.
-
-For real production use, the next step should be moving data to PostgreSQL, MySQL, Supabase, or another managed database.
+For the full staged release procedure, follow
+[`docs/production-publishing.md`](docs/production-publishing.md).

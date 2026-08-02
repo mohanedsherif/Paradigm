@@ -1,6 +1,6 @@
 torch>=2.6,<3
 torchvision>=0.21,<1
-open-clip-torch>=3,<5
+transformers>=4.50,<6
 fastapi>=0.115,<1
 uvicorn[standard]>=0.34,<1
 pillow>=11,<13

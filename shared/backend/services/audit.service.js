@@ -1,4 +1,4 @@
-import { insertRows } from './localDatabase.service.js';
+import { insertRows } from './dataStore.service.js';
 import { getRequestContext } from '../middleware/requestContext.middleware.js';
 
 export function writeAuditLog({

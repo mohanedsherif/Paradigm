@@ -8,4 +8,4 @@
 | `package.json`, `backend/package.json`, `frontend/package.json`, `package-lock.json` | Build/package metadata | STATIC CONFIG | Keep. |
 | `railway.json` | Deployment configuration | STATIC CONFIG | Keep; secrets remain environment variables. |
 
-There are no frontend imports of a domain JSON file. JSON runtime access is confined to the legacy local database service and is prohibited in production.
+There are no frontend imports of a domain JSON file. JSON runtime access is confined to the development/test adapter and is prohibited in production. Production workflow records are stored in PostgreSQL by `postgresRows.service.js`; `dataStore.service.js` never imports the filesystem adapter in production.

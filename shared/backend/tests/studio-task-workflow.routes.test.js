@@ -7,7 +7,7 @@ import test, { after, before } from 'node:test';
 const databaseFile = path.join(os.tmpdir(), `paradigm-studio-task-workflow-${process.pid}-${Date.now()}.json`);
 process.env.PARADIGM_DATABASE_FILE = databaseFile;
 process.env.NODE_ENV = 'test';
-delete process.env.DATABASE_URL;
+process.env.DATABASE_URL = '';
 
 const app = (await import('../../../app/backend/app.js')).default;
 const { insertRows } = await import('../services/localDatabase.service.js');
@@ -15,6 +15,7 @@ const { insertRows } = await import('../services/localDatabase.service.js');
 let server;
 let baseUrl;
 let studioCookie;
+let studioCsrfToken;
 
 async function login(username, password) {
   const response = await fetch(`${baseUrl}/api/auth/login`, {
@@ -23,7 +24,11 @@ async function login(username, password) {
     body: JSON.stringify({ username, password })
   });
   assert.equal(response.status, 201);
-  return response.headers.get('set-cookie').split(';')[0];
+  studioCsrfToken = response.headers.get('x-csrf-token');
+  const cookies = typeof response.headers.getSetCookie === 'function'
+    ? response.headers.getSetCookie()
+    : [response.headers.get('set-cookie')];
+  return cookies.map((value) => value.split(';')[0]).join('; ');
 }
 
 async function request(pathname, options = {}) {
@@ -31,6 +36,7 @@ async function request(pathname, options = {}) {
     ...options,
     headers: {
       cookie: studioCookie,
+      'x-csrf-token': studioCsrfToken,
       ...(options.body ? { 'content-type': 'application/json' } : {}),
       ...(options.headers || {})
     }

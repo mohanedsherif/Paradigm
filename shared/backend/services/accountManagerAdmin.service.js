@@ -1,7 +1,9 @@
 import { hasPermission } from '../config/permissions.js';
-import { insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { usingPostgres } from '../config/env.js';
+import { insertRows, listRows, updateRows } from './dataStore.service.js';
 import { writeAuditLog } from './audit.service.js';
 import { createNotification } from './notification.service.js';
+import { createCalendarEvent, profileForLegacyUser } from './phase2Persistence.service.js';
 import {
   getAccountManagerClient,
   getAccountManagerEventWorkspace,
@@ -128,12 +130,28 @@ function findAccountManager(userId) {
   return user;
 }
 
+// Backward-compatible with tasks created before multi-assignee support: a
+// task with only the legacy singular assigneeUserId/assignedTo field is
+// treated as a one-person group.
+function taskAssigneeIds(task) {
+  const ids = Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.length
+    ? task.assigneeUserIds
+    : [task.assigneeUserId ?? task.assignedTo];
+  return ids.filter((id) => id !== undefined && id !== null && id !== '');
+}
+
+function taskHasAssignee(task, userId) {
+  return taskAssigneeIds(task).some((id) => same(id, userId));
+}
+
 function departmentTasks() {
-  return listRows('tasks').data.filter((task) => task.department === DEPARTMENT || accountManagers().some((user) => same(user.id, task.assigneeUserId ?? task.assignedTo)));
+  return listRows('tasks').data.filter((task) => task.department === DEPARTMENT || accountManagers().some((user) => taskHasAssignee(task, user.id)));
 }
 
 function safeTask(task) {
-  const assignee = users().find((user) => same(user.id, task.assigneeUserId ?? task.assignedTo));
+  const assigneeIds = taskAssigneeIds(task);
+  const usersById = new Map(users().map((user) => [String(user.id), user]));
+  const assignees = assigneeIds.map((id) => usersById.get(String(id))).filter(Boolean).map((user) => ({ id: user.id, name: user.name }));
   return {
     id: task.id,
     taskNumber: task.taskNumber || `AMT-${task.id}`,
@@ -142,8 +160,10 @@ function safeTask(task) {
     taskType: task.taskType || task.type || 'other',
     clientId: task.clientId || null,
     eventId: task.eventId || null,
-    assigneeUserId: task.assigneeUserId ?? task.assignedTo ?? null,
-    assigneeName: assignee?.name || null,
+    assigneeUserId: assigneeIds[0] ?? null,
+    assigneeName: assignees[0]?.name || null,
+    assigneeUserIds: assigneeIds,
+    assignees,
     priority: code(task.priority || 'normal'),
     status: code(task.status || 'draft'),
     progress: Number(task.progress || 0),
@@ -185,7 +205,7 @@ function notify(userId, type, resourceType, resourceId, priority = 'NORMAL', par
 
 export function calculateAccountManagerWorkload(userId) {
   const member = findAccountManager(userId);
-  const tasks = departmentTasks().filter((task) => same(task.assigneeUserId ?? task.assignedTo, userId) && ACTIVE_TASK_STATUSES.has(code(task.status)));
+  const tasks = departmentTasks().filter((task) => taskHasAssignee(task, userId) && ACTIVE_TASK_STATUSES.has(code(task.status)));
   const assignments = listRows('account_manager_assignments').data.filter((assignment) => !assignment.removedAt && same(assignment.accountManagerId, userId));
   const priorityWeight = { low: 1, normal: 2, medium: 2, high: 4, urgent: 7 };
   const taskScore = tasks.reduce((sum, task) => sum + (priorityWeight[code(task.priority)] || 2) + Math.min(5, Number(task.estimatedEffort || 0) / 4) + (isOverdue(task) ? 5 : 0) + (code(task.status) === 'blocked' ? 3 : 0), 0);
@@ -224,7 +244,7 @@ export function getAccountManagerAdminTeam(actor, query = {}) {
   const completedMonth = new Date().toISOString().slice(0, 7);
   const items = accountManagers().map((member) => {
     const workload = calculateAccountManagerWorkload(member.id);
-    const completedThisMonth = departmentTasks().filter((task) => same(task.assigneeUserId ?? task.assignedTo, member.id) && COMPLETED_TASK_STATUSES.has(code(task.status)) && String(task.completedAt || '').startsWith(completedMonth)).length;
+    const completedThisMonth = departmentTasks().filter((task) => taskHasAssignee(task, member.id) && COMPLETED_TASK_STATUSES.has(code(task.status)) && String(task.completedAt || '').startsWith(completedMonth)).length;
     return { ...safeUser(member), ...workload, completedThisMonth };
   });
   return page(items, query);
@@ -233,7 +253,7 @@ export function getAccountManagerAdminTeam(actor, query = {}) {
 export function getAccountManagerAdminTeamMember(actor, userId) {
   assertAdmin(actor, 'account_manager_admin.team.view');
   const member = findAccountManager(userId);
-  return { ...safeUser(member), ...calculateAccountManagerWorkload(userId), tasks: departmentTasks().filter((task) => same(task.assigneeUserId ?? task.assignedTo, userId)).map(safeTask) };
+  return { ...safeUser(member), ...calculateAccountManagerWorkload(userId), tasks: departmentTasks().filter((task) => taskHasAssignee(task, userId)).map(safeTask) };
 }
 
 export function updateAccountManagerAdminTeamMember(actor, userId, payload = {}) {
@@ -258,7 +278,7 @@ export function listAccountManagerAdminTasks(actor, query = {}) {
   else if (view === 'completed') tasks = tasks.filter((task) => COMPLETED_TASK_STATUSES.has(task.status));
   else if (view === 'cancelled') tasks = tasks.filter((task) => task.status === 'cancelled');
   else if (view === 'archived') tasks = tasks.filter((task) => task.status === 'archived');
-  if (query.assigneeUserId) tasks = tasks.filter((task) => same(task.assigneeUserId, query.assigneeUserId));
+  if (query.assigneeUserId) tasks = tasks.filter((task) => task.assigneeUserIds.some((id) => same(id, query.assigneeUserId)));
   return page(tasks.sort((a, b) => Number(b.overdue) - Number(a.overdue) || String(a.dueDate || '').localeCompare(String(b.dueDate || ''))), query);
 }
 
@@ -275,10 +295,16 @@ function validateTaskPayload(payload, { partial = false } = {}) {
     output.title = text(payload.title, 180);
     if (!output.title) throw adminError('VALIDATION_FAILED', 'Task title is required.');
   }
-  if (!partial || payload.assigneeUserId !== undefined || payload.assignedTo !== undefined) {
-    const member = findAccountManager(payload.assigneeUserId ?? payload.assignedTo);
-    output.assigneeUserId = member.id;
-    output.assigneeRole = member.role;
+  if (!partial || payload.assigneeUserIds !== undefined || payload.assigneeUserId !== undefined || payload.assignedTo !== undefined) {
+    const rawIds = Array.isArray(payload.assigneeUserIds) && payload.assigneeUserIds.length
+      ? payload.assigneeUserIds
+      : [payload.assigneeUserId ?? payload.assignedTo];
+    const ids = [...new Set(rawIds.filter((id) => id !== undefined && id !== null && id !== '').map(String))];
+    if (!ids.length) throw adminError('VALIDATION_FAILED', 'At least one assignee is required.');
+    const members = ids.map((id) => findAccountManager(id));
+    output.assigneeUserIds = members.map((member) => member.id);
+    output.assigneeUserId = output.assigneeUserIds[0];
+    output.assigneeRole = members[0].role;
   }
   if (payload.status !== undefined) {
     output.status = code(payload.status);
@@ -307,27 +333,72 @@ function validateTaskPayload(payload, { partial = false } = {}) {
   return output;
 }
 
-export function createAccountManagerAdminTask(actor, payload = {}) {
+// Keeps the response shape backward-compatible for the common single-
+// assignee case (a plain workload object, as before multi-assignee support)
+// while still surfacing every assignee's workload for a group task.
+function workloadForAssignees(ids) {
+  return ids.length === 1 ? calculateAccountManagerWorkload(ids[0]) : ids.map((id) => calculateAccountManagerWorkload(id));
+}
+
+// calendar_events is Postgres-only (no local-JSON fallback, unlike the
+// generic "tasks" collection), so this is a best-effort side effect: skipped
+// entirely outside Postgres mode, and a failure for one assignee (e.g. an
+// un-migrated profile) is logged and never blocks the task assignment itself.
+async function syncTaskAssignmentToCalendar(actor, task, assigneeIds) {
+  if (!usingPostgres || !assigneeIds.length || !task.dueDate) return;
+  for (const assigneeId of assigneeIds) {
+    try {
+      const profile = await profileForLegacyUser(assigneeId);
+      await createCalendarEvent(actor, {
+        title: `Task: ${task.title}`,
+        description: task.instructions || '',
+        eventType: 'TASK',
+        startsAt: task.dueDate,
+        allDay: true,
+        assignedTo: profile.id,
+        relatedClientId: task.clientId || null,
+        relatedEventId: task.eventId || null,
+        relatedTaskId: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(task.id)) ? task.id : null,
+        reminderMinutes: 1440,
+        visibility: 'PRIVATE',
+      });
+    } catch (error) {
+      console.error('Failed to sync task assignment to calendar.', { taskId: task.id, assigneeId, message: error?.message });
+    }
+  }
+}
+
+export async function createAccountManagerAdminTask(actor, payload = {}) {
   assertAdmin(actor, 'account_manager_admin.tasks.create');
   const values = validateTaskPayload(payload);
   const timestamp = nowIso();
   const task = insertRows('tasks', { ...values, taskNumber: `AMT-${Date.now().toString(36).toUpperCase()}`, department: DEPARTMENT, status: values.status || (payload.saveDraft ? 'draft' : 'assigned'), assignedBy: actor.id, createdByUserId: actor.id, createdAt: timestamp, updatedAt: timestamp }).data[0];
   taskHistory(task.id, null, task.status, actor, 'Task created.');
-  notify(task.assigneeUserId, 'taskAssigned', 'task', task.id, task.priority === 'urgent' ? 'URGENT' : 'NORMAL', { taskNumber: task.taskNumber });
-  audit(actor, 'account_manager_admin.task.create', `tasks/${task.id}`, `Created ${task.taskNumber}.`, { assigneeUserId: task.assigneeUserId });
-  return { task: safeTask(task), workload: calculateAccountManagerWorkload(task.assigneeUserId) };
+  for (const assigneeId of task.assigneeUserIds) {
+    notify(assigneeId, 'taskAssigned', 'task', task.id, task.priority === 'urgent' ? 'URGENT' : 'NORMAL', { taskNumber: task.taskNumber });
+  }
+  await syncTaskAssignmentToCalendar(actor, task, task.assigneeUserIds);
+  audit(actor, 'account_manager_admin.task.create', `tasks/${task.id}`, `Created ${task.taskNumber}.`, { assigneeUserIds: task.assigneeUserIds });
+  return { task: safeTask(task), workload: workloadForAssignees(task.assigneeUserIds) };
 }
 
-export function updateAccountManagerAdminTask(actor, taskId, payload = {}) {
+export async function updateAccountManagerAdminTask(actor, taskId, payload = {}) {
   assertAdmin(actor, 'account_manager_admin.tasks.reassign');
   const current = departmentTasks().find((entry) => same(entry.id, taskId));
   if (!current) throw adminError('TASK_NOT_FOUND', 'Task not found.', 404);
   const patch = { ...validateTaskPayload(payload, { partial: true }), updatedAt: nowIso(), updatedBy: actor.id };
   const updated = updateRows('tasks', [{ column: 'id', value: current.id }], patch).data[0];
   if (patch.status && code(current.status) !== patch.status) taskHistory(current.id, code(current.status), patch.status, actor, payload.reason || 'Task updated.');
-  if (patch.assigneeUserId && !same(patch.assigneeUserId, current.assigneeUserId ?? current.assignedTo)) notify(patch.assigneeUserId, 'taskAssigned', 'task', current.id, 'NORMAL', { taskNumber: current.taskNumber || `AMT-${current.id}` });
-  audit(actor, 'account_manager_admin.task.update', `tasks/${current.id}`, `Updated ${current.taskNumber || current.id}.`, { previousAssignee: current.assigneeUserId, nextAssignee: patch.assigneeUserId });
-  return { task: safeTask(updated), workload: patch.assigneeUserId ? calculateAccountManagerWorkload(patch.assigneeUserId) : null };
+  if (patch.assigneeUserIds) {
+    const previousIds = taskAssigneeIds(current);
+    const newlyAdded = patch.assigneeUserIds.filter((id) => !previousIds.some((previousId) => same(previousId, id)));
+    for (const assigneeId of newlyAdded) {
+      notify(assigneeId, 'taskAssigned', 'task', current.id, 'NORMAL', { taskNumber: current.taskNumber || `AMT-${current.id}` });
+    }
+    await syncTaskAssignmentToCalendar(actor, updated, newlyAdded);
+  }
+  audit(actor, 'account_manager_admin.task.update', `tasks/${current.id}`, `Updated ${current.taskNumber || current.id}.`, { previousAssignees: taskAssigneeIds(current), nextAssignees: patch.assigneeUserIds });
+  return { task: safeTask(updated), workload: patch.assigneeUserIds ? workloadForAssignees(patch.assigneeUserIds) : null };
 }
 
 export function completeAccountManagerAdminTask(actor, taskId) {
@@ -337,7 +408,9 @@ export function completeAccountManagerAdminTask(actor, taskId) {
   const timestamp = nowIso();
   const updated = updateRows('tasks', [{ column: 'id', value: current.id }], { status: 'completed', progress: 100, completedAt: timestamp, completedBy: actor.id, updatedAt: timestamp }).data[0];
   taskHistory(current.id, current.status, 'completed', actor, 'Task completed.');
-  notify(updated.assigneeUserId, 'taskCompleted', 'task', updated.id, 'NORMAL', { taskNumber: updated.taskNumber || `AMT-${updated.id}` });
+  for (const assigneeId of taskAssigneeIds(updated)) {
+    notify(assigneeId, 'taskCompleted', 'task', updated.id, 'NORMAL', { taskNumber: updated.taskNumber || `AMT-${updated.id}` });
+  }
   audit(actor, 'account_manager_admin.task.complete', `tasks/${updated.id}`, `Completed ${updated.taskNumber || updated.id}.`);
   return safeTask(updated);
 }
@@ -351,7 +424,9 @@ export function reopenAccountManagerAdminTask(actor, taskId, payload = {}) {
   const timestamp = nowIso();
   const updated = updateRows('tasks', [{ column: 'id', value: current.id }], { status: 'assigned', completedAt: null, completedBy: null, reopenedAt: timestamp, reopenedBy: actor.id, reopenReason: reason, updatedAt: timestamp }).data[0];
   taskHistory(current.id, current.status, 'assigned', actor, reason);
-  notify(updated.assigneeUserId, 'taskReopened', 'task', updated.id, 'HIGH', { taskNumber: updated.taskNumber || `AMT-${updated.id}` });
+  for (const assigneeId of taskAssigneeIds(updated)) {
+    notify(assigneeId, 'taskReopened', 'task', updated.id, 'HIGH', { taskNumber: updated.taskNumber || `AMT-${updated.id}` });
+  }
   audit(actor, 'account_manager_admin.task.reopen', `tasks/${updated.id}`, `Reopened ${updated.taskNumber || updated.id}.`, { reason });
   return safeTask(updated);
 }

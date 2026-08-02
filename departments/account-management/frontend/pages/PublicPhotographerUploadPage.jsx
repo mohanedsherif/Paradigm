@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
 import { ParadigmLogoLockup } from '@shared/components/ParadigmLogoLockup.jsx';

@@ -3,7 +3,7 @@ import { storageTaxonomy } from '../config/storageTaxonomy.js';
 import { bootstrapStorageRoot } from '../services/storageProvisioning.service.js';
 import { inspectStorage } from '../services/graphDrive.service.js';
 import { storageConfigSummary } from '../services/microsoftGraph.service.js';
-import { listRows } from '../services/localDatabase.service.js';
+import { listRows } from '../services/dataStore.service.js';
 import { continueDeltaSync } from '../services/storageSync.service.js';
 
 function printJson(payload) {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
@@ -3008,50 +3008,48 @@ function StudioAnnouncementsPage() {
     ));
   }, [announcements, historyQuery, historyStatus]);
 
-  if (loading) return <LoadingState label="Loading announcements" />;
-  if (error) return <EmptyState title="Unable to load announcements" message={error} />;
+  if (loading) return <LoadingState label={t('studioAdmin.announcements.loading')} />;
+  if (error) return <EmptyState title={t('studioAdmin.announcements.loadError')} message={error} />;
 
   return (
     <div className="studio-workspace">
       <form className="portal-panel studio-form" onSubmit={submit}>
         <div className="section-intro">
-          <p className="eyebrow">Broadcast</p>
-          <h3>Send announcement</h3>
-          <p>Publish a one-way notification to employees across departments.</p>
+          <p className="eyebrow">{t('studioAdmin.announcements.broadcast')}</p>
+          <h3>{t('studioAdmin.announcements.send')}</h3>
+          <p>{t('studioAdmin.announcements.description')}</p>
         </div>
         <div className="studio-form__grid">
-          <label><span>Title</span><input required value={form.title} onChange={(event) => setField('title', event.target.value)} /></label>
-          <label><span>Priority</span><select value={form.priority} onChange={(event) => setField('priority', event.target.value)}><option value="normal">Normal</option><option value="important">Important</option><option value="urgent">Urgent</option></select></label>
-          <label><span>Audience</span><select value={form.audienceType} onChange={(event) => setField('audienceType', event.target.value)}><option value="all_employees">All employees</option><option value="department">One department</option></select></label>
-          {form.audienceType === 'department' ? <label><span>Department</span><select value={form.department} onChange={(event) => setField('department', event.target.value)}><option value="studio">Studio</option><option value="account_management">Account Management</option><option value="management">Management</option><option value="it">IT</option></select></label> : null}
+          <label><span>{t('studioAdmin.announcements.title')}</span><input required value={form.title} onChange={(event) => setField('title', event.target.value)} /></label>
+          <label><span>{t('studioAdmin.announcements.priority')}</span><select value={form.priority} onChange={(event) => setField('priority', event.target.value)}>{['normal', 'important', 'urgent'].map((value) => <option value={value} key={value}>{formatLabel(value, t)}</option>)}</select></label>
+          <label><span>{t('studioAdmin.announcements.audience')}</span><select value={form.audienceType} onChange={(event) => setField('audienceType', event.target.value)}><option value="all_employees">{t('studioAdmin.announcements.allEmployees')}</option><option value="department">{t('studioAdmin.announcements.oneDepartment')}</option></select></label>
+          {form.audienceType === 'department' ? <label><span>{t('studioAdmin.announcements.department')}</span><select value={form.department} onChange={(event) => setField('department', event.target.value)}>{['studio', 'account_management', 'management', 'it'].map((value) => <option value={value} key={value}>{formatLabel(value, t)}</option>)}</select></label> : null}
         </div>
-        <label><span>Message</span><textarea required rows="5" value={form.content} onChange={(event) => setField('content', event.target.value)} /></label>
-        <label className="studio-checkbox"><input type="checkbox" checked={form.publishNow} onChange={(event) => setField('publishNow', event.target.checked)} /> Publish now and notify recipients</label>
+        <label><span>{t('studioAdmin.announcements.message')}</span><textarea required rows="5" value={form.content} onChange={(event) => setField('content', event.target.value)} /></label>
+        <label className="studio-checkbox"><input type="checkbox" checked={form.publishNow} onChange={(event) => setField('publishNow', event.target.checked)} /> {t('studioAdmin.announcements.publishNow')}</label>
         <div className="studio-actions">
-          <button className="primary-button" type="submit" disabled={submitting}>{form.publishNow ? 'Send announcement' : 'Save draft'}</button>
+          <button className="primary-button" type="submit" disabled={submitting}>{form.publishNow ? t('studioAdmin.announcements.send') : t('studioAdmin.announcements.saveDraft')}</button>
           {message ? <span>{message}</span> : null}
         </div>
       </form>
       <section className="portal-panel studio-portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">History</p>
-            <h3>Announcements</h3>
+            <p className="eyebrow">{t('studioAdmin.announcements.history')}</p>
+            <h3>{t('studioAdmin.announcements.heading')}</h3>
           </div>
-          <span className="studio-muted">{formatNumber(filteredAnnouncements.length, locale)} of {formatNumber(announcements.length, locale)}</span>
+          <span className="studio-muted">{t('studioAdmin.announcements.count', { filtered: formatNumber(filteredAnnouncements.length, locale), total: formatNumber(announcements.length, locale) })}</span>
         </div>
         <div className="studio-announcement-filters">
           <label>
-            <span className="sr-only">Search announcement history</span>
-            <input type="search" value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder="Search title or message" />
+            <span className="sr-only">{t('studioAdmin.announcements.searchAria')}</span>
+            <input type="search" value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder={t('studioAdmin.announcements.searchPlaceholder')} />
           </label>
           <label>
-            <span className="sr-only">Filter announcement status</span>
+            <span className="sr-only">{t('studioAdmin.announcements.filterAria')}</span>
             <select value={historyStatus} onChange={(event) => setHistoryStatus(event.target.value)}>
-              <option value="">All statuses</option>
-              <option value="draft">Draft</option>
-              <option value="published">Published</option>
-              <option value="archived">Archived</option>
+              <option value="">{t('studioAdmin.announcements.allStatuses')}</option>
+              {['draft', 'published', 'archived'].map((value) => <option value={value} key={value}>{t(`studioAdmin.announcements.${value}`)}</option>)}
             </select>
           </label>
         </div>
@@ -3064,11 +3062,11 @@ function StudioAnnouncementsPage() {
                 <p>{announcement.content}</p>
               </div>
               <StudioStatusBadge value={announcement.status} />
-              <span className="studio-muted">{formatNumber(announcement.recipientCount, locale)} recipients</span>
-              {announcement.status !== 'published' ? <button type="button" disabled={submitting} onClick={() => runAction(`studio-admin/announcements/${announcement.id}/publish`, (data) => `Announcement sent to ${data?.recipientCount || 0} employee(s).`)}>Publish</button> : null}
-              {announcement.status !== 'archived' ? <button type="button" disabled={submitting} onClick={() => runAction(`studio-admin/announcements/${announcement.id}/archive`, 'Announcement archived.')}>Archive</button> : null}
+              <span className="studio-muted">{t('studioAdmin.announcements.recipients', { count: formatNumber(announcement.recipientCount, locale) })}</span>
+              {announcement.status !== 'published' ? <button type="button" disabled={submitting} onClick={() => runAction(`studio-admin/announcements/${announcement.id}/publish`, (data) => t('studioAdmin.announcements.sent', { count: data?.recipientCount || 0 }))}>{t('studioAdmin.announcements.publish')}</button> : null}
+              {announcement.status !== 'archived' ? <button type="button" disabled={submitting} onClick={() => runAction(`studio-admin/announcements/${announcement.id}/archive`, t('studioAdmin.announcements.archivedMessage'))}>{t('studioAdmin.announcements.archive')}</button> : null}
             </article>
-          )) : <EmptyState title={announcements.length ? 'No matching announcements' : 'No announcements yet'} message={announcements.length ? 'Try a different search or status filter.' : 'Announcements you send will appear here.'} />}
+          )) : <EmptyState title={t(`studioAdmin.announcements.${announcements.length ? 'noMatches' : 'none'}`)} message={t(`studioAdmin.announcements.${announcements.length ? 'trySearch' : 'emptyMessage'}`)} />}
         </div>
       </section>
     </div>

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0",
+    "node": ">=22.22.0",
     "npm": ">=10"
   },
   "workspaces": [
@@ -15,7 +15,9 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
     "build": "npm --prefix frontend run build",
+    "test": "node scripts/run-all-tests.js",
     "test:i18n": "npm --prefix frontend run test:i18n",
+    "test:browser:production": "playwright test",
     "test:calendar": "node --test shared/backend/tests/calendar.productivity.test.js",
     "start": "npm --prefix backend run start",
     "db:migrate": "node scripts/apply-supabase-migrations.js",
@@ -32,9 +34,11 @@
     "test:account-manager": "node --test shared/backend/tests/account-manager-admin.portal.test.js shared/backend/tests/account-manager.authorization.test.js shared/backend/tests/account-manager.frontend-contract.test.js shared/backend/tests/account-manager.media-access.test.js shared/backend/tests/account-manager.photo-update-version.test.js shared/backend/tests/account-manager.proposal-security.test.js shared/backend/tests/account-manager.scoping-workflows.test.js shared/backend/tests/auth.session-security.test.js shared/backend/tests/photographer.upload-verification.test.js shared/backend/tests/photographer.task-workflow.test.js shared/backend/tests/studio.package.workflow.test.js shared/backend/tests/studio-request-ticket-bridge.test.js shared/backend/tests/workflow.security.policy.test.js",
     "test:storage": "node --test shared/backend/tests/storage.*.test.js",
     "test:storage:integration": "node --import ./shared/backend/scripts/enable-storage-integration-tests.js --test shared/backend/tests/storage.integration.test.js",
+    "test:storage:graph-lifecycle": "node --import ./shared/backend/scripts/enable-storage-mutation-tests.js --test shared/backend/tests/storage.graph-lifecycle.integration.test.js",
     "test:media-ai": "node --test shared/backend/tests/media-ai.*.test.js",
     "test:media-ai:performance": "node shared/backend/scripts/media-ai-performance.js",
     "db:migrate-legacy": "node scripts/migrate-json-to-postgres.js",
+    "test:production-workflows": "node scripts/production-role-workflow-smoke.js",
     "db:backup": "bash scripts/backup-db.sh",
     "db:restore": "bash scripts/restore-db.sh",
     "embeddings:backfill": "node shared/backend/scripts/media-embeddings-cli.js",
@@ -49,5 +53,8 @@
     "@supabase/ssr": "^0.12.3",
     "@supabase/supabase-js": "^2.110.5",
     "pg": "^8.22.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1"
   }
 }

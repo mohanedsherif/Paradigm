@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { insertRows, listRows } from '../../../shared/backend/services/localDatabase.service.js';
+import { insertRows, listRows } from '../../../shared/backend/services/dataStore.service.js';
 import { getDatabasePool } from '../../../shared/backend/db/client.js';
 import { requireAnyRole, requirePermission } from '../../../shared/backend/middleware/auth.middleware.js';
 import {

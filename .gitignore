@@ -1,6 +1,8 @@
 node_modules
 dist
 frontend/dist
+playwright-report
+test-results
 backend/dist
 backend/data
 shared/backend/data/database.json

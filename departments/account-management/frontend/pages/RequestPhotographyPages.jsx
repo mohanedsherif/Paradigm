@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { accountManagerApi, asAccountManagerList } from '../services/accountManagerApi.js';
 import {
   AccountManagerActionMessage,
@@ -354,7 +354,32 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
               <button className="secondary-button" type="button" disabled={!editableByAm || !selectedMedia.length || !targetCategory} onClick={() => runAndRefresh(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds: selectedMedia, categoryKey: targetCategory }), 'Images moved')}>Move {selectedMedia.length || ''} Images</button>
               <button className="secondary-button" type="button" disabled={!editableByAm || !selectedMedia.length} onClick={() => runAndRefresh(() => accountManagerApi.removePhotographyMedia(taskId, { mediaIds: selectedMedia, reason: 'Removed during Account Manager review' }), 'Images removed')}>Remove</button>
             </div>
-            <div className="photography-gallery">{media.map((item) => <article className={`photography-thumb ${selectedMedia.includes(item.id) ? 'photography-thumb--selected' : ''}`} key={item.id}><button type="button" onClick={() => toggleMedia(item.id)}><span>{item.originalFileName || item.fileName}</span></button><small>{item.categoryKey} · {item.fileSizeLabel || formatBytes(item.fileSize)}</small><AccountManagerStatus value={item.syncStatus || item.status} /></article>)}</div>
+            <div className="photography-gallery">{media.map((item) => {
+              const aiCategoryDiffers = item.aiSuggestedCategory && String(item.aiSuggestedCategory).toLowerCase() !== String(item.categoryKey || '').toLowerCase();
+              return (
+                <article className={`photography-thumb ${selectedMedia.includes(item.id) ? 'photography-thumb--selected' : ''}`} key={item.id}>
+                  <button type="button" onClick={() => toggleMedia(item.id)}><span>{item.originalFileName || item.fileName}</span></button>
+                  <small>{item.categoryKey} · {item.fileSizeLabel || formatBytes(item.fileSize)}</small>
+                  <AccountManagerStatus value={item.syncStatus || item.status} />
+                  {item.aiSuggestedCategory ? (
+                    <div className="photography-thumb__ai" title={item.detections?.length ? item.detections.map((detection) => `${detection.label} (${detection.confidence}%)`).join(', ') : ''}>
+                      <small>AI: {item.aiSuggestedCategory}{item.aiConfidence !== null ? ` · ${item.aiConfidence}%` : ''}</small>
+                      {item.detections?.length ? <small className="photography-thumb__detections">{item.detections.map((detection) => detection.label).join(', ')}</small> : null}
+                      {aiCategoryDiffers && editableByAm ? (
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          disabled={action.pending}
+                          onClick={() => runAndRefresh(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds: [item.id], categoryKey: item.aiSuggestedCategory }), 'Category updated from AI suggestion')}
+                        >
+                          Use AI suggestion
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}</div>
           </AccountManagerSection>
           <AccountManagerSection title="Delivery Version History">
             <div className="activity-list">{(record.deliveries || []).map((delivery) => <article className="activity-item" key={delivery.id}><span className="activity-dot activity-dot--green" /><div><strong>Version {delivery.version} · {delivery.status}</strong><p>{delivery.imageCount} images · {formatBytes(delivery.totalSize)}</p><small>{formatAccountManagerDate(delivery.reviewedAt || delivery.createdAt)}</small></div></article>)}</div>

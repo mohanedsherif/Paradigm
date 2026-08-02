@@ -1,6 +1,7 @@
 import '../config/env.js';
 import { claimDueJob, completeJob, failJob, heartbeat, newWorkerId } from '../services/automationQueue.service.js';
 import { deliverCalendarReminder } from '../services/calendarReminder.service.js';
+import { registerGracefulShutdown } from '../utils/gracefulShutdown.js';
 
 const workerId = newWorkerId();
 const handlers = new Map();
@@ -12,6 +13,18 @@ export async function runAutomationWorkerOnce() {
   catch (error) { await failJob(job, error); return false; }
 }
 if (process.argv[1]?.endsWith('automation.worker.js')) {
-  const poll = async () => { try { while (await runAutomationWorkerOnce()) {} } catch (error) { console.error('Automation worker failed', error); } finally { setTimeout(poll, Number(process.env.AUTOMATION_POLL_MS) || 5000); } };
+  let stopping = false;
+  let currentCycle = Promise.resolve();
+  const poll = async () => {
+    currentCycle = (async () => {
+      try { while (!stopping && await runAutomationWorkerOnce()) {} } catch (error) { console.error('Automation worker failed', error); }
+    })();
+    await currentCycle;
+    if (!stopping) setTimeout(poll, Number(process.env.AUTOMATION_POLL_MS) || 5000);
+  };
   poll();
+  registerGracefulShutdown({
+    name: 'automation-worker',
+    onShutdown: async () => { stopping = true; await currentCycle; }
+  });
 }

@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { hasPermission } from '../config/permissions.js';
 import { getPhotographerCategories, storageTaxonomy } from '../config/storageTaxonomy.js';
 import { buildFileStorageName, normalizeRelativeUploadPath } from '../utils/storageNaming.js';
-import { insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { insertRows, listRows, updateRows } from './dataStore.service.js';
 import { createNotification } from './notification.service.js';
 import { ensureSubmissionFolders, nextSubmissionCode } from './storageProvisioning.service.js';
 import { createStorageEvent, writeStorageAuditLog } from './storageAudit.service.js';

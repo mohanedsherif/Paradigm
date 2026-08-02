@@ -1,5 +1,5 @@
 import { graphRequest, toDriveItemSummary } from './microsoftGraph.service.js';
-import { insertRows, listRows, updateRows, upsertRow } from './localDatabase.service.js';
+import { insertRows, listRows, updateRows, upsertRow } from './dataStore.service.js';
 import { writeStorageAuditLog } from './storageAudit.service.js';
 import { decryptSensitiveValue, encryptSensitiveValue } from './secureValue.service.js';
 

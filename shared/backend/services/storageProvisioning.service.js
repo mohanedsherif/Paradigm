@@ -2,7 +2,7 @@ import { getMicrosoftStorageConfig } from '../config/env.js';
 import { storageTaxonomy, getPhotographerCategories } from '../config/storageTaxonomy.js';
 import { buildClientFolderName, buildEventFolderName, buildSubmissionFolderName, sanitizeCode } from '../utils/storageNaming.js';
 import { ensureFolder, ensureFolderTree, inspectStorage } from './graphDrive.service.js';
-import { insertRows, listRows, updateRows, upsertRow } from './localDatabase.service.js';
+import { insertRows, listRows, updateRows, upsertRow } from './dataStore.service.js';
 import { writeStorageAuditLog } from './storageAudit.service.js';
 
 const eventTopFolders = {

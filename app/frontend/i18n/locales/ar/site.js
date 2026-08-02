@@ -23,6 +23,12 @@ export default {
   apiErrors: {
     generic: 'حدث خطأ ما. يرجى المحاولة مرة أخرى.'
   },
+  errors: {
+    boundaryTitle: 'حدث خطأ ما',
+    boundaryMessage: 'واجهت مساحة العمل خطأ غير متوقع. أعد تحميل الصفحة للمحاولة مرة أخرى.',
+    reload: 'إعادة تحميل الصفحة',
+    goHome: 'الانتقال إلى لوحة التحكم'
+  },
   auth: {
     errors: {
       twoFactorEmailUnavailable: 'البريد الإلكتروني للمصادقة الثنائية غير مُعدّ بعد. اطلب من مسؤول النظام إكمال إعداد بريد Microsoft.',
@@ -91,7 +97,14 @@ export default {
     }
   },
   dashboard: {
+    loading: 'جارٍ تحميل لوحة التحكم…',
+    loadError: 'تعذر تحميل لوحة التحكم',
     centralizedData: 'عرض مركزي للبيانات',
+    assetsPrepared: 'أصول جاهزة للنشر',
+    assetsNeedingApproval: 'أصول تحتاج إلى موافقة أو بيانات وصفية',
+    activeCrossTeamRequests: 'طلبات نشطة بين الفرق',
+    cardLabels: { insights: 'رؤى', overview: 'نظرة عامة', teamwork: 'العمل الجماعي', efficiency: 'الكفاءة', connectivity: 'التواصل', protection: 'الحماية' },
+    adminTitles: { dashboard: 'لوحة التحكم', users: 'المستخدمون', tasks: 'المهام', roles: 'الأدوار', permissions: 'الصلاحيات', departments: 'الأقسام' },
     goToPage: 'انتقل مباشرةً إلى {{page}} وتابع العمل.',
     studioMediaDescription: 'انتقل مباشرةً إلى مكتبة وسائط الاستوديو وتابع العمل.',
     studioAdminTitles: { teamTasks: 'مهام الفريق', assignTask: 'إسناد مهمة', reassignTasks: 'إعادة إسناد المهام', mediaLibrary: 'مكتبة الوسائط' }
@@ -107,7 +120,9 @@ export default {
   resource: {
     loading: 'جارٍ تحميل {{title}}…', dataError: 'خطأ في الوصول أو البيانات', noRecords: 'لا توجد سجلات حتى الآن',
     populateFrom: 'سيتم ملء {{title}} من <technical>{{endpoint}}</technical>.',
-    workspaceDescription: 'مساحة العمل الخاصة بهذا الدور معزولة ضمن <technical>{{path}}</technical>، وواجهة إجراءاتها محمية على الخادم وجاهزة لنموذج سير العمل التالي.'
+    workspaceDescription: 'مساحة العمل الخاصة بهذا الدور معزولة ضمن <technical>{{path}}</technical>، وواجهة إجراءاتها محمية على الخادم وجاهزة لنموذج سير العمل التالي.',
+    featureUnavailable: 'الميزة غير متاحة',
+    featureUnavailableMessage: 'سير العمل هذا غير مفعّل ضمن نطاق الإنتاج الحالي.'
   },
   fields: {
     value: 'القيمة', id: 'المعرّف', key: 'المفتاح', title: 'العنوان', name: 'الاسم', email: 'البريد الإلكتروني', username: 'اسم المستخدم', firstName: 'الاسم الأول', lastName: 'اسم العائلة', phone: 'الهاتف', status: 'الحالة', priority: 'الأولوية', role: 'الدور', department: 'القسم', departments: 'الأقسام', tasks: 'المهام', media: 'الوسائط', description: 'الوصف', dueDate: 'تاريخ الاستحقاق', deadline: 'الموعد النهائي', createdAt: 'تاريخ الإنشاء', updatedAt: 'تاريخ التحديث', occurredAt: 'وقت الحدث', type: 'النوع', count: 'العدد', label: 'التسمية', project: 'المشروع', folderId: 'معرّف المجلد', clientId: 'معرّف العميل', eventId: 'معرّف الفعالية', clientName: 'العميل', eventName: 'الفعالية', lead: 'المسؤول', location: 'الموقع', date: 'التاريخ', assigneeRole: 'دور المكلّف', assigneeUserId: 'معرّف المكلّف', createdByUserId: 'أنشأه', actorUserId: 'معرّف المنفّذ', assignedClients: 'العملاء المسندون', assignedEvents: 'الفعاليات المسندة', disabled: 'معطّل', category: 'الفئة', tags: 'الوسوم', featured: 'مميز', action: 'الإجراء', resource: 'المورد', detail: 'التفاصيل', version: 'الإصدار', items: 'العناصر', totalAssets: 'إجمالي الأصول'

@@ -1,4 +1,4 @@
-import { insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { insertRows, listRows, updateRows } from './dataStore.service.js';
 import { writeAuditLog } from './audit.service.js';
 import { listEventAreaCategories } from './studioSubmission.service.js';
 import { ensureEventWorkspaceFolderStructure } from './folderStructure.service.js';

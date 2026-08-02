@@ -22642,7 +22642,21 @@
       "photography_change_items": 1,
       "studio_announcements": 1,
       "studio_announcement_recipients": 1,
-      "task_messages": 1
+      "task_messages": 1,
+      "omi_connections": 1,
+      "omi_sync_runs": 1,
+      "meeting_sessions": 1,
+      "meeting_transcript_segments": 1,
+      "meeting_summaries": 1,
+      "extracted_requirements": 1,
+      "extracted_action_items": 1,
+      "meeting_reviews": 1,
+      "meeting_recordings": 1,
+      "meeting_reports": 1,
+      "proposed_calendar_items": 1,
+      "client_knowledge": 1,
+      "integration_audit_logs": 1,
+      "omi_webhook_events": 1
     },
     "bootstrap": {
       "mediaWorkspaceV1": true
@@ -25447,5 +25461,19 @@
   "studio_announcements": [],
   "studio_announcement_recipients": [],
   "auditLogs": [],
-  "task_messages": []
+  "task_messages": [],
+  "omi_connections": [],
+  "omi_sync_runs": [],
+  "meeting_sessions": [],
+  "meeting_transcript_segments": [],
+  "meeting_summaries": [],
+  "extracted_requirements": [],
+  "extracted_action_items": [],
+  "meeting_reviews": [],
+  "meeting_recordings": [],
+  "meeting_reports": [],
+  "proposed_calendar_items": [],
+  "client_knowledge": [],
+  "integration_audit_logs": [],
+  "omi_webhook_events": []
 }

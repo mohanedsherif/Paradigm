@@ -458,6 +458,9 @@ export default {
       replyPlaceholder: 'اكتب ردًا على التذكرة…',
       sendReply: 'إرسال الرد'
     },
+    announcements: {
+      loading: 'جارٍ تحميل الإعلانات', loadError: 'تعذر تحميل الإعلانات', broadcast: 'بث', send: 'إرسال إعلان', description: 'انشر إشعاراً أحادي الاتجاه للموظفين عبر الأقسام.', title: 'العنوان', priority: 'الأولوية', audience: 'الجمهور', allEmployees: 'جميع الموظفين', oneDepartment: 'قسم واحد', department: 'القسم', message: 'الرسالة', publishNow: 'النشر الآن وإشعار المستلمين', saveDraft: 'حفظ كمسودة', history: 'السجل', heading: 'الإعلانات', count: '{{filtered}} من {{total}}', searchAria: 'البحث في سجل الإعلانات', searchPlaceholder: 'البحث في العنوان أو الرسالة', filterAria: 'تصفية حالة الإعلان', allStatuses: 'كل الحالات', draft: 'مسودة', published: 'منشور', archived: 'مؤرشف', recipients: '{{count}} مستلمين', publish: 'نشر', archive: 'أرشفة', noMatches: 'لا توجد إعلانات مطابقة', none: 'لا توجد إعلانات بعد', trySearch: 'جرّب بحثاً أو حالة مختلفة.', emptyMessage: 'ستظهر الإعلانات التي ترسلها هنا.', sent: 'تم إرسال الإعلان إلى {{count}} موظف.', archivedMessage: 'تمت أرشفة الإعلان.'
+    },
     page: {
       portalTitle: 'بوابة مسؤول الاستوديو',
       subtitle: '{{tasks}} مهام استوديو / {{users}} مستخدمي استوديو',

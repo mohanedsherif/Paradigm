@@ -6,6 +6,7 @@ import test, { after } from 'node:test';
 
 const databaseFile = path.join(os.tmpdir(), `paradigm-photo-update-${process.pid}-${Date.now()}.json`);
 process.env.PARADIGM_DATABASE_FILE = databaseFile;
+process.env.DATABASE_URL = '';
 process.env.PARADIGM_ENABLE_DEMO_SEED = 'false';
 
 const { insertRows, listRows } = await import('../services/localDatabase.service.js');

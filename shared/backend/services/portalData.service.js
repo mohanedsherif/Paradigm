@@ -1,4 +1,4 @@
-import { deleteRows, insertRows, listRows, updateRows, upsertRow } from './localDatabase.service.js';
+import { deleteRows, insertRows, listRows, updateRows, upsertRow } from './dataStore.service.js';
 import { getMediaWorkspace } from './mediaWorkspace.service.js';
 import { writeAuditLog } from './audit.service.js';
 import { getManagedRoles, getRolePermissions, roles, toSafeUser } from '../config/permissions.js';
@@ -84,13 +84,24 @@ function isStudioAsset(asset, folderIndex = getFolderIndex()) {
   return ancestryIds.includes('photographers');
 }
 
+// A task assigned to a group (assigneeUserIds, added for multi-employee task
+// assignment) has no single assigneeUserId to compare against — treat a task
+// with only the legacy singular field as a one-person group so both shapes
+// are checked the same way.
+function taskHasAssignee(task, userId) {
+  const ids = Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.length
+    ? task.assigneeUserIds
+    : [task.assigneeUserId];
+  return ids.some((id) => id !== undefined && id !== null && String(id) === String(userId));
+}
+
 function isTaskAssignedToUser(task, user) {
-  return task.assigneeUserId === user.id || task.assigneeRole === user.role;
+  return taskHasAssignee(task, user.id) || task.assigneeRole === user.role;
 }
 
 function getAssignedTasks(user) {
   return listRows('tasks').data.filter((task) => (
-    task.assigneeUserId === user.id || task.assigneeRole === user.role
+    taskHasAssignee(task, user.id) || task.assigneeRole === user.role
   ));
 }
 
@@ -219,7 +230,7 @@ export function getTasksForUser(user, scope = 'assigned') {
     ? tasks
     : scope === 'department'
       ? tasks.filter((task) => task.department === user.department)
-      : tasks.filter((task) => task.assigneeUserId === user.id || task.assigneeRole === user.role);
+      : tasks.filter((task) => taskHasAssignee(task, user.id) || task.assigneeRole === user.role);
 
   return scopedTasks.map(withAssigneeDetails);
 }
@@ -280,7 +291,11 @@ export function createTask(payload, actor, defaults = {}) {
     status: payload.status || 'open',
     priority: payload.priority || 'medium',
     dueDate: payload.dueDate || '',
-    createdByUserId: actor.id
+    createdByUserId: actor.id,
+    relatedClientId: payload.relatedClientId || null,
+    relatedEventId: payload.relatedEventId || null,
+    sourceMeetingId: payload.sourceMeetingId || null,
+    sourceTranscriptReference: payload.sourceTranscriptReference || null
   }).data[0];
 
   writeAuditLog({

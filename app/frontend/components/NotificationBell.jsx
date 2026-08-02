@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useNotifications } from '../providers/NotificationProvider.jsx';
 import { postNotificationAction } from '@shared/services/api.js';
 import { localeFor } from '../i18n/format.js';

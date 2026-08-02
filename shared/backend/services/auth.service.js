@@ -20,10 +20,13 @@ function failure(message, status = 400, code = 'AUTH_FAILED') {
   const error = new Error(message); error.status = status; error.code = code; error.expose = true; return error;
 }
 function localAuthFallbackAllowed() {
-  return process.env.NODE_ENV !== 'production' && process.env.AUTH_LEGACY_JSON_FALLBACK !== 'false';
+  // Only ever fall back to the legacy JSON store when no real database is
+  // configured at all. A configured-but-unreachable DATABASE_URL must fail
+  // closed (503), never silently drop to default seeded credentials.
+  return !process.env.DATABASE_URL && process.env.NODE_ENV !== 'production' && process.env.AUTH_LEGACY_JSON_FALLBACK !== 'false';
 }
-async function localDatabase() {
-  return import('./localDatabase.service.js');
+async function developmentDataStore() {
+  return import('./dataStore.service.js');
 }
 function database() {
   const pool = getDatabasePool();
@@ -55,17 +58,33 @@ function normalizeIdentifier(identifier) {
 }
 function digestSessionToken(token) { return crypto.createHash('sha256').update(String(token || '')).digest('hex'); }
 function digestCode(code) { return crypto.createHash('sha256').update(String(code || '')).digest('hex'); }
-function attemptKey(identifier, ipAddress) { return `${String(ipAddress || 'unknown')}:${normalizeIdentifier(identifier) || 'unknown'}`; }
+function attemptKeys(identifier, ipAddress) {
+  const normalized = normalizeIdentifier(identifier) || 'unknown';
+  return [`identity:${normalized}`, `ip-identity:${String(ipAddress || 'unknown')}:${normalized}`];
+}
 function assertLoginAllowed(identifier, ipAddress) {
-  const attempt = loginAttempts.get(attemptKey(identifier, ipAddress));
-  if (attempt?.blockedUntil > Date.now()) throw failure('Too many sign-in attempts. Please try again later.', 429, 'AUTH_RATE_LIMITED');
+  const now = Date.now();
+  if ([...loginAttempts.values()].some((attempt) => attempt.expiresAt <= now) || loginAttempts.size > 10_000) {
+    for (const [key, attempt] of loginAttempts) if (attempt.expiresAt <= now) loginAttempts.delete(key);
+  }
+  if (attemptKeys(identifier, ipAddress).some((key) => loginAttempts.get(key)?.blockedUntil > now)) {
+    throw failure('Too many sign-in attempts. Please try again later.', 429, 'AUTH_RATE_LIMITED');
+  }
 }
 function recordLoginFailure(identifier, ipAddress) {
-  const key = attemptKey(identifier, ipAddress); const now = Date.now(); const previous = loginAttempts.get(key);
-  const count = previous && now - previous.firstFailureAt < env.auth.loginWindowMs ? previous.count + 1 : 1;
-  loginAttempts.set(key, { count, firstFailureAt: count === 1 ? now : previous.firstFailureAt, blockedUntil: count >= env.auth.loginMaxAttempts ? now + env.auth.loginBlockMs : 0 });
+  const now = Date.now();
+  for (const key of attemptKeys(identifier, ipAddress)) {
+    const previous = loginAttempts.get(key);
+    const count = previous && now - previous.firstFailureAt < env.auth.loginWindowMs ? previous.count + 1 : 1;
+    loginAttempts.set(key, {
+      count,
+      firstFailureAt: count === 1 ? now : previous.firstFailureAt,
+      blockedUntil: count >= env.auth.loginMaxAttempts ? now + env.auth.loginBlockMs : 0,
+      expiresAt: now + Math.max(env.auth.loginWindowMs, env.auth.loginBlockMs)
+    });
+  }
 }
-function clearLoginFailures(identifier, ipAddress) { loginAttempts.delete(attemptKey(identifier, ipAddress)); }
+function clearLoginFailures(identifier, ipAddress) { attemptKeys(identifier, ipAddress).forEach((key) => loginAttempts.delete(key)); }
 
 function profileQuery(whereClause) {
   return `select p.id, p.legacy_user_id, p.username, p.email, p.first_name, p.last_name, p.department, p.status,
@@ -112,7 +131,7 @@ function toLocalApplicationUser(row) {
 }
 
 async function findLocalUser(identifier) {
-  const { listRows } = await localDatabase();
+  const { listRows } = await developmentDataStore();
   const normalized = normalizeIdentifier(identifier);
   return listRows('users').data.find((user) => (
     normalizeIdentifier(user.email) === normalized
@@ -121,7 +140,7 @@ async function findLocalUser(identifier) {
 }
 
 async function createLocalSession(user, ipAddress, rememberMe = false) {
-  const { insertRows, updateRows } = await localDatabase();
+  const { insertRows, updateRows } = await developmentDataStore();
   const token = crypto.randomBytes(32).toString('hex');
   const ttlMs = rememberMe ? env.auth.rememberSessionTtlMs : env.auth.sessionTtlMs;
   insertRows('sessions', {
@@ -151,7 +170,7 @@ async function loginLocal(identifier, password, ipAddress, rememberMe = false) {
 
 async function getLocalUserForToken(token) {
   if (!token) return null;
-  const { listRows } = await localDatabase();
+  const { listRows } = await developmentDataStore();
   const tokenHash = digestSessionToken(token);
   const now = Date.now();
   const session = [...listRows('sessions').data]
@@ -265,7 +284,7 @@ export async function logout(token) {
     await authQuery('update public.security_sessions set revoked_at = now() where token_hash = $1 and revoked_at is null', [digestSessionToken(token)]);
   } catch (error) {
     if (error?.code !== 'AUTH_DATABASE_FALLBACK' && !localAuthFallbackAllowed()) throw error;
-    const { updateRows } = await localDatabase();
+    const { updateRows } = await developmentDataStore();
     updateRows('sessions', [{ column: 'tokenHash', value: digestSessionToken(token) }], { revokedAt: new Date().toISOString() });
   }
 }
@@ -276,7 +295,7 @@ export async function refreshSession(token) {
     await authQuery('update public.security_sessions set last_seen_at = now(), expires_at = $2 where token_hash = $1 and revoked_at is null', [digestSessionToken(token), new Date(Date.now() + env.auth.sessionTtlMs).toISOString()]);
   } catch (error) {
     if (error?.code !== 'AUTH_DATABASE_FALLBACK' && !localAuthFallbackAllowed()) throw error;
-    const { updateRows } = await localDatabase();
+    const { updateRows } = await developmentDataStore();
     updateRows('sessions', [{ column: 'tokenHash', value: digestSessionToken(token) }], {
       lastSeenAt: new Date().toISOString(),
       expiresAt: new Date(Date.now() + env.auth.sessionTtlMs).toISOString()

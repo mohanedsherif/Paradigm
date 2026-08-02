@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { accountManagerAdminApi, adminItems } from '../services/accountManagerAdminApi.js';
 import { AdminActionMessage, AdminPage, AdminResourceState, AdminSection, AdminStatus, AdminTable, useAdminAction, useAdminResource } from '../components/AccountManagerAdminUi.jsx';
 

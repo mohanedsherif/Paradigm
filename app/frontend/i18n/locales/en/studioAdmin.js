@@ -458,6 +458,9 @@ export default {
       replyPlaceholder: 'Write a ticket reply…',
       sendReply: 'Send reply'
     },
+    announcements: {
+      loading: 'Loading announcements', loadError: 'Unable to load announcements', broadcast: 'Broadcast', send: 'Send announcement', description: 'Publish a one-way notification to employees across departments.', title: 'Title', priority: 'Priority', audience: 'Audience', allEmployees: 'All employees', oneDepartment: 'One department', department: 'Department', message: 'Message', publishNow: 'Publish now and notify recipients', saveDraft: 'Save draft', history: 'History', heading: 'Announcements', count: '{{filtered}} of {{total}}', searchAria: 'Search announcement history', searchPlaceholder: 'Search title or message', filterAria: 'Filter announcement status', allStatuses: 'All statuses', draft: 'Draft', published: 'Published', archived: 'Archived', recipients: '{{count}} recipients', publish: 'Publish', archive: 'Archive', noMatches: 'No matching announcements', none: 'No announcements yet', trySearch: 'Try a different search or status filter.', emptyMessage: 'Announcements you send will appear here.', sent: 'Announcement sent to {{count}} employee(s).', archivedMessage: 'Announcement archived.'
+    },
     page: {
       portalTitle: 'Studio Manager Portal',
       subtitle: '{{tasks}} studio tasks / {{users}} studio users',

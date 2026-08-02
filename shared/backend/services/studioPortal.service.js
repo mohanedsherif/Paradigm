@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { insertRows, listRows, updateRows } from './dataStore.service.js';
 import { writeAuditLog } from './audit.service.js';
 import { createNotification } from './notification.service.js';
 import { findWorkflowTransitionPath } from './accountManagerWorkflow.service.js';

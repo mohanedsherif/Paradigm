@@ -3,8 +3,10 @@ import '../config/env.js';
 import { ingestOneDriveMediaItem, syncOneDriveMediaToPostgres } from '../services/oneDriveMediaIngestion.service.js';
 import { runEmbeddingBackfill } from '../scripts/media-embeddings-cli.js';
 import { runYoloBackfill } from '../services/yoloProcessing.service.js';
-import { listRows, updateRows } from '../services/localDatabase.service.js';
+import { embedText, getEmbeddingHealth } from '../services/clipEmbedding.service.js';
+import { listRows, updateRows } from '../services/dataStore.service.js';
 import { getDatabasePool } from '../db/client.js';
+import { registerGracefulShutdown } from '../utils/gracefulShutdown.js';
 
 function numberEnv(name, fallback) {
   const value = Number(process.env[name]);
@@ -152,11 +154,36 @@ async function runCycle() {
 }
 
 async function main() {
+  try {
+    const health = await getEmbeddingHealth();
+    const probe = await embedText('production readiness probe');
+    console.log(JSON.stringify({
+      worker: 'media-embedding-scheduler',
+      event: 'clip_readiness_succeeded',
+      modelName: health.modelName,
+      modelVersion: health.modelVersion,
+      dimensions: health.dimensions,
+      embeddingLength: probe.embedding.length,
+    }));
+  } catch (error) {
+    console.error(JSON.stringify({
+      worker: 'media-embedding-scheduler',
+      event: 'clip_readiness_failed',
+      error: error.message,
+      code: error.code,
+      cause: error.cause?.message,
+      causeCode: error.cause?.code,
+      attempts: Array.isArray(error.cause?.errors)
+        ? error.cause.errors.map((cause) => ({ code: cause.code, address: cause.address, port: cause.port }))
+        : undefined,
+    }));
+  }
   await runCycle();
   if (booleanEnv('MEDIA_WORKER_RUN_ONCE', false)) return;
 
-  setInterval(() => {
-    runCycle().catch((error) => {
+  let currentCycle = Promise.resolve();
+  const intervalId = setInterval(() => {
+    currentCycle = runCycle().catch((error) => {
       console.error(JSON.stringify({
         worker: 'media-embedding-scheduler',
         event: 'cycle_failed',
@@ -165,6 +192,14 @@ async function main() {
       }));
     });
   }, workerConfig.intervalMs);
+
+  registerGracefulShutdown({
+    name: 'media-embedding-scheduler',
+    onShutdown: async () => {
+      clearInterval(intervalId);
+      await currentCycle;
+    }
+  });
 }
 
 main().catch((error) => {

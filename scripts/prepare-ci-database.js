@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+import pg from 'pg';
+
+if (process.env.CI !== 'true') {
+  throw new Error('The Supabase auth stub may only be created in CI.');
+}
+
+if (!process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL is required.');
+}
+
+const database = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+
+try {
+  await database.query('create schema if not exists auth');
+  await database.query(`
+    create table if not exists auth.users (
+      id uuid primary key
+    )
+  `);
+} finally {
+  await database.end();
+}

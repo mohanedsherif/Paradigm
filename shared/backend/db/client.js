@@ -44,6 +44,13 @@ export async function checkDatabase() {
   }
 }
 
+export async function closeDatabasePool() {
+  if (!pool) return;
+  const closing = pool;
+  pool = undefined;
+  await closing.end();
+}
+
 export async function withTransaction(work) {
   const database = getDatabasePool();
   if (!database) throw new Error('DATABASE_URL is required for PostgreSQL persistence.');

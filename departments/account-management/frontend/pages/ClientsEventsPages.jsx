@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { accountManagerApi, asAccountManagerList } from '../services/accountManagerApi.js';
 import {
   AccountManagerActionMessage,

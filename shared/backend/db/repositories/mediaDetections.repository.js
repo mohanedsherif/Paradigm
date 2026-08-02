@@ -137,6 +137,40 @@ export async function findMediaNeedingClassification({ limit = 16, failedOnly = 
   return rows;
 }
 
+// Bridges the AI pipeline (public.media/public.media_detections) into the
+// Account Manager photography review screen, which otherwise only sees the
+// generic-collection media_files rows with no YOLO signal at all.
+// ingestOneDriveMediaItem() (oneDriveMediaIngestion.service.js) stamps
+// metadata.photographerTaskId/submissionId/originalFileName on every media
+// row it creates for a photographer upload — the same join key already used
+// by mediaEmbeddingScheduler.worker.js's refreshPhotographerTaskProcessingState().
+export async function listMediaWithDetectionsByPhotographerTask(photographerTaskId) {
+  const database = getDatabasePool();
+  if (!database) return [];
+  const { rows } = await database.query(
+    `select
+       m.id,
+       m.classification_status,
+       m.primary_category,
+       m.manual_category,
+       m.classification_confidence,
+       m.metadata,
+       coalesce(
+         json_agg(
+           json_build_object('label', d.class_name, 'confidence', d.confidence)
+           order by d.confidence desc
+         ) filter (where d.id is not null),
+         '[]'::json
+       ) as detections
+     from public.media m
+     left join public.media_detections d on d.media_id = m.id
+     where m.metadata->>'photographerTaskId' = $1
+     group by m.id`,
+    [String(photographerTaskId)],
+  );
+  return rows;
+}
+
 export async function markMediaClassificationStatus(mediaId, status, lastError = null) {
   const allowed = new Set(['pending', 'processing', 'completed', 'review', 'failed', 'skipped_duplicate']);
   if (!allowed.has(status)) throw new Error(`Unsupported classification status: ${status}`);

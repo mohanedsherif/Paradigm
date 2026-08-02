@@ -8,7 +8,7 @@ import {
   saveStorageObject,
   updateRows,
   upsertRow
-} from '../services/localDatabase.service.js';
+} from '../services/dataStore.service.js';
 
 const router = Router();
 

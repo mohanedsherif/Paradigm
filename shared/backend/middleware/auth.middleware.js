@@ -37,6 +37,15 @@ export async function requireAuth(req, _res, next) {
     return;
   }
 
+  // Defense in depth: even if some write path forgets to revoke sessions on
+  // disable (see adminPostgres.service.js updateUser), a disabled/inactive
+  // account must never be able to use an already-issued session token.
+  if (user.disabled) {
+    logDenied(req, 'Account is disabled.');
+    next(createError('This account is disabled. Contact your administrator.', 401));
+    return;
+  }
+
   req.authToken = token;
   req.user = user;
   req.safeUser = toSafeUser(user);

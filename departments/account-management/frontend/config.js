@@ -8,10 +8,20 @@ const item = (id, label, route, permission, options = {}) => ({
   permission,
   badge: options.badge || null,
   priority: options.priority || 0,
-  hidden: false,
+  hidden: Boolean(options.hidden),
 });
 
+const omiNavigationEnabled = import.meta.env?.VITE_OMI_ENABLED === 'true';
+
 export const accountManagerNavigation = [
+  ...(omiNavigationEnabled ? [{
+    id: 'aiAssistant', label: 'AI Assistant', labelKey: 'accountManager.groups.aiAssistant', items: [
+      item('aiMeetings', 'Meetings', '/account-manager/ai-assistant/meetings', 'account_manager.meetings.view', { icon: 'spark' }),
+      item('aiReview', 'Meeting Review', '/account-manager/ai-assistant/review', 'account_manager.meetings.review', { icon: 'eye' }),
+      item('clientKnowledge', 'Client Knowledge', '/account-manager/ai-assistant/client-knowledge', 'account_manager.meetings.view', { icon: 'note' }),
+      item('omiConnection', 'Omi Connection', '/account-manager/ai-assistant/connection', 'account_manager.omi.connect', { icon: 'plug' }),
+    ]
+  }] : []),
   {
     id: 'overview', label: 'Overview', labelKey: 'accountManager.groups.overview', items: [
       item('dashboard', 'Dashboard', '/account-manager/dashboard', 'account_manager.dashboard.view', { icon: 'dashboard' }),
@@ -157,6 +167,7 @@ export const accountManagementDepartmentConfigs = {
       requests: 'My Requests',
       notifications: 'Notifications',
       team: 'Account Manager Team',
+      'ai-assistant': 'AI Assistant',
     },
   },
   accountManagerAdmin: {
@@ -211,6 +222,7 @@ export const accountManagementResourceEndpoints = {
   'accountManager:requests': 'account-manager/requests',
   'accountManager:notifications': 'account-manager/notifications',
   'accountManager:team': 'account-manager/team',
+  'accountManager:ai-assistant': 'meetings',
   'accountManagerAdmin:team': 'account-manager-admin/team',
   'accountManagerAdmin:tasks': 'account-manager-admin/tasks',
   'accountManagerAdmin:calendar': 'account-manager-admin/tasks',
@@ -251,6 +263,7 @@ export const accountManagementPagePermissions = {
   'accountManager:requests': 'account_manager.requests.view_own',
   'accountManager:notifications': 'account_manager.notifications.view',
   'accountManager:team': 'account_manager.team.view',
+  'accountManager:ai-assistant': 'account_manager.meetings.view',
   'accountManagerAdmin:assign-task': 'tasks.assign_account_manager',
   'accountManagerAdmin:dashboard': 'account_manager_admin.dashboard.view',
   'accountManagerAdmin:progress': 'account_manager_admin.progress.view',

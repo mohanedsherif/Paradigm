@@ -1,5 +1,6 @@
-import { deleteRows, insertRows, listRows, updateRows } from './localDatabase.service.js';
+import { deleteRows, insertRows, listRows, updateRows } from './dataStore.service.js';
 import { getDatabasePool } from '../db/client.js';
+import { usingPostgres } from '../config/env.js';
 import {
   accountManagerNotificationDestination,
   canAccessAccountManagerPackage
@@ -203,6 +204,17 @@ function resourceAuthorization(resourceType, resourceId, actor) {
     return { allowed: task && (isSupervisor(actor) || actorIsParticipant(actor, task)), resource: task };
   }
 
+  if (type === 'meeting') {
+    const meeting = findResource(['meeting_sessions'], resourceId);
+    const allowed = meeting && (
+      actor?.role === 'super_admin'
+      || actor?.role === 'account_manager_admin'
+      || sameId(meeting.ownerUserId ?? meeting.userId ?? meeting.user_id, actor?.profileId || actor?.id)
+      || actorHasAssignedResource(actor, meeting)
+    );
+    return { allowed, resource: meeting };
+  }
+
   if (type === 'ticket') {
     const ticket = findResource(['studio_tickets'], resourceId);
     return {
@@ -250,6 +262,7 @@ function authorizedDestination(item, actor) {
 
   const type = String(item.resourceType || '').toLowerCase();
   const id = encodeURIComponent(String(item.resourceId ?? ''));
+  if (type === 'meeting') return `/account-manager/ai-assistant/review/${id}`;
   if (['event', 'events'].includes(type)) return `/studio/events/${id}`;
   if (['package', 'pr_package', 'published_package'].includes(type)) return '/studio/publish';
   if (['feedback', 'package_feedback', 'photo_update', 'photo_update_request'].includes(type)) return '/studio/reviews';
@@ -270,7 +283,7 @@ function authorizedDestination(item, actor) {
 }
 
 export function createNotification(input) {
-  if (process.env.NODE_ENV === 'production') return createPostgresNotification(input);
+  if (usingPostgres) return createPostgresNotification(input);
   const eventKey = input.eventKey || `${input.type}:${input.resourceType || ''}:${input.resourceId || ''}`;
   const existing = listRows('notifications', {
     filters: [{ column: 'userId', value: input.userId }, { column: 'eventKey', value: eventKey }],
@@ -290,7 +303,7 @@ export function createNotification(input) {
 }
 
 export function listNotifications(userId, { page = 1, pageSize = 20 } = {}) {
-  if (process.env.NODE_ENV === 'production') return listPostgresNotifications(userId, { page, pageSize });
+  if (usingPostgres) return listPostgresNotifications(userId, { page, pageSize });
   const all = listRows('notifications').data
     .filter((item) => String(item.userId) === String(userId) && !item.dismissedAt)
     .sort((a, b) => String(b.createdAt || b.created_at).localeCompare(String(a.createdAt || a.created_at)));
@@ -312,13 +325,13 @@ function owned(id, userId) {
 }
 
 export function markRead(id, userId, read = true) {
-  if (process.env.NODE_ENV === 'production') return markPostgresRead(id, userId, read);
+  if (usingPostgres) return markPostgresRead(id, userId, read);
   const item = owned(id, userId);
   return updateRows('notifications', [{ column: 'id', value: item.id }], { readAt: read ? new Date().toISOString() : null }).data[0];
 }
 
 export function markAllRead(userId) {
-  if (process.env.NODE_ENV === 'production') return markAllPostgresRead(userId);
+  if (usingPostgres) return markAllPostgresRead(userId);
   const items = listRows('notifications').data
     .filter((item) => String(item.userId) === String(userId) && !item.dismissedAt && !item.readAt);
   items.forEach((item) => updateRows('notifications', [{ column: 'id', value: item.id }], { readAt: new Date().toISOString() }));
@@ -326,13 +339,13 @@ export function markAllRead(userId) {
 }
 
 export function dismissNotification(id, userId) {
-  if (process.env.NODE_ENV === 'production') return dismissPostgresNotification(id, userId);
+  if (usingPostgres) return dismissPostgresNotification(id, userId);
   const item = owned(id, userId);
   return deleteRows('notifications', [{ column: 'id', value: item.id }]).data[0];
 }
 
 export function authorizeNotificationOpen(id, actor) {
-  if (process.env.NODE_ENV === 'production') return authorizePostgresNotificationOpen(id, actor);
+  if (usingPostgres) return authorizePostgresNotificationOpen(id, actor);
   const item = owned(id, actor.id);
   if (!item.resourceType || item.resourceId === undefined || item.resourceId === null) {
     return { ...item, destination: null };

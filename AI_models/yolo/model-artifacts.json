@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "artifacts": {
+    "yolo": {
+      "name": "yoloe-26s-seg.pt",
+      "source": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26s-seg.pt",
+      "sha256": "48f24206bc8680d60cbbfa296b0140da849669b9515058b72f5a945142df0654"
+    },
+    "podiumFallback": {
+      "repository": "IDEA-Research/grounding-dino-base",
+      "revision": "12bdfa3120f3e7ec7b434d90674b3396eccf88eb"
+    }
+  }
+}
+
