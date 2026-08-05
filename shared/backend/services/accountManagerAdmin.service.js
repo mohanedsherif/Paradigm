@@ -767,7 +767,23 @@ export async function retryAccountManagerAdminEventOneDrive(actor, eventId) {
 export function listAccountManagerAdminMedia(actor, query = {}) {
   assertAdmin(actor, 'account_manager_admin.media.view_department');
   const { eventIds } = departmentScope();
-  return scopePaged(listAccountManagerMedia(actor, { ...query, pageSize: Math.max(100, Number(query.pageSize || 0)) }), (item) => eventIds.has(String(item.eventId)));
+  const payload = listAccountManagerMedia(actor, query, {
+    publishedOnly: true,
+    allowedEventIds: eventIds
+  });
+  return {
+    ...payload,
+    items: payload.items.map((item) => {
+      const {
+        allowPreview: _allowPreview,
+        allowDownload: _allowDownload,
+        previewUrl: _previewUrl,
+        downloadUrl: _downloadUrl,
+        ...metadata
+      } = item;
+      return metadata;
+    })
+  };
 }
 
 export function listAccountManagerAdminStudioRequests(actor, query = {}) {

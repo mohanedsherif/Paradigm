@@ -266,7 +266,9 @@ function authorizedDestination(item, actor) {
   if (['event', 'events'].includes(type)) return `/studio/events/${id}`;
   if (['package', 'pr_package', 'published_package'].includes(type)) return '/studio/publish';
   if (['feedback', 'package_feedback', 'photo_update', 'photo_update_request'].includes(type)) return '/studio/reviews';
-  if (type === 'ticket') return `/studio/tickets/${id}`;
+  if (type === 'ticket') return actor?.role === 'studio_admin'
+    ? `/studio-admin/requests?request=${id}`
+    : `/studio/requests?request=${id}`;
   if (type === 'upload_batch') return '/studio/uploads';
   if (type === 'announcement') {
     if (actor?.role === 'studio_admin') return '/studio-admin/announcements';
@@ -283,7 +285,15 @@ function authorizedDestination(item, actor) {
 }
 
 export function createNotification(input) {
-  if (usingPostgres) return createPostgresNotification(input);
+  // No caller in this codebase awaits createNotification/notifyAccountManagerResource
+  // (they're fire-and-forget everywhere) — the Promise below being unhandled meant
+  // any Postgres write failure (e.g. a bad userId) became an unhandled rejection
+  // that crashed the entire process, not just this one notification. Catch and log
+  // instead so a broken notification never takes down an unrelated request.
+  if (usingPostgres) return createPostgresNotification(input).catch((error) => {
+    console.error('Failed to create a notification.', { userId: input.userId, type: input.type, message: error?.message });
+    return null;
+  });
   const eventKey = input.eventKey || `${input.type}:${input.resourceType || ''}:${input.resourceId || ''}`;
   const existing = listRows('notifications', {
     filters: [{ column: 'userId', value: input.userId }, { column: 'eventKey', value: eventKey }],

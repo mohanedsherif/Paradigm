@@ -1,4 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
@@ -184,17 +186,20 @@ export function StudioTeamManagementPage({ members, stats } = {}) {
 }
 
 const ticketStatuses = ['Open', 'Assigned', 'In Progress', 'Waiting for Employee', 'Waiting for Manager', 'Waiting for Account Manager', 'Blocked', 'Resolved', 'Closed', 'Reopened', 'Cancelled'];
-const ticketCategories = ['Media Upload', 'Media Editing', 'Metadata', 'PR Preparation', 'Revision Request', 'OneDrive Issue', 'Technical Problem', 'Missing Files', 'Quality Issue', 'Approval Request', 'Internal Request', 'Other'];
+const ticketCategories = ['Pricing', 'Design', 'Proposal', 'Media Upload', 'Media Editing', 'Metadata', 'PR Preparation', 'Revision Request', 'OneDrive Issue', 'Technical Problem', 'Missing Files', 'Quality Issue', 'Approval Request', 'Internal Request', 'Other'];
 const ticketPriorities = ['Low', 'Normal', 'High', 'Urgent'];
 
-export function StudioTicketsPage({ scope = 'studio' }) {
+export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employees = [] }) {
   const { user } = useAuth();
+  const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [tickets, setTickets] = useState(null);
   const [error, setError] = useState('');
   const [selectedTicketId, setSelectedTicketId] = useState(null);
   const [body, setBody] = useState('');
   const [shareReplyWithAccountManager, setShareReplyWithAccountManager] = useState(false);
   const [sending, setSending] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newTicket, setNewTicket] = useState({
     title: '',
@@ -213,8 +218,15 @@ export function StudioTicketsPage({ scope = 'studio' }) {
     getPortalResource(endpoint)
       .then((response) => {
         if (cancelled) return;
-        setTickets(response.data || []);
-        setSelectedTicketId((current) => current || response.data?.[0]?.id || null);
+        const visibleTickets = mode === 'requests'
+          ? (response.data || []).filter((ticket) => ticket.sharedWithAccountManager)
+          : (response.data || []);
+        setTickets(visibleTickets);
+        const requestedTicketId = searchParams.get('request');
+        setSelectedTicketId((current) => current
+          || visibleTickets.find((ticket) => String(ticket.id) === String(requestedTicketId))?.id
+          || visibleTickets[0]?.id
+          || null);
       })
       .catch((requestError) => {
         if (!cancelled) setError(requestError.message);
@@ -223,7 +235,7 @@ export function StudioTicketsPage({ scope = 'studio' }) {
     return () => {
       cancelled = true;
     };
-  }, [endpoint]);
+  }, [endpoint, mode, searchParams]);
 
   const selectedTicket = useMemo(
     () => tickets?.find((ticket) => String(ticket.id) === String(selectedTicketId)) || null,
@@ -231,20 +243,22 @@ export function StudioTicketsPage({ scope = 'studio' }) {
   );
   const messages = selectedTicket?.messages || [];
 
-  async function handleSubmit(event) {
-    event.preventDefault();
+  async function sendMessage({ shareWithAccountManager = false, waitForAccountManager = false } = {}) {
     if (!selectedTicketId || !body.trim()) return;
 
     setSending(true);
     setError('');
 
     try {
-      const response = await postPortalResource(`${endpoint}/${selectedTicketId}/messages`, {
+      let response = await postPortalResource(`${endpoint}/${selectedTicketId}/messages`, {
         body,
-        ...(selectedTicket?.sharedWithAccountManager && shareReplyWithAccountManager
+        ...(selectedTicket?.sharedWithAccountManager && (shareReplyWithAccountManager || shareWithAccountManager)
           ? { visibility: 'shared_with_account_manager' }
           : {})
       });
+      if (waitForAccountManager) {
+        response = await patchPortalResource(`${endpoint}/${selectedTicketId}`, { status: 'Waiting for Account Manager' });
+      }
       setTickets((current) => (current || []).map((ticket) => (
         String(ticket.id) === String(response.data.id) ? response.data : ticket
       )));
@@ -255,6 +269,11 @@ export function StudioTicketsPage({ scope = 'studio' }) {
     } finally {
       setSending(false);
     }
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    sendMessage();
   }
 
   async function handleCreateTicket(event) {
@@ -297,6 +316,22 @@ export function StudioTicketsPage({ scope = 'studio' }) {
     }
   }
 
+  async function handleTicketUpdate(payload) {
+    if (!selectedTicketId) return;
+    setUpdating(true);
+    setError('');
+    try {
+      const response = await postPatchTicket(payload);
+      setTickets((current) => (current || []).map((ticket) => (
+        String(ticket.id) === String(response.data.id) ? response.data : ticket
+      )));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   function postPatchTicket(payload) {
     return patchPortalResource(`${endpoint}/${selectedTicketId}`, payload);
   }
@@ -309,11 +344,11 @@ export function StudioTicketsPage({ scope = 'studio' }) {
       <aside className="studio-ticket-sidebar portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">Internal tickets</p>
-            <h3>Ticket inbox</h3>
+            <p className="eyebrow">{mode === 'requests' ? t('studioAdmin.tickets.requestsEyebrow') : 'Internal tickets'}</p>
+            <h3>{mode === 'requests' ? t('studioAdmin.tickets.requestsTitle') : 'Ticket inbox'}</h3>
           </div>
         </div>
-        <form className="studio-ticket-create" onSubmit={handleCreateTicket}>
+        {mode !== 'requests' ? <form className="studio-ticket-create" onSubmit={handleCreateTicket}>
           <input
             value={newTicket.title}
             onChange={(event) => setNewTicket((current) => ({ ...current, title: event.target.value }))}
@@ -341,23 +376,24 @@ export function StudioTicketsPage({ scope = 'studio' }) {
           <button className="secondary-button" type="submit" disabled={creating || !newTicket.title.trim()}>
             {creating ? 'Creating...' : 'Create ticket'}
           </button>
-        </form>
+        </form> : <p className="studio-request-inbox-help">{t('studioAdmin.tickets.requestsHelp')}</p>}
         <div className="studio-ticket-list">
-          {tickets.map((ticket) => (
+          {tickets.length ? tickets.map((ticket) => (
             <button
               key={ticket.id}
               type="button"
               className={`studio-ticket-item ${String(ticket.id) === String(selectedTicketId) ? 'studio-ticket-item--active' : ''}`}
               onClick={() => {
                 setSelectedTicketId(ticket.id);
+                setSearchParams({ request: ticket.id });
                 setShareReplyWithAccountManager(false);
               }}
             >
               <span>{ticket.ticketNumber} / {ticket.priority}</span>
               <strong>{ticket.title}</strong>
-              <small>{ticket.status} / {ticket.category}</small>
+              <small>{ticket.status} / {ticket.category}{ticket.assignedEmployeeName ? ` / ${ticket.assignedEmployeeName}` : ''}</small>
             </button>
-          ))}
+          )) : <p className="studio-muted">{t('studioAdmin.tickets.noRequests')}</p>}
         </div>
       </aside>
 
@@ -384,6 +420,42 @@ export function StudioTicketsPage({ scope = 'studio' }) {
             <span><strong>Created by:</strong> {selectedTicket.createdByName}</span>
             <span><strong>Due:</strong> {selectedTicket.dueDate ? new Date(selectedTicket.dueDate).toLocaleDateString() : 'No due date'}</span>
             <span><strong>Participants:</strong> {selectedTicket.participantNames?.join(', ') || 'Ticket owner only'}</span>
+          </div>
+        ) : null}
+
+        {selectedTicket?.description ? (
+          <div className="studio-request-brief">
+            <strong>{t('studioAdmin.tickets.requestBrief')}</strong>
+            <p dir="auto">{selectedTicket.description}</p>
+          </div>
+        ) : null}
+
+        {selectedTicket && mode === 'requests' ? (
+          <div className="studio-request-actions" aria-label="Request ownership">
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={updating}
+              onClick={() => handleTicketUpdate({ assignedEmployeeId: user?.id, status: 'In Progress' })}
+            >
+              {t('studioAdmin.tickets.takeRequest')}
+            </button>
+            {scope === 'studio-admin' ? (
+              <label>
+                <span>{t('studioAdmin.tickets.assignTeamMember')}</span>
+                <select
+                  value={selectedTicket.assignedEmployeeId || ''}
+                  disabled={updating}
+                  onChange={(event) => handleTicketUpdate({
+                    assignedEmployeeId: event.target.value || null,
+                    status: event.target.value ? 'Assigned' : 'Open'
+                  })}
+                >
+                  <option value="">{t('studioAdmin.tickets.unassigned')}</option>
+                  {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name || employee.email}</option>)}
+                </select>
+              </label>
+            ) : null}
           </div>
         ) : null}
 
@@ -429,6 +501,16 @@ export function StudioTicketsPage({ scope = 'studio' }) {
           ) : null}
           <div className="studio-actions">
             {error ? <span>{error}</span> : null}
+            {selectedTicket?.sharedWithAccountManager ? (
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={sending || !body.trim()}
+                onClick={() => sendMessage({ shareWithAccountManager: true, waitForAccountManager: true })}
+              >
+                {t('studioAdmin.tickets.sendToAccountManager')}
+              </button>
+            ) : null}
             <button className="primary-button" type="submit" disabled={sending || !selectedTicket || !body.trim()}>
               {sending ? 'Sending...' : 'Send reply'}
             </button>

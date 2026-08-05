@@ -67,8 +67,27 @@ test('navigation summary is a single scoped aggregate with no raw records', () =
 test('department resources exclude explicitly foreign department data', () => {
   insertRows('clients', { id: 'marketing-client', name: 'Marketing Private Client', department: 'marketing', status: 'active' });
   insertRows('events', { id: 'marketing-event', clientId: 'marketing-client', name: 'Marketing Private Event', department: 'marketing', status: 'active' });
+  insertRows('studio_media_assets', { id: 'marketing-private-asset', eventId: 'marketing-event', clientId: 'marketing-client', originalFileName: 'MARKETING-PRIVATE.jpg', mediaType: 'image', status: 'active' });
+  insertRows('studio_media_versions', { id: 'marketing-private-version', mediaAssetId: 'marketing-private-asset', versionNumber: 1, fileName: 'MARKETING-PRIVATE.jpg', isCurrent: true, isFinal: true });
+  insertRows('studio_pr_packages', { id: 'marketing-private-package', eventId: 'marketing-event', clientId: 'marketing-client', accountManagerId: normal.id, currentVersionId: 'marketing-private-package-version', status: 'published_to_account_manager', publishedAt: '2026-08-01T00:00:00.000Z', allowPreview: true, allowDownload: true });
+  insertRows('studio_pr_package_versions', { id: 'marketing-private-package-version', packageId: 'marketing-private-package', versionNumber: 1, immutable: true, publishedAt: '2026-08-01T00:00:00.000Z' });
+  insertRows('studio_pr_package_items', { id: 'marketing-private-package-item', packageVersionId: 'marketing-private-package-version', mediaVersionId: 'marketing-private-version', position: 1 });
+  insertRows('studio_media_assets', { id: 'department-published-asset', eventId: 'event-001', clientId: 'client-001', originalFileName: 'DEPARTMENT-PUBLISHED.jpg', mediaType: 'image', status: 'active' });
+  insertRows('studio_media_versions', { id: 'department-published-version', mediaAssetId: 'department-published-asset', versionNumber: 1, fileName: 'DEPARTMENT-PUBLISHED.jpg', isCurrent: true, isFinal: true });
+  insertRows('studio_pr_packages', { id: 'department-published-package', eventId: 'event-001', clientId: 'client-001', accountManagerId: normal.id, currentVersionId: 'department-published-package-version', status: 'published_to_account_manager', publishedAt: '2026-08-01T00:00:00.000Z', allowPreview: true, allowDownload: true });
+  insertRows('studio_pr_package_versions', { id: 'department-published-package-version', packageId: 'department-published-package', versionNumber: 1, immutable: true, publishedAt: '2026-08-01T00:00:00.000Z' });
+  insertRows('studio_pr_package_items', { id: 'department-published-package-item', packageVersionId: 'department-published-package-version', mediaVersionId: 'department-published-version', position: 1 });
+  insertRows('photographer_submissions', { id: 'department-unpublished-submission', upload_status: 'submitted' });
+  insertRows('media_files', { id: 'department-unpublished-media', event_id: 'event-001', submission_id: 'department-unpublished-submission', original_filename: 'DEPARTMENT-UNPUBLISHED.jpg', mime_type: 'image/jpeg', upload_status: 'completed' });
   assert.equal(service.listAccountManagerAdminClients(admin, { pageSize: 100 }).items.some((item) => item.id === 'marketing-client'), false);
   assert.equal(service.listAccountManagerAdminEvents(admin, { pageSize: 100 }).items.some((item) => item.id === 'marketing-event'), false);
+  const media = service.listAccountManagerAdminMedia(admin, { pageSize: 100 }).items;
+  assert.ok(media.length > 0);
+  assert.ok(media.some((item) => item.fileName === 'DEPARTMENT-PUBLISHED.jpg'));
+  assert.equal(media.some((item) => item.fileName === 'MARKETING-PRIVATE.jpg'), false);
+  assert.equal(media.some((item) => item.fileName === 'DEPARTMENT-UNPUBLISHED.jpg'), false);
+  assert.ok(media.every((item) => item.source === 'published_package'));
+  assert.ok(media.every((item) => !('previewUrl' in item) && !('downloadUrl' in item) && !('allowDownload' in item)));
 });
 
 test('Admin task assignment updates weighted workload, notification, audit, and history', async () => {
@@ -154,17 +173,50 @@ test('HTTP role isolation denies normal Account Manager and allows Admin', async
   async function login(username, password) {
     const response = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password }) });
     assert.equal(response.status, 201);
-    return response.headers.get('set-cookie').split(';')[0];
+    const setCookies = response.headers.getSetCookie?.() || [response.headers.get('set-cookie')];
+    return {
+      cookie: setCookies.filter(Boolean).map((value) => value.split(';')[0]).join('; '),
+      csrfToken: response.headers.get('x-csrf-token')
+    };
   }
   try {
-    const normalCookie = await login('account.manager', 'account123');
-    const denied = await fetch(`${base}/api/account-manager-admin/dashboard`, { headers: { cookie: normalCookie } });
+    const normalSession = await login('account.manager', 'account123');
+    const denied = await fetch(`${base}/api/account-manager-admin/dashboard`, { headers: { cookie: normalSession.cookie } });
     assert.equal(denied.status, 403);
-    const adminCookie = await login('account.admin', 'accountadmin123');
-    const allowed = await fetch(`${base}/api/account-manager-admin/dashboard`, { headers: { cookie: adminCookie } });
+    const adminSession = await login('account.admin', 'accountadmin123');
+    const allowed = await fetch(`${base}/api/account-manager-admin/dashboard`, { headers: { cookie: adminSession.cookie } });
     assert.equal(allowed.status, 200);
-    const storageConfig = await fetch(`${base}/api/storage/config`, { headers: { cookie: adminCookie } });
-    const storageBootstrap = await fetch(`${base}/api/storage/bootstrap`, { method: 'POST', headers: { cookie: adminCookie, 'content-type': 'application/json' }, body: '{}' });
+    const scopedMedia = await fetch(`${base}/api/account-manager-admin/media`, { headers: { cookie: adminSession.cookie } });
+    assert.equal(scopedMedia.status, 200);
+    const scopedMediaJson = JSON.stringify(await scopedMedia.json());
+    assert.doesNotMatch(scopedMediaJson, /marketing-event|Marketing Private|MARKETING-PRIVATE|DEPARTMENT-UNPUBLISHED/);
+    assert.doesNotMatch(scopedMediaJson, /previewUrl|downloadUrl|allowDownload/);
+
+    for (const path of [
+      '/api/account-manager/media',
+      '/api/account-manager/events/event-001/media',
+      '/api/account-manager/media/published%3Amedia-version-1',
+      '/api/account-manager/media/published%3Amedia-version-1/preview',
+      '/api/account-manager/media/published%3Amedia-version-1/download'
+    ]) {
+      const inheritedMedia = await fetch(`${base}${path}`, { headers: { cookie: adminSession.cookie } });
+      assert.equal(inheritedMedia.status, 403, path);
+    }
+
+    const oneDrive = await fetch(`${base}/api/onedrive/search`, { headers: { cookie: adminSession.cookie } });
+    assert.equal(oneDrive.status, 403);
+    for (const path of ['/api/media/search', '/api/media/search/semantic', '/api/media/00000000-0000-4000-8000-000000000001/access-links']) {
+      const response = await fetch(`${base}${path}`, {
+        method: 'POST',
+        headers: { cookie: adminSession.cookie, 'content-type': 'application/json', 'x-csrf-token': adminSession.csrfToken },
+        body: JSON.stringify({ query: 'unpublished department media' })
+      });
+      assert.equal(response.status, 403, path);
+      assert.notEqual((await response.json()).code, 'CSRF_TOKEN_INVALID', path);
+    }
+
+    const storageConfig = await fetch(`${base}/api/storage/config`, { headers: { cookie: adminSession.cookie } });
+    const storageBootstrap = await fetch(`${base}/api/storage/bootstrap`, { method: 'POST', headers: { cookie: adminSession.cookie, 'content-type': 'application/json' }, body: '{}' });
     assert.equal(storageConfig.status, 403);
     assert.equal(storageBootstrap.status, 403);
   } finally { await new Promise((resolve) => server.close(resolve)); }

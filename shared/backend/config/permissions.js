@@ -40,7 +40,6 @@ export const roles = {
       'studio.uploads.view',
       'studio.notifications.manage',
       'studio.archive.view',
-      'studio.trash.view',
       'studio_employee.task.view',
       'studio_employee.media.upload',
       'studio_employee.storage.destination_view'
@@ -64,7 +63,6 @@ export const roles = {
       'studio.packages.review',
       'studio.packages.publish',
       'studio.archive.restore',
-      'studio.trash.restore',
       'studio.templates.manage',
       'studio.audit.view',
       'studio.progress.view',

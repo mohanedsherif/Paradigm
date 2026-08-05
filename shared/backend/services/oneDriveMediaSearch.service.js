@@ -4,6 +4,12 @@ import { resolveDrive } from './graphDrive.service.js';
 
 const supportedImageExtensions = new Set(['jpg', 'jpeg', 'png', 'webp', 'heic']);
 const supportedImageMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
+const browsePermissionsByRole = {
+  manager: ['media.view_all_departments'],
+  studio: ['media.view_studio'],
+  studio_admin: ['media.view_studio', 'studio.media.view_all'],
+  super_admin: ['*']
+};
 const itemSelect = [
   'id',
   'name',
@@ -90,6 +96,20 @@ function getFolderSegments(item = {}) {
     .split('/')
     .filter(Boolean)
     .map(decodePathSegment);
+}
+
+function stripConfiguredRootSegments(segments = []) {
+  const rootSegments = getConfiguredRootPath()
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => segment.toLowerCase());
+  if (!rootSegments.length) return segments;
+
+  const matchesRoot = rootSegments.every((rootSegment, index) => (
+    String(segments[index] || '').toLowerCase() === rootSegment
+  ));
+
+  return matchesRoot ? segments.slice(rootSegments.length) : segments;
 }
 
 function humanizeToken(value = '') {
@@ -282,9 +302,11 @@ function itemMatchesDateRange(item, { date = '', dateFrom = '', dateTo = '', mon
 
 function itemSearchText(item = {}) {
   const summary = toMediaSearchItem(item);
+  const searchableSegments = stripConfiguredRootSegments(getFolderSegments(item));
+  const searchableFolderPath = searchableSegments.length ? `/${searchableSegments.join('/')}` : '';
   return normalizeSearchValue([
     item.name,
-    summary.folderPath,
+    searchableFolderPath,
     summary.event,
     summary.category,
     summary.location,
@@ -391,4 +413,19 @@ export async function searchOneDriveMedia({
     nextCursor: encodeCursor(payload?.['@odata.nextLink'] || ''),
     total: resultItems.length
   };
+}
+
+export function assertOneDriveMediaBrowseAccess(actor) {
+  const allowedPermissions = browsePermissionsByRole[actor?.role] || [];
+  const actorPermissions = Array.isArray(actor?.permissions) ? actor.permissions : [];
+  if (!allowedPermissions.length || !(actorPermissions.includes('*') || actorPermissions.some((permission) => allowedPermissions.includes(permission)))) {
+    const error = createError('You do not have permission to browse the shared OneDrive media library.', 403);
+    error.code = 'ONEDRIVE_MEDIA_BROWSE_DENIED';
+    throw error;
+  }
+}
+
+export async function searchAuthorizedOneDriveMedia(input, actor) {
+  assertOneDriveMediaBrowseAccess(actor);
+  return searchOneDriveMedia(input);
 }

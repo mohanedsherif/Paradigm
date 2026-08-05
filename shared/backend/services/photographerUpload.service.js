@@ -12,6 +12,7 @@ import { verifyDriveItemBinding } from './workflowSecurity.policy.js';
 import { findWorkflowTransitionPath, normalizeStatusCode } from './accountManagerWorkflow.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 
+const PHOTOGRAPHER_INTAKE_CATEGORY_KEYS = new Set(['setup', 'general']);
 const defaultMaximumFiles = 5000;
 const defaultMaximumTotalBytes = 200 * 1024 * 1024 * 1024;
 const defaultAllowedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff'];
@@ -266,6 +267,7 @@ function assertManager(actor) {
 }
 
 function assertCanCreateUploadRequest(actor, event) {
+  if (event.mediaClosed) throw createError('This event\'s media collection is closed for new uploads.', 409, 'EVENT_MEDIA_CLOSED');
   if (['super_admin', 'manager', 'studio_admin', 'account_manager_admin'].includes(actor?.role)) return;
   const assignedEvent = (actor?.assignedEventIds || []).some((eventId) => String(eventId) === String(event.id));
   const ownsEvent = String(event.accountManagerUserId || '') === String(actor?.id || '');
@@ -583,6 +585,7 @@ export function getPublicUploadContext(publicToken) {
   const task = getLinkedPhotographerTask(request);
   const restrictions = requestCategoryRestrictions(request);
   const categories = getPhotographerCategories()
+    .filter((category) => PHOTOGRAPHER_INTAKE_CATEGORY_KEYS.has(category.key))
     .filter((category) => !restrictions.length || restrictions.includes(category.key))
     .map((category) => ({
       key: category.key,
@@ -616,7 +619,8 @@ export function getPublicUploadContext(publicToken) {
     instructions: request.notes || '',
     expiresAt: request.expires_at,
     submittedAt: submission?.submitted_at || request.submitted_at || null,
-    readOnly: Boolean(submission?.submitted_at || request.status === 'submitted'),
+    readOnly: Boolean(submission?.submitted_at || request.status === 'submitted' || event.mediaClosed),
+    mediaClosed: Boolean(event.mediaClosed),
     changesRequested: task?.status === 'changes_requested',
     changeRequests: task ? listRows('photography_change_requests').data
       .filter((change) => String(change.taskId) === String(task.id) && change.status === 'OPEN')
@@ -638,6 +642,8 @@ export function getPublicUploadContext(publicToken) {
 export async function initializePublicUploadFile(publicToken, payload, options = {}) {
   const storageService = uploadStorageService(options);
   const request = findUploadRequestByPublicToken(publicToken);
+  const event = getEvent(request.event_id);
+  if (event.mediaClosed) throw createError('This event\'s media collection is closed for new uploads.', 409, 'EVENT_MEDIA_CLOSED');
   const submission = getSubmission(request.id);
   if (!submission) throw createError('Submission record was not found.', 404);
   if (submission.submitted_at) throw createError('This submission has already been finalized.', 409, 'SUBMISSION_ALREADY_FINALIZED');
@@ -1135,8 +1141,13 @@ export function finalizePublicSubmission(publicToken) {
   const linkedTask = getLinkedPhotographerTask(request);
   if (linkedTask) {
     const nextVersion = Number(linkedTask.currentDeliveryVersion || 0) + 1;
+    // An Account Manager actively reviewing/editing this task owns the status
+    // field until they act on it — a concurrent photographer resubmission
+    // must not silently kick them out of that session (it still gets a new
+    // delivery version below, just without clobbering task.status).
+    const preserveActiveReview = ['am_editing', 'under_review'].includes(String(linkedTask.status || '').toLowerCase());
     updateRows('photographer_tasks', [{ column: 'id', value: linkedTask.id }], {
-      status: 'submitted',
+      ...(preserveActiveReview ? {} : { status: 'submitted' }),
       currentDeliveryVersion: nextVersion,
       submittedAt: timestamp,
       updatedAt: timestamp

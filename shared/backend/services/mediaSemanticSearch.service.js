@@ -4,6 +4,24 @@ import { createSignedMediaAccessPath } from './mediaAccessToken.service.js';
 import { hybridRank } from './mediaSearchRanking.service.js';
 import { env } from '../config/env.js';
 
+const semanticPermissionsByRole = {
+  manager: ['media.view_all_departments'],
+  studio: ['media.view_studio'],
+  studio_admin: ['media.view_studio', 'studio.media.view_all'],
+  super_admin: ['*'],
+};
+
+export function assertInternalSemanticMediaAccess(actor) {
+  const allowedPermissions = semanticPermissionsByRole[actor?.role] || [];
+  const actorPermissions = Array.isArray(actor?.permissions) ? actor.permissions : [];
+  if (!allowedPermissions.length || !(actorPermissions.includes('*') || actorPermissions.some((permission) => allowedPermissions.includes(permission)))) {
+    const error = new Error('Semantic media search is not enabled for this role.');
+    error.status = 403;
+    error.code = 'SEMANTIC_MEDIA_SEARCH_ROLE_DISABLED';
+    throw error;
+  }
+}
+
 function clampLimit(limit) {
   const value = Number(limit || 50);
   if (!Number.isFinite(value)) return 50;
@@ -96,6 +114,7 @@ function cleanDate(value) {
 }
 
 export async function searchMediaSemantically(input, actor) {
+  assertInternalSemanticMediaAccess(actor);
   const startedAt = performance.now();
   const trimmedQuery = String(input.query || '').replace(/\s+/g, ' ').trim();
   if (!trimmedQuery) {

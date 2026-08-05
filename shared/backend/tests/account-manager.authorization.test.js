@@ -97,6 +97,7 @@ insertRows('studio_pr_package_items', { packageVersionId: privatePackageVersion.
 let server;
 let baseUrl;
 let cookie;
+let csrfToken;
 
 test('HTTP setup authenticates against the isolated database', async () => {
   server = app.listen(0, '127.0.0.1');
@@ -108,8 +109,12 @@ test('HTTP setup authenticates against the isolated database', async () => {
     body: JSON.stringify({ username: 'account.manager', password: 'account123' })
   });
   assert.equal(response.status, 201);
-  cookie = response.headers.get('set-cookie').split(';')[0];
-  assert.ok(cookie.startsWith('paradigm_session='));
+  const setCookies = response.headers.getSetCookie?.() || [response.headers.get('set-cookie')];
+  cookie = setCookies.filter(Boolean).map((value) => value.split(';')[0]).join('; ');
+  csrfToken = response.headers.get('x-csrf-token');
+  assert.match(cookie, /paradigm_session=/);
+  assert.match(cookie, /paradigm_csrf=/);
+  assert.ok(csrfToken);
 });
 
 test('dashboard route requires authentication and returns the authenticated Account Manager portfolio', async () => {
@@ -220,6 +225,26 @@ test('normal Account Manager cannot access team-management service or API', asyn
 test('legacy global media workspace denies Account Managers', async () => {
   const response = await fetch(`${baseUrl}/api/media/workspace`, { headers: { cookie } });
   assert.equal(response.status, 403);
+});
+
+test('shared OneDrive, semantic search, and generic access links deny Account Managers', async () => {
+  const oneDrive = await fetch(`${baseUrl}/api/onedrive/search`, { headers: { cookie } });
+  assert.equal(oneDrive.status, 403);
+
+  for (const path of ['/api/media/search', '/api/media/search/semantic', '/api/media/00000000-0000-4000-8000-000000000001/access-links']) {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+      body: JSON.stringify({ query: 'unpublished client media' })
+    });
+    assert.equal(response.status, 403, path);
+    const payload = await response.json();
+    assert.notEqual(payload.code, 'CSRF_TOKEN_INVALID', path);
+  }
+
+  const scoped = await fetch(`${baseUrl}/api/account-manager/media`, { headers: { cookie } });
+  assert.equal(scoped.status, 200);
+  assert.doesNotMatch(JSON.stringify(await scoped.json()), /private\.jpg|Private Other Client/);
 });
 
 test('Account Managers cannot read or change OneDrive administration endpoints', async () => {

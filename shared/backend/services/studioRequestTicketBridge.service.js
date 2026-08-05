@@ -52,6 +52,9 @@ function safeAttachments(value) {
 
 function ticketCategory(requestType) {
   const type = normalizeStatusCode(requestType);
+  if (type.includes('pricing')) return 'Pricing';
+  if (type.includes('design')) return 'Design';
+  if (type.includes('proposal')) return 'Proposal';
   if (type.includes('revision') || type.includes('update')) return 'Revision Request';
   if (type.includes('metadata')) return 'Metadata';
   if (type.includes('upload')) return 'Media Upload';
@@ -294,6 +297,24 @@ const TICKET_STATUS_TO_REQUEST_STATUS = new Map([
   ['cancelled', 'cancelled']
 ]);
 
+// Once Studio finishes the auto-created video-production request for an
+// approved photography delivery, the event's media collection closes:
+// no more photographer uploads or Account Manager category edits (enforced
+// in photographerUpload.service.js and accountManagerCommercial.service.js's
+// assertReviewableTask). Idempotent via the event's own mediaClosed flag —
+// safe to call on every ticket sync, not just the first time it completes.
+function closeEventMediaIfVideoRequestCompleted(request) {
+  if (!request || request.requestType !== 'video_production' || request.status !== 'completed') return;
+  const event = listRows('events', { filters: [{ column: 'id', value: request.eventId }], single: true }).data;
+  if (!event || event.mediaClosed) return;
+  updateRows('events', [{ column: 'id', value: request.eventId }], {
+    mediaClosed: true,
+    mediaClosedAt: nowIso(),
+    mediaClosedBy: `studio_request:${request.id}`,
+    updatedAt: nowIso()
+  });
+}
+
 export function syncStudioRequestStatusFromTicket(ticket, actor = null) {
   let request = getLinkedRequestForTicket(ticket);
   const target = TICKET_STATUS_TO_REQUEST_STATUS.get(normalizeStatusCode(ticket?.status));
@@ -311,6 +332,7 @@ export function syncStudioRequestStatusFromTicket(ticket, actor = null) {
       ...(nextStatus === 'completed' ? { completedAt: timestamp } : {})
     }).data[0] || request;
   }
+  closeEventMediaIfVideoRequestCompleted(request);
   return request;
 }
 

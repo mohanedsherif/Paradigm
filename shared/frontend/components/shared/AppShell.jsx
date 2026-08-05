@@ -314,6 +314,7 @@ export function AppShell({ config }) {
       'Review Queue': { value: navigationSummary.mediaWaitingReview + navigationSummary.revisionRequests, urgent: navigationSummary.revisionRequests },
       'PR Approvals': { value: navigationSummary.packagesWaitingApproval, urgent: navigationSummary.packagesWaitingApproval },
       Tickets: { value: navigationSummary.unreadTicketMessages + navigationSummary.urgentTickets, urgent: navigationSummary.urgentTickets },
+      Requests: { value: navigationSummary.unreadTicketMessages + navigationSummary.urgentTickets, urgent: navigationSummary.urgentTickets },
       'Upload Activity': { value: navigationSummary.failedUploads, warning: navigationSummary.failedUploads },
       'OneDrive Status': { value: navigationSummary.oneDriveErrors, warning: navigationSummary.oneDriveErrors },
       Announcements: { value: navigationSummary.scheduledAnnouncements }
@@ -330,9 +331,9 @@ export function AppShell({ config }) {
       'My Tasks': { value: navigationSummary.activeTasks, urgent: navigationSummary.overdueTasks },
       'Review Requests': { value: navigationSummary.reviewRequests, urgent: navigationSummary.reviewRequests },
       Tickets: { value: navigationSummary.unreadTicketMessages },
+      Requests: { value: navigationSummary.unreadTicketMessages },
       'Upload Activity': { value: navigationSummary.failedUploads, warning: navigationSummary.failedUploads },
       Notifications: { value: navigationSummary.unreadNotifications },
-      Trash: { value: navigationSummary.trashItems }
     };
     if (!['studio', 'studioAdmin', 'accountManager'].includes(config.key)) return null;
     const badge = config.key === 'accountManager' ? map[path] : map[label];
@@ -341,12 +342,6 @@ export function AppShell({ config }) {
   }
 
   function primaryAction() {
-    if (config.key === 'accountManager' && location.pathname === '/account-manager/dashboard') {
-      const permissions = new Set(user?.permissions || []);
-      if (permissions.has('*') || permissions.has('account_manager.studio_requests.create') || permissions.has('requests.create_studio')) {
-        return <button className="primary-button portal-header-action" type="button" onClick={() => navigate('/account-manager/studio-requests/new')}>{t('accountManager.actions.createStudioRequest')}</button>;
-      }
-    }
     const actions = {
       media: ['Upload Media', '/studio/upload'],
       upload: ['View Upload Activity', '/studio/uploads'],

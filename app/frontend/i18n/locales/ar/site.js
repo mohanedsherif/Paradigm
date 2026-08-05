@@ -67,13 +67,13 @@ export default {
   portals: {
     studio: {
       title: 'بوابة الاستوديو', breadcrumb: 'الاستوديو',
-      nav: { dashboard: 'لوحة التحكم', calendar: 'Calendar', tasks: 'مهامي', media: 'مكتبة الوسائط', publish: 'النشر', uploads: 'نشاط الرفع', notifications: 'الإشعارات', archive: 'الأرشيف', trash: 'سلة المحذوفات' },
-      pages: { dashboard: 'لوحة تحكم الاستوديو', calendar: 'Calendar', tasks: 'مهامي', media: 'مكتبة الوسائط', publish: 'النشر لمسؤول الحساب', uploads: 'نشاط الرفع', notifications: 'الإشعارات', archive: 'الأرشيف', trash: 'سلة المحذوفات' }
+      nav: { dashboard: 'لوحة التحكم', calendar: 'Calendar', tasks: 'مهامي', requests: 'الطلبات', media: 'مكتبة الوسائط', upload_data: 'رفع البيانات', publish: 'النشر', uploads: 'نشاط الرفع', notifications: 'الإشعارات', archive: 'الأرشيف', trash: 'سلة المحذوفات' },
+      pages: { dashboard: 'لوحة تحكم الاستوديو', calendar: 'Calendar', tasks: 'مهامي', requests: 'الطلبات', media: 'مكتبة الوسائط', upload_data: 'رفع البيانات', publish: 'النشر لمسؤول الحساب', uploads: 'نشاط الرفع', notifications: 'الإشعارات', archive: 'الأرشيف', trash: 'سلة المحذوفات' }
     },
     studioAdmin: {
       title: 'بوابة إدارة الاستوديو', breadcrumb: 'إدارة الاستوديو',
-      nav: { dashboard: 'لوحة التحكم', calendar: 'Calendar', progress: 'تقدم الاستوديو', events: 'الفعاليات', tasks: 'مهام الفريق', team: 'إدارة الفريق', tasks_assign: 'إسناد مهمة', media: 'مكتبة الوسائط', reviews: 'قائمة المراجعة', pr_approvals: 'موافقات العلاقات العامة', publications: 'نشر الحزم', tickets: 'التذاكر', announcements: 'الإعلانات', uploads: 'نشاط الرفع', activity: 'سجلات النشاط' },
-      pages: { dashboard: 'لوحة تحكم إدارة الاستوديو', calendar: 'Calendar', events: 'إدارة فعاليات الاستوديو', tasks: 'مهام فريق الاستوديو', team: 'إدارة فريق الاستوديو', tickets: 'التذاكر', tasks_assign: 'إسناد مهمة للاستوديو', media: 'مكتبة وسائط الاستوديو', progress: 'تقدم الاستوديو', reviews: 'قائمة مراجعة الوسائط والحزم', pr_approvals: 'موافقات حزم العلاقات العامة', publications: 'نشر حزم الاستوديو', announcements: 'إعلانات الاستوديو', uploads: 'نشاط رفع الاستوديو', activity: 'سجلات نشاط الاستوديو' }
+      nav: { dashboard: 'لوحة التحكم', calendar: 'Calendar', progress: 'تقدم الاستوديو', events: 'الفعاليات', tasks: 'مهام الفريق', team: 'إدارة الفريق', tasks_assign: 'إسناد مهمة', media: 'مكتبة الوسائط', reviews: 'قائمة المراجعة', pr_approvals: 'موافقات العلاقات العامة', publications: 'نشر الحزم', requests: 'الطلبات', tickets: 'التذاكر', announcements: 'الإعلانات', uploads: 'نشاط الرفع', activity: 'سجلات النشاط' },
+      pages: { dashboard: 'لوحة تحكم إدارة الاستوديو', calendar: 'Calendar', events: 'إدارة فعاليات الاستوديو', tasks: 'مهام فريق الاستوديو', team: 'إدارة فريق الاستوديو', requests: 'طلبات مسؤولي الحسابات', tickets: 'التذاكر', tasks_assign: 'إسناد مهمة للاستوديو', media: 'مكتبة وسائط الاستوديو', progress: 'تقدم الاستوديو', reviews: 'قائمة مراجعة الوسائط والحزم', pr_approvals: 'موافقات حزم العلاقات العامة', publications: 'نشر حزم الاستوديو', announcements: 'إعلانات الاستوديو', uploads: 'نشاط رفع الاستوديو', activity: 'سجلات نشاط الاستوديو' }
     },
     manager: {
       title: 'بوابة المدير', breadcrumb: 'الإدارة',
@@ -92,8 +92,8 @@ export default {
     },
     admin: {
       title: 'بوابة مسؤول النظام / تقنية المعلومات', breadcrumb: 'إدارة النظام',
-      nav: { dashboard: 'لوحة التحكم', calendar: 'Calendar', users: 'إدارة المستخدمين', tasks: 'إدارة المهام', roles: 'إدارة الأدوار', permissions: 'إدارة الصلاحيات', departments: 'إدارة الأقسام', security: 'إعدادات الأمان', '2fa': 'إعدادات المصادقة الثنائية', password_policy: 'سياسة كلمات المرور', notifications: 'إعدادات الإشعارات', email_templates: 'قوالب البريد الإلكتروني', microsoft: 'تكامل Microsoft', system_logs: 'سجلات النظام', configuration: 'إعدادات النظام' },
-      pages: { dashboard: 'لوحة تحكم الإدارة', calendar: 'Calendar', users: 'إدارة المستخدمين', tasks: 'إدارة المهام', roles: 'إدارة الأدوار', permissions: 'إدارة الصلاحيات', departments: 'إدارة الأقسام', security: 'إعدادات الأمان', '2fa': 'إعدادات المصادقة الثنائية', password_policy: 'سياسة كلمات المرور', notifications: 'إعدادات الإشعارات', email_templates: 'قوالب البريد الإلكتروني', microsoft: 'تكامل Microsoft', system_logs: 'سجلات النظام', configuration: 'إعدادات النظام' }
+      nav: { dashboard: 'لوحة التحكم', calendar: 'Calendar', users: 'إدارة المستخدمين', tasks: 'إدارة المهام', roles: 'إدارة الأدوار', permissions: 'إدارة الصلاحيات', departments: 'إدارة الأقسام', media: 'مكتبة الوسائط', security: 'إعدادات الأمان', '2fa': 'إعدادات المصادقة الثنائية', password_policy: 'سياسة كلمات المرور', notifications: 'إعدادات الإشعارات', email_templates: 'قوالب البريد الإلكتروني', microsoft: 'تكامل Microsoft', system_logs: 'سجلات النظام', configuration: 'إعدادات النظام' },
+      pages: { dashboard: 'لوحة تحكم الإدارة', calendar: 'Calendar', users: 'إدارة المستخدمين', tasks: 'إدارة المهام', roles: 'إدارة الأدوار', permissions: 'إدارة الصلاحيات', departments: 'إدارة الأقسام', media: 'مكتبة الوسائط', security: 'إعدادات الأمان', '2fa': 'إعدادات المصادقة الثنائية', password_policy: 'سياسة كلمات المرور', notifications: 'إعدادات الإشعارات', email_templates: 'قوالب البريد الإلكتروني', microsoft: 'تكامل Microsoft', system_logs: 'سجلات النظام', configuration: 'إعدادات النظام' }
     }
   },
   dashboard: {

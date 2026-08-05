@@ -389,8 +389,8 @@ export function buildApplicationRecords(baseDate = new Date()) {
       { id: 'photographer-task-2', taskNumber: 'PHT-26002', eventId: 'event-palm-menu', clientId: 'client-palm', assignedBy: 13, accountManagerId: 13, photographerName: 'Yara Tohamy', photographerEmail: 'yara@framehouse.example', photographerPhone: '+20 100 555 0102', photographerAgency: 'Framehouse Egypt', instructions: 'Upload food hero, detail, and chef action folders.', uploadDeadline: iso(baseDate, -4, 22), status: 'ready', createdAt: iso(baseDate, -10), updatedAt: iso(baseDate, -4) }
     ],
     photographer_upload_requests: [
-      { id: 'upload-request-1', photographerTaskId: 'photographer-task-1', eventId: 'event-nile-launch', status: 'active', expiresAt: iso(baseDate, 1, 20), createdBy: 6, createdAt: iso(baseDate, -4) },
-      { id: 'upload-request-2', photographerTaskId: 'photographer-task-2', eventId: 'event-palm-menu', status: 'submitted', expiresAt: iso(baseDate, -4, 22), createdBy: 13, submittedAt: iso(baseDate, -5), createdAt: iso(baseDate, -10) }
+      { id: 'upload-request-1', photographer_task_id: 'photographer-task-1', eventId: 'event-nile-launch', status: 'active', expiresAt: iso(baseDate, 1, 20), createdBy: 6, createdAt: iso(baseDate, -4) },
+      { id: 'upload-request-2', photographer_task_id: 'photographer-task-2', eventId: 'event-palm-menu', status: 'submitted', expiresAt: iso(baseDate, -4, 22), createdBy: 13, submittedAt: iso(baseDate, -5), createdAt: iso(baseDate, -10) }
     ],
     proposals: [
       { id: 'proposal-1', proposalNumber: 'PRP-26001', clientId: 'client-crescent', eventId: 'event-crescent-forum', title: 'Crescent SME Forum Coverage', ownerUserId: 14, createdBy: 14, status: 'draft', totalAmount: 185000, currency: 'EGP', validUntil: day(baseDate, 10), createdAt: iso(baseDate, -3), updatedAt: timestamp },

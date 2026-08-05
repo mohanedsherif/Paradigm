@@ -65,6 +65,9 @@ test('direct submitted request creates a Studio-owned linked ticket and ticket n
   assert.ok(submittedNotifications.length >= 1);
   assert.ok(submittedNotifications.every((item) => item.resourceType === 'ticket'));
   assert.ok(submittedNotifications.every((item) => String(item.userId) !== String(accountManager.id)));
+  const studioAdminNotification = submittedNotifications.find((item) => String(item.userId) === String(studioAdmin.id));
+  assert.ok(studioAdminNotification);
+  assert.equal(authorizeNotificationOpen(studioAdminNotification.id, studioAdmin).destination, `/studio-admin/requests?request=${ticket.id}`);
   assert.ok(!listStudioTickets(accountManager).some((item) => String(item.id) === String(ticket.id)));
 });
 
@@ -214,6 +217,47 @@ test('a Studio-created ticket cannot forge a request link using related resource
   assert.ok(!listRows('shared_request_messages').data.some((item) => item.content === 'FORGED CROSS-BOUNDARY MESSAGE'));
   const rawRequest = listRows('studio_requests', { filters: [{ column: 'id', value: unlinkedRequest.id }], single: true }).data;
   assert.equal(rawRequest.studioTicketId, undefined);
+});
+
+test('pricing, design, and proposal requests use clear Studio categories and safe assignment', () => {
+  const cases = [
+    ['PRICING_REQUEST', 'Pricing'],
+    ['DESIGN_REQUEST', 'Design'],
+    ['PROPOSAL_REQUEST', 'Proposal']
+  ];
+
+  for (const [requestType, expectedCategory] of cases) {
+    const request = createAccountManagerStudioRequest(accountManager, {
+      clientId: 'client-001',
+      eventId: 'event-001',
+      assignedStudioAdminId: studioAdmin.id,
+      title: `${expectedCategory} workflow request`,
+      requestType,
+      instructions: `Prepare the ${expectedCategory.toLowerCase()} response.`,
+      priority: 'normal',
+      deadline: '2026-08-25',
+      categories: [expectedCategory.toLowerCase()],
+      status: 'submitted'
+    });
+    const ticket = listRows('studio_tickets', { filters: [{ column: 'id', value: request.studioTicketId }], single: true }).data;
+    assert.equal(ticket.category, expectedCategory);
+  }
+
+  const pricingTicket = listRows('studio_tickets').data.find((ticket) => ticket.category === 'Pricing');
+  const assigned = updateStudioTicket(pricingTicket.id, { assignedEmployeeId: studioEmployee.id, status: 'Assigned' }, studioAdmin);
+  assert.equal(Number(assigned.assignedEmployeeId), Number(studioEmployee.id));
+  const assignmentNotification = listRows('notifications').data.find((item) => (
+    item.type === 'TASK_ASSIGNED'
+    && item.resourceType === 'ticket'
+    && String(item.resourceId) === String(pricingTicket.id)
+    && String(item.userId) === String(studioEmployee.id)
+  ));
+  assert.ok(assignmentNotification);
+  assert.equal(authorizeNotificationOpen(assignmentNotification.id, studioEmployee).destination, `/studio/requests?request=${pricingTicket.id}`);
+  assert.throws(
+    () => updateStudioTicket(pricingTicket.id, { assignedEmployeeId: accountManager.id }, studioAdmin),
+    (error) => error.status === 400
+  );
 });
 
 after(() => {

@@ -2,11 +2,23 @@ import { getMediaMetadataById } from '../db/repositories/media.repository.js';
 import { getItemContentBuffer } from './graphDrive.service.js';
 import { createSignedMediaAccessPath, verifySignedMediaAccess } from './mediaAccessToken.service.js';
 
-const elevatedRoles = new Set(['super_admin', 'manager', 'studio_admin', 'account_manager_admin']);
-const mediaRoles = new Set(['manager', 'studio', 'studio_admin', 'account_manager', 'account_manager_admin']);
+const elevatedRoles = new Set(['super_admin', 'manager', 'studio_admin']);
+const mediaPermissionsByRole = {
+  super_admin: ['*'],
+  manager: ['media.view_all_departments'],
+  studio: ['media.view_studio'],
+  studio_admin: ['media.view_studio', 'studio.media.view_all'],
+};
 
 function actorProfileId(actor) {
   return String(actor?.profileId || actor?.id || '').trim();
+}
+
+function actorHasInternalMediaPermission(actor) {
+  const allowedPermissions = mediaPermissionsByRole[actor?.role] || [];
+  const actorPermissions = Array.isArray(actor?.permissions) ? actor.permissions : [];
+  return allowedPermissions.length > 0
+    && (actorPermissions.includes('*') || actorPermissions.some((permission) => allowedPermissions.includes(permission)));
 }
 
 function createError(message, status = 403, code = 'MEDIA_ACCESS_DENIED') {
@@ -17,9 +29,9 @@ function createError(message, status = 403, code = 'MEDIA_ACCESS_DENIED') {
 }
 
 export function actorCanAccessMedia(media, actor) {
-  if (!media || media.status !== 'ACTIVE') return false;
+  if (!media || media.status !== 'ACTIVE' || String(media.source_status || 'available') !== 'available') return false;
+  if (!actorHasInternalMediaPermission(actor)) return false;
   if (elevatedRoles.has(actor?.role)) return true;
-  if (!mediaRoles.has(actor?.role)) return false;
 
   const profileId = actorProfileId(actor);
   if (!profileId) return false;
@@ -28,14 +40,13 @@ export function actorCanAccessMedia(media, actor) {
     return String(media.uploaded_by || '') === profileId;
   }
 
-  if (actor.role === 'account_manager') {
-    return String(media.client_account_manager_id || '') === profileId;
-  }
-
   return false;
 }
 
 export async function assertMediaAccess(mediaId, actor) {
+  if (!actorHasInternalMediaPermission(actor)) {
+    throw createError('Media access links are not enabled for this role.', 403, 'MEDIA_ACCESS_ROLE_DISABLED');
+  }
   const media = await getMediaMetadataById(mediaId);
   if (!media) throw createError('Media item was not found.', 404, 'MEDIA_NOT_FOUND');
   if (!actorCanAccessMedia(media, actor)) {
@@ -68,7 +79,7 @@ export async function getSignedMediaContent({ mediaId, mode, query }) {
   });
 
   const media = await getMediaMetadataById(mediaId);
-  if (!media || media.status !== 'ACTIVE') throw createError('Media item was not found.', 404, 'MEDIA_NOT_FOUND');
+  if (!media || media.status !== 'ACTIVE' || String(media.source_status || 'available') !== 'available') throw createError('Media item was not found.', 404, 'MEDIA_NOT_FOUND');
   if (!media.onedrive_drive_id || !media.onedrive_item_id) {
     throw createError('Media item is missing OneDrive storage identifiers.', 409, 'MEDIA_STORAGE_REFERENCE_MISSING');
   }

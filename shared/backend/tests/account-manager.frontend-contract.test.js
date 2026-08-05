@@ -13,6 +13,7 @@ test('Account Manager navigation is workflow-grouped and team access is permissi
   assert.deepEqual(accountManagerNavigationItems.map((item) => item.label), [
     'Dashboard',
     'My Tasks',
+    'Calendar',
     'Clients & Events',
     'Event Media',
     'Published Packages',
@@ -44,6 +45,7 @@ test('Account Manager navigation is workflow-grouped and team access is permissi
 
 test('Account Manager route matching selects one item for exact and nested routes', () => {
   assert.equal(findActiveAccountManagerNavigation('/account-manager/dashboard')?.id, 'dashboard');
+  assert.equal(findActiveAccountManagerNavigation('/account-manager/calendar')?.id, 'calendar');
   assert.equal(findActiveAccountManagerNavigation('/account-manager/packages/123/review')?.id, 'packages');
   assert.equal(findActiveAccountManagerNavigation('/account-manager/studio-requests/new')?.id, 'studioRequests');
   assert.equal(findActiveAccountManagerNavigation('/account-manager/studio-requests/456')?.id, 'studioRequests');
@@ -166,6 +168,25 @@ test('Account Manager light mode covers shared route surfaces and media failures
   assert.match(mediaPage, /authorized-media-placeholder/);
   assert.match(english, /previewUnavailable/);
   assert.match(arabic, /previewUnavailable/);
+});
+
+test('Account Management media routes stay on scoped portal implementations', () => {
+  const portal = read('shared/frontend/portals/PortalPage.jsx');
+  const mediaPage = read('departments/account-management/frontend/pages/MediaDeliveryPages.jsx');
+  const accountManagerApi = read('departments/account-management/frontend/services/accountManagerApi.js');
+  const adminPortal = read('departments/account-management/frontend/AccountManagerAdminPortalPage.jsx');
+  const adminPages = read('departments/account-management/frontend/pages/AccountManagerAdminMonitoringPages.jsx');
+  const adminApi = read('departments/account-management/frontend/services/accountManagerAdminApi.js');
+
+  const accountManagerDispatch = portal.indexOf("if (config.key === 'accountManager')");
+  const sharedMediaDispatch = portal.indexOf("slug === 'media'");
+  assert.ok(accountManagerDispatch >= 0 && accountManagerDispatch < sharedMediaDispatch);
+  const sharedMediaBlock = portal.slice(sharedMediaDispatch, portal.indexOf("if (config.key === 'admin'", sharedMediaDispatch));
+  assert.doesNotMatch(sharedMediaBlock, /accountManager/);
+  assert.doesNotMatch(`${mediaPage}\n${accountManagerApi}`, /SemanticMediaSearchPanel|OneDriveImageSearchPanel|semanticMediaSearch|listOneDriveFiles/);
+  assert.match(adminPortal, /case 'media': return <AccountManagerAdminMonitoringPage type="media"/);
+  assert.match(adminPages, /media:\s*\{ loader: accountManagerAdminApi\.media/);
+  assert.match(adminApi, /media:\s*\(params\) => get\('media'/);
 });
 
 test('Light mode keeps authentication and session-state screens readable', () => {

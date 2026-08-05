@@ -5,8 +5,9 @@ import { deletePortalResource, getPortalResource, patchPortalResource, postPorta
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import Folder from '../components/Folder.jsx';
-import { StudioTeamManagementPage } from './StudioCollaborationPages.jsx';
+import { StudioTeamManagementPage, StudioTicketsPage } from './StudioCollaborationPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
+import { useAuth } from '../auth/AuthProvider.jsx';
 
 const priorities = ['low', 'normal', 'medium', 'high', 'urgent'];
 const statuses = ['pending', 'assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'approved', 'completed', 'cancelled'];
@@ -1277,8 +1278,9 @@ function ReassignTasksPage({ tasks, employees, refresh }) {
   );
 }
 
-function StudioMediaLibraryPage() {
+export function OneDriveMediaLibraryPage() {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const locale = getLocale(i18n);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialFilters = {
@@ -1304,6 +1306,9 @@ function StudioMediaLibraryPage() {
   const [previewItem, setPreviewItem] = useState(null);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [resultTotal, setResultTotal] = useState(0);
+  const [archivingId, setArchivingId] = useState('');
+  const [archivedIds, setArchivedIds] = useState(() => new Set());
+  const [archiveMessage, setArchiveMessage] = useState('');
   const requestSequence = useRef(0);
   const examples = ['Paradigm', 'Cairo ICT', 'podium', 'registration counter', '2026-07-20', 'Four Seasons', 'backdrop'];
   const categories = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
@@ -1411,6 +1416,18 @@ function StudioMediaLibraryPage() {
   }, []);
 
   useEffect(() => {
+    if (user?.role !== 'studio') return undefined;
+    let cancelled = false;
+    getPortalResource('studio/archive', { forceRefresh: true })
+      .then((response) => {
+        if (cancelled) return;
+        setArchivedIds(new Set((response.data || []).map((item) => item.oneDriveItemId || item.currentVersion?.oneDriveItemId).filter(Boolean)));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [user?.role]);
+
+  useEffect(() => {
     if (!previewItem) return undefined;
     const previousOverflow = document.body.style.overflow;
     const closeOnEscape = (event) => {
@@ -1477,6 +1494,32 @@ function StudioMediaLibraryPage() {
 
   function copyCurrentFolderUrl() {
     navigator.clipboard?.writeText(window.location.href);
+  }
+
+  async function saveToArchive(item) {
+    setArchivingId(item.id);
+    setArchiveMessage('');
+    try {
+      await postPortalResource('studio/archive', {
+        driveId: item.driveId,
+        itemId: item.id,
+        name: item.name,
+        mimeType: item.mimeType,
+        size: item.size,
+        folderPath: item.folderPath,
+        webUrl: item.webUrl,
+        event: item.event,
+        category: item.category,
+        location: item.location,
+        reason: 'Saved for later from the Media Library'
+      });
+      setArchivedIds((current) => new Set([...current, item.id]));
+      setArchiveMessage(`${item.name} was saved to Archive.`);
+    } catch (requestError) {
+      setArchiveMessage(requestError.message || 'Unable to save this item to Archive.');
+    } finally {
+      setArchivingId('');
+    }
   }
 
   return (
@@ -1550,6 +1593,7 @@ function StudioMediaLibraryPage() {
       ) : null}
 
       {error ? <section className="portal-panel"><EmptyState title={t('studioAdmin.media.loadError')} message={error} /></section> : null}
+      {archiveMessage ? <div className="studio-media-archive-message" role="status">{archiveMessage}</div> : null}
       {loading ? <LoadingState label={t('studioAdmin.media.loading')} /> : null}
       {!loading && !error && !items.length ? <section className="portal-panel"><EmptyState title={t('studioAdmin.media.empty')} message={t('studioAdmin.media.emptyDescription')} /></section> : null}
 
@@ -1609,6 +1653,7 @@ function StudioMediaLibraryPage() {
                     : <button type="button" className="text-button" onClick={() => setPreviewItem(item)}>{t('studioAdmin.media.preview')}</button>}
                   {item.webUrl ? <a className="text-button" href={item.webUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.open')}</a> : null}
                   {item.downloadUrl ? <a className="text-button" href={item.downloadUrl} download={item.name}>{t('studioAdmin.media.downloadFile')}</a> : null}
+                  {user?.role === 'studio' && item.type !== 'folder' ? <button type="button" className="text-button" disabled={archivingId === item.id || archivedIds.has(item.id)} onClick={() => saveToArchive(item)}>{archivedIds.has(item.id) ? '♥ Archived' : archivingId === item.id ? 'Saving…' : '♡ Save to Archive'}</button> : null}
                   <button type="button" className="text-button" onClick={() => copyLink(item)}>{t('studioAdmin.media.copyLink')}</button>
                 </div>
               </article>
@@ -3115,7 +3160,8 @@ function StudioAdminDataPage({ slug, title, config }) {
     'tasks/assign': <AssignTaskPage employees={employees} refresh={refresh} />,
     tasks: <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
     team: <StudioTeamManagementPage members={teamDashboard.members} stats={teamDashboard.stats} />,
-    media: <StudioMediaLibraryPage />,
+    requests: <StudioTicketsPage scope="studio-admin" mode="requests" employees={employees} />,
+    media: <OneDriveMediaLibraryPage />,
     progress: <StudioProgressPage employees={employees} />,
     reviews: <><ReviewReadyMediaPage refresh={refresh} /><StudioPortalPage slug="reviews" /></>,
     publications: <StudioPortalPage slug="publish" />,

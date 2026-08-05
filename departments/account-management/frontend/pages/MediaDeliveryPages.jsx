@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import { listOneDriveFiles, resolveApiAssetUrl } from '@shared/services/api.js';
+import { resolveApiAssetUrl } from '@shared/services/api.js';
 import { accountManagerApi, asAccountManagerList } from '../services/accountManagerApi.js';
 import {
   AccountManagerActionMessage,
@@ -42,160 +42,6 @@ function AuthorizedMediaPreview({ media, large = false }) {
 
 function mediaVersionIdForAction(media) {
   return media?.mediaVersionId || String(media?.id || '').replace(/^published:/, '');
-}
-
-function isOneDriveImage(item) {
-  const mimeType = String(item?.file?.mimeType || '').toLowerCase();
-  const name = String(item?.name || '').toLowerCase();
-  return Boolean(item?.image) || mimeType.startsWith('image/') || /\.(avif|gif|heic|jpeg|jpg|png|webp)$/i.test(name);
-}
-
-function oneDriveThumbnail(item) {
-  const thumbnail = item?.thumbnails?.[0];
-  return thumbnail?.large?.url || thumbnail?.medium?.url || thumbnail?.small?.url || '';
-}
-
-function formatFileSize(value) {
-  const size = Number(value || 0);
-  if (!size) return '';
-  if (size >= 1024 * 1024 * 1024) return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-  if (size >= 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-  if (size >= 1024) return `${Math.round(size / 1024)} KB`;
-  return `${size} B`;
-}
-
-function OneDriveImageSearchPanel() {
-  const { t } = useTranslation();
-  const [form, setForm] = useState({ search: '', path: '' });
-  const [state, setState] = useState({ loading: false, error: '', items: [], searched: false });
-
-  async function submit(event) {
-    event.preventDefault();
-    const search = form.search.trim();
-    if (!search) return;
-    setState({ loading: true, error: '', items: [], searched: true });
-    try {
-      const response = await listOneDriveFiles({ search, path: form.path.trim() });
-      const items = (response?.data?.items || response?.items || []).filter(isOneDriveImage);
-      setState({ loading: false, error: '', items, searched: true });
-    } catch (error) {
-      setState({ loading: false, error: error?.message || String(error), items: [], searched: true });
-    }
-  }
-
-  return (
-    <AccountManagerSection title={t('accountManager.media.oneDriveSearch')} description={t('accountManager.media.oneDriveSearchDescription')}>
-      <form className="onedrive-media-search" onSubmit={submit}>
-        <AccountManagerField label={t('accountManager.media.searchName')}><input dir="auto" value={form.search} onChange={(event) => setForm({ ...form, search: event.target.value })} placeholder={t('accountManager.media.searchPlaceholder')} /></AccountManagerField>
-        <AccountManagerField label={t('accountManager.media.folderPath')}><input value={form.path} onChange={(event) => setForm({ ...form, path: event.target.value })} placeholder={t('accountManager.media.folderPathPlaceholder')} /></AccountManagerField>
-        <button className="primary-button" type="submit" disabled={state.loading || !form.search.trim()}>{state.loading ? t('accountManager.media.searching') : t('accountManager.media.searchOneDrive')}</button>
-      </form>
-      {state.error ? <p className="message--warning" role="alert">{state.error}</p> : null}
-      {state.searched && !state.loading && !state.error && !state.items.length ? <p className="muted-copy">{t('accountManager.media.noOneDriveImages')}</p> : null}
-      {state.items.length ? (
-        <div className="onedrive-media-grid">
-          {state.items.map((item) => {
-            const thumbnail = oneDriveThumbnail(item);
-            return (
-              <article className="onedrive-media-card" key={item.id}>
-                <div className="onedrive-media-card__preview">
-                  {thumbnail ? <img src={thumbnail} alt={item.name} loading="lazy" /> : <div className="authorized-media-placeholder"><strong>{item.name}</strong><span>{t('accountManager.media.previewUnavailable')}</span></div>}
-                </div>
-                <div className="onedrive-media-card__body">
-                  <strong>{item.name}</strong>
-                  <span>{[formatFileSize(item.size), formatAccountManagerDate(item.lastModifiedDateTime)].filter(Boolean).join(' / ')}</span>
-                  {item.webUrl ? <a className="secondary-button" href={item.webUrl} target="_blank" rel="noreferrer">{t('accountManager.media.openInOneDrive')}</a> : null}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      ) : null}
-    </AccountManagerSection>
-  );
-}
-
-function SemanticMediaSearchPanel() {
-  const { t } = useTranslation();
-  const [form, setForm] = useState({
-    query: '',
-    clientId: '',
-    eventId: '',
-    category: '',
-    location: '',
-    dateFrom: '',
-    dateTo: '',
-    fileType: '',
-  });
-  const [state, setState] = useState({ loading: false, error: '', items: [], searched: false, model: '' });
-
-  async function submit(event) {
-    event.preventDefault();
-    const query = form.query.trim();
-    if (!query) return;
-    setState({ loading: true, error: '', items: [], searched: true, model: '' });
-    try {
-      const response = await accountManagerApi.semanticMediaSearch({
-        query,
-        clientId: form.clientId.trim(),
-        eventId: form.eventId.trim(),
-        category: form.category.trim(),
-        location: form.location.trim(),
-        dateFrom: form.dateFrom,
-        dateTo: form.dateTo,
-        fileType: form.fileType,
-        limit: 24,
-      });
-      setState({
-        loading: false,
-        error: '',
-        items: response?.items || [],
-        searched: true,
-        model: [response?.modelName, response?.modelVersion].filter(Boolean).join(' / '),
-      });
-    } catch (error) {
-      setState({ loading: false, error: error?.message || String(error), items: [], searched: true, model: '' });
-    }
-  }
-
-  return (
-    <AccountManagerSection title={t('accountManager.media.semanticSearch')} description={t('accountManager.media.semanticSearchDescription')}>
-      <form className="onedrive-media-search onedrive-media-search--semantic" onSubmit={submit}>
-        <AccountManagerField label={t('accountManager.media.semanticQuery')}><input dir="auto" value={form.query} onChange={(event) => setForm({ ...form, query: event.target.value })} placeholder={t('accountManager.media.semanticPlaceholder')} /></AccountManagerField>
-        <AccountManagerField label={t('accountManager.labels.clientId')}><input value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })} placeholder={t('accountManager.media.optionalUuid')} /></AccountManagerField>
-        <AccountManagerField label={t('accountManager.labels.eventId')}><input value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })} placeholder={t('accountManager.media.optionalUuid')} /></AccountManagerField>
-        <AccountManagerField label={t('accountManager.labels.category')}><input value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} /></AccountManagerField>
-        <AccountManagerField label={t('accountManager.labels.location')}><input value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} /></AccountManagerField>
-        <AccountManagerField label={t('accountManager.labels.eventDate')}><input type="date" value={form.dateFrom} onChange={(event) => setForm({ ...form, dateFrom: event.target.value })} /></AccountManagerField>
-        <AccountManagerField label={t('accountManager.labels.endDate')}><input type="date" value={form.dateTo} onChange={(event) => setForm({ ...form, dateTo: event.target.value })} /></AccountManagerField>
-        <AccountManagerField label={t('accountManager.labels.mediaType')}><select value={form.fileType} onChange={(event) => setForm({ ...form, fileType: event.target.value })}><option value="">{t('common.all')}</option><option value="jpg">JPG</option><option value="png">PNG</option><option value="webp">WEBP</option></select></AccountManagerField>
-        <button className="primary-button" type="submit" disabled={state.loading || !form.query.trim()}>{state.loading ? t('accountManager.media.searching') : t('accountManager.media.searchSemantic')}</button>
-      </form>
-      {state.error ? <p className="message--warning" role="alert">{state.error}</p> : null}
-      {state.model ? <p className="muted-copy">{t('accountManager.media.semanticModel', { model: state.model })}</p> : null}
-      {state.searched && !state.loading && !state.error && !state.items.length ? <p className="muted-copy">{t('accountManager.media.noSemanticImages')}</p> : null}
-      {state.items.length ? (
-        <div className="onedrive-media-grid">
-          {state.items.map((item) => (
-            <article className="onedrive-media-card" key={item.id}>
-              <div className="onedrive-media-card__preview">
-                <AuthorizedMediaPreview media={item} />
-              </div>
-              <div className="onedrive-media-card__body">
-                <strong>{item.name}</strong>
-                <span>{[item.folderPath, formatFileSize(item.size)].filter(Boolean).join(' / ')}</span>
-                <span>{[item.event?.name, item.category || item.primaryCategory].filter(Boolean).join(' / ')}</span>
-                <div className="studio-actions">
-                  {item.oneDrive?.webUrl ? <a className="secondary-button" href={item.oneDrive.webUrl} target="_blank" rel="noreferrer">{t('accountManager.media.openInOneDrive')}</a> : null}
-                  {item.downloadUrl ? <a className="primary-button" href={resolveApiAssetUrl(item.downloadUrl)}>{t('accountManager.actions.download')}</a> : null}
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : null}
-    </AccountManagerSection>
-  );
 }
 
 export function AccountManagerMediaPage({ mediaId }) {
@@ -250,8 +96,6 @@ export function AccountManagerMediaPage({ mediaId }) {
             <button className="secondary-button" type="submit">{t('accountManager.actions.filter')}</button>
           </form>
         </AccountManagerSection>
-        <SemanticMediaSearchPanel />
-        <OneDriveImageSearchPanel />
         <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!media.length} emptyTitle={t('accountManager.states.noMedia')} emptyMessage={t('accountManager.states.noMediaMessage')}>
           <section className="asset-grid">
             {media.map((item) => (

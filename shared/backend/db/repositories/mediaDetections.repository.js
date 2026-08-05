@@ -102,6 +102,44 @@ export async function replaceMediaDetections({
   });
 }
 
+// Resolves a media_files row (submissionId + originalFileName) to its
+// ingested public.media counterpart, using the same join key documented in
+// accountManagerCommercial.service.js's enrichMediaWithDetections().
+export async function findMediaBySubmissionAndFileName(submissionId, originalFileName) {
+  const database = getDatabasePool();
+  if (!database || submissionId === undefined || submissionId === null || !originalFileName) return null;
+  const { rows } = await database.query(
+    `select canonical.*
+     from public.media location
+     join public.media canonical on canonical.id = coalesce(location.duplicate_of_media_id, location.id)
+     where location.metadata->>'submissionId' = $1
+       and location.metadata->>'originalFileName' = $2
+       and location.status = 'ACTIVE'
+       and location.source_status = 'available'
+     order by location.created_at desc
+     limit 1`,
+    [String(submissionId), originalFileName],
+  );
+  return rows[0] || null;
+}
+
+export async function findActiveMediaByOneDriveLocation(driveId, itemId) {
+  const database = getDatabasePool();
+  if (!database || !driveId || !itemId) return null;
+  const { rows } = await database.query(
+    `select canonical.*
+     from public.media location
+     join public.media canonical on canonical.id = coalesce(location.duplicate_of_media_id, location.id)
+     where location.onedrive_drive_id = $1
+       and location.onedrive_item_id = $2
+       and location.status = 'ACTIVE'
+       and location.source_status = 'available'
+     limit 1`,
+    [driveId, itemId],
+  );
+  return rows[0] || null;
+}
+
 export async function findMediaForYoloArtifact(fileName) {
   const database = requireDatabase();
   const { rows } = await database.query(
@@ -149,12 +187,12 @@ export async function listMediaWithDetectionsByPhotographerTask(photographerTask
   if (!database) return [];
   const { rows } = await database.query(
     `select
-       m.id,
-       m.classification_status,
-       m.primary_category,
-       m.manual_category,
-       m.classification_confidence,
-       m.metadata,
+       location.id,
+       canonical.classification_status,
+       canonical.primary_category,
+       canonical.manual_category,
+       canonical.classification_confidence,
+       location.metadata,
        coalesce(
          json_agg(
            json_build_object('label', d.class_name, 'confidence', d.confidence)
@@ -162,10 +200,13 @@ export async function listMediaWithDetectionsByPhotographerTask(photographerTask
          ) filter (where d.id is not null),
          '[]'::json
        ) as detections
-     from public.media m
-     left join public.media_detections d on d.media_id = m.id
-     where m.metadata->>'photographerTaskId' = $1
-     group by m.id`,
+     from public.media location
+     join public.media canonical on canonical.id = coalesce(location.duplicate_of_media_id, location.id)
+     left join public.media_detections d on d.media_id = canonical.id
+     where location.metadata->>'photographerTaskId' = $1
+       and location.status = 'ACTIVE'
+       and location.source_status = 'available'
+     group by location.id, canonical.id`,
     [String(photographerTaskId)],
   );
   return rows;

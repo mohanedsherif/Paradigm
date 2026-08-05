@@ -121,21 +121,30 @@ export async function searchAuthorizedMediaByEmbedding({
 }) {
   const actorProfileId = actor?.profileId || actor?.id;
   if (!actorProfileId) throw new Error('Authenticated user is required for semantic media search.');
-  const database = requireDatabase();
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
-  const elevated = ['super_admin', 'manager', 'studio_admin', 'account_manager_admin'].includes(actor.role);
-  if (!elevated && !['studio', 'account_manager'].includes(actor.role)) {
+  const requiredPermissions = actor.role === 'manager'
+    ? ['media.view_all_departments']
+    : actor.role === 'studio'
+      ? ['media.view_studio']
+      : actor.role === 'studio_admin'
+        ? ['media.view_studio', 'studio.media.view_all']
+        : actor.role === 'super_admin'
+          ? ['*']
+          : [];
+  const actorPermissions = Array.isArray(actor.permissions) ? actor.permissions : [];
+  if (!requiredPermissions.length || !(actorPermissions.includes('*') || actorPermissions.some((permission) => requiredPermissions.includes(permission)))) {
     const error = new Error('Semantic media search is not enabled for this role.');
     error.status = 403;
     error.code = 'SEMANTIC_MEDIA_SEARCH_ROLE_DISABLED';
     throw error;
   }
 
+  const database = requireDatabase();
+  const elevated = ['super_admin', 'manager', 'studio_admin'].includes(actor.role);
+
   const authorizationClause = elevated
     ? '$6::uuid is null'
-    : actor.role === 'studio'
-      ? 'media.uploaded_by = $6::uuid'
-      : 'clients.account_manager_id = $6::uuid';
+    : 'media.uploaded_by = $6::uuid';
   const values = [
     toVectorLiteral(embedding),
     embeddingSpace,

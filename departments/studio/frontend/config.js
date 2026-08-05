@@ -10,24 +10,26 @@ export const studioDepartmentConfigs = {
     nav: [
       ['Dashboard', '/studio/dashboard', 'Workspace'],
       ['My Tasks', '/studio/tasks', 'Workspace'],
+      ['Requests', '/studio/requests', 'Workspace'],
       ['Calendar', '/studio/calendar', 'Workspace'],
       ['Media Library', '/studio/media', 'Media workflow'],
+      ['Upload Data', '/studio/upload-data', 'Media workflow'],
       ['Publish', '/studio/publish', 'Media workflow'],
       ['Upload Activity', '/studio/uploads', 'Activity'],
       ['Notifications', '/studio/notifications', 'Activity'],
-      ['Archive', '/studio/archive', 'Storage'],
-      ['Trash', '/studio/trash', 'Storage']
+      ['Archive', '/studio/archive', 'Storage']
     ],
     pages: {
       dashboard: 'Studio Dashboard',
       tasks: 'My Tasks',
+      requests: 'Requests',
       calendar: 'Calendar',
       media: 'Media Library',
+      'upload-data': 'Upload Data',
       publish: 'Publish to Account Manager',
       uploads: 'Upload Activity',
       notifications: 'Notifications',
-      archive: 'Archive',
-      trash: 'Trash'
+      archive: 'Archive'
     }
   },
   studioAdmin: {
@@ -49,6 +51,7 @@ export const studioDepartmentConfigs = {
       ['Media Library', '/studio-admin/media', 'Media Workflow'],
       ['Review Queue', '/studio-admin/reviews', 'Media Workflow'],
       ['Publish Packages', '/studio-admin/publications', 'Media Workflow'],
+      ['Requests', '/studio-admin/requests', 'Communication'],
       ['Announcements', '/studio-admin/announcements', 'Communication'],
       ['Upload Activity', '/studio-admin/uploads', 'Operations'],
       ['Activity Logs', '/studio-admin/activity', 'Operations']
@@ -60,6 +63,7 @@ export const studioDepartmentConfigs = {
       tasks: 'Studio Team Tasks',
       team: 'Studio Team Management',
       tickets: 'Tickets',
+      requests: 'Account Manager Requests',
       'tasks/assign': 'Assign Studio Task',
       media: 'Studio Media Library',
       progress: 'Studio Progress',
@@ -74,13 +78,15 @@ export const studioDepartmentConfigs = {
 
 export const studioResourceEndpoints = {
   'studio:tasks': 'studio/tasks',
+  'studio:requests': 'studio/tickets',
   'studio:media': 'studio/media',
+  'studio:upload-data': 'studio/event-uploads',
   'studio:publish': 'studio/pr-packages',
   'studio:uploads': 'studio/uploads',
   'studio:notifications': 'studio/notifications',
   'studio:archive': 'studio/archive',
-  'studio:trash': 'studio/trash',
   'studioAdmin:tasks': 'studio-admin/tasks',
+  'studioAdmin:requests': 'studio-admin/tickets',
   'studioAdmin:events': 'studio-admin/events',
   'studioAdmin:team': 'studio-admin/team',
   'studioAdmin:media': 'studio-admin/media-library',
@@ -90,11 +96,13 @@ export const studioResourceEndpoints = {
 export const studioPagePermissions = {
   publish: 'media.publish_to_account_manager',
   'studio:publish': 'media.publish_to_account_manager',
+  'studio:requests': 'tasks.view_assigned',
   'studio:uploads': 'studio.uploads.view',
   'studio:notifications': 'studio.notifications.manage',
+  'studio:upload-data': 'media.upload',
   'studio:archive': 'studio.archive.view',
-  'studio:trash': 'studio.trash.view',
   'studioAdmin:tasks/assign': 'tasks.assign_studio',
+  'studioAdmin:requests': 'tasks.view_studio_team',
   'studioAdmin:events': 'studio.events.view_all',
   'studioAdmin:reviews': 'media.review_ready',
   'studioAdmin:publications': 'studio.packages.publish',

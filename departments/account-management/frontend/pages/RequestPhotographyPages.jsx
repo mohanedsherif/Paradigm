@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
+import { resolveApiAssetUrl } from '@shared/services/api.js';
 import { accountManagerApi, asAccountManagerList } from '../services/accountManagerApi.js';
+import {
+  getPhotographyGalleryAccess,
+  getPhotographyGalleryActionState,
+} from '../utils/photographyGalleryState.js';
 import {
   AccountManagerActionMessage,
   AccountManagerField,
@@ -18,12 +23,25 @@ import {
   useAccountManagerResource,
 } from '../components/AccountManagerUi.jsx';
 
-const requestTypes = ['IMAGE_SELECTION', 'IMAGE_EDITING', 'METADATA_CORRECTION', 'PR_PACKAGE', 'PROPOSAL_MEDIA', 'SOCIAL_MEDIA_EXPORT', 'WEBSITE_EXPORT', 'PRESS_EXPORT', 'PHOTO_UPDATE', 'MISSING_MEDIA_SEARCH', 'RE_CATEGORIZATION', 'URGENT_CLIENT_REQUEST', 'OTHER'];
+const requestTypes = ['PRICING_REQUEST', 'DESIGN_REQUEST', 'PROPOSAL_REQUEST', 'IMAGE_SELECTION', 'IMAGE_EDITING', 'METADATA_CORRECTION', 'PR_PACKAGE', 'PROPOSAL_MEDIA', 'SOCIAL_MEDIA_EXPORT', 'WEBSITE_EXPORT', 'PRESS_EXPORT', 'PHOTO_UPDATE', 'MISSING_MEDIA_SEARCH', 'RE_CATEGORIZATION', 'URGENT_CLIENT_REQUEST', 'OTHER'];
 function formatBytes(value) {
   const bytes = Number(value || 0);
   if (bytes >= 1024 ** 3) return `${Math.round(bytes / 1024 ** 3 * 10) / 10} GB`;
   if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2 * 10) / 10} MB`;
   return `${bytes} B`;
+}
+
+function isVideoUploadFile(file) {
+  return String(file?.type || '').startsWith('video/') || /\.(mp4|mov|webm)$/i.test(String(file?.name || ''));
+}
+
+function chunkDataUrl(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const parts = [];
+  for (let offset = 0; offset < bytes.length; offset += 32_768) {
+    parts.push(String.fromCharCode(...bytes.subarray(offset, offset + 32_768)));
+  }
+  return `data:application/octet-stream;base64,${window.btoa(parts.join(''))}`;
 }
 
 function normalizePublicLink(link) {
@@ -138,9 +156,77 @@ export function AccountManagerPhotographerUploadsPage({ batchId, activity = fals
   const action = useAccountManagerAction();
   const [created, setCreated] = useState(null);
   const [filters, setFilters] = useState({ search: '', uploadStatus: '', category: '', taskStatus: '' });
+  const [directForm, setDirectForm] = useState({ eventId: params.get('eventId') || '', name: '' });
+  const [directFiles, setDirectFiles] = useState([]);
+  const [directUploadKey, setDirectUploadKey] = useState('');
+  const [directUploadState, setDirectUploadState] = useState({ pending: false, error: '', success: '', progress: 0, completedFiles: 0, currentFile: '' });
   const resource = useAccountManagerResource(() => activity ? accountManagerApi.listPhotographyUploadActivity(filters) : batchId ? accountManagerApi.getPhotographerUploadBatch(batchId) : Promise.resolve(null), activity ? `upload-activity:${JSON.stringify(filters)}` : batchId ? `upload:${batchId}` : 'new-upload-link');
+  const uploadSetup = useAccountManagerResource(async () => {
+    if (!activity) return { events: [], categories: [] };
+    const [events, categories] = await Promise.all([
+      accountManagerApi.listEvents({ pageSize: 100 }),
+      accountManagerApi.listPhotographyUploadCategories()
+    ]);
+    return { events: asAccountManagerList(events), categories: asAccountManagerList(categories) };
+  }, activity ? 'photography-upload-studio-setup' : 'photography-upload-studio-disabled');
   async function createLink(event) { event.preventDefault(); const result = await action.run(() => accountManagerApi.createPhotographerUploadLink(form), t('accountManager.messages.uploadLinkCreated')); if (result) setCreated(result); }
   async function retry() { const result = await action.run(() => accountManagerApi.retryPhotographerUploadBatch(batchId), t('accountManager.messages.uploadRetryStarted')); if (result) resource.setData(result); }
+  async function submitDirectUpload(event) {
+    event.preventDefault();
+    if (!directFiles.length) return;
+    const categories = uploadSetup.data?.categories || [];
+    const otherCategoryId = String(categories.find((category) => category.code === 'OTHER')?.id || '');
+    if (directFiles.some((item) => !isVideoUploadFile(item.file) && !item.categoryId)) {
+      setDirectUploadState((current) => ({ ...current, error: 'Choose a category for every image.', success: '' }));
+      return;
+    }
+    if (directFiles.some((item) => String(item.categoryId) === otherCategoryId && !item.otherExplanation.trim())) {
+      setDirectUploadState((current) => ({ ...current, error: 'Explain every image assigned to the Other category.', success: '' }));
+      return;
+    }
+    setDirectUploadState({ pending: true, error: '', success: '', progress: 0, completedFiles: 0, currentFile: '' });
+    try {
+      const uploadKey = directUploadKey || window.crypto.randomUUID();
+      setDirectUploadKey(uploadKey);
+      const initialized = await accountManagerApi.createPhotographyEventUpload({
+        ...directForm,
+        idempotencyKey: uploadKey,
+        files: directFiles.map((item) => ({
+          fileName: item.file.name,
+          fileType: item.file.type,
+          fileSize: item.file.size,
+          categoryId: isVideoUploadFile(item.file) ? '' : item.categoryId,
+          otherExplanation: item.otherExplanation
+        }))
+      });
+      for (let fileIndex = 0; fileIndex < directFiles.length; fileIndex += 1) {
+        const local = directFiles[fileIndex].file;
+        const remote = initialized.files[fileIndex];
+        const chunkSize = Number(remote.chunkSizeBytes || 5 * 1024 * 1024);
+        for (let start = Number(remote.bytesUploaded || 0); start < local.size; start += chunkSize) {
+          const chunk = local.slice(start, Math.min(start + chunkSize, local.size));
+          const result = await accountManagerApi.uploadPhotographyEventFileChunk(initialized.batch.id, remote.id, {
+            start,
+            total: local.size,
+            chunkData: chunkDataUrl(await chunk.arrayBuffer())
+          });
+          setDirectUploadState((current) => ({
+            ...current,
+            currentFile: local.name,
+            progress: result.progress || 0,
+            completedFiles: fileIndex + (result.completed ? 1 : 0)
+          }));
+        }
+      }
+      setDirectFiles([]);
+      setDirectUploadKey('');
+      setDirectForm((current) => ({ ...current, name: '' }));
+      setDirectUploadState({ pending: false, error: '', success: `Upload complete. ${directFiles.length} file${directFiles.length === 1 ? '' : 's'} filed in OneDrive by category.`, progress: 100, completedFiles: directFiles.length, currentFile: '' });
+      resource.retry();
+    } catch (uploadError) {
+      setDirectUploadState((current) => ({ ...current, pending: false, error: uploadError.message || 'Unable to upload the selected event media.', success: '' }));
+    }
+  }
   if (activity) {
     const rows = asAccountManagerList(resource.data);
     const columns = [
@@ -155,13 +241,46 @@ export function AccountManagerPhotographerUploadsPage({ batchId, activity = fals
       { key: 'uploadedByType', label: 'Uploaded By' },
       { key: 'status', label: 'Status', render: (item) => <AccountManagerStatus value={item.status} /> },
     ];
+    const events = uploadSetup.data?.events || [];
+    const categories = uploadSetup.data?.categories || [];
+    const otherCategoryId = String(categories.find((category) => category.code === 'OTHER')?.id || '');
     return (
       <AccountManagerPermissionBoundary permission="account_manager.photographer_tasks.manage">
-        <AccountManagerPage title="Photography Upload Activity">
-          <AccountManagerSection title="Filters">
-            <div className="field-grid field-grid--triple">
+        <AccountManagerPage title="Photography Upload Studio" description="Upload assigned event media, categorize every image, and track photographer deliveries from one workspace.">
+          <AccountManagerSection title="Upload event images and videos" description="Images are filed in the category you choose. Videos are routed automatically to the event's Event Video folder.">
+            <AccountManagerResourceState loading={uploadSetup.loading} error={uploadSetup.error} retry={uploadSetup.retry}>
+              <form className="studio-form studio-event-upload account-manager-upload-studio" onSubmit={submitDirectUpload}>
+                <div className="studio-form__grid">
+                  <label><span>Event</span><select required value={directForm.eventId} onChange={(event) => { setDirectUploadKey(''); setDirectForm({ ...directForm, eventId: event.target.value }); }}><option value="">Choose an assigned event</option>{events.map((item) => <option key={item.id} value={item.id}>{item.clientName ? `${item.clientName} / ` : ''}{item.name || item.eventName}</option>)}</select></label>
+                  <label><span>Upload name</span><input required value={directForm.name} onChange={(event) => { setDirectUploadKey(''); setDirectForm({ ...directForm, name: event.target.value }); }} placeholder="Example: Opening ceremony originals" /></label>
+                  <label><span>Images or videos</span><input multiple required type="file" accept="image/*,video/mp4,video/quicktime,video/webm" disabled={directUploadState.pending} onChange={(event) => { setDirectUploadKey(''); setDirectFiles(Array.from(event.target.files || []).map((file) => ({ file, categoryId: '', otherExplanation: '' }))); }} /></label>
+                </div>
+                <div className="studio-upload-dropzone">
+                  <strong>{directFiles.length ? `${directFiles.length} files ready to categorize` : 'Choose images or videos to begin'}</strong>
+                  <span>Maximum 100 files per batch and 2 GB per file. Uploads are resumable and stored in OneDrive.</span>
+                </div>
+                {directFiles.length ? <div className="studio-file-categorization">
+                  <strong>File details and categories</strong>
+                  {directFiles.map((item, index) => {
+                    const video = isVideoUploadFile(item.file);
+                    return <div key={`${item.file.name}-${index}`} className="studio-file-categorization__row studio-event-upload__file">
+                      <span><strong>{item.file.name}</strong><small>{formatBytes(item.file.size)} / {video ? 'Video' : 'Image'}</small></span>
+                      {video ? <b>Event Video folder</b> : <select required aria-label={`Category for ${item.file.name}`} value={item.categoryId} onChange={(event) => { setDirectUploadKey(''); setDirectFiles((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, categoryId: event.target.value } : candidate)); }}><option value="">Choose category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>}
+                      {String(item.categoryId) === otherCategoryId ? <input required aria-label={`Other category explanation for ${item.file.name}`} value={item.otherExplanation} onChange={(event) => { setDirectUploadKey(''); setDirectFiles((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, otherExplanation: event.target.value } : candidate)); }} placeholder="Explain the Other category" /> : null}
+                      <button type="button" disabled={directUploadState.pending} onClick={() => { setDirectUploadKey(''); setDirectFiles((current) => current.filter((_, candidateIndex) => candidateIndex !== index)); }}>Remove</button>
+                    </div>;
+                  })}
+                </div> : null}
+                {directUploadState.pending ? <div className="studio-event-upload__progress"><div><span style={{ width: `${directUploadState.progress}%` }} /></div><strong>{directUploadState.currentFile || 'Preparing OneDrive folders'} — {directUploadState.completedFiles}/{directFiles.length} files</strong></div> : null}
+                <div className="studio-actions"><button className="primary-button" type="submit" disabled={directUploadState.pending || !directFiles.length}>{directUploadState.pending ? 'Uploading…' : 'Upload and submit media'}</button><AccountManagerActionMessage error={directUploadState.error} success={directUploadState.success} /></div>
+              </form>
+            </AccountManagerResourceState>
+          </AccountManagerSection>
+          <AccountManagerSection title="Upload activity" description="Search direct Account Manager uploads and photographer deliveries.">
+            <div className="field-grid field-grid--quad">
               <AccountManagerField label="Search"><input value={filters.search} onChange={(event) => setFilters({ ...filters, search: event.target.value })} placeholder="Filename / Event / Client / Photographer" /></AccountManagerField>
               <AccountManagerField label="Upload Status"><select value={filters.uploadStatus} onChange={(event) => setFilters({ ...filters, uploadStatus: event.target.value })}><option value="">All</option>{['completed', 'uploading', 'failed', 'verification_failed', 'deleted', 'replaced'].map((status) => <option key={status} value={status}>{status}</option>)}</select></AccountManagerField>
+              <AccountManagerField label="Category"><select value={filters.category} onChange={(event) => setFilters({ ...filters, category: event.target.value })}><option value="">All</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></AccountManagerField>
               <AccountManagerField label="Task Status"><select value={filters.taskStatus} onChange={(event) => setFilters({ ...filters, taskStatus: event.target.value })}><option value="">All</option>{['waiting_for_upload', 'uploading', 'under_review', 'changes_requested', 'completed'].map((status) => <option key={status} value={status}>{status}</option>)}</select></AccountManagerField>
             </div>
           </AccountManagerSection>
@@ -246,10 +365,16 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
   const [filters, setFilters] = useState({ search: '', status: '' });
   const [selectedMedia, setSelectedMedia] = useState([]);
   const [targetCategory, setTargetCategory] = useState('');
+  const [galleryCategory, setGalleryCategory] = useState('all');
   const [changeMessage, setChangeMessage] = useState('');
   const [reviewNote, setReviewNote] = useState('');
   const [extendedExpiry, setExtendedExpiry] = useState('');
   const action = useAccountManagerAction();
+  const galleryAction = useAccountManagerAction();
+  const [gallerySuccess, setGallerySuccess] = useState('');
+  const [galleryWarning, setGalleryWarning] = useState('');
+  const [brokenPreviews, setBrokenPreviews] = useState(() => new Set());
+  const [reviewMedia, setReviewMedia] = useState(null);
   const resource = useAccountManagerResource(() => taskId ? accountManagerApi.getPhotographerTask(taskId) : accountManagerApi.listPhotographerTasks(filters), taskId ? `photography-task:${taskId}` : `photography-tasks:${JSON.stringify(filters)}`);
   const eventsResource = useAccountManagerResource(() => taskId ? Promise.resolve({ items: [] }) : accountManagerApi.listEvents({ pageSize: 100 }), taskId ? 'photography-events:none' : 'photography-events');
   const events = asAccountManagerList(eventsResource.data);
@@ -258,18 +383,85 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
   const items = taskId ? [] : asAccountManagerList(resource.data);
   const media = record.media || [];
   const categories = record.categories || [];
-  const status = String(record.status || '').toLowerCase();
-  const canReview = ['submitted', 'resubmitted', 'processing', 'partially_ready', 'ready', 'under_review', 'am_editing'].includes(status);
-  const editableByAm = ['under_review', 'am_editing'].includes(status);
+  const visibleMedia = galleryCategory === 'all'
+    ? media
+    : media.filter((item) => String(item.categoryKey || '').toLowerCase() === String(galleryCategory).toLowerCase());
+  const galleryAccess = getPhotographyGalleryAccess(record.status);
+  const { status, canReview, editable: editableByAm, canStartReview } = galleryAccess;
+  const allMediaSelected = media.length > 0 && media.every((item) => selectedMedia.includes(item.id));
+  const galleryButtons = getPhotographyGalleryActionState({
+    editable: editableByAm,
+    pending: galleryAction.pending,
+    selectedCount: selectedMedia.length,
+    targetCategory,
+  });
 
   function setField(key, value) { setForm((current) => ({ ...current, [key]: value })); }
   function toggleMedia(mediaId) {
+    setGallerySuccess('');
+    setGalleryWarning('');
     setSelectedMedia((current) => current.includes(mediaId) ? current.filter((id) => id !== mediaId) : [...current, mediaId]);
+  }
+  function toggleAllMedia() {
+    setGallerySuccess('');
+    setGalleryWarning('');
+    setSelectedMedia(allMediaSelected ? [] : media.map((item) => item.id));
   }
   async function runAndRefresh(fn, success) {
     const result = await action.run(fn, success);
     if (result?.taskNumber && taskId) resource.setData(result);
     else if (result) resource.retry();
+  }
+  async function startGalleryReview() {
+    setGallerySuccess('');
+    setGalleryWarning('');
+    const result = await galleryAction.run(() => accountManagerApi.startPhotographyReview(taskId));
+    if (result?.taskNumber) resource.setData(result);
+    else if (result) resource.retry();
+    if (result) setGallerySuccess('Review started. Gallery actions are now available.');
+  }
+  async function moveSelectedMedia() {
+    const mediaIds = selectedMedia;
+    setGallerySuccess('');
+    setGalleryWarning('');
+    const result = await galleryAction.run(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey: targetCategory }));
+    if (!result) return;
+    setSelectedMedia([]);
+    if (result.task?.taskNumber) resource.setData(result.task);
+    else resource.retry();
+    setGallerySuccess(`${mediaIds.length} image${mediaIds.length === 1 ? '' : 's'} moved.`);
+  }
+  async function updateCategoryAndDetect() {
+    const mediaIds = selectedMedia;
+    setGallerySuccess('');
+    setGalleryWarning('');
+    if (targetCategory) {
+      const moved = await galleryAction.run(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey: targetCategory }));
+      if (!moved) return;
+    }
+    const redetected = await galleryAction.run(() => accountManagerApi.redetectPhotographyMedia(taskId, { mediaIds }));
+    if (!redetected) { resource.retry(); return; }
+    setSelectedMedia([]);
+    if (redetected.taskNumber && taskId) resource.setData(redetected);
+    else resource.retry();
+    const skippedCount = Number(redetected.redetect?.skipped?.length || 0);
+    const scannedCount = Number(redetected.redetect?.scanned || 0);
+    if (skippedCount) {
+      setGalleryWarning(`Category updated. AI detection scanned ${scannedCount} image${scannedCount === 1 ? '' : 's'}; ${skippedCount} still await media processing.`);
+    } else {
+      setGallerySuccess(`Category and AI detection updated for ${mediaIds.length} image${mediaIds.length === 1 ? '' : 's'}.`);
+    }
+  }
+  async function removeSelectedMedia() {
+    const mediaIds = selectedMedia;
+    setGallerySuccess('');
+    setGalleryWarning('');
+    const result = await galleryAction.run(() => accountManagerApi.removePhotographyMedia(taskId, { mediaIds, reason: 'Removed during Account Manager review' }));
+    if (!result) return;
+    setSelectedMedia([]);
+    if (result.task?.taskNumber) resource.setData(result.task);
+    else resource.retry();
+    setGallerySuccess(`${mediaIds.length} image${mediaIds.length === 1 ? '' : 's'} removed.`);
   }
   async function createTask(event) {
     event.preventDefault();
@@ -317,10 +509,11 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
             {record.currentLink ? <div className="connection-card"><div className="connection-card__copy"><strong>{record.currentLink.linkStatus}</strong><p>{record.currentLink.publicUrl || record.currentLink.uploadUrl ? <a href={normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)} target="_blank" rel="noreferrer">{normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)}</a> : 'For security, the secret link is only shown when it is created or regenerated.'}</p></div></div> : <p>No active link generated.</p>}
             <div className="studio-actions">
               <button className="secondary-button" type="button" disabled={!record.currentLink?.publicUrl && !record.currentLink?.uploadUrl} onClick={copyLink}>Copy Link</button>
-              {record.currentLink ? <a className="secondary-button" href={normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)} target="_blank" rel="noreferrer">Open Link</a> : null}
-              <button className="secondary-button" type="button" onClick={() => runAndRefresh(() => accountManagerApi.regeneratePhotographerTaskLink(taskId), 'Link regenerated')}>Regenerate</button>
-              <button className="secondary-button" type="button" onClick={() => runAndRefresh(() => accountManagerApi.disablePhotographerTaskLink(taskId), 'Link disabled')}>Disable</button>
+              {record.currentLink?.publicUrl || record.currentLink?.uploadUrl ? <a className="secondary-button" href={normalizePublicLink(record.currentLink.publicUrl || record.currentLink.uploadUrl)} target="_blank" rel="noreferrer">Open Link</a> : <button className="secondary-button" type="button" disabled>Open Link</button>}
+              <button className="secondary-button" type="button" disabled={action.pending} onClick={() => runAndRefresh(() => accountManagerApi.regeneratePhotographerTaskLink(taskId), 'Link regenerated')}>{action.pending ? 'Working…' : 'Regenerate'}</button>
+              <button className="secondary-button" type="button" disabled={action.pending} onClick={() => runAndRefresh(() => accountManagerApi.disablePhotographerTaskLink(taskId), 'Link disabled')}>Disable</button>
             </div>
+            <AccountManagerActionMessage error={action.error} success={action.success} />
             <div className="field-grid field-grid--double">
               <AccountManagerField label="Extend expiration"><input type="datetime-local" value={extendedExpiry} onChange={(event) => setExtendedExpiry(event.target.value)} /></AccountManagerField>
               <button className="secondary-button" type="button" disabled={!extendedExpiry} onClick={() => runAndRefresh(() => accountManagerApi.extendPhotographerTaskLink(taskId, extendedExpiry), 'Expiration extended')}>Extend Link</button>
@@ -348,19 +541,78 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
               <AccountManagerField label="Change request message"><textarea value={changeMessage} onChange={(event) => setChangeMessage(event.target.value)} /></AccountManagerField>
             </div>
           </AccountManagerSection>
-          <AccountManagerSection title="Editable Gallery">
-            <div className="studio-actions">
-              <AccountManagerField label="Move to Category"><select value={targetCategory} onChange={(event) => setTargetCategory(event.target.value)}><option value="">Select</option>{categories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{category.name}</option>)}</select></AccountManagerField>
-              <button className="secondary-button" type="button" disabled={!editableByAm || !selectedMedia.length || !targetCategory} onClick={() => runAndRefresh(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds: selectedMedia, categoryKey: targetCategory }), 'Images moved')}>Move {selectedMedia.length || ''} Images</button>
-              <button className="secondary-button" type="button" disabled={!editableByAm || !selectedMedia.length} onClick={() => runAndRefresh(() => accountManagerApi.removePhotographyMedia(taskId, { mediaIds: selectedMedia, reason: 'Removed during Account Manager review' }), 'Images removed')}>Remove</button>
+          <AccountManagerSection title="Editable Gallery" description="Select one or more images, then choose an action.">
+            <div className="photography-gallery-toolbar">
+              <div className="photography-gallery-toolbar__selection" id="photography-gallery-selection-help">
+                <div>
+                  <strong>{selectedMedia.length} of {media.length} selected</strong>
+                  <span>Click an image tile to select it. Selected tiles show a check mark and highlighted border.</span>
+                </div>
+                <div className="studio-actions">
+                  <button className="secondary-button" type="button" disabled={!media.length || allMediaSelected || galleryAction.pending} onClick={toggleAllMedia}>Select All</button>
+                  <button className="secondary-button" type="button" disabled={!selectedMedia.length || galleryAction.pending} onClick={() => { setSelectedMedia([]); setGallerySuccess(''); setGalleryWarning(''); }}>Clear Selection</button>
+                </div>
+              </div>
+              {canStartReview ? (
+                <div className="photography-gallery-toolbar__notice" role="status">
+                  <span>Start the delivery review to enable gallery changes.</span>
+                  <button className="primary-button" type="button" disabled={galleryAction.pending} onClick={startGalleryReview}>{galleryAction.pending ? 'Starting Review…' : 'Start Review'}</button>
+                </div>
+              ) : null}
+              {!editableByAm && !canStartReview ? <p className="photography-gallery-toolbar__notice" role="status">Gallery actions are unavailable while this task is {status.replaceAll('_', ' ') || 'not ready for review'}.</p> : null}
+              <div className="studio-actions photography-gallery-toolbar__actions">
+                <AccountManagerField label="Move to Category"><select value={targetCategory} onChange={(event) => { setTargetCategory(event.target.value); setGallerySuccess(''); setGalleryWarning(''); }}><option value="">Select</option>{categories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{category.name}</option>)}</select></AccountManagerField>
+                <button className="secondary-button" type="button" disabled={galleryButtons.moveDisabled} onClick={moveSelectedMedia}>{galleryAction.pending ? 'Moving…' : `Move ${selectedMedia.length || ''} Images`}</button>
+                <button className="secondary-button" type="button" disabled={galleryButtons.redetectDisabled} onClick={updateCategoryAndDetect}>{galleryAction.pending ? 'Running AI…' : (targetCategory ? 'Update & Run AI Detection' : 'Run AI Detection')}</button>
+                <button className="secondary-button" type="button" disabled={galleryButtons.removeDisabled} onClick={removeSelectedMedia}>{galleryAction.pending ? 'Removing…' : 'Remove'}</button>
+              </div>
+              <div className="photography-gallery-filters" role="tablist" aria-label="Gallery categories">
+                <button type="button" className={galleryCategory === 'all' ? 'is-active' : ''} onClick={() => setGalleryCategory('all')}>All <span>{media.length}</span></button>
+                {categories.map((category) => <button type="button" key={category.key || category.id} className={galleryCategory === (category.key || category.id) ? 'is-active' : ''} onClick={() => setGalleryCategory(category.key || category.id)}>{category.name} <span>{media.filter((item) => String(item.categoryKey) === String(category.key || category.id)).length}</span></button>)}
+              </div>
+              <AccountManagerActionMessage error={galleryAction.error || galleryWarning} success={gallerySuccess} />
             </div>
-            <div className="photography-gallery">{media.map((item) => {
-              const aiCategoryDiffers = item.aiSuggestedCategory && String(item.aiSuggestedCategory).toLowerCase() !== String(item.categoryKey || '').toLowerCase();
+            {resource.loading ? <div className="photography-gallery-loading" role="status">Loading gallery images…</div> : null}
+            <div className="photography-gallery">{visibleMedia.map((item) => {
+              // AI labels (for example `stage_setup` or `logo`) are detailed
+              // detection taxonomy values, while this gallery can only move
+              // media between the photographer intake buckets configured for
+              // the task (currently Setup and General). Resolve an AI value
+              // against those buckets before rendering the move action so we
+              // never POST an unsupported category and receive CATEGORY_NOT_FOUND.
+              const aiCategory = item.aiSuggestedCategory
+                ? categories.find((category) => {
+                  const suggestion = String(item.aiSuggestedCategory).trim().toLowerCase();
+                  return [category.key, category.id, category.name]
+                    .filter(Boolean)
+                    .some((value) => String(value).trim().toLowerCase() === suggestion);
+                })
+                : null;
+              const aiCategoryKey = aiCategory?.key || aiCategory?.id || null;
+              const aiCategoryDiffers = aiCategoryKey && String(aiCategoryKey).toLowerCase() !== String(item.categoryKey || '').toLowerCase();
+              const selected = selectedMedia.includes(item.id);
+              const fileName = item.originalFileName || item.fileName;
               return (
-                <article className={`photography-thumb ${selectedMedia.includes(item.id) ? 'photography-thumb--selected' : ''}`} key={item.id}>
-                  <button type="button" onClick={() => toggleMedia(item.id)}><span>{item.originalFileName || item.fileName}</span></button>
+                <article className={`photography-thumb ${selected ? 'photography-thumb--selected' : ''}`} key={item.id}>
+                  <button className="photography-thumb__selector" type="button" aria-describedby="photography-gallery-selection-help" aria-label={`${selected ? 'Deselect' : 'Select'} ${fileName}`} aria-pressed={selected} onClick={() => toggleMedia(item.id)}>
+                    {(item.previewUrl || item.thumbnailUrl) && !brokenPreviews.has(item.id) ? (
+                      <img
+                        src={resolveApiAssetUrl(item.thumbnailUrl || item.previewUrl)}
+                        alt=""
+                        loading="lazy"
+                        onError={() => setBrokenPreviews((current) => current.has(item.id) ? current : new Set(current).add(item.id))}
+                      />
+                    ) : <span className="photography-thumb__placeholder">Preview unavailable</span>}
+                    <span className="photography-thumb__check" aria-hidden="true">✓</span>
+                    <span>{fileName}</span>
+                  </button>
                   <small>{item.categoryKey} · {item.fileSizeLabel || formatBytes(item.fileSize)}</small>
                   <AccountManagerStatus value={item.syncStatus || item.status} />
+                  {(item.previewUrl || item.thumbnailUrl) && !brokenPreviews.has(item.id) ? (
+                    <button className="secondary-button photography-thumb__review" type="button" onClick={() => setReviewMedia(item)}>
+                      Review image
+                    </button>
+                  ) : null}
                   {item.aiSuggestedCategory ? (
                     <div className="photography-thumb__ai" title={item.detections?.length ? item.detections.map((detection) => `${detection.label} (${detection.confidence}%)`).join(', ') : ''}>
                       <small>AI: {item.aiSuggestedCategory}{item.aiConfidence !== null ? ` · ${item.aiConfidence}%` : ''}</small>
@@ -370,7 +622,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
                           type="button"
                           className="secondary-button"
                           disabled={action.pending}
-                          onClick={() => runAndRefresh(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds: [item.id], categoryKey: item.aiSuggestedCategory }), 'Category updated from AI suggestion')}
+                          onClick={() => runAndRefresh(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds: [item.id], categoryKey: aiCategoryKey }), 'Category updated from AI suggestion')}
                         >
                           Use AI suggestion
                         </button>
@@ -380,6 +632,23 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
                 </article>
               );
             })}</div>
+            {reviewMedia ? (
+              <div className="photography-review-modal" role="dialog" aria-modal="true" aria-label={`Review ${reviewMedia.originalFileName || reviewMedia.fileName}`} onClick={(event) => { if (event.target === event.currentTarget) setReviewMedia(null); }}>
+                <div className="photography-review-modal__content">
+                  <div className="photography-review-modal__header">
+                    <strong>{reviewMedia.originalFileName || reviewMedia.fileName}</strong>
+                    <button className="secondary-button" type="button" onClick={() => setReviewMedia(null)}>Close</button>
+                  </div>
+                  <img src={resolveApiAssetUrl(reviewMedia.previewUrl || reviewMedia.thumbnailUrl)} alt={reviewMedia.originalFileName || reviewMedia.fileName} />
+                  <div className="photography-review-modal__details">
+                    <span>Uploaded category: {reviewMedia.categoryKey || '—'}</span>
+                    <span>AI category: {reviewMedia.aiSuggestedCategory || 'Not detected'}</span>
+                    {reviewMedia.aiConfidence !== null && reviewMedia.aiConfidence !== undefined ? <span>AI confidence: {reviewMedia.aiConfidence}%</span> : null}
+                    {reviewMedia.detections?.length ? <span>Detected objects: {reviewMedia.detections.map((detection) => `${detection.label} (${detection.confidence ?? '—'}%)`).join(', ')}</span> : null}
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </AccountManagerSection>
           <AccountManagerSection title="Delivery Version History">
             <div className="activity-list">{(record.deliveries || []).map((delivery) => <article className="activity-item" key={delivery.id}><span className="activity-dot activity-dot--green" /><div><strong>Version {delivery.version} · {delivery.status}</strong><p>{delivery.imageCount} images · {formatBytes(delivery.totalSize)}</p><small>{formatAccountManagerDate(delivery.reviewedAt || delivery.createdAt)}</small></div></article>)}</div>

@@ -271,6 +271,11 @@ test('invalid link expiration fails closed without replacing the last valid expi
 
 test('a cancelled browser attempt can be replaced without overwriting its provider destination', async () => {
   const publicToken = 'replace-failed-attempt-token';
+  insertRows('events', {
+    id: 'event-replace-failed-attempt',
+    clientId: 'client-replace-failed-attempt',
+    name: 'Replace failed attempt event'
+  });
   const request = insertRows('photographer_upload_requests', {
     event_id: 'event-replace-failed-attempt',
     token_hash: crypto.createHash('sha256').update(publicToken).digest('hex'),

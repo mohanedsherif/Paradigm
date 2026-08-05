@@ -7,6 +7,22 @@ function clean(value = '') {
   return String(value || '').trim();
 }
 
+function uuidOrNull(value) {
+  const candidate = clean(value);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidate) ? candidate : null;
+}
+
+export function normalizePhotographerWorkflowIds(input = {}) {
+  const workflowEventId = input.workflowEventId ?? input.eventId ?? null;
+  const workflowClientId = input.workflowClientId ?? input.clientId ?? null;
+  return {
+    eventId: uuidOrNull(input.publicEventId),
+    clientId: uuidOrNull(input.publicClientId),
+    workflowEventId: workflowEventId === null || workflowEventId === undefined ? null : String(workflowEventId),
+    workflowClientId: workflowClientId === null || workflowClientId === undefined ? null : String(workflowClientId),
+  };
+}
+
 function isImage(item = {}) {
   return item.type === 'image' && String(item.mimeType || '').toLowerCase().startsWith('image/');
 }
@@ -55,10 +71,11 @@ export async function ingestOneDriveMediaItem(input = {}) {
   const driveId = clean(input.oneDriveDriveId || input.driveId);
   const itemId = clean(input.oneDriveItemId || input.driveItemId);
   if (!driveId || !itemId) throw new Error('OneDrive drive and item IDs are required for targeted media ingestion.');
+  const identity = normalizePhotographerWorkflowIds(input);
   const hashed = await hashOriginalOneDriveContent(driveId, itemId);
   return upsertOneDriveMediaMetadata({
-    eventId: input.eventId || null,
-    clientId: input.clientId || null,
+    eventId: identity.eventId,
+    clientId: identity.clientId,
     oneDriveDriveId: driveId,
     oneDriveItemId: itemId,
     oneDriveParentId: input.oneDriveParentId || input.parentDriveItemId || null,
@@ -74,6 +91,9 @@ export async function ingestOneDriveMediaItem(input = {}) {
       source: 'photographer-upload',
       photographerTaskId: input.photographerTaskId || null,
       submissionId: input.submissionId || null,
+      workflowMediaFileId: input.mediaFileId || null,
+      workflowEventId: identity.workflowEventId,
+      workflowClientId: identity.workflowClientId,
       intakeCategory: input.categoryKey || null,
       originalFileName: input.originalFileName || input.fileName || '',
       contentBytes: hashed.bytes,

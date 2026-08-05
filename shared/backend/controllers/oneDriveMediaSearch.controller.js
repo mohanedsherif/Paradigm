@@ -1,7 +1,7 @@
-import { searchOneDriveMedia } from '../services/oneDriveMediaSearch.service.js';
+import { searchAuthorizedOneDriveMedia } from '../services/oneDriveMediaSearch.service.js';
 
 export async function getOneDriveMediaSearch(req, res) {
-  const data = await searchOneDriveMedia({
+  const data = await searchAuthorizedOneDriveMedia({
     q: req.query.q,
     folderId: req.query.folderId,
     category: req.query.category,
@@ -12,7 +12,7 @@ export async function getOneDriveMediaSearch(req, res) {
     page: req.query.page,
     limit: req.query.limit,
     cursor: req.query.cursor
-  });
+  }, req.user);
 
   res.json(data);
 }

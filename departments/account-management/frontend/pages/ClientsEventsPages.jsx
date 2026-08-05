@@ -23,6 +23,26 @@ const emptyEvent = {
   deliveryDeadline: '', priority: 'NORMAL', status: 'DRAFT',
 };
 
+const emptyClient = {
+  name: '', clientCode: '', primaryContact: '', contactEmail: '', contactPhone: '',
+};
+
+function ClientForm({ value, onChange, onSubmit, pending, submitLabel }) {
+  const { t } = useTranslation();
+  return (
+    <form className="stack-form" onSubmit={onSubmit}>
+      <div className="field-grid field-grid--double">
+        <AccountManagerField label={t('accountManager.labels.clientName')}><input required value={value.name} onChange={(event) => onChange({ ...value, name: event.target.value })} /></AccountManagerField>
+        <AccountManagerField label={t('accountManager.labels.clientCode')}><input value={value.clientCode || ''} onChange={(event) => onChange({ ...value, clientCode: event.target.value })} /></AccountManagerField>
+        <AccountManagerField label={t('accountManager.labels.primaryContact')}><input value={value.primaryContact || ''} onChange={(event) => onChange({ ...value, primaryContact: event.target.value })} /></AccountManagerField>
+        <AccountManagerField label={t('accountManager.labels.email')}><input type="email" value={value.contactEmail || ''} onChange={(event) => onChange({ ...value, contactEmail: event.target.value })} /></AccountManagerField>
+        <AccountManagerField label={t('accountManager.labels.phone')}><input value={value.contactPhone || ''} onChange={(event) => onChange({ ...value, contactPhone: event.target.value })} /></AccountManagerField>
+      </div>
+      <button className="primary-button" type="submit" disabled={pending}>{submitLabel}</button>
+    </form>
+  );
+}
+
 function EventForm({ clients, value, onChange, onSubmit, pending, submitLabel }) {
   const { t } = useTranslation();
   return (
@@ -58,8 +78,11 @@ export function AccountManagerClientsEventsPage() {
   const [searchParams] = useSearchParams();
   const [view, setView] = useState('clients');
   const [showCreate, setShowCreate] = useState(searchParams.get('create') === 'event');
+  const [showCreateClient, setShowCreateClient] = useState(searchParams.get('create') === 'client');
   const [form, setForm] = useState(emptyEvent);
+  const [clientForm, setClientForm] = useState(emptyClient);
   const action = useAccountManagerAction();
+  const clientAction = useAccountManagerAction();
   const resource = useAccountManagerResource(async () => {
     const [clients, events] = await Promise.all([accountManagerApi.listClients(), accountManagerApi.listEvents()]);
     return { clients: asAccountManagerList(clients), events: asAccountManagerList(events) };
@@ -78,6 +101,17 @@ export function AccountManagerClientsEventsPage() {
     event.preventDefault();
     const created = await action.run(() => accountManagerApi.createEvent(form), t('accountManager.messages.eventCreated'));
     if (created?.id) navigate(`/account-manager/events/${encodeURIComponent(created.id)}`);
+  }
+
+  async function createClient(event) {
+    event.preventDefault();
+    const created = await clientAction.run(() => accountManagerApi.createClient(clientForm), t('accountManager.messages.clientCreated'));
+    if (created?.id) {
+      setClientForm(emptyClient);
+      setShowCreateClient(false);
+      setView('clients');
+      resource.retry();
+    }
   }
 
   const clientColumns = [
@@ -103,9 +137,15 @@ export function AccountManagerClientsEventsPage() {
       <AccountManagerPage
         title={t('accountManager.pages.clientsEvents')}
         description={t('accountManager.clientsEvents.description')}
-        actions={<button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)}>{t('accountManager.actions.createEvent')}</button>}
+        actions={(
+          <>
+            <button className="secondary-button" type="button" onClick={() => setShowCreateClient((value) => !value)}>{t('accountManager.actions.createClient')}</button>
+            <button className="primary-button" type="button" onClick={() => setShowCreate((value) => !value)}>{t('accountManager.actions.createEvent')}</button>
+          </>
+        )}
       >
         <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry}>
+          {showCreateClient ? <AccountManagerSection title={t('accountManager.clientsEvents.createClient')}><ClientForm value={clientForm} onChange={setClientForm} onSubmit={createClient} pending={clientAction.pending} submitLabel={t('accountManager.actions.createClient')} /><AccountManagerActionMessage error={clientAction.error} success={clientAction.success} /></AccountManagerSection> : null}
           {showCreate ? <AccountManagerSection title={t('accountManager.clientsEvents.createEvent')}><EventForm clients={clients} value={form} onChange={setForm} onSubmit={createEvent} pending={action.pending} submitLabel={t('accountManager.actions.createEvent')} /><AccountManagerActionMessage error={action.error} success={action.success} /></AccountManagerSection> : null}
           <div className="chip-row" role="group" aria-label={t('accountManager.clientsEvents.views')}>
             {['clients', 'events', 'upcoming', 'completed', 'archived'].map((key) => <button className={`filter-chip ${view === key ? 'active' : ''}`} type="button" key={key} onClick={() => setView(key)}>{t(`accountManager.clientsEvents.${key}`)}</button>)}

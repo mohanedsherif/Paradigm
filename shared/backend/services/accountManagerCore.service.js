@@ -594,8 +594,17 @@ function photographerMediaRows(actor) {
     }));
 }
 
-export function listAccountManagerMedia(actor, query = {}) {
-  let items = [...publishedMediaRows(actor), ...photographerMediaRows(actor)];
+export function listAccountManagerMedia(actor, query = {}, {
+  publishedOnly = false,
+  allowedEventIds = null
+} = {}) {
+  let items = [
+    ...publishedMediaRows(actor),
+    ...(publishedOnly ? [] : photographerMediaRows(actor))
+  ];
+  if (allowedEventIds instanceof Set) {
+    items = items.filter((item) => allowedEventIds.has(String(item.eventId)));
+  }
   if (query.eventId) {
     assertAssignedEvent(actor, query.eventId);
     items = items.filter((item) => String(item.eventId) === String(query.eventId));
@@ -694,7 +703,14 @@ export async function getAccountManagerMediaAccess(actor, mediaId, action, {
   let temporaryUrl;
   try {
     temporaryUrl = await storageService.getPreview(record.driveId, record.itemId);
-  } catch (_error) {
+  } catch (error) {
+    console.error('OneDrive preview lookup failed.', {
+      mediaId: record.mediaId,
+      driveId: record.driveId,
+      itemId: record.itemId,
+      status: error?.status,
+      message: error?.message,
+    });
     throw accountManagerError('MEDIA_ACCESS_UNAVAILABLE', 'The media provider is temporarily unavailable.', 503);
   }
   if (!temporaryUrl) throw accountManagerError('MEDIA_ACCESS_UNAVAILABLE', 'The media provider did not return an access reference.', 503);

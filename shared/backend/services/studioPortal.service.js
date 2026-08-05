@@ -87,6 +87,10 @@ function assertEventAccess(actor, eventId) {
   if (!canAccessEvent(actor, eventId)) throw createError('You do not have permission to access this Studio event.', 403);
 }
 
+export function assertStudioEventAccess(actor, eventId) {
+  assertEventAccess(actor, eventId);
+}
+
 function mediaVisibleTo(actor, media) {
   if (isStudioManager(actor)) return true;
   return String(media.assignedTo) === String(actor.id) || canAccessEvent(actor, media.eventId);
@@ -131,14 +135,17 @@ function enrichMedia(media) {
 
   return {
     ...media,
-    clientName: clientName(media.clientId),
-    eventName: eventName(media.eventId),
+    clientName: media.sourceClientName || (media.clientId ? clientName(media.clientId) : 'OneDrive'),
+    eventName: media.sourceEventName || (media.eventId ? eventName(media.eventId) : 'Saved media'),
     assignedEmployee: userName(media.assignedTo),
     uploadedByName: userName(media.createdBy),
     uploadBatchName: batch?.name || '',
     versions,
     metadata,
-    currentVersion: versions.find((version) => String(version.id) === String(media.currentVersionId)) || versions.at(-1) || null
+    currentVersion: versions.find((version) => String(version.id) === String(media.currentVersionId)) || versions.at(-1) || null,
+    previewUrl: (media.oneDriveItemId || versions.some((version) => version.oneDriveItemId))
+      ? `/api/studio/media/${encodeURIComponent(media.id)}/preview`
+      : ''
   };
 }
 
@@ -554,7 +561,7 @@ export function getStudioNavigationSummary(actor) {
   const unreadTicketMessages = listRows('studio_ticket_messages').data.filter((message) => (
     accessibleTicketIds.has(String(message.ticketId))
       && String(message.senderUserId) !== String(actor.id)
-      && !toArray(message.readByUserIds).map(String).includes(String(actor.id))
+      && !toArray(message.readBy || message.readByUserIds).map(String).includes(String(actor.id))
   )).length;
   const activeTasks = tasks.filter((task) => !['completed', 'approved', 'cancelled'].includes(task.status));
 
@@ -567,8 +574,7 @@ export function getStudioNavigationSummary(actor) {
     reviewRequests: packages.filter((item) => ['changes_requested_by_studio_manager', 'changes_requested_by_account_manager'].includes(item.status)).length,
     unreadTicketMessages,
     failedUploads: uploads.reduce((total, batch) => total + Number(batch.failedFiles || 0), 0),
-    unreadNotifications: notifications.filter((item) => !item.readAt).length,
-    trashItems: listStudioTrash(actor).filter((item) => item.restoreUntil && new Date(item.restoreUntil) > new Date()).length
+    unreadNotifications: notifications.filter((item) => !item.readAt).length
   };
 }
 
@@ -777,6 +783,17 @@ export function listStudioMedia(actor, query = {}) {
 
 export function getStudioMediaDetail(mediaId, actor) {
   return enrichMedia(getMediaForActor(mediaId, actor));
+}
+
+export async function getStudioMediaPreviewUrl(mediaId, actor, { storageService = new OneDriveStorageService() } = {}) {
+  const media = enrichMedia(getMediaForActor(mediaId, actor));
+  const version = media.currentVersion;
+  const driveId = media.oneDriveDriveId || version?.oneDriveDriveId;
+  const itemId = media.oneDriveItemId || version?.oneDriveItemId;
+  if (!driveId || !itemId) throw createError('This media item does not have an uploaded OneDrive file yet.', 409);
+  const url = await storageService.getPreview(driveId, itemId);
+  if (!url) throw createError('A preview is not available for this media item.', 404);
+  return url;
 }
 
 export function updateStudioMediaMetadata(mediaId, payload, actor) {
@@ -1049,9 +1066,91 @@ export function archiveStudioMedia(mediaId, payload, actor) {
   const updated = updateRows('studio_media_assets', [{ column: 'id', value: media.id }], {
     archivedAt: nowIso(),
     archivedBy: actor.id,
-    archiveReason: payload.reason || ''
+    archiveReason: payload.reason || '',
+    favorite: true
   }).data[0];
   audit(actor, 'studio.media.archive', 'studio_media_assets', media.id, 'Archived media asset.');
+  return enrichMedia(updated);
+}
+
+export async function archiveOneDriveMedia(payload, actor, { storageService = new OneDriveStorageService() } = {}) {
+  const driveId = String(payload.driveId || '').trim();
+  const itemId = String(payload.itemId || payload.id || '').trim();
+  if (!driveId || !itemId) throw createError('OneDrive drive and item IDs are required.');
+
+  const directMatches = listRows('studio_media_assets').data.filter((item) => (
+    item.oneDriveDriveId === driveId && item.oneDriveItemId === itemId
+  ));
+  const versionMatches = listRows('studio_media_versions').data
+    .filter((version) => version.oneDriveDriveId === driveId && version.oneDriveItemId === itemId)
+    .map((version) => listRows('studio_media_assets', { filters: [{ column: 'id', value: version.mediaAssetId }], single: true }).data)
+    .filter(Boolean);
+  const existing = [...directMatches, ...versionMatches].find((item) => mediaVisibleTo(actor, item));
+  if (existing) {
+    return archiveStudioMedia(existing.id, { reason: payload.reason || 'Saved from the OneDrive Media Library' }, actor);
+  }
+
+  const verified = await storageService.getItem(driveId, itemId);
+  if (!verified?.id || verified.folder) throw createError('Only verified OneDrive files can be saved to Archive.');
+  const timestamp = nowIso();
+  const mimeType = verified.file?.mimeType || payload.mimeType || 'application/octet-stream';
+  const media = insertRows('studio_media_assets', {
+    eventId: null,
+    clientId: null,
+    originalFileName: verified.name || payload.name || 'OneDrive media',
+    generatedFileName: verified.name || payload.name || 'OneDrive media',
+    mediaType: String(mimeType).startsWith('video/') ? 'video' : 'image',
+    mimeType,
+    fileSize: Number(verified.size || payload.size || 0),
+    categoryName: String(payload.category || '').trim(),
+    sourceEventName: String(payload.event || '').trim(),
+    sourceLocation: String(payload.location || '').trim(),
+    sourceWebUrl: verified.webUrl || payload.webUrl || '',
+    status: 'active',
+    processingStatus: 'available',
+    approvalStatus: 'pending',
+    publishingStatus: 'not_published',
+    selected: false,
+    favorite: true,
+    assignedTo: actor.id,
+    createdBy: actor.id,
+    oneDriveDriveId: driveId,
+    oneDriveItemId: itemId,
+    oneDriveParentItemId: verified.parentReference?.id || '',
+    oneDrivePath: String(payload.folderPath || '').trim(),
+    oneDriveSyncStatus: 'synced',
+    uploadStatus: 'completed',
+    archivedAt: timestamp,
+    archivedBy: actor.id,
+    archiveReason: payload.reason || 'Saved from the OneDrive Media Library',
+    createdAt: timestamp,
+    updatedAt: timestamp
+  }).data[0];
+  const version = insertRows('studio_media_versions', {
+    mediaAssetId: media.id,
+    versionNumber: 1,
+    versionType: 'original',
+    parentVersionId: null,
+    oneDriveDriveId: driveId,
+    oneDriveItemId: itemId,
+    oneDriveParentItemId: verified.parentReference?.id || '',
+    oneDrivePath: String(payload.folderPath || '').trim(),
+    fileName: verified.name || payload.name || 'OneDrive media',
+    fileSize: Number(verified.size || payload.size || 0),
+    changeDescription: 'Saved to employee Archive from OneDrive Media Library',
+    createdBy: actor.id,
+    createdAt: timestamp,
+    isCurrent: true,
+    isFinal: false,
+    approvalStatus: 'pending',
+    publishedStatus: 'not_published'
+  }).data[0];
+  const updated = updateRows('studio_media_assets', [{ column: 'id', value: media.id }], {
+    originalVersionId: version.id,
+    currentVersionId: version.id,
+    updatedAt: timestamp
+  }).data[0];
+  audit(actor, 'studio.media.archive_onedrive', 'studio_media_assets', media.id, 'Saved OneDrive media to employee Archive.', { driveId, itemId });
   return enrichMedia(updated);
 }
 
@@ -1074,7 +1173,8 @@ export function restoreStudioMedia(mediaId, actor) {
     archiveReason: '',
     deletedAt: null,
     deletedBy: null,
-    deletionReason: ''
+    deletionReason: '',
+    favorite: false
   }).data[0];
   audit(actor, 'studio.media.restore', 'studio_media_assets', media.id, 'Restored media asset.');
   return enrichMedia(updated);

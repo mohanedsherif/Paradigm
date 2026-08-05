@@ -4,7 +4,7 @@ import {
   patchPortalResource,
   postNotificationAction,
   postPortalResource,
-  searchSemanticMedia,
+  putPortalResource,
 } from '@shared/services/api.js';
 
 const prefix = 'account-manager';
@@ -34,6 +34,10 @@ async function patch(path, payload) {
   return unwrap(await patchPortalResource(`${prefix}/${path}`, payload));
 }
 
+async function put(path, payload) {
+  return unwrap(await putPortalResource(`${prefix}/${path}`, payload));
+}
+
 export const accountManagerApi = {
   getDashboard: (options = {}) => get('dashboard', {}, options),
   getNavigationSummary: (options = {}) => get('navigation-summary', {}, options),
@@ -45,6 +49,7 @@ export const accountManagerApi = {
   reopenTask: (taskId) => post(`tasks/${encodeURIComponent(taskId)}/reopen`, {}),
 
   listClients: (params = {}) => get('clients', params),
+  createClient: (payload) => post('clients', payload),
   getClient: (clientId) => get(`clients/${encodeURIComponent(clientId)}`),
   listEvents: (params = {}) => get('events', params),
   createEvent: (payload) => post('events', payload),
@@ -54,7 +59,6 @@ export const accountManagerApi = {
 
   listMedia: (params = {}) => get('media', params),
   getMedia: (mediaId) => get(`media/${encodeURIComponent(mediaId)}`),
-  semanticMediaSearch: (payload = {}) => searchSemanticMedia(payload),
 
   listPackages: (params = {}) => get('packages', params),
   getPackage: (packageId) => get(`packages/${encodeURIComponent(packageId)}`),
@@ -103,8 +107,12 @@ export const accountManagerApi = {
   extendPhotographerTaskLink: (taskId, expiresAt) => post(`photographer-tasks/${encodeURIComponent(taskId)}/link/extend`, { expiresAt }),
   changePhotographyMediaCategory: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/category`, payload),
   removePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/remove`, payload),
+  redetectPhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/redetect`, payload),
   updatePhotographyMediaMetadata: (taskId, mediaId, payload) => patch(`photographer-tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}`, payload),
   listPhotographyUploadActivity: (params = {}) => get('photography/upload-activity', params),
+  listPhotographyUploadCategories: () => get('photography/upload-categories'),
+  createPhotographyEventUpload: (payload) => post('photography/event-uploads', payload),
+  uploadPhotographyEventFileChunk: (batchId, mediaId, payload) => put(`photography/event-uploads/${encodeURIComponent(batchId)}/files/${encodeURIComponent(mediaId)}/chunk`, payload),
 
   listProposals: (params = {}) => get('proposals', params),
   createProposal: (payload) => post('proposals', payload),

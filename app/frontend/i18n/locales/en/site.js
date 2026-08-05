@@ -67,13 +67,13 @@ export default {
   portals: {
     studio: {
       title: 'Studio Portal', breadcrumb: 'Studio',
-      nav: { dashboard: 'Dashboard', tasks: 'My Tasks', calendar: 'Calendar', media: 'Media Library', publish: 'Publish', uploads: 'Upload Activity', notifications: 'Notifications', archive: 'Archive', trash: 'Trash' },
-      pages: { dashboard: 'Studio Dashboard', tasks: 'My Tasks', calendar: 'Calendar', media: 'Media Library', publish: 'Publish to Account Manager', uploads: 'Upload Activity', notifications: 'Notifications', archive: 'Archive', trash: 'Trash' }
+      nav: { dashboard: 'Dashboard', tasks: 'My Tasks', requests: 'Requests', calendar: 'Calendar', media: 'Media Library', upload_data: 'Upload Data', publish: 'Publish', uploads: 'Upload Activity', notifications: 'Notifications', archive: 'Archive', trash: 'Trash' },
+      pages: { dashboard: 'Studio Dashboard', tasks: 'My Tasks', requests: 'Requests', calendar: 'Calendar', media: 'Media Library', upload_data: 'Upload Data', publish: 'Publish to Account Manager', uploads: 'Upload Activity', notifications: 'Notifications', archive: 'Archive', trash: 'Trash' }
     },
     studioAdmin: {
       title: 'Studio Manager Portal', breadcrumb: 'Studio management',
-      nav: { dashboard: 'Dashboard', progress: 'Studio Progress', calendar: 'Calendar', events: 'Events', tasks: 'Team Tasks', team: 'Team Management', tasks_assign: 'Assign Task', media: 'Media Library', reviews: 'Review Queue', pr_approvals: 'PR Approvals', publications: 'Publish Packages', tickets: 'Tickets', announcements: 'Announcements', uploads: 'Upload Activity', activity: 'Activity Logs' },
-      pages: { dashboard: 'Studio Manager Dashboard', calendar: 'Calendar', events: 'Studio Event Management', tasks: 'Studio Team Tasks', team: 'Studio Team Management', tickets: 'Tickets', tasks_assign: 'Assign Studio Task', media: 'Studio Media Library', progress: 'Studio Progress', reviews: 'Media and Package Review Queue', pr_approvals: 'PR Package Approvals', publications: 'Publish Studio Packages', announcements: 'Studio Announcements', uploads: 'Studio Upload Activity', activity: 'Studio Activity Logs' }
+      nav: { dashboard: 'Dashboard', progress: 'Studio Progress', calendar: 'Calendar', events: 'Events', tasks: 'Team Tasks', team: 'Team Management', tasks_assign: 'Assign Task', media: 'Media Library', reviews: 'Review Queue', pr_approvals: 'PR Approvals', publications: 'Publish Packages', requests: 'Requests', tickets: 'Tickets', announcements: 'Announcements', uploads: 'Upload Activity', activity: 'Activity Logs' },
+      pages: { dashboard: 'Studio Manager Dashboard', calendar: 'Calendar', events: 'Studio Event Management', tasks: 'Studio Team Tasks', team: 'Studio Team Management', requests: 'Account Manager Requests', tickets: 'Tickets', tasks_assign: 'Assign Studio Task', media: 'Studio Media Library', progress: 'Studio Progress', reviews: 'Media and Package Review Queue', pr_approvals: 'PR Package Approvals', publications: 'Publish Studio Packages', announcements: 'Studio Announcements', uploads: 'Studio Upload Activity', activity: 'Studio Activity Logs' }
     },
     manager: {
       title: 'Manager Portal', breadcrumb: 'Management',
@@ -92,8 +92,8 @@ export default {
     },
     admin: {
       title: 'Super Admin / IT Portal', breadcrumb: 'Administration',
-      nav: { dashboard: 'Dashboard', calendar: 'Calendar', users: 'User Management', tasks: 'Task Management', roles: 'Role Management', permissions: 'Permission Management', departments: 'Department Management', security: 'Security Settings', '2fa': '2FA Settings', password_policy: 'Password Policy', notifications: 'Notification Settings', email_templates: 'Email Templates', microsoft: 'Microsoft Integration', system_logs: 'System Logs', configuration: 'System Configuration' },
-      pages: { dashboard: 'Admin Dashboard', calendar: 'Calendar', users: 'User Management', tasks: 'Task Management', roles: 'Role Management', permissions: 'Permission Management', departments: 'Department Management', security: 'Security Settings', '2fa': '2FA Settings', password_policy: 'Password Policy', notifications: 'Notification Settings', email_templates: 'Email Templates', microsoft: 'Microsoft Integration', system_logs: 'System Logs', configuration: 'System Configuration' }
+      nav: { dashboard: 'Dashboard', calendar: 'Calendar', users: 'User Management', tasks: 'Task Management', roles: 'Role Management', permissions: 'Permission Management', departments: 'Department Management', media: 'Media Library', security: 'Security Settings', '2fa': '2FA Settings', password_policy: 'Password Policy', notifications: 'Notification Settings', email_templates: 'Email Templates', microsoft: 'Microsoft Integration', system_logs: 'System Logs', configuration: 'System Configuration' },
+      pages: { dashboard: 'Admin Dashboard', calendar: 'Calendar', users: 'User Management', tasks: 'Task Management', roles: 'Role Management', permissions: 'Permission Management', departments: 'Department Management', media: 'Media Library', security: 'Security Settings', '2fa': '2FA Settings', password_policy: 'Password Policy', notifications: 'Notification Settings', email_templates: 'Email Templates', microsoft: 'Microsoft Integration', system_logs: 'System Logs', configuration: 'System Configuration' }
     }
   },
   dashboard: {

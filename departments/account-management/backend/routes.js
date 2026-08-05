@@ -52,6 +52,7 @@ import {
   createAccountManagerPhotographerTask,
   createAccountManagerPhotographerTaskMessage,
   createAccountManagerPhotographerUpload,
+  createAccountManagerPhotographyEventUpload,
   createAccountManagerProposal,
   disableAccountManagerPhotographerTaskLink,
   extendAccountManagerPhotographerTaskLink,
@@ -62,8 +63,10 @@ import {
   getAccountManagerTeamMember,
   listAccountManagerPhotographerTaskMessages,
   listAccountManagerPhotographerTasks,
+  listAccountManagerPhotographyUploadCategories,
   listAccountManagerProposals,
   listAccountManagerTeam,
+  redetectAccountManagerPhotographyMedia,
   regenerateAccountManagerPhotographerTaskLink,
   removeAccountManagerPhotographyMedia,
   requestAccountManagerPhotographyChanges,
@@ -73,7 +76,8 @@ import {
   updateAccountManagerPhotographyMediaMetadata,
   updateAccountManagerAvailability,
   updateAccountManagerPhotographerTask,
-  updateAccountManagerProposal
+  updateAccountManagerProposal,
+  uploadAccountManagerPhotographyEventFileChunk
 } from '../../../shared/backend/services/accountManagerCommercial.service.js';
 import {
   approveAccountManagerPackage,
@@ -150,6 +154,7 @@ import {
 const router = Router();
 const accountManagerRoles = ['account_manager', 'account_manager_admin'];
 const accountManager = requireAnyRole(accountManagerRoles);
+const accountManagerMedia = requireAnyRole(['account_manager']);
 
 router.get('/account-manager/dashboard', accountManager, requirePermission('account_manager.dashboard.view'), asyncHandler((req, res) => {
   data(res, getAccountManagerDashboard(req.user));
@@ -197,7 +202,7 @@ router.post('/account-manager/events', accountManager, requirePermission('accoun
 router.get('/account-manager/events/:eventId/workspace', accountManager, requirePermission('account_manager.events.view_assigned'), asyncHandler((req, res) => {
   data(res, getAccountManagerEventWorkspace(req.user, req.params.eventId));
 }));
-router.get('/account-manager/events/:eventId/media', accountManager, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
+router.get('/account-manager/events/:eventId/media', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
   data(res, listAccountManagerMedia(req.user, { ...req.query, eventId: req.params.eventId }));
 }));
 router.get('/account-manager/events/:eventId', accountManager, requirePermission('account_manager.events.view_assigned'), asyncHandler((req, res) => {
@@ -207,20 +212,20 @@ router.patch('/account-manager/events/:eventId', accountManager, requirePermissi
   data(res, updateAccountManagerEvent(req.user, req.params.eventId, req.body || {}));
 }));
 
-router.get('/account-manager/media', accountManager, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
+router.get('/account-manager/media', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
   data(res, listAccountManagerMedia(req.user, req.query));
 }));
-router.get('/account-manager/media/:mediaId/preview', accountManager, requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => {
+router.get('/account-manager/media/:mediaId/preview', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => {
   const reference = await getAccountManagerMediaAccess(req.user, req.params.mediaId, 'preview');
   res.setHeader('Cache-Control', 'private, no-store');
   res.redirect(302, reference.url);
 }));
-router.get('/account-manager/media/:mediaId/download', accountManager, requirePermission('account_manager.media.download'), asyncHandler(async (req, res) => {
+router.get('/account-manager/media/:mediaId/download', accountManagerMedia, requirePermission('account_manager.media.download'), asyncHandler(async (req, res) => {
   const reference = await getAccountManagerMediaAccess(req.user, req.params.mediaId, 'download');
   res.setHeader('Cache-Control', 'private, no-store');
   res.redirect(302, reference.url);
 }));
-router.get('/account-manager/media/:mediaId', accountManager, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
+router.get('/account-manager/media/:mediaId', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
   data(res, getAccountManagerMedia(req.user, req.params.mediaId));
 }));
 
@@ -342,14 +347,26 @@ router.post('/account-manager/photographer-tasks/:taskId/link/extend', accountMa
 router.post('/account-manager/photographer-tasks/:taskId/media/category', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
   data(res, await changeAccountManagerPhotographyMediaCategory(req.user, req.params.taskId, req.body || {}));
 }));
-router.post('/account-manager/photographer-tasks/:taskId/media/remove', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
-  data(res, removeAccountManagerPhotographyMedia(req.user, req.params.taskId, req.body || {}));
+router.post('/account-manager/photographer-tasks/:taskId/media/remove', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
+  data(res, await removeAccountManagerPhotographyMedia(req.user, req.params.taskId, req.body || {}));
+}));
+router.post('/account-manager/photographer-tasks/:taskId/media/redetect', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
+  data(res, await redetectAccountManagerPhotographyMedia(req.user, req.params.taskId, req.body || {}));
 }));
 router.patch('/account-manager/photographer-tasks/:taskId/media/:mediaId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
   data(res, updateAccountManagerPhotographyMediaMetadata(req.user, req.params.taskId, req.params.mediaId, req.body || {}));
 }));
 router.get('/account-manager/photography/upload-activity', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
   data(res, getAccountManagerPhotographyUploadActivity(req.user, req.query));
+}));
+router.get('/account-manager/photography/upload-categories', accountManager, requirePermission('account_manager.photographer_uploads.create'), asyncHandler((_req, res) => {
+  data(res, listAccountManagerPhotographyUploadCategories());
+}));
+router.post('/account-manager/photography/event-uploads', accountManager, requirePermission('account_manager.photographer_uploads.create'), asyncHandler(async (req, res) => {
+  data(res, await createAccountManagerPhotographyEventUpload(req.user, req.body || {}), 201);
+}));
+router.put('/account-manager/photography/event-uploads/:batchId/files/:mediaId/chunk', accountManager, requirePermission('account_manager.photographer_uploads.create'), asyncHandler(async (req, res) => {
+  data(res, await uploadAccountManagerPhotographyEventFileChunk(req.user, req.params.batchId, req.params.mediaId, req.body || {}));
 }));
 router.get('/account-manager/photography/tasks', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
   data(res, listAccountManagerPhotographerTasks(req.user, req.query));

@@ -62,7 +62,7 @@ export async function bootstrapStorageRoot({ dryRun = true, fetchImpl } = {}) {
       id: 'microsoft-graph-primary',
       provider: 'microsoft_graph',
       tenant_id: config.tenantId,
-      site_id: inspection.site.id,
+      site_id: inspection.site?.id || null,
       drive_id: inspection.drive.id,
       library_name: config.libraryName || inspection.drive.name,
       root_item_id: inspection.targetRoot.id,

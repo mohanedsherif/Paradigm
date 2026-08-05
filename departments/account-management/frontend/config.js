@@ -26,6 +26,7 @@ export const accountManagerNavigation = [
     id: 'overview', label: 'Overview', labelKey: 'accountManager.groups.overview', items: [
       item('dashboard', 'Dashboard', '/account-manager/dashboard', 'account_manager.dashboard.view', { icon: 'dashboard' }),
       item('tasks', 'My Tasks', '/account-manager/tasks', 'account_manager.tasks.view', { icon: 'tasks', badge: { keys: ['activeTasks'], urgentKeys: ['overdueTasks'], labelKey: 'accountManager.badges.tasks' } }),
+      item('calendar', 'Calendar', '/account-manager/calendar', 'calendar.read', { icon: 'calendar' }),
     ]
   },
   {
@@ -114,7 +115,7 @@ export const accountManagerAdminNavigation = [
   { id: 'clientsEvents', label: 'Clients & Events', labelKey: 'accountManagerAdmin.groups.clientsEvents', items: [
     adminItem('clients', 'All Clients', '/account-manager-admin/clients', 'account_manager_admin.clients.view_all', { icon: 'building' }),
     adminItem('events', 'All Events', '/account-manager-admin/events', 'account_manager_admin.events.view_all', { icon: 'bolt' }),
-    adminItem('eventMedia', 'Event Media', '/account-manager-admin/media', 'account_manager_admin.media.view_all', { icon: 'media' }),
+    adminItem('eventMedia', 'Event Media', '/account-manager-admin/media', 'account_manager_admin.media.view_department', { icon: 'media' }),
   ] },
   { id: 'studioDelivery', label: 'Studio Delivery', labelKey: 'accountManagerAdmin.groups.studioDelivery', items: [
     adminItem('studioRequests', 'Studio Requests', '/account-manager-admin/studio-requests', 'account_manager_admin.studio_requests.view_all', { icon: 'inbox', badge: { keys: ['studioRequestsNeedResponse', 'urgentStudioRequests'], urgentKeys: ['urgentStudioRequests'], labelKey: 'accountManagerAdmin.badges.studioRequests' } }),
@@ -160,7 +161,7 @@ export const accountManagementDepartmentConfigs = {
       'studio-requests': 'Requests to the Studio Department',
       'photo-updates': 'Photo Update Requests',
       feedback: 'Published Media Feedback',
-      'photography/upload-activity': 'Photography Upload Activity',
+      'photography/upload-activity': 'Photography Upload Studio',
       'photographer-tasks': 'Photographer Tasks',
       'photography/tasks': 'Photographer Tasks',
       proposals: 'Studies and Proposals',
@@ -191,6 +192,7 @@ export const accountManagementDepartmentConfigs = {
       assignments: 'Assign Clients and Events to Account Managers',
       clients: 'All Account Management Clients',
       events: 'All Account Management Events',
+      media: 'Department Event Media',
       'studio-requests': 'Department Studio Request Monitoring',
       packages: 'Published Package Review Monitoring',
       'photo-updates': 'Department Photo Update Requests',
@@ -230,6 +232,7 @@ export const accountManagementResourceEndpoints = {
   'accountManagerAdmin:assignments': 'account-manager-admin/assignments',
   'accountManagerAdmin:clients': 'account-manager-admin/clients',
   'accountManagerAdmin:events': 'account-manager-admin/events',
+  'accountManagerAdmin:media': 'account-manager-admin/media',
   'accountManagerAdmin:studio-requests': 'account-manager-admin/studio-requests',
   'accountManagerAdmin:packages': 'account-manager-admin/packages',
   'accountManagerAdmin:photo-updates': 'account-manager-admin/photo-updates',
@@ -251,6 +254,7 @@ export const accountManagementPagePermissions = {
   'accountManager:clients': 'account_manager.clients.view_assigned',
   'accountManager:events': 'account_manager.events.view_assigned',
   'accountManager:media': 'account_manager.media.view_published',
+  'accountManagerAdmin:media': 'account_manager_admin.media.view_department',
   'accountManager:packages': 'account_manager.packages.view',
   'accountManager:studio-requests': 'account_manager.studio_requests.view_own',
   'accountManager:feedback': 'account_manager.feedback.create',

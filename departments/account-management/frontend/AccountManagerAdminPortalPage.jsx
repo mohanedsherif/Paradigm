@@ -38,6 +38,7 @@ export function AccountManagerAdminPortalPage() {
     case 'assignments': return <AccountManagerAdminAssignmentsPage />;
     case 'clients': return <AccountManagerAdminMonitoringPage type="clients" resourceId={resourceId} />;
     case 'events': return resourceId ? <AccountManagerAdminEventDetailPage eventId={resourceId} /> : <AccountManagerAdminEventsPage />;
+    case 'media': return <AccountManagerAdminMonitoringPage type="media" />;
     case 'studio-requests': return <AccountManagerAdminMonitoringPage type="studioRequests" resourceId={resourceId} />;
     case 'packages': return <AccountManagerAdminMonitoringPage type="packages" resourceId={resourceId} />;
     case 'photo-updates': return <AccountManagerAdminMonitoringPage type="photoUpdates" resourceId={resourceId} />;

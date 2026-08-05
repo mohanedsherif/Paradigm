@@ -285,9 +285,10 @@ export function PublicPhotographerUploadPage() {
           <div><dt>Venue</dt><dd>{task.venue || uploadEvent.venue || '-'}</dd></div>
           <div><dt>Deadline</dt><dd>{task.deadline || context.expiresAt ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(task.deadline || context.expiresAt)) : '-'}</dd></div>
           <div><dt>Account Manager</dt><dd>{task.accountManagerName || '-'}</dd></div>
-          <div><dt>Status</dt><dd><AccountManagerStatus value={context.changesRequested ? 'CHANGES_REQUESTED' : readOnly ? 'SUBMITTED' : task.status || 'WAITING_FOR_UPLOAD'} /></dd></div>
+          <div><dt>Status</dt><dd><AccountManagerStatus value={context.mediaClosed ? 'COMPLETED' : context.changesRequested ? 'CHANGES_REQUESTED' : readOnly ? 'SUBMITTED' : task.status || 'WAITING_FOR_UPLOAD'} /></dd></div>
         </dl>
         <p>{context.instructions || uploadEvent.instructions || t('accountManager.publicUpload.instructions')}</p>
+        {context.mediaClosed ? <p>This event's media has been finalized and is no longer accepting uploads.</p> : null}
         {context.expiresAt ? <p>{t('accountManager.publicUpload.expires', { date: new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(context.expiresAt)) })}</p> : null}
       </section>
       {context.changeRequests?.length ? (
@@ -305,7 +306,7 @@ export function PublicPhotographerUploadPage() {
         })}</div>
       </section>
       <section className="portal-panel">
-        <div className="section-intro"><h2>Upload Photography</h2><p>{readOnly ? 'This delivery has been submitted and is view-only until changes are requested.' : 'Choose one of the two delivery buckets. Paradigm will classify the detailed content automatically.'}</p></div>
+        <div className="section-intro"><h2>Upload Photography</h2><p>{context.mediaClosed ? 'This event\'s media has been finalized and is no longer accepting uploads.' : readOnly ? 'This delivery has been submitted and is view-only until changes are requested.' : 'Choose one of the two delivery buckets. Paradigm will classify the detailed content automatically.'}</p></div>
         <div className="photographer-intake-grid">
           {categories.map((item) => {
             const key = categoryValue(item);

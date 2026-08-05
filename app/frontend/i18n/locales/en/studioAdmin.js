@@ -436,6 +436,15 @@ export default {
       }
     },
     tickets: {
+      requestsEyebrow: 'Account Manager workflow',
+      requestsTitle: 'Requests inbox',
+      requestsHelp: 'Pricing, design, proposal, and production requests submitted by Account Managers appear here.',
+      noRequests: 'No Account Manager requests are waiting in this inbox.',
+      requestBrief: 'Request brief',
+      takeRequest: 'Take request',
+      assignTeamMember: 'Assign to team member',
+      unassigned: 'Unassigned',
+      sendToAccountManager: 'Send to Account Manager',
       loadError: 'Unable to load tickets',
       loading: 'Loading tickets',
       eyebrow: 'Internal tickets',

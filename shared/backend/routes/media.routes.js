@@ -12,10 +12,11 @@ import { getOneDriveMediaSearch } from '../controllers/oneDriveMediaSearch.contr
 import { postMediaAccessLinks } from '../controllers/mediaAccess.controller.js';
 import { postSemanticMediaSearch } from '../controllers/mediaSemanticSearch.controller.js';
 import { getWorkspace } from '../controllers/mediaWorkspace.controller.js';
-import { requireAnyRole } from '../middleware/auth.middleware.js';
+import { requireAnyPermission, requireAnyRole } from '../middleware/auth.middleware.js';
 
 const router = Router();
-const semanticMediaRoles = ['super_admin', 'manager', 'studio', 'studio_admin', 'account_manager', 'account_manager_admin'];
+const internalMediaRoles = ['manager', 'studio', 'studio_admin'];
+const internalMediaPermissions = ['media.view_all_departments', 'media.view_studio', 'studio.media.view_all'];
 
 function asyncHandler(handler) {
   return (req, res, next) => {
@@ -25,11 +26,11 @@ function asyncHandler(handler) {
 
 // This is the legacy cross-department media workspace. Account Managers must
 // use the assignment- and publication-scoped /account-manager/media API.
-router.post('/media/search/semantic', requireAnyRole(semanticMediaRoles), asyncHandler(postSemanticMediaSearch));
-router.post('/media/search', requireAnyRole(semanticMediaRoles), asyncHandler(postSemanticMediaSearch));
-router.post('/media/:mediaId/access-links', requireAnyRole(semanticMediaRoles), asyncHandler(postMediaAccessLinks));
+router.post('/media/search/semantic', requireAnyRole(internalMediaRoles), requireAnyPermission(internalMediaPermissions), asyncHandler(postSemanticMediaSearch));
+router.post('/media/search', requireAnyRole(internalMediaRoles), requireAnyPermission(internalMediaPermissions), asyncHandler(postSemanticMediaSearch));
+router.post('/media/:mediaId/access-links', requireAnyRole(internalMediaRoles), requireAnyPermission(internalMediaPermissions), asyncHandler(postMediaAccessLinks));
 
-router.use(requireAnyRole(['manager', 'studio', 'studio_admin']));
+router.use(requireAnyRole(internalMediaRoles), requireAnyPermission(internalMediaPermissions));
 
 router.get('/onedrive/search', asyncHandler(getOneDriveMediaSearch));
 router.get('/media/workspace', getWorkspace);

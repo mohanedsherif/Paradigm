@@ -81,6 +81,19 @@ export function requirePermission(permission) {
   };
 }
 
+export function requireAnyPermission(allowedPermissions = []) {
+  return (req, _res, next) => {
+    const permissions = req.user?.permissions || [];
+    if (permissions.includes('*') || allowedPermissions.some((permission) => permissions.includes(permission))) {
+      next();
+      return;
+    }
+
+    logDenied(req, `Missing every allowed permission: ${allowedPermissions.join(', ')}.`);
+    next(createError('You do not have permission to perform this action.', 403));
+  };
+}
+
 export function requirePortalAccess(portal) {
   return (req, _res, next) => {
     const userPortal = getRoleConfig(req.user?.role)?.portal;

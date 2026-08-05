@@ -22,8 +22,19 @@ import {
   safeMediaVersionDto
 } from './accountManagerPolicy.service.js';
 import { notifyAccountManagerResource, recordAccountManagerAction } from './accountManagerActivity.service.js';
-import { listMediaWithDetectionsByPhotographerTask } from '../db/repositories/mediaDetections.repository.js';
+import { findActiveMediaByOneDriveLocation, listMediaWithDetectionsByPhotographerTask } from '../db/repositories/mediaDetections.repository.js';
+import { markOneDriveMediaWorkflowDeleted, updateOneDriveMediaWorkflowLocation } from '../db/repositories/media.repository.js';
+import { runYoloForMedia } from './yoloProcessing.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
+import { getPhotographerCategories } from '../config/storageTaxonomy.js';
+import { createAccountManagerStudioRequest } from './accountManagerRequests.service.js';
+import { createStudioEventUpload, uploadStudioEventFileChunk } from './studioEventUpload.service.js';
+import { listEventAreaCategories } from './studioSubmission.service.js';
+import {
+  cancelPendingPhotographerMediaIngestion,
+  ingestCompletedPhotographerUploads,
+  updatePendingPhotographerMediaCategory,
+} from './photographerMediaIngestion.service.js';
 
 function nowIso() { return new Date().toISOString(); }
 function text(value, max = 4000) { return String(value ?? '').trim().slice(0, max); }
@@ -67,7 +78,7 @@ function publicTaskUrl(uploadUrl) {
 function taskCategories(taskId) {
   const configured = listRows('photography_categories').data.filter((category) => String(category.taskId) === String(taskId));
   if (configured.length) return configured.sort((a, b) => Number(a.position || 0) - Number(b.position || 0));
-  return getPhotographerCategories().map((category, index) => ({
+  return getPhotographerCategories().filter((category) => PHOTOGRAPHER_INTAKE_CATEGORY_KEYS.has(category.key)).map((category, index) => ({
     id: category.key,
     taskId,
     key: category.key,
@@ -109,7 +120,7 @@ function mediaDto(file) {
     uploadedByType: file.uploaded_by_type || 'PHOTOGRAPHER',
     uploadedByName: file.uploaded_by_name || file.photographer_name || '',
     status: file.upload_status || 'queued',
-    syncStatus: file.sync_status || (file.upload_status === 'completed' ? 'synced' : file.upload_status || 'queued'),
+    syncStatus: file.sync_status || (file.upload_status === 'completed' ? 'queued' : file.upload_status || 'queued'),
     processingStatus: file.processing_status || (file.upload_status === 'completed' ? 'QUEUED' : file.upload_status || 'UPLOADED'),
     classificationStatus: file.classification_status || (file.upload_status === 'completed' ? 'PENDING' : 'NOT_READY'),
     embeddingStatus: file.embedding_status || (file.upload_status === 'completed' ? 'PENDING' : 'NOT_READY'),
@@ -121,6 +132,10 @@ function mediaDto(file) {
     title: file.display_title || '',
     description: file.description || '',
     notes: file.notes || '',
+    // Photographer uploads live in the generic media collection, so previews
+    // use the raw-media access form (keyed by media_files.id) rather than the
+    // published-package media route. Only completed uploads are resolvable.
+    previewUrl: file.upload_status === 'completed' ? `/api/account-manager/media/${encodeURIComponent(`raw:${String(file.id)}`)}/preview` : null,
     // Populated by enrichMediaWithDetections() on the task-detail read path
     // once the AI pipeline has processed this photo; null/empty otherwise.
     aiSuggestedCategory: null,
@@ -426,6 +441,9 @@ async function enrichMediaWithDetections(taskId, media) {
     const confidence = Number(match.classification_confidence);
     return {
       ...file,
+      // previewUrl already points at the raw-media route keyed by
+      // media_files.id (set in mediaDto()) — do not overwrite it with
+      // match.id, which is the unrelated public.media detection row id.
       classificationStatus: match.classification_status || file.classificationStatus,
       aiSuggestedCategory: match.primary_category || null,
       aiConfidence: Number.isFinite(confidence) ? Math.round(confidence * 100) : null,
@@ -542,6 +560,32 @@ export async function createAccountManagerPhotographerUpload(actor, payload = {}
   return { ...result, batchName };
 }
 
+export function listAccountManagerPhotographyUploadCategories() {
+  return listEventAreaCategories();
+}
+
+export async function createAccountManagerPhotographyEventUpload(actor, payload = {}) {
+  const result = await createStudioEventUpload(payload, actor, {
+    assertEventAccess: (currentActor, eventId) => assertAssignedEvent(currentActor, eventId)
+  });
+  recordAccountManagerAction({
+    actor,
+    action: 'account_manager.photography.event_upload.initialize',
+    resourceType: 'studio_upload_batches',
+    resourceId: result.batch.id,
+    next: { eventId: result.batch.eventId, totalFiles: result.batch.totalFiles },
+    detail: 'Initialized a categorized event media upload.'
+  });
+  return result;
+}
+
+export async function uploadAccountManagerPhotographyEventFileChunk(actor, batchId, mediaId, payload = {}) {
+  return uploadStudioEventFileChunk(batchId, mediaId, payload, actor, {
+    assertEventAccess: (currentActor, eventId) => assertAssignedEvent(currentActor, eventId),
+    isManager: isAccountManagerSupervisor
+  });
+}
+
 function assertOwnedUploadRequest(actor, requestId) {
   const request = listRows('photographer_upload_requests', { filters: [{ column: 'id', value: requestId }], single: true }).data;
   if (!request) throw accountManagerError('PHOTOGRAPHER_UPLOAD_NOT_FOUND', 'Photographer upload not found.', 404);
@@ -638,8 +682,7 @@ export function getAccountManagerPhotographyUploadActivity(actor, query = {}) {
     const needle = String(query.search).toLowerCase();
     files = files.filter((file) => [file.original_filename, file.stored_filename, file.__task?.title].some((value) => String(value || '').toLowerCase().includes(needle)));
   }
-  files.sort((a, b) => String(b.uploaded_at || b.created_at || '').localeCompare(String(a.uploaded_at || a.created_at || '')));
-  return paginate(files.map((file) => {
+  const photographerRows = files.map((file) => {
     const task = file.__task;
     const event = listRows('events', { filters: [{ column: 'id', value: task.eventId }], single: true }).data;
     const client = listRows('clients', { filters: [{ column: 'id', value: task.clientId || event?.clientId }], single: true }).data;
@@ -654,12 +697,64 @@ export function getAccountManagerPhotographyUploadActivity(actor, query = {}) {
       photographerName: task.photographerName || '',
       taskStatus: task.status
     };
-  }), query);
+  });
+
+  const accessibleEventIds = assignedEventIdSet(actor);
+  const accountManagerUploaderIds = new Set(listRows('users').data
+    .filter((user) => ['account_manager', 'account_manager_admin', 'super_admin'].includes(String(user.role)))
+    .map((user) => String(user.id)));
+  let directFiles = listRows('studio_media_assets').data.filter((file) => (
+    accessibleEventIds.has(String(file.eventId))
+    && accountManagerUploaderIds.has(String(file.createdBy))
+    && (isAccountManagerSupervisor(actor) || String(file.createdBy) === String(actor.id))
+  ));
+  if (query.taskStatus) directFiles = [];
+  if (query.uploadStatus) directFiles = directFiles.filter((file) => String(file.uploadStatus) === code(query.uploadStatus));
+  if (query.category) directFiles = directFiles.filter((file) => [file.categoryId, file.categoryName].map(String).includes(String(query.category)));
+  if (query.search) {
+    const needle = String(query.search).toLowerCase();
+    directFiles = directFiles.filter((file) => {
+      const event = listRows('events', { filters: [{ column: 'id', value: file.eventId }], single: true }).data;
+      const client = listRows('clients', { filters: [{ column: 'id', value: file.clientId || event?.clientId }], single: true }).data;
+      return [file.originalFileName, file.generatedFileName, file.categoryName, event?.name, event?.eventName, client?.name]
+        .some((value) => String(value || '').toLowerCase().includes(needle));
+    });
+  }
+  const directRows = directFiles.map((file) => {
+    const event = listRows('events', { filters: [{ column: 'id', value: file.eventId }], single: true }).data;
+    const client = listRows('clients', { filters: [{ column: 'id', value: file.clientId || event?.clientId }], single: true }).data;
+    return {
+      id: file.id,
+      fileName: file.generatedFileName || file.originalFileName,
+      originalFileName: file.originalFileName,
+      categoryKey: file.categoryName || 'Event Video',
+      categoryId: file.categoryId || '',
+      mimeType: file.mimeType,
+      fileSize: Number(file.fileSize || 0),
+      fileSizeLabel: bytesLabel(file.fileSize),
+      uploadedAt: file.updatedAt || file.createdAt,
+      syncStatus: file.oneDriveSyncStatus,
+      status: file.uploadStatus,
+      uploadedByType: 'ACCOUNT_MANAGER',
+      clientId: client?.id || '',
+      clientName: client?.name || '',
+      eventId: event?.id || '',
+      eventName: event?.name || event?.eventName || '',
+      photographerName: '',
+      taskStatus: ''
+    };
+  });
+
+  const rows = [...photographerRows, ...directRows]
+    .sort((a, b) => String(b.uploadedAt || b.createdAt || '').localeCompare(String(a.uploadedAt || a.createdAt || '')));
+  return paginate(rows, query);
 }
 
 function assertReviewableTask(actor, taskId) {
   const task = assertOwnedPhotographerTask(actor, taskId);
   assertAssignedEvent(actor, task.eventId);
+  const event = listRows('events', { filters: [{ column: 'id', value: task.eventId }], single: true }).data;
+  if (event?.mediaClosed) throw accountManagerError('EVENT_MEDIA_CLOSED', 'This event\'s media collection is closed. Studio has already finished the event video.', 409);
   return task;
 }
 
@@ -693,6 +788,30 @@ export function startAccountManagerPhotographyReview(actor, taskId) {
   return photographerTaskDto(updated);
 }
 
+// Best-effort hand-off to Studio: approving a delivery is the primary action
+// and must succeed even if the Studio Request creation below fails (e.g. a
+// transient validation issue), so failures here are logged, not thrown.
+function createVideoProductionStudioRequestForTask(actor, task) {
+  if (task.videoStudioRequestId) return task;
+  try {
+    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const videoRequest = createAccountManagerStudioRequest(actor, {
+      eventId: task.eventId,
+      title: `Event video — ${task.taskNumber}`,
+      requestType: 'video_production',
+      instructions: `Photography delivery ${task.taskNumber} was approved. Produce the event video from the approved photos (see the photographer task for source images and categories).`,
+      deadline,
+      priority: 'normal',
+      categories: [{ categoryId: 'photography_delivery', isRequired: true, notes: 'Auto-created from approved photographer task.' }],
+      status: 'submitted'
+    });
+    return updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { videoStudioRequestId: videoRequest.id, updatedAt: nowIso() }).data[0] || task;
+  } catch (error) {
+    console.error('Failed to auto-create the Studio video-production request for an approved photography delivery.', { taskId: task.id, message: error?.message });
+    return task;
+  }
+}
+
 export function approveAccountManagerPhotographyDelivery(actor, taskId, payload = {}) {
   const task = assertReviewableTask(actor, taskId);
   const approved = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], {
@@ -708,9 +827,10 @@ export function approveAccountManagerPhotographyDelivery(actor, taskId, payload 
     completedAt: nowIso(),
     updatedAt: nowIso()
   }).data[0] || approved;
+  const withVideoRequest = createVideoProductionStudioRequestForTask(actor, completed);
   recordAccountManagerAction({ actor, action: 'DELIVERY_APPROVED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Approved photography delivery.' });
   recordAccountManagerAction({ actor, action: 'PHOTOGRAPHY_TASK_COMPLETED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Completed photography task.' });
-  return photographerTaskDto(completed);
+  return photographerTaskDto(withVideoRequest);
 }
 
 export function requestAccountManagerPhotographyChanges(actor, taskId, payload = {}) {
@@ -752,43 +872,115 @@ export function startAccountManagerPhotographySelfEdit(actor, taskId) {
   return photographerTaskDto(updated);
 }
 
-export async function changeAccountManagerPhotographyMediaCategory(actor, taskId, payload = {}, options = {}) {
+function assertPhotographyGalleryEditable(actor, taskId) {
   const task = assertReviewableTask(actor, taskId);
+  if (!['under_review', 'am_editing'].includes(String(task.status || '').toLowerCase())) {
+    throw accountManagerError('PHOTOGRAPHY_GALLERY_LOCKED', 'Start the delivery review before editing gallery media.', 409);
+  }
+  return task;
+}
+
+export async function changeAccountManagerPhotographyMediaCategory(actor, taskId, payload = {}, options = {}) {
+  const task = assertPhotographyGalleryEditable(actor, taskId);
   const categoryKey = text(payload.categoryKey || payload.toCategory || payload.categoryId, 120);
   const category = taskCategories(task.id).find((candidate) => String(candidate.key || candidate.id) === categoryKey || String(candidate.name) === categoryKey);
   if (!category) throw accountManagerError('CATEGORY_NOT_FOUND', 'Photography category not found.', 404);
   const mediaIds = list(payload.mediaIds || (payload.mediaId ? [payload.mediaId] : []));
   if (!mediaIds.length) throw accountManagerError('VALIDATION_FAILED', 'Select at least one image.', 400);
   const storageService = options.storageService || new OneDriveStorageService(options);
+  const availableMedia = mediaForTask(task.id);
+  const selectedFiles = mediaIds.map((mediaId) => availableMedia.find((candidate) => String(candidate.id) === String(mediaId)));
+  if (selectedFiles.some((file) => !file)) throw accountManagerError('MEDIA_NOT_FOUND', 'One or more selected media items are unavailable.', 404);
   const updatedMedia = [];
-  for (const mediaId of mediaIds) {
-    const file = mediaForTask(task.id, { includeDeleted: true }).find((candidate) => String(candidate.id) === String(mediaId));
-    if (!file) throw accountManagerError('MEDIA_NOT_FOUND', 'Media item not found.', 404);
-    let patch = { category_key: category.key || category.id, category_id: category.id, sync_status: 'synced', updated_at: nowIso() };
+  for (const file of selectedFiles) {
+    let patch = { category_key: category.key || category.id, category_id: category.id, sync_status: file.sync_status || 'queued', updated_at: nowIso() };
     if (file.drive_id && file.drive_item_id && category.oneDriveFolderId && String(file.parent_drive_item_id) !== String(category.oneDriveFolderId)) {
       try {
         const moved = await storageService.moveItem(file.drive_id, file.drive_item_id, category.oneDriveFolderId, file.stored_filename);
-        patch = { ...patch, parent_drive_item_id: moved.parentReference?.id || category.oneDriveFolderId, drive_item_id: moved.id || file.drive_item_id, web_url: moved.webUrl || file.web_url };
+        patch = { ...patch, parent_drive_item_id: moved.parentReference?.id || category.oneDriveFolderId, drive_item_id: moved.id || file.drive_item_id, web_url: moved.webUrl || file.web_url, sync_status: 'synced' };
       } catch (error) {
         patch.sync_status = 'failed';
         patch.sync_error = error?.message || String(error);
       }
     }
     const updated = updateRows('media_files', [{ column: 'id', value: file.id }], patch).data[0];
+    updatePendingPhotographerMediaCategory(file.id, category.key || category.id);
+    await updateOneDriveMediaWorkflowLocation({
+      driveId: file.drive_id,
+      itemId: updated.drive_item_id || file.drive_item_id,
+      categoryKey: category.key || category.id,
+      parentDriveItemId: updated.parent_drive_item_id || file.parent_drive_item_id,
+    });
     updatedMedia.push(mediaDto(updated));
   }
   recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_MOVED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds, categoryKey }, detail: `Moved ${mediaIds.length} photography images.` });
   return { task: photographerTaskDto(task), media: updatedMedia };
 }
 
-export function removeAccountManagerPhotographyMedia(actor, taskId, payload = {}) {
-  const task = assertReviewableTask(actor, taskId);
+// Re-runs YOLO detection for selected media_files rows. Pending storage events
+// are ingested first so this explicit action does not depend on a separately
+// running media worker; incomplete ingestion or detection is reported as an
+// error instead of a false-success response.
+export async function redetectAccountManagerPhotographyMedia(actor, taskId, payload = {}, options = {}) {
+  const task = assertPhotographyGalleryEditable(actor, taskId);
   const mediaIds = list(payload.mediaIds || (payload.mediaId ? [payload.mediaId] : []));
   if (!mediaIds.length) throw accountManagerError('VALIDATION_FAILED', 'Select at least one image.', 400);
+  const requestedIds = new Set(mediaIds.map(String));
+  const files = mediaForTask(task.id).filter((candidate) => requestedIds.has(String(candidate.id)));
+  if (files.length !== requestedIds.size) throw accountManagerError('MEDIA_NOT_FOUND', 'One or more selected media items are unavailable.', 404);
+  if (files.some((file) => String(file.upload_status || '').toLowerCase() !== 'completed' || !file.drive_id || !file.drive_item_id)) {
+    throw accountManagerError('MEDIA_NOT_READY', 'One or more selected images have not finished uploading to media storage.', 409);
+  }
+
+  const ingestUploads = options.ingestCompletedPhotographerUploads || ingestCompletedPhotographerUploads;
+  const findMedia = options.findActiveMediaByOneDriveLocation || findActiveMediaByOneDriveLocation;
+  const runDetection = options.runYoloForMedia || runYoloForMedia;
+  const loadTaskWithAi = options.getAccountManagerPhotographerTaskWithAi || getAccountManagerPhotographerTaskWithAi;
+  const ingestion = await ingestUploads({
+    taskId: task.id,
+    mediaIds,
+    limit: mediaIds.length,
+  });
+  if (ingestion.failed) {
+    throw accountManagerError('MEDIA_INGESTION_FAILED', 'Selected images could not be prepared for AI detection. Try again after media storage is available.', 502);
+  }
+
+  const mediaRows = [];
+  const skipped = [];
+  for (const file of files) {
+    const row = await findMedia(file.drive_id, file.drive_item_id);
+    if (row) {
+      if (!mediaRows.some((candidate) => String(candidate.id) === String(row.id))) mediaRows.push(row);
+    } else {
+      skipped.push(file.id);
+    }
+  }
+
+  if (skipped.length) {
+    throw accountManagerError('MEDIA_PROCESSING_PENDING', 'Selected images are still awaiting media ingestion. Try again shortly.', 409);
+  }
+
+  const result = await runDetection(mediaRows);
+  if (Number(result.failed || 0) > 0 || Number(result.completed || 0) + Number(result.review || 0) < mediaRows.length) {
+    const detail = Array.isArray(result.errors) && result.errors.length ? ` ${String(result.errors[0]).slice(0, 300)}` : '';
+    throw accountManagerError('AI_DETECTION_FAILED', `AI detection could not finish for every selected image.${detail}`, 502);
+  }
+
+  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_REDETECTED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds, ...result, skipped, ingestion }, detail: `Re-ran AI detection on ${mediaRows.length} photography image(s).` });
+
+  const dto = await loadTaskWithAi(actor, taskId);
+  return { ...dto, redetect: { ...result, skipped, ingestion } };
+}
+
+export async function removeAccountManagerPhotographyMedia(actor, taskId, payload = {}) {
+  const task = assertPhotographyGalleryEditable(actor, taskId);
+  const mediaIds = list(payload.mediaIds || (payload.mediaId ? [payload.mediaId] : []));
+  if (!mediaIds.length) throw accountManagerError('VALIDATION_FAILED', 'Select at least one image.', 400);
+  const availableMedia = mediaForTask(task.id);
+  const selectedFiles = mediaIds.map((mediaId) => availableMedia.find((candidate) => String(candidate.id) === String(mediaId)));
+  if (selectedFiles.some((file) => !file)) throw accountManagerError('MEDIA_NOT_FOUND', 'One or more selected media items are unavailable.', 404);
   const updatedMedia = [];
-  for (const mediaId of mediaIds) {
-    const file = mediaForTask(task.id, { includeDeleted: true }).find((candidate) => String(candidate.id) === String(mediaId));
-    if (!file) throw accountManagerError('MEDIA_NOT_FOUND', 'Media item not found.', 404);
+  for (const file of selectedFiles) {
     updatedMedia.push(mediaDto(updateRows('media_files', [{ column: 'id', value: file.id }], {
       upload_status: 'deleted',
       sync_status: 'deleted',
@@ -796,14 +988,16 @@ export function removeAccountManagerPhotographyMedia(actor, taskId, payload = {}
       deleted_at: nowIso(),
       deletion_reason: text(payload.reason || payload.deletionReason, 1000)
     }).data[0]));
+    cancelPendingPhotographerMediaIngestion(file.id);
+    await markOneDriveMediaWorkflowDeleted({ driveId: file.drive_id, itemId: file.drive_item_id });
   }
   recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_REMOVED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds }, detail: `Removed ${mediaIds.length} photography images from delivery.` });
   return { task: photographerTaskDto(task), media: updatedMedia };
 }
 
 export function updateAccountManagerPhotographyMediaMetadata(actor, taskId, mediaId, payload = {}) {
-  const task = assertReviewableTask(actor, taskId);
-  const file = mediaForTask(task.id, { includeDeleted: true }).find((candidate) => String(candidate.id) === String(mediaId));
+  const task = assertPhotographyGalleryEditable(actor, taskId);
+  const file = mediaForTask(task.id).find((candidate) => String(candidate.id) === String(mediaId));
   if (!file) throw accountManagerError('MEDIA_NOT_FOUND', 'Media item not found.', 404);
   const updated = updateRows('media_files', [{ column: 'id', value: file.id }], {
     display_title: text(payload.title || payload.displayTitle, 180),

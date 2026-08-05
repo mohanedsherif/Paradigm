@@ -170,7 +170,11 @@ export async function simpleUpload(driveId, parentItemId, fileName, body, { cont
 }
 
 export async function getTemporaryDownloadReference(driveId, itemId, { fetchImpl } = {}) {
-  const item = await graphRequest(`${itemPath(driveId, itemId)}?$select=id,name,@microsoft.graph.downloadUrl`, { fetchImpl });
+  // Graph's pre-authenticated download URL is an instance annotation. For
+  // DriveItem requests Graph exposes that annotation with the `select` form;
+  // using OData's `$select` here can return a successful item response while
+  // silently omitting the annotation.
+  const item = await graphRequest(`${itemPath(driveId, itemId)}?select=id,name,@microsoft.graph.downloadUrl`, { fetchImpl });
   return item?.['@microsoft.graph.downloadUrl'] || null;
 }
 

@@ -39,6 +39,7 @@ export const accountManagerAdminApi = {
   updateEvent: (id, payload) => patch(`events/${encodeURIComponent(id)}`, payload),
   archiveEvent: (id, payload = {}) => post(`events/${encodeURIComponent(id)}/archive`, payload),
   retryEventOneDrive: (id) => post(`events/${encodeURIComponent(id)}/onedrive/retry`),
+  media: (params) => get('media', params),
   studioRequests: (params) => get('studio-requests', params),
   studioRequest: (id) => get(`studio-requests/${encodeURIComponent(id)}`),
   escalateStudioRequest: (id, payload) => post(`studio-requests/${encodeURIComponent(id)}/escalate`, payload),

@@ -1,17 +1,9 @@
 function resolveApiBaseUrl() {
   if (import.meta.env.VITE_API_BASE_URL) {
-    return import.meta.env.VITE_API_BASE_URL;
+    return import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '');
   }
-
-  if (typeof window === 'undefined') {
-    return '';
-  }
-
-  const { hostname, port, protocol } = window.location;
-  if ((hostname === 'localhost' || hostname === '127.0.0.1') && port === '5173') {
-    return `${protocol}//${hostname}:3001`;
-  }
-
+  // Use the serving origin by default. In development Vite proxies `/api` to
+  // the backend; production can opt into a separate API origin explicitly.
   return '';
 }
 
@@ -156,6 +148,14 @@ export function postPortalResource(pathname, payload = {}) {
 export function patchPortalResource(pathname, payload = {}) {
   return requestJson(`/api/${pathname}`, {
     method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  }).finally(invalidatePortalCache);
+}
+
+export function putPortalResource(pathname, payload = {}) {
+  return requestJson(`/api/${pathname}`, {
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   }).finally(invalidatePortalCache);

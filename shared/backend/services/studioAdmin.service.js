@@ -28,6 +28,9 @@ const VERSION_STATUSES = new Set([
 ]);
 
 const TICKET_CATEGORIES = new Set([
+  'Pricing',
+  'Design',
+  'Proposal',
   'Media Upload',
   'Media Editing',
   'Metadata',
@@ -509,7 +512,17 @@ export function updateStudioTicket(ticketId, payload, actor) {
   }
 
   if (payload.assignedEmployeeId !== undefined && Number(payload.assignedEmployeeId || 0) !== Number(current.assignedEmployeeId || 0)) {
-    patch.assignedEmployeeId = Number(payload.assignedEmployeeId || 0) || null;
+    const assignedEmployeeId = Number(payload.assignedEmployeeId || 0) || null;
+    const assignedEmployee = assignedEmployeeId
+      ? listRows('users', { filters: [{ column: 'id', value: assignedEmployeeId }], single: true }).data
+      : null;
+    if (assignedEmployeeId && (!assignedEmployee || assignedEmployee.disabled || assignedEmployee.department !== 'studio' || !['studio', 'studio_admin'].includes(assignedEmployee.role))) {
+      throw createError('Requests can only be assigned to an active Studio team member.', 400);
+    }
+    if (actor.role !== 'studio_admin' && assignedEmployeeId !== Number(actor.id)) {
+      throw createError('Only a Studio Manager can assign a request to another team member.', 403);
+    }
+    patch.assignedEmployeeId = assignedEmployeeId;
     patch.participants = [...new Set([...(current.participants || []), patch.assignedEmployeeId].filter(Boolean))];
     systemMessages.push(`${getUserLabel(actor.id)} assigned this ticket to ${getUserLabel(patch.assignedEmployeeId)}.`);
   }
@@ -524,6 +537,18 @@ export function updateStudioTicket(ticketId, payload, actor) {
   patch.updatedAt = nowIso();
   const updated = updateRows('studio_tickets', [{ column: 'id', value: current.id }], patch).data[0];
   systemMessages.forEach((message) => createTicketSystemMessage(current.id, actor, message));
+  if (patch.assignedEmployeeId && Number(patch.assignedEmployeeId) !== Number(actor.id)) {
+    createNotification({
+      userId: patch.assignedEmployeeId,
+      type: 'TASK_ASSIGNED',
+      translationKey: 'notifications.taskAssigned',
+      translationParamsJson: { taskNumber: current.ticketNumber || current.id, eventName: current.title || '' },
+      resourceType: 'ticket',
+      resourceId: current.id,
+      priority: current.priority === 'Urgent' ? 'URGENT' : 'IMPORTANT',
+      eventKey: `ticket-assigned:${current.id}:${patch.assignedEmployeeId}`
+    });
+  }
   if (patch.status) syncStudioRequestStatusFromTicket(updated, actor);
   return enrichTicket(updated, actor);
 }

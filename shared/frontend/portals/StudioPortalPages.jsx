@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { deletePortalResource, getPortalDashboard, getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
+import { getPortalDashboard, getPortalResource, patchPortalResource, postPortalResource, putPortalResource, resolveApiAssetUrl } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
@@ -97,6 +97,19 @@ function readSubmissionFiles(files) {
     reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
     reader.readAsDataURL(file);
   })));
+}
+
+function chunkDataUrl(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const parts = [];
+  for (let offset = 0; offset < bytes.length; offset += 32_768) {
+    parts.push(String.fromCharCode(...bytes.subarray(offset, offset + 32_768)));
+  }
+  return `data:application/octet-stream;base64,${window.btoa(parts.join(''))}`;
+}
+
+function isVideoUploadFile(file) {
+  return String(file?.type || '').startsWith('video/') || /\.(mp4|mov|webm)$/i.test(String(file?.name || ''));
 }
 
 function normalizeUploadBatchDisplay(batch) {
@@ -659,12 +672,6 @@ function StudioMediaPage({ mode = 'library' }) {
     await refresh();
   }
 
-  async function trash(asset) {
-    if (!window.confirm(`Move ${asset.originalFileName} to Trash?`)) return;
-    await deletePortalResource(`studio/media/${asset.id}`);
-    await refresh();
-  }
-
   async function restore(asset) {
     await postPortalResource(`studio/media/${asset.id}/restore`);
     await refresh();
@@ -691,19 +698,22 @@ function StudioMediaPage({ mode = 'library' }) {
         {rows.map((asset) => (
           <article key={asset.id} className="studio-media-card">
             <button className="studio-media-card__preview" type="button" onClick={() => setSelected(asset)}>
-              <span>{asset.mediaType === 'video' ? 'Video' : 'Image'}</span>
+              {asset.previewUrl && asset.mediaType === 'image' ? <img src={resolveApiAssetUrl(asset.previewUrl)} alt={asset.originalFileName} loading="lazy" /> : null}
+              {asset.previewUrl && asset.mediaType === 'video' ? <video src={resolveApiAssetUrl(asset.previewUrl)} muted preload="metadata" /> : null}
+              {!asset.previewUrl ? <span>{asset.mediaType === 'video' ? 'Video' : 'Image'} preview unavailable</span> : null}
             </button>
             <strong>{asset.originalFileName}</strong>
             <span>{asset.clientName} / {asset.eventName}</span>
+            {asset.categoryName ? <span>{asset.categoryName}</span> : null}
             <div className="studio-card-row">
               <StatusChip value={asset.processingStatus} />
               <StatusChip value={asset.approvalStatus} />
             </div>
             <div className="studio-row-actions">
               {mode === 'library' ? <button type="button" onClick={() => setSelected(asset)}>Preview</button> : null}
-              {mode === 'library' ? <button type="button" onClick={() => archive(asset)}>Archive</button> : null}
-              {mode === 'library' ? <button type="button" onClick={() => trash(asset)}>Trash</button> : null}
-              {mode !== 'library' ? <button type="button" onClick={() => restore(asset)}>Restore</button> : null}
+              {mode === 'library' ? <button type="button" onClick={() => archive(asset)} aria-label={`Save ${asset.originalFileName} to Archive`}>♡ Save to Archive</button> : null}
+              {mode === 'archive' ? <button type="button" onClick={() => setSelected(asset)}>Preview</button> : null}
+              {mode === 'archive' ? <button type="button" onClick={() => restore(asset)}>Restore to Media Library</button> : null}
             </div>
           </article>
         ))}
@@ -748,7 +758,11 @@ function MediaDetail({ asset, onClose, onRefresh }) {
           </div>
           <button type="button" className="text-button" onClick={onClose}>Close</button>
         </div>
-        <div className="studio-detail-preview">{asset.mediaType === 'video' ? 'Video preview' : 'Image preview'}</div>
+        <div className="studio-detail-preview">
+          {asset.previewUrl && asset.mediaType === 'image' ? <img src={resolveApiAssetUrl(asset.previewUrl)} alt={asset.originalFileName} /> : null}
+          {asset.previewUrl && asset.mediaType === 'video' ? <video src={resolveApiAssetUrl(asset.previewUrl)} controls preload="metadata" /> : null}
+          {!asset.previewUrl ? `${asset.mediaType === 'video' ? 'Video' : 'Image'} preview unavailable` : null}
+        </div>
         <div className="studio-plane-properties__grid">
           <div><span>Dimensions</span><strong>{asset.width || '-'} x {asset.height || '-'}</strong></div>
           <div><span>Checksum</span><strong>{String(asset.checksum || '').slice(0, 12)}</strong></div>
@@ -788,10 +802,15 @@ function MediaDetail({ asset, onClose, onRefresh }) {
 
 function UploadPage() {
   const { data: events } = useStudioResource('studio/events', []);
+  const { data: categories } = useStudioResource('studio/event-area-categories', []);
   const { data: uploads, refresh } = useStudioResource('studio/uploads', []);
-  const [form, setForm] = useState({ eventId: '', name: '', photographer: '', assignedTo: '' });
+  const [form, setForm] = useState({ eventId: '', name: '' });
   const [files, setFiles] = useState([]);
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [progress, setProgress] = useState({ completedFiles: 0, totalFiles: 0, currentFile: '', percent: 0 });
+  const [idempotencyKey, setIdempotencyKey] = useState('');
 
   useEffect(() => {
     if (!form.eventId && events?.[0]?.id) setForm((current) => ({ ...current, eventId: events[0].id }));
@@ -799,29 +818,112 @@ function UploadPage() {
 
   async function submit(event) {
     event.preventDefault();
-    await postPortalResource('studio/uploads', {
-      ...form,
-      files: files.map((file) => ({ name: file.name, type: file.type, size: file.size, lastModified: file.lastModified }))
-    });
-    setFiles([]);
-    setMessage('Batch registered locally. File bytes were not sent to OneDrive from this Studio form yet.');
-    await refresh();
+    if (!files.length) return;
+    if (files.some((item) => !isVideoUploadFile(item.file) && !item.categoryId)) {
+      setError('Choose a category for every image. Videos are stored automatically in Event Video.');
+      return;
+    }
+    const otherId = String(categories.find((category) => category.code === 'OTHER')?.id || '');
+    if (files.some((item) => String(item.categoryId) === otherId && !item.otherExplanation.trim())) {
+      setError('Explain every image assigned to the Other category.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError('');
+    setMessage('');
+    const uploadKey = idempotencyKey || window.crypto.randomUUID();
+    setIdempotencyKey(uploadKey);
+    setProgress({ completedFiles: 0, totalFiles: files.length, currentFile: '', percent: 0 });
+    try {
+      const initializedResponse = await postPortalResource('studio/event-uploads', {
+        ...form,
+        idempotencyKey: uploadKey,
+        files: files.map((item) => ({
+          fileName: item.file.name,
+          fileType: item.file.type,
+          fileSize: item.file.size,
+          categoryId: isVideoUploadFile(item.file) ? '' : item.categoryId,
+          otherExplanation: item.otherExplanation
+        }))
+      });
+      const initialized = initializedResponse.data || initializedResponse;
+      for (let fileIndex = 0; fileIndex < files.length; fileIndex += 1) {
+        const local = files[fileIndex].file;
+        const remote = initialized.files[fileIndex];
+        const chunkSize = Number(remote.chunkSizeBytes || 5 * 1024 * 1024);
+        for (let start = Number(remote.bytesUploaded || 0); start < local.size; start += chunkSize) {
+          const chunk = local.slice(start, Math.min(start + chunkSize, local.size));
+          const chunkResponse = await putPortalResource(`studio/event-uploads/${initialized.batch.id}/files/${remote.id}/chunk`, {
+            start,
+            total: local.size,
+            chunkData: chunkDataUrl(await chunk.arrayBuffer())
+          });
+          const chunkResult = chunkResponse.data || chunkResponse;
+          setProgress({
+            completedFiles: fileIndex + (chunkResult.completed ? 1 : 0),
+            totalFiles: files.length,
+            currentFile: local.name,
+            percent: chunkResult.progress || 0
+          });
+        }
+        if (remote.completed || Number(remote.bytesUploaded || 0) >= local.size) {
+          setProgress({ completedFiles: fileIndex + 1, totalFiles: files.length, currentFile: local.name, percent: 100 });
+        }
+      }
+      setFiles([]);
+      setIdempotencyKey('');
+      setMessage(`Upload completed. Images were filed by category and videos were stored in Event Video inside ${initialized.eventFolderPath}.`);
+      await refresh();
+    } catch (requestError) {
+      if (['UPLOAD_SESSION_UNAVAILABLE', 'UPLOAD_SESSION_EXPIRED'].includes(requestError.code)) setIdempotencyKey('');
+      setError(requestError.message || 'Unable to upload the selected event media.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <section className="studio-workspace studio-portal">
-      <form className="studio-form portal-panel" onSubmit={submit}>
+      <form className="studio-form portal-panel studio-event-upload" onSubmit={submit}>
+        <div className="section-intro">
+          <p className="eyebrow">Upload Data</p>
+          <h3>Upload event images and videos</h3>
+          <p>Select an assigned event. Images go into the category you choose; every video goes into an Event Video folder inside that event.</p>
+        </div>
         <div className="studio-form__grid">
-          <label><span>Event</span><select required value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })}>{events.map((item) => <option key={item.id} value={item.id}>{item.clientName} / {item.name}</option>)}</select></label>
-          <label><span>Batch name</span><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-          <label><span>Photographer</span><input value={form.photographer} onChange={(event) => setForm({ ...form, photographer: event.target.value })} /></label>
-          <label><span>Files</span><input multiple type="file" onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
+          <label><span>Event</span><select required value={form.eventId} onChange={(event) => setForm({ ...form, eventId: event.target.value })}><option value="">Choose event</option>{events.map((item) => <option key={item.id} value={item.id}>{item.clientName} / {item.name || item.eventName}</option>)}</select></label>
+          <label><span>Upload name</span><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Example: Event media delivery" /></label>
+          <label><span>Images or videos</span><input multiple required type="file" accept="image/*,video/mp4,video/quicktime,video/webm" disabled={submitting} onChange={(event) => { setIdempotencyKey(''); setFiles(Array.from(event.target.files || []).map((file) => ({ file, categoryId: '', otherExplanation: '' }))); }} /></label>
         </div>
         <div className="studio-upload-dropzone">
-          <strong>{files.length ? `${files.length} files selected for local registration` : 'Choose files to register in the Studio queue'}</strong>
-          <span>This screen records file names and workflow metadata only. Use the OneDrive/photographer upload flow to send actual file bytes to Microsoft storage.</span>
+          <strong>{files.length ? `${files.length} files ready to upload` : 'Choose images or videos'}</strong>
+          <span>Maximum file size: 2 GB. Uploads are sent to OneDrive in resumable chunks.</span>
         </div>
-        <div className="studio-actions"><button className="primary-button" type="submit">Register local batch</button>{message ? <span>{message}</span> : null}</div>
+        {files.length ? (
+          <div className="studio-file-categorization">
+            <strong>Choose an image category</strong>
+            {files.map((item, index) => {
+              const isVideo = isVideoUploadFile(item.file);
+              const otherCategoryId = String(categories.find((category) => category.code === 'OTHER')?.id || '');
+              return (
+                <div key={`${item.file.name}-${index}`} className="studio-file-categorization__row studio-event-upload__file">
+                  <span><strong>{item.file.name}</strong><small>{formatFileSize(item.file.size)} / {isVideo ? 'Event Video' : 'Image'}</small></span>
+                  {isVideo ? <b>Event Video folder</b> : (
+                    <select required value={item.categoryId} onChange={(event) => setFiles((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, categoryId: event.target.value } : candidate))}>
+                      <option value="">Choose category</option>
+                      {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                    </select>
+                  )}
+                  {String(item.categoryId) === otherCategoryId ? <input required value={item.otherExplanation} onChange={(event) => setFiles((current) => current.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, otherExplanation: event.target.value } : candidate))} placeholder="Explain Other category" /> : null}
+                  <button type="button" disabled={submitting} onClick={() => setFiles((current) => current.filter((_, candidateIndex) => candidateIndex !== index))}>Remove</button>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+        {submitting ? <div className="studio-event-upload__progress"><div><span style={{ width: `${progress.percent}%` }} /></div><strong>{progress.currentFile || 'Preparing OneDrive folders'} — {progress.completedFiles}/{progress.totalFiles} files</strong></div> : null}
+        <div className="studio-actions"><button className="primary-button" type="submit" disabled={submitting || !files.length}>{submitting ? 'Uploading…' : 'Upload Data'}</button>{message ? <span>{message}</span> : null}{error ? <span className="form-error">{error}</span> : null}</div>
       </form>
       <UploadActivity uploads={uploads} onRefresh={refresh} />
     </section>
@@ -1112,6 +1214,7 @@ export function StudioPortalPage({ slug, uploadActivityEndpoint = 'studio/upload
   if (slug === 'dashboard') return <StudioDashboardPage />;
   if (slug === 'tasks') return <StudioTasksPage />;
   if (slug === 'media') return <StudioMediaPage />;
+  if (slug === 'upload-data') return <UploadPage />;
   if (slug === 'upload') return <UploadPage />;
   if (slug === 'uploads') return <UploadActivityPage endpoint={uploadActivityEndpoint} />;
   if (slug === 'metadata') return <StudioMediaPage />;
@@ -1121,6 +1224,5 @@ export function StudioPortalPage({ slug, uploadActivityEndpoint = 'studio/upload
   if (slug === 'notes') return <NotesPage />;
   if (slug === 'notifications') return <NotificationsPage />;
   if (slug === 'archive') return <StudioMediaPage mode="archive" />;
-  if (slug === 'trash') return <StudioMediaPage mode="trash" />;
   return null;
 }

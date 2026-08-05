@@ -436,6 +436,15 @@ export default {
       }
     },
     tickets: {
+      requestsEyebrow: 'سير عمل مسؤول الحساب',
+      requestsTitle: 'صندوق الطلبات',
+      requestsHelp: 'تظهر هنا طلبات التسعير والتصميم والمقترحات والإنتاج المقدمة من مسؤولي الحسابات.',
+      noRequests: 'لا توجد طلبات من مسؤولي الحسابات بانتظار العمل عليها.',
+      requestBrief: 'موجز الطلب',
+      takeRequest: 'استلام الطلب',
+      assignTeamMember: 'إسناد إلى عضو في الفريق',
+      unassigned: 'غير مسند',
+      sendToAccountManager: 'إرسال إلى مسؤول الحساب',
       loadError: 'تعذّر تحميل التذاكر',
       loading: 'جارٍ تحميل التذاكر',
       eyebrow: 'التذاكر الداخلية',

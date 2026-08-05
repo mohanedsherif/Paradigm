@@ -7,6 +7,7 @@ process.env.MICROSOFT_CLIENT_SECRET = 'secret-test';
 process.env.MICROSOFT_AUTH_MODE = 'client_secret';
 
 const { getGraphAccessToken, graphRequest } = await import('../services/microsoftGraph.service.js');
+const { getTemporaryDownloadReference } = await import('../services/graphDrive.service.js');
 
 function jsonResponse(payload, status = 200, headers = {}) {
   return {
@@ -57,4 +58,28 @@ test('graphRequest retries 429 after Retry-After', async () => {
 
   assert.equal(payload.id, 'item-1');
   assert.equal(calls, 3);
+});
+
+test('temporary download references request the Graph instance annotation', async () => {
+  const temporaryUrl = 'https://sharepoint.example.test/temporary-download';
+  let itemRequestUrl = '';
+  const fetchImpl = async (url) => {
+    if (String(url).includes('login.microsoftonline.com')) {
+      return jsonResponse({ access_token: 'token-preview', expires_in: 3600 });
+    }
+    itemRequestUrl = String(url);
+    return jsonResponse({
+      id: 'item-preview',
+      name: 'preview.jpg',
+      '@microsoft.graph.downloadUrl': temporaryUrl
+    });
+  };
+
+  await getGraphAccessToken({ fetchImpl, forceRefresh: true });
+  const reference = await getTemporaryDownloadReference('drive-preview', 'item-preview', { fetchImpl });
+  const requestUrl = new URL(itemRequestUrl);
+
+  assert.equal(reference, temporaryUrl);
+  assert.equal(requestUrl.searchParams.get('select'), 'id,name,@microsoft.graph.downloadUrl');
+  assert.equal(requestUrl.searchParams.has('$select'), false);
 });

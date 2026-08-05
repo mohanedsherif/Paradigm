@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { getItemContentBuffer } from './graphDrive.service.js';
@@ -11,12 +12,20 @@ import {
 } from '../db/repositories/mediaDetections.repository.js';
 
 const execFileAsync = promisify(execFile);
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-function config() {
+function resolveProjectPath(value, fallback) {
+  const candidate = String(value || fallback);
+  return path.isAbsolute(candidate) ? candidate : path.resolve(projectRoot, candidate);
+}
+
+export function resolveYoloConfig() {
   return {
-    python: process.env.YOLO_PYTHON_EXECUTABLE || 'python',
-    script: path.resolve(process.env.YOLO_SCRIPT_PATH || 'AI_models/yolo/model.py'),
-    weights: path.resolve(process.env.YOLO_WEIGHTS_PATH || 'AI_models/yolo/models/yoloe-26s-seg.pt'),
+    python: process.env.YOLO_PYTHON_EXECUTABLE
+      ? resolveProjectPath(process.env.YOLO_PYTHON_EXECUTABLE)
+      : 'python',
+    script: resolveProjectPath(process.env.YOLO_SCRIPT_PATH, 'AI_models/yolo/model.py'),
+    weights: resolveProjectPath(process.env.YOLO_WEIGHTS_PATH, 'AI_models/yolo/models/yoloe-26s-seg.pt'),
     device: process.env.YOLO_DEVICE || 'auto',
     modelName: process.env.YOLO_MODEL_NAME || 'yoloe',
     modelVersion: process.env.YOLO_MODEL_VERSION || 'yoloe-26s-seg',
@@ -48,7 +57,7 @@ async function prepareBatch(mediaRows, inputDir) {
 }
 
 async function executeBatch(mediaRows, rootDir) {
-  const settings = config();
+  const settings = resolveYoloConfig();
   const inputDir = path.join(rootDir, 'input');
   const outputDir = path.join(rootDir, 'output');
   await fs.mkdir(inputDir, { recursive: true });
@@ -108,17 +117,33 @@ async function processWithIsolation(mediaRows, tempRoot) {
         review: left.review + right.review,
         detectionsStored: left.detectionsStored + right.detectionsStored,
         failed: (left.failed || 0) + (right.failed || 0),
+        errors: [...(left.errors || []), ...(right.errors || [])],
         yoloMs: left.yoloMs + right.yoloMs,
       };
     }
     await markMediaClassificationStatus(mediaRows[0].id, 'failed', safeFailure(error)).catch(() => {});
-    return { completed: 0, review: 0, detectionsStored: 0, failed: 1, yoloMs: 0 };
+    return { completed: 0, review: 0, detectionsStored: 0, failed: 1, errors: [safeFailure(error)], yoloMs: 0 };
   } finally {
     const resolved = path.resolve(batchRoot);
     const tempResolved = path.resolve(tempRoot);
     if (resolved.startsWith(`${tempResolved}${path.sep}`)) {
       await fs.rm(resolved, { recursive: true, force: true });
     }
+  }
+}
+
+// Forces detection on specific, already-known media rows (bypassing the
+// classification_status/retry filters in findMediaNeedingClassification),
+// for callers that just re-categorized a photo and want its detections
+// refreshed immediately rather than waiting for the next backfill sweep.
+export async function runYoloForMedia(mediaRows) {
+  if (!mediaRows.length) return { scanned: 0, completed: 0, review: 0, failed: 0, detectionsStored: 0, yoloMs: 0 };
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'paradigm-yolo-'));
+  try {
+    const result = await processWithIsolation(mediaRows, tempRoot);
+    return { scanned: mediaRows.length, failed: 0, ...result };
+  } finally {
+    await fs.rm(tempRoot, { recursive: true, force: true });
   }
 }
 

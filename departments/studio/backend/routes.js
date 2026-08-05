@@ -52,6 +52,7 @@ import {
 } from '../../../shared/backend/services/studioAdmin.service.js';
 import {
   archiveStudioMedia,
+  archiveOneDriveMedia,
   bulkUpdateStudioMetadata,
   createStudioMediaVersion,
   createStudioNote,
@@ -60,6 +61,7 @@ import {
   getStudioDashboard,
   getStudioNavigationSummary,
   getStudioMediaDetail,
+  getStudioMediaPreviewUrl,
   getStudioWorkload,
   fulfillStudioPhotoUpdateItem,
   listStudioArchive,
@@ -70,14 +72,12 @@ import {
   listStudioPhotoUpdates,
   listStudioPackages,
   listStudioReviews,
-  listStudioTrash,
   listStudioUploadBatches,
   markAllStudioNotificationsRead,
   markStudioNotificationRead,
   restoreStudioMedia,
   reviewStudioPackage,
   transitionStudioPackage,
-  trashStudioMedia,
   updateStudioMediaMetadata,
   updateStudioNote
 } from '../../../shared/backend/services/studioPortal.service.js';
@@ -90,6 +90,7 @@ import {
   retryWorkSubmissionFile,
   updateEventAreaCategory
 } from '../../../shared/backend/services/studioSubmission.service.js';
+import { createStudioEventUpload, uploadStudioEventFileChunk } from '../../../shared/backend/services/studioEventUpload.service.js';
 import {
   createStudioAdminEvent,
   getStudioAdminEvent,
@@ -316,6 +317,14 @@ router.post('/studio/uploads', requireAnyRole(studioRoles), requirePermission('m
   data(res, createStudioUploadBatch(req.body, req.user), 201);
 }));
 
+router.post('/studio/event-uploads', requireAnyRole(studioRoles), requirePermission('media.upload'), asyncHandler(async (req, res) => {
+  data(res, await createStudioEventUpload(req.body || {}, req.user), 201);
+}));
+
+router.put('/studio/event-uploads/:batchId/files/:mediaId/chunk', requireAnyRole(studioRoles), requirePermission('media.upload'), asyncHandler(async (req, res) => {
+  data(res, await uploadStudioEventFileChunk(req.params.batchId, req.params.mediaId, req.body || {}, req.user));
+}));
+
 router.post('/studio/uploads/:id/retry', requireAnyRole(studioRoles), requirePermission('media.upload'), asyncHandler((req, res) => {
   const error = new Error('This batch contains local metadata only and has no uploaded file bytes to retry. Reselect files in a work submission or use the photographer upload flow.');
   error.status = 409;
@@ -328,6 +337,12 @@ router.get('/studio/media', requireAnyRole(studioRoles), requirePermission('medi
 
 router.get('/studio/media/:id', requireAnyRole(studioRoles), requirePermission('media.view_studio'), asyncHandler((req, res) => {
   data(res, getStudioMediaDetail(req.params.id, req.user));
+}));
+
+router.get('/studio/media/:id/preview', requireAnyRole(studioRoles), requirePermission('media.view_studio'), asyncHandler(async (req, res) => {
+  const url = await getStudioMediaPreviewUrl(req.params.id, req.user);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.redirect(302, url);
 }));
 
 router.patch('/studio/media/:id/metadata', requireAnyRole(studioRoles), requirePermission('media.edit'), asyncHandler((req, res) => {
@@ -354,11 +369,7 @@ router.post('/studio/media/:id/archive', requireAnyRole(studioRoles), requirePer
   data(res, archiveStudioMedia(req.params.id, req.body, req.user));
 }));
 
-router.delete('/studio/media/:id', requireAnyRole(studioRoles), requirePermission('media.edit'), asyncHandler((req, res) => {
-  data(res, trashStudioMedia(req.params.id, req.body, req.user));
-}));
-
-router.post('/studio/media/:id/restore', requireAnyRole(studioRoles), requirePermission('studio.archive.restore'), asyncHandler((req, res) => {
+router.post('/studio/media/:id/restore', requireAnyRole(studioRoles), requirePermission('media.edit'), asyncHandler((req, res) => {
   data(res, restoreStudioMedia(req.params.id, req.user));
 }));
 
@@ -418,8 +429,8 @@ router.get('/studio/archive', requireAnyRole(studioRoles), requirePermission('st
   data(res, listStudioArchive(req.user));
 }));
 
-router.get('/studio/trash', requireAnyRole(studioRoles), requirePermission('studio.trash.view'), asyncHandler((req, res) => {
-  data(res, listStudioTrash(req.user));
+router.post('/studio/archive', requireAnyRole(studioRoles), requirePermission('media.edit'), asyncHandler(async (req, res) => {
+  data(res, await archiveOneDriveMedia(req.body || {}, req.user), 201);
 }));
 
 router.get('/studio-admin/dashboard', requireAnyRole(['studio_admin']), asyncHandler((req, res) => {

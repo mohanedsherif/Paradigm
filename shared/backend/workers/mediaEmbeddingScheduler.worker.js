@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import '../config/env.js';
-import { ingestOneDriveMediaItem, syncOneDriveMediaToPostgres } from '../services/oneDriveMediaIngestion.service.js';
+import { syncOneDriveMediaToPostgres } from '../services/oneDriveMediaIngestion.service.js';
+import { ingestCompletedPhotographerUploads } from '../services/photographerMediaIngestion.service.js';
 import { runEmbeddingBackfill } from '../scripts/media-embeddings-cli.js';
 import { runYoloBackfill } from '../services/yoloProcessing.service.js';
 import { embedText, getEmbeddingHealth } from '../services/clipEmbedding.service.js';
@@ -43,31 +44,6 @@ const workerConfig = {
     maxRetries: numberEnv('MEDIA_YOLO_MAX_RETRIES', 3),
   },
 };
-
-async function ingestCompletedPhotographerUploads(limit = 100) {
-  const events = listRows('storage_events').data
-    .filter((event) => event.type === 'IMAGE_STORAGE_COMPLETED' && !event.processed_at)
-    .slice(0, limit);
-  let completed = 0;
-  let failed = 0;
-  for (const event of events) {
-    try {
-      await ingestOneDriveMediaItem(event.payload || {});
-      updateRows('storage_events', [{ column: 'id', value: event.id }], {
-        processed_at: new Date().toISOString(),
-        processing_error: ''
-      });
-      completed += 1;
-    } catch (error) {
-      updateRows('storage_events', [{ column: 'id', value: event.id }], {
-        processing_attempts: Number(event.processing_attempts || 0) + 1,
-        processing_error: String(error?.message || error).slice(0, 2000)
-      });
-      failed += 1;
-    }
-  }
-  return { queued: events.length, completed, failed };
-}
 
 async function refreshPhotographerTaskProcessingState() {
   const database = getDatabasePool();
@@ -115,7 +91,7 @@ async function runCycle() {
   const startedAt = new Date().toISOString();
   console.log(JSON.stringify({ worker: 'media-embedding-scheduler', event: 'cycle_started', startedAt }));
 
-  const photographerIngestion = await ingestCompletedPhotographerUploads(workerConfig.sync.limit);
+  const photographerIngestion = await ingestCompletedPhotographerUploads({ limit: workerConfig.sync.limit });
   console.log(JSON.stringify({
     worker: 'media-embedding-scheduler',
     event: 'photographer_upload_ingestion_completed',

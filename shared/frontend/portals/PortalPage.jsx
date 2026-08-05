@@ -24,7 +24,9 @@ const UserManagementPage = lazyNamed(() => import('@departments/admin/frontend/p
 const CalendarPage = lazyNamed(() => import('./CalendarPage.jsx'), 'CalendarPage');
 const PermissionManagementPage = lazyNamed(() => import('@departments/admin/frontend/pages/PermissionManagementPage.jsx'), 'PermissionManagementPage');
 const StudioAdminPage = lazyNamed(() => import('./StudioAdminPages.jsx'), 'StudioAdminPage');
+const OneDriveMediaLibraryPage = lazyNamed(() => import('./StudioAdminPages.jsx'), 'OneDriveMediaLibraryPage');
 const StudioEmployeeTasksPage = lazyNamed(() => import('./StudioEmployeePages.jsx'), 'StudioEmployeeTasksPage');
+const StudioTicketsPage = lazyNamed(() => import('./StudioCollaborationPages.jsx'), 'StudioTicketsPage');
 const StudioPortalPage = lazyNamed(() => import('./StudioPortalPages.jsx'), 'StudioPortalPage');
 
 function normalizeRows(payload) {
@@ -249,6 +251,13 @@ export function PortalPage({ config }) {
     return <AccountManagerAdminPortalPage />;
   }
 
+  if (
+    slug === 'media'
+    && ['studio', 'studioAdmin', 'manager', 'admin'].includes(config.key)
+  ) {
+    return <OneDriveMediaLibraryPage />;
+  }
+
   if (config.key === 'admin' && slug === 'roles') {
     return <RoleManagementPage />;
   }
@@ -297,13 +306,17 @@ export function PortalPage({ config }) {
     return <Navigate to={slug === 'metadata' ? '/studio/media' : '/studio/tasks'} replace />;
   }
 
+  if (config.key === 'studio' && slug === 'requests') {
+    return <StudioTicketsPage scope="studio" mode="requests" />;
+  }
+
   if (config.key === 'studio' && (slug === 'tasks' || slug.startsWith('tasks/'))) {
     return <StudioEmployeeTasksPage title={config.pages.tasks} config={config} />;
   }
 
   if (
     config.key === 'studio'
-    && ['dashboard', 'media', 'publish', 'uploads', 'notifications', 'archive', 'trash'].includes(slug)
+    && ['dashboard', 'media', 'upload-data', 'publish', 'uploads', 'notifications', 'archive'].includes(slug)
   ) {
     return <StudioPortalPage slug={slug} title={title} config={config} />;
   }

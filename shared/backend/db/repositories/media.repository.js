@@ -102,7 +102,7 @@ export async function upsertOneDriveMediaMetadata(input) {
            metadata = public.media.metadata || excluded.metadata,
            sha256 = excluded.sha256,
            duplicate_of_media_id = excluded.duplicate_of_media_id,
-           status = 'ACTIVE',
+           status = case when public.media.source_status = 'deleted' then public.media.status else 'ACTIVE' end,
            embedding_status = case
              when excluded.duplicate_of_media_id is not null then 'skipped_duplicate'
              when public.media.sha256 is not distinct from excluded.sha256
@@ -178,6 +178,40 @@ export async function upsertOneDriveMediaMetadata(input) {
     }
     return rows[0];
   });
+}
+
+export async function updateOneDriveMediaWorkflowLocation({ driveId, itemId, categoryKey, parentDriveItemId }) {
+  if (!driveId || !itemId) return null;
+  const db = getDatabasePool();
+  if (!db) return null;
+  const { rows } = await db.query(
+    `update public.media
+     set onedrive_parent_id = coalesce($3, onedrive_parent_id),
+         folder_id = coalesce($3, folder_id),
+         metadata = metadata || jsonb_build_object('intakeCategory', $4::text),
+         updated_at = now()
+     where onedrive_drive_id = $1 and onedrive_item_id = $2
+     returning *`,
+    [driveId, itemId, parentDriveItemId || null, categoryKey || null],
+  );
+  return rows[0] || null;
+}
+
+export async function markOneDriveMediaWorkflowDeleted({ driveId, itemId }) {
+  if (!driveId || !itemId) return null;
+  const db = getDatabasePool();
+  if (!db) return null;
+  const { rows } = await db.query(
+    `update public.media
+     set status = 'INACTIVE',
+         source_status = 'deleted',
+         metadata = metadata || jsonb_build_object('workflowDeleted', true),
+         updated_at = now()
+     where onedrive_drive_id = $1 and onedrive_item_id = $2
+     returning *`,
+    [driveId, itemId],
+  );
+  return rows[0] || null;
 }
 
 export async function getMediaMetadataById(mediaId) {
