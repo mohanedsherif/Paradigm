@@ -15,8 +15,8 @@ import { getWorkspace } from '../controllers/mediaWorkspace.controller.js';
 import { requireAnyPermission, requireAnyRole } from '../middleware/auth.middleware.js';
 
 const router = Router();
-const internalMediaRoles = ['manager', 'studio', 'studio_admin'];
-const internalMediaPermissions = ['media.view_all_departments', 'media.view_studio', 'studio.media.view_all'];
+const internalMediaRoles = ['manager', 'studio', 'studio_admin', 'account_manager_admin'];
+const internalMediaPermissions = ['media.view_all_departments', 'media.view_studio', 'studio.media.view_all', 'account_manager_admin.media.view_department'];
 
 function asyncHandler(handler) {
   return (req, res, next) => {

@@ -8,6 +8,7 @@ const browsePermissionsByRole = {
   manager: ['media.view_all_departments'],
   studio: ['media.view_studio'],
   studio_admin: ['media.view_studio', 'studio.media.view_all'],
+  account_manager_admin: ['account_manager_admin.media.view_department'],
   super_admin: ['*']
 };
 const itemSelect = [
@@ -376,7 +377,10 @@ export async function searchOneDriveMedia({
   const resolvedLimit = clampLimit(limit);
   const nextLink = decodeCursor(cursor || page);
   const { drive } = await resolveDrive();
-  const searchText = buildSearchText({ q });
+  // Include filter values in the Graph search as well as the local metadata
+  // filter. Without this, category/date-only searches fall back to browsing
+  // the root and can miss media nested below the first folder level.
+  const searchText = buildSearchText({ q, category, date });
   const endpoint = nextLink || (
     searchText
       ? buildSearchEndpoint({ driveId: drive.id, searchText, limit: resolvedLimit })

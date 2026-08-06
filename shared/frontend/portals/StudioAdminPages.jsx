@@ -1313,6 +1313,14 @@ export function OneDriveMediaLibraryPage() {
   const examples = ['Paradigm', 'Cairo ICT', 'podium', 'registration counter', '2026-07-20', 'Four Seasons', 'backdrop'];
   const categories = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
   const folderTrail = parseFolderTrail(searchParams.get('folderTrail'), currentFolder);
+  const previewableItems = items.filter((item) => item.type !== 'folder');
+  const previewIndex = previewableItems.findIndex((item) => item.id === previewItem?.id);
+
+  function changePreview(direction) {
+    if (previewIndex < 0) return;
+    const nextItem = previewableItems[previewIndex + direction];
+    if (nextItem) setPreviewItem(nextItem);
+  }
 
   function folderFullPath(item) {
     return [item.folderPath, item.name]
@@ -1432,6 +1440,8 @@ export function OneDriveMediaLibraryPage() {
     const previousOverflow = document.body.style.overflow;
     const closeOnEscape = (event) => {
       if (event.key === 'Escape') setPreviewItem(null);
+      if (event.key === 'ArrowLeft') changePreview(-1);
+      if (event.key === 'ArrowRight') changePreview(1);
     };
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', closeOnEscape);
@@ -1672,10 +1682,15 @@ export function OneDriveMediaLibraryPage() {
                 <h3>{previewItem.name}</h3>
                 <p>{previewItem.event || previewItem.category || previewItem.folderPath}</p>
               </div>
-              <button type="button" className="text-button" onClick={() => setPreviewItem(null)}>{t('studioAdmin.common.close')}</button>
+              <div className="studio-media-preview-modal__header-actions">
+                <span className="studio-media-preview-modal__counter" aria-live="polite">{previewIndex + 1} / {previewableItems.length}</span>
+                <button type="button" className="text-button" onClick={() => setPreviewItem(null)}>{t('studioAdmin.common.close')}</button>
+              </div>
             </header>
             <div className="studio-media-preview-modal__image">
-              {previewItem.downloadUrl || previewItem.thumbnailUrl ? <img src={previewItem.downloadUrl || previewItem.thumbnailUrl} alt="" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
+              {previewItem.downloadUrl || previewItem.thumbnailUrl ? <img src={previewItem.downloadUrl || previewItem.thumbnailUrl} alt={previewItem.name} /> : <span>{t('studioAdmin.media.noPreview')}</span>}
+              <button type="button" className="studio-media-preview-modal__nav studio-media-preview-modal__nav--previous" aria-label="Previous image" onClick={() => changePreview(-1)} disabled={previewIndex <= 0}><span aria-hidden="true">‹</span></button>
+              <button type="button" className="studio-media-preview-modal__nav studio-media-preview-modal__nav--next" aria-label="Next image" onClick={() => changePreview(1)} disabled={previewIndex < 0 || previewIndex >= previewableItems.length - 1}><span aria-hidden="true">›</span></button>
             </div>
             <footer className="studio-media-preview-modal__footer">
               <dl>

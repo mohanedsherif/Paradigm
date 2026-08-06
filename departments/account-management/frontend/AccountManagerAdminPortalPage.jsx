@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
 import { departmentPortalConfigs } from '@departments/registry.js';
+import { OneDriveMediaLibraryPage } from '@shared/portals/StudioAdminPages.jsx';
 
 const lazyNamed = (loader, exportName) => lazy(() => loader().then((module) => ({ default: module[exportName] })));
 const dashboardPages = () => import('./pages/AccountManagerAdminDashboardPages.jsx');
@@ -38,7 +39,7 @@ export function AccountManagerAdminPortalPage() {
     case 'assignments': return <AccountManagerAdminAssignmentsPage />;
     case 'clients': return <AccountManagerAdminMonitoringPage type="clients" resourceId={resourceId} />;
     case 'events': return resourceId ? <AccountManagerAdminEventDetailPage eventId={resourceId} /> : <AccountManagerAdminEventsPage />;
-    case 'media': return <AccountManagerAdminMonitoringPage type="media" />;
+    case 'media': return <OneDriveMediaLibraryPage />;
     case 'studio-requests': return <AccountManagerAdminMonitoringPage type="studioRequests" resourceId={resourceId} />;
     case 'packages': return <AccountManagerAdminMonitoringPage type="packages" resourceId={resourceId} />;
     case 'photo-updates': return <AccountManagerAdminMonitoringPage type="photoUpdates" resourceId={resourceId} />;

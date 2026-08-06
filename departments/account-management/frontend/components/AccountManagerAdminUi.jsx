@@ -53,7 +53,7 @@ export function AdminResourceState({ resource, emptyMessage, children }) {
 
 export function AdminSummaryCards({ items }) {
   const { t } = useTranslation();
-  return <section className="portal-card-grid account-manager-admin-summary" aria-label={t('accountManagerAdmin.portalTitle')}>{items.map((item) => <article className={`portal-card ${item.urgent ? 'admin-summary-card--urgent' : ''}`} key={item.label}><span>{item.label}</span><strong>{item.value ?? 0}</strong>{item.note ? <small>{item.note}</small> : null}</article>)}</section>;
+  return <section className="portal-card-grid account-manager-admin-summary" aria-label={t('accountManagerAdmin.portalTitle')}>{items.map((item) => { const content = <><span>{item.label}</span><strong>{item.value ?? 0}</strong>{item.note ? <small>{item.note}</small> : null}</>; return item.onClick ? <button className={`portal-card ${item.urgent ? 'admin-summary-card--urgent' : ''}`} type="button" onClick={item.onClick} key={item.label}>{content}</button> : <article className={`portal-card ${item.urgent ? 'admin-summary-card--urgent' : ''}`} key={item.label}>{content}</article>; })}</section>;
 }
 
 export function AdminStatus({ value }) {

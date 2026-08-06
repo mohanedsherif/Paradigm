@@ -31,6 +31,12 @@ function formatBytes(value) {
   return `${bytes} B`;
 }
 
+function formatCategoryLabel(value) {
+  return String(value || 'Uncategorized')
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
 function isVideoUploadFile(file) {
   return String(file?.type || '').startsWith('video/') || /\.(mp4|mov|webm)$/i.test(String(file?.name || ''));
 }
@@ -388,6 +394,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
     : media.filter((item) => String(item.categoryKey || '').toLowerCase() === String(galleryCategory).toLowerCase());
   const galleryAccess = getPhotographyGalleryAccess(record.status);
   const { status, canReview, editable: editableByAm, canStartReview } = galleryAccess;
+  const missingRequiredCategories = categories.filter((category) => category.required && !category.completed);
   const allMediaSelected = media.length > 0 && media.every((item) => selectedMedia.includes(item.id));
   const galleryButtons = getPhotographyGalleryActionState({
     editable: editableByAm,
@@ -489,10 +496,12 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
             { label: 'Images', value: record.progress?.imageCount || 0 },
             { label: 'Total Size', value: record.progress?.totalSizeLabel || '0 B' },
             { label: 'Upload Buckets', value: `${record.progress?.completedRequiredCategoryCount || 0} / ${record.progress?.requiredCategoryCount || categories.length || 2}` },
-            { label: 'Upload Errors', value: record.progress?.failedFiles || 0 },
+            { label: 'Failed Files', value: record.progress?.failedFiles || 0 },
+            { label: 'Upload Progress', value: `${record.progress?.percentage || 0}%` },
             { label: 'Delivery', value: `Version ${record.currentDeliveryVersion || Math.max(1, record.deliveries?.length || 1)}` },
             { label: 'Status', value: <AccountManagerStatus value={record.status} /> },
           ]} />
+          {missingRequiredCategories.length ? <div className="photography-upload-warning" role="status"><strong>Required upload buckets are incomplete.</strong><span>{missingRequiredCategories.map((category) => category.name).join(', ')} still need files.</span></div> : null}
           <AccountManagerSection title="Overview">
             <dl className="detail-metadata">
               <div><dt>Photographer</dt><dd>{record.photographerName || '-'}</dd></div>
@@ -592,6 +601,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
               const aiCategoryDiffers = aiCategoryKey && String(aiCategoryKey).toLowerCase() !== String(item.categoryKey || '').toLowerCase();
               const selected = selectedMedia.includes(item.id);
               const fileName = item.originalFileName || item.fileName;
+              const categoryLabel = formatCategoryLabel(item.aiSuggestedCategory || item.categoryKey);
               return (
                 <article className={`photography-thumb ${selected ? 'photography-thumb--selected' : ''}`} key={item.id}>
                   <button className="photography-thumb__selector" type="button" aria-describedby="photography-gallery-selection-help" aria-label={`${selected ? 'Deselect' : 'Select'} ${fileName}`} aria-pressed={selected} onClick={() => toggleMedia(item.id)}>
@@ -604,6 +614,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
                       />
                     ) : <span className="photography-thumb__placeholder">Preview unavailable</span>}
                     <span className="photography-thumb__check" aria-hidden="true">✓</span>
+                    <span className="photography-thumb__category" title={`Category: ${categoryLabel}`}>{categoryLabel}</span>
                     <span>{fileName}</span>
                   </button>
                   <small>{item.categoryKey} · {item.fileSizeLabel || formatBytes(item.fileSize)}</small>
@@ -679,6 +690,8 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
     { key: 'shootDate', label: 'Shoot Date', render: (item) => formatAccountManagerDate(item.shootDate || item.eventDate) },
     { key: 'progress', label: 'Upload Progress', render: (item) => `${item.progress?.percentage || 0}%` },
     { key: 'images', label: 'Images', render: (item) => item.progress?.imageCount || item.progress?.completedFiles || 0 },
+    { key: 'failedFiles', label: 'Failed Files', render: (item) => item.progress?.failedFiles || 0 },
+    { key: 'requiredBuckets', label: 'Required Buckets', render: (item) => `${item.progress?.completedRequiredCategoryCount || 0} / ${item.progress?.requiredCategoryCount || item.categories?.length || 2}` },
     { key: 'uploadDeadline', label: 'Deadline', render: (item) => formatAccountManagerDate(item.uploadDeadline) },
     { key: 'updatedAt', label: 'Last Activity', render: (item) => formatAccountManagerDate(item.updatedAt) },
     { key: 'actions', label: 'Actions', render: (item) => <AccountManagerLink to={`/account-manager/photography/tasks/${encodeURIComponent(item.id)}`}>View Task</AccountManagerLink> },

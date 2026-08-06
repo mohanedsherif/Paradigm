@@ -444,7 +444,9 @@ async function enrichMediaWithDetections(taskId, media) {
       // previewUrl already points at the raw-media route keyed by
       // media_files.id (set in mediaDto()) — do not overwrite it with
       // match.id, which is the unrelated public.media detection row id.
+      processingStatus: match.processing_status || file.processingStatus,
       classificationStatus: match.classification_status || file.classificationStatus,
+      embeddingStatus: match.embedding_status || file.embeddingStatus,
       aiSuggestedCategory: match.primary_category || null,
       aiConfidence: Number.isFinite(confidence) ? Math.round(confidence * 100) : null,
       detections: Array.isArray(match.detections)

@@ -19,7 +19,7 @@ import {
   listAccountManagerStudioRequests,
 } from './accountManagerRequests.service.js';
 import {
-  getAccountManagerPhotographerTask,
+  getAccountManagerPhotographerTaskWithAi,
   getAccountManagerProposal,
   listAccountManagerPhotographerTasks,
   listAccountManagerProposals,
@@ -853,10 +853,10 @@ export function listAccountManagerAdminPhotographerTasks(actor, query = {}) {
   return scopePaged(listAccountManagerPhotographerTasks(actor, { ...query, pageSize: Math.max(100, Number(query.pageSize || 0)) }), (item) => userIds.has(String(item.assignedBy ?? item.accountManagerId)) || eventIds.has(String(item.eventId)));
 }
 
-export function getAccountManagerAdminPhotographerTask(actor, taskId) {
+export async function getAccountManagerAdminPhotographerTask(actor, taskId) {
   assertAdmin(actor, 'account_manager_admin.photographer_tasks.view_all');
   if (!listAccountManagerAdminPhotographerTasks(actor, { pageSize: 100 }).items.some((item) => same(item.id, taskId))) throw adminError('PHOTOGRAPHER_TASK_NOT_FOUND', 'Photographer task not found.', 404);
-  return getAccountManagerPhotographerTask(actor, taskId);
+  return getAccountManagerPhotographerTaskWithAi(actor, taskId);
 }
 
 export function listAccountManagerAdminUploads(actor, query = {}) {

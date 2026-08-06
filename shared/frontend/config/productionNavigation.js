@@ -92,8 +92,6 @@ export const productionNavigation = Object.freeze({
     active('ama-clients', 'All Clients', '/account-manager-admin/clients', ['account_manager_admin']),
     active('ama-media', 'Event Media', '/account-manager-admin/media', ['account_manager_admin']),
     active('ama-studio-requests', 'Studio Requests', '/account-manager-admin/studio-requests', ['account_manager_admin']),
-    active('ama-packages', 'Published Packages', '/account-manager-admin/packages', ['account_manager_admin']),
-    active('ama-photo-updates', 'Photo Update Requests', '/account-manager-admin/photo-updates', ['account_manager_admin']),
     active('ama-photographer-tasks', 'Photographer Tasks', '/account-manager-admin/photographer-tasks', ['account_manager_admin']),
     active('ama-uploads', 'Upload Activity', '/account-manager-admin/uploads', ['account_manager_admin']),
     active('ama-proposals', 'Studies & Proposals', '/account-manager-admin/proposals', ['account_manager_admin']),
