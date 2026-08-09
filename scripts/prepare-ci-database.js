@@ -19,6 +19,17 @@ try {
     )
   `);
   await database.query('create schema if not exists extensions');
+
+  await database.query('create schema if not exists storage');
+  await database.query(`
+    create table if not exists storage.buckets (
+      id text primary key,
+      name text not null,
+      public boolean not null default false,
+      file_size_limit bigint,
+      allowed_mime_types text[]
+    )
+  `);
 } finally {
   await database.end();
 }
