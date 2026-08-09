@@ -7,6 +7,7 @@ import test, { after } from 'node:test';
 
 const databaseFile = path.join(os.tmpdir(), `paradigm-photographer-workflow-${process.pid}-${Date.now()}.json`);
 process.env.PARADIGM_DATABASE_FILE = databaseFile;
+const realDatabaseUrl = process.env.DATABASE_URL;
 process.env.DATABASE_URL = '';
 process.env.NODE_ENV = 'test';
 
@@ -83,6 +84,7 @@ test('PostgreSQL migration references existing events/media and defines queue in
 });
 
 test('migrated PostgreSQL exposes all durable photographer workflow tables', { skip: process.env.RUN_DATABASE_INTEGRATION_TESTS !== 'true' }, async () => {
+  process.env.DATABASE_URL = realDatabaseUrl;
   await import('../config/env.js');
   const { getDatabasePool } = await import('../db/client.js');
   const database = getDatabasePool();
