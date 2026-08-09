@@ -18,6 +18,7 @@ try {
       id uuid primary key
     )
   `);
+  await database.query('create schema if not exists extensions');
 } finally {
   await database.end();
 }
