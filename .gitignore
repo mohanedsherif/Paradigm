@@ -10,6 +10,7 @@ shared/backend/data/*.local.json
 shared/backend/data/*.test.json
 .env
 .env.local
+.claude/
 .DS_Store
 *.swp
 *.swo
