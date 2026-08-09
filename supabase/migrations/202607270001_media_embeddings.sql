@@ -52,7 +52,7 @@ create table if not exists public.media_embeddings (
   -- compared when they are produced by the exact same multimodal vector space.
   embedding_space text not null default 'clip-vit-large-patch14',
   embedding_model text not null default 'clip-vit-large-patch14',
-  source text not null default 'image' check (source in ('image', 'caption', 'ocr')),
+  source text not null default 'image' check (source in ('image', 'text')),
   embedding extensions.vector(768) not null,
   content_sha256 text,
   is_active boolean not null default true,

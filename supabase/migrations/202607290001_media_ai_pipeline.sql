@@ -18,7 +18,7 @@ alter table public.media
   add column if not exists reviewed_by uuid references public.profiles(id) on delete set null,
   add column if not exists reviewed_at timestamptz,
   add column if not exists processing_status text not null default 'queued'
-    check (processing_status in ('queued', 'processing', 'completed', 'partial', 'failed', 'skipped_duplicate')),
+    check (processing_status in ('uploaded', 'queued', 'categorizing', 'generating_embedding', 'organizing', 'searchable', 'needs_review', 'failed', 'skipped_duplicate')),
   add column if not exists processing_error text,
   add column if not exists processing_retry_count integer not null default 0
     check (processing_retry_count >= 0),

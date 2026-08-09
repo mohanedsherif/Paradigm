@@ -496,5 +496,72 @@ export default {
         activity: 'Studio Activity Logs'
       }
     }
+  },
+  studioDashboard: {
+    admin: {
+      loading: 'Loading Studio dashboard...',
+      searchPlaceholder: 'Search tasks & requests',
+      assignTask: '+ Assign Task',
+      summarySentence: 'You have {{activeEvents}} active events, {{dueToday}} tasks due today, and {{waitingForAssignment}} requests waiting for assignment.',
+      teamWorkload: {
+        title: 'Team Workload',
+        subtitle: 'Who can take on new work right now.',
+        viewTeam: 'View Team',
+        emptyTitle: 'No Studio team members yet',
+        emptyMessage: 'Add Studio employees to see workload here.'
+      },
+      pipeline: { title: 'Task Pipeline' },
+      priorityTasks: {
+        title: 'Needs Attention',
+        subtitle: 'Overdue, due today, high priority, and blocked work first.',
+        emptyTitle: 'Nothing needs attention',
+        emptyMessage: 'No overdue, blocked, or high-priority tasks right now. Your Studio team is on schedule.'
+      },
+      incomingRequests: {
+        title: 'Incoming Requests',
+        subtitle: 'Account Manager requests waiting on Studio.',
+        openAll: 'Open Requests',
+        assignEmployee: 'Assign Employee',
+        openRequest: 'Open Request',
+        emptyTitle: 'No incoming requests',
+        emptyMessage: 'No incoming Studio requests are waiting for assignment.'
+      },
+      activeEvents: {
+        title: 'Active Events',
+        viewAll: 'View All Events',
+        emptyTitle: 'No active events',
+        emptyMessage: 'Studio has no events with open work right now.'
+      },
+      mediaProcessing: {
+        title: 'Media Processing',
+        subtitle: 'How the AI media pipeline is doing across events.',
+        open: 'Open Media Library',
+        emptyJobs: 'No event media is currently processing.'
+      },
+      performance: {
+        title: 'Studio Performance',
+        completedPerDay: 'Tasks completed (last 14 days)',
+        statusDistribution: 'Task status distribution',
+        workByType: 'Work by request type',
+        averageCompletion: 'Average completion time this week',
+        hours: '{{hours}}h',
+        emptyCompleted: 'No completed tasks in this window yet.',
+        emptyStatus: 'No active tasks to distribute yet.',
+        emptyType: 'No categorized work yet.'
+      },
+      deadlines: { title: 'Upcoming Deadlines', viewCalendar: 'View Calendar' },
+      messages: { title: 'Recent Messages & Updates', empty: 'No recent messages from Account Managers.' },
+      activity: { title: 'Recent Activity', empty: 'No recent Studio activity yet.' },
+      quickActions: {
+        title: 'Quick Actions',
+        assignTask: 'Assign Task',
+        reviewRequests: 'Review Incoming Requests',
+        openEvents: 'Open Active Events',
+        viewOverdue: 'View Overdue Tasks',
+        manageTeam: 'Manage Studio Team',
+        openMedia: 'Open Media Processing',
+        openCalendar: 'Open Calendar'
+      }
+    }
   }
 };

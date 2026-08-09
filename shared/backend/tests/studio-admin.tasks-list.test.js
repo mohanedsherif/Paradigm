@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deleteRows, insertRows } from '../services/localDatabase.service.js';
-import { getStudioAdminTask, listStudioAdminTasks } from '../services/studioAdmin.service.js';
-
 process.env.DATABASE_URL = '';
+
+// These services select their persistence adapter during module evaluation.
+// Load them only after the local-test environment is established so a .env
+// DATABASE_URL cannot make this fixture attempt a remote PostgreSQL connection.
+const { deleteRows, insertRows } = await import('../services/localDatabase.service.js');
+const { getStudioAdminTask, listStudioAdminTasks } = await import('../services/studioAdmin.service.js');
 
 const databasePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data/database.json');
 

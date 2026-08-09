@@ -45,9 +45,17 @@ function normalizeTaskStatus(status, fallback = 'PENDING') {
     COMPLETED: 'DONE',
     DONE: 'DONE',
     CANCELLED: 'CANCELLED',
-    WAITING_FOR_INFO: 'WAITING_FOR_INFO'
+    WAITING_FOR_INFO: 'WAITING_FOR_INFO',
+    READY_FOR_DELIVERY: 'READY_FOR_DELIVERY'
   };
   return aliases[value] || fallback;
+}
+
+const TASK_TYPES = ['PHOTO_EDITING', 'GRAPHIC_DESIGN', 'PROPOSAL_DESIGN', 'PHOTO_UPDATE', 'STUDIO_REQUEST', 'MEDIA_ORGANIZATION', 'OTHER'];
+
+function normalizeTaskType(taskType, fallback = 'OTHER') {
+  const value = String(taskType || fallback).trim().toUpperCase().replaceAll('-', '_').replaceAll(' ', '_');
+  return TASK_TYPES.includes(value) ? value : fallback;
 }
 
 function normalizeTaskPriority(priority, fallback = 'MEDIUM') {
@@ -62,6 +70,7 @@ function uiStatus(status) {
   if (value === 'SUBMITTED') return 'ready_for_review';
   if (value === 'DONE') return 'completed';
   if (value === 'WAITING_FOR_INFO') return 'changes_requested';
+  if (value === 'READY_FOR_DELIVERY') return 'ready_for_delivery';
   if (value === 'CANCELLED') return 'cancelled';
   return String(status || '').toLowerCase();
 }
@@ -120,8 +129,9 @@ function requireTaskTransition(existing, nextStatus, actor) {
     PENDING: new Set(['ASSIGNED', 'IN_PROGRESS', 'CANCELLED']),
     ASSIGNED: new Set(['IN_PROGRESS', 'WAITING_FOR_INFO', 'CANCELLED']),
     IN_PROGRESS: new Set(['SUBMITTED', 'WAITING_FOR_INFO', 'DONE', 'CANCELLED']),
-    SUBMITTED: new Set(['WAITING_FOR_INFO', 'DONE', 'IN_PROGRESS', 'CANCELLED']),
+    SUBMITTED: new Set(['WAITING_FOR_INFO', 'READY_FOR_DELIVERY', 'DONE', 'IN_PROGRESS', 'CANCELLED']),
     WAITING_FOR_INFO: new Set(['IN_PROGRESS', 'SUBMITTED', 'DONE', 'CANCELLED']),
+    READY_FOR_DELIVERY: new Set(['DONE', 'IN_PROGRESS', 'WAITING_FOR_INFO', 'CANCELLED']),
     DONE: new Set(['IN_PROGRESS', 'WAITING_FOR_INFO']),
     CANCELLED: new Set(['ASSIGNED'])
   };
@@ -171,6 +181,8 @@ function toTaskDto(row) {
     accountManagerName: row.account_manager_name || row.assigner_name || '',
     studioAdminName: row.studio_admin_name || '',
     status,
+    taskType: row.task_type || 'OTHER',
+    sourceRequestId: row.source_request_id || null,
     priority: uiPriority(row.priority),
     dueDate,
     deadline: dueDate,
@@ -178,7 +190,7 @@ function toTaskDto(row) {
     completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : null,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
-    progressPercentage: row.progress_percentage ?? (status === 'completed' ? 100 : status === 'ready_for_review' ? 90 : status === 'in_progress' ? 50 : 0),
+    progressPercentage: row.progress_percentage ?? (status === 'completed' ? 100 : status === 'ready_for_delivery' ? 95 : status === 'ready_for_review' ? 90 : status === 'in_progress' ? 50 : 0),
     unreadMessageCount: Number(row.unread_message_count || 0),
     messageCount: Number(row.message_count || 0),
     attachmentCount: Number(row.attachment_count || 0),
@@ -306,6 +318,16 @@ export async function listProductionTasks(actor, scope = 'assigned') {
   return (await addUnreadCounts(client, rowsWithChecklists, actor)).map(toTaskDto);
 }
 
+export async function listProductionTasksByRequest(requestId) {
+  if (!requestId) return [];
+  const pool = getDatabasePool();
+  if (!pool) return [];
+  const client = database();
+  const { rows } = await client.query(`${taskSelect('t.source_request_id = $1')} order by t.created_at asc`, [String(requestId)]);
+  const rowsWithChecklists = await addTaskChecklists(client, rows);
+  return rowsWithChecklists.map(toTaskDto);
+}
+
 export async function getProductionTask(taskId, actor) {
   const client = database();
   const { rows } = await client.query(`${taskSelect('t.id = $1')} limit 1`, [taskId]);
@@ -345,6 +367,234 @@ export async function listProductionStudioEmployees() {
     status: String(row.status || '').toLowerCase(),
     activeTaskCount: row.active_task_count
   }));
+}
+
+const URGENCY_RANK_SQL = `
+  case
+    when t.due_at is not null and t.due_at < now() and t.status not in ('DONE', 'CANCELLED') then 0
+    when t.due_at is not null and t.due_at::date = current_date and t.status not in ('DONE', 'CANCELLED') then 1
+    when t.status = 'WAITING_FOR_INFO' then 2
+    when t.priority = 'URGENT' then 3
+    when t.priority = 'HIGH' then 4
+    else 5
+  end
+`;
+
+export async function listStudioPriorityTasks({ assignedTo = null, limit = 12 } = {}) {
+  const client = database();
+  const conditions = [`t.status not in ('DONE', 'CANCELLED')`];
+  const values = [];
+  if (assignedTo) {
+    values.push(assignedTo);
+    conditions.push(`t.assigned_to = $${values.length}`);
+  } else {
+    conditions.push('t.assigned_to is not null');
+  }
+  values.push(limit);
+  const { rows } = await client.query(`
+    ${taskSelect(conditions.join(' and '))}
+    order by (${URGENCY_RANK_SQL}), t.due_at asc nulls last, t.updated_at desc
+    limit $${values.length}
+  `, values);
+  const withChecklists = await addTaskChecklists(client, rows);
+  return withChecklists.map(toTaskDto);
+}
+
+export async function getStudioCurrentTask(employeeId) {
+  const client = database();
+  const { rows } = await client.query(`
+    ${taskSelect(`t.assigned_to = $1 and t.status = 'IN_PROGRESS'`)}
+    order by t.started_at desc nulls last, t.updated_at desc
+    limit 1
+  `, [employeeId]);
+  if (!rows[0]) return null;
+  const withChecklist = await addTaskChecklists(client, rows);
+  return toTaskDto(withChecklist[0]);
+}
+
+export async function listStudioChangesRequested({ assignedTo = null, limit = 10 } = {}) {
+  const client = database();
+  const conditions = [`t.status = 'WAITING_FOR_INFO'`];
+  const values = [];
+  if (assignedTo) {
+    values.push(assignedTo);
+    conditions.push(`t.assigned_to = $${values.length}`);
+  }
+  values.push(limit);
+  const { rows } = await client.query(`
+    ${taskSelect(conditions.join(' and '))}
+    order by t.updated_at desc
+    limit $${values.length}
+  `, values);
+  if (!rows.length) return [];
+
+  const ids = rows.map((row) => row.id);
+  const { rows: notes } = await client.query(`
+    select distinct on (m.task_id)
+      m.task_id, m.message, m.created_at,
+      concat_ws(' ', sender.first_name, sender.last_name) as sender_name
+    from public.task_messages m
+    left join public.profiles sender on sender.id = m.sender_id
+    where m.task_id = any($1::uuid[]) and m.deleted_at is null and m.message_type <> 'SYSTEM'
+    order by m.task_id, m.created_at desc
+  `, [ids]);
+  const notesByTask = new Map(notes.map((note) => [String(note.task_id), note]));
+
+  return rows.map((row) => {
+    const note = notesByTask.get(String(row.id));
+    return {
+      task: toTaskDto(row),
+      requestedBy: note?.sender_name || row.studio_admin_name || row.account_manager_name || '',
+      note: note?.message || '',
+      requestedAt: note?.created_at
+        ? new Date(note.created_at).toISOString()
+        : (row.updated_at ? new Date(row.updated_at).toISOString() : null)
+    };
+  });
+}
+
+// Workload capacity is a heuristic, not a stored value: there is no real "availability" field
+// on profiles for Studio staff, so status is derived from how many active tasks someone is
+// carrying against an assumed full-load capacity.
+const WORKLOAD_CAPACITY = 8;
+
+export async function getStudioTeamWorkload({ capacity = WORKLOAD_CAPACITY } = {}) {
+  const { rows } = await database().query(`
+    select
+      p.id, p.email, p.first_name, p.last_name, p.status, r.key as role,
+      count(t.id) filter (where t.status not in ('DONE', 'CANCELLED'))::int as active,
+      count(t.id) filter (where t.due_at is not null and t.due_at::date = current_date and t.status not in ('DONE', 'CANCELLED'))::int as due_today,
+      count(t.id) filter (where t.due_at is not null and t.due_at < now() and t.status not in ('DONE', 'CANCELLED'))::int as overdue,
+      count(t.id) filter (where t.status = 'DONE' and t.completed_at >= date_trunc('week', now()))::int as completed_this_week
+    from public.profiles p
+    join public.roles r on r.id = p.role_id
+    left join public.tasks t on t.assigned_to = p.id
+    where r.key in ('studio', 'studio_admin')
+    group by p.id, r.key
+    order by p.first_name, p.last_name, p.email
+  `);
+  return rows.map((row) => {
+    const active = row.active;
+    const workloadPercent = Math.min(100, Math.round((active / capacity) * 100));
+    let availability = 'available';
+    if (row.status !== 'ACTIVE') availability = 'offline';
+    else if (workloadPercent >= 100) availability = 'overloaded';
+    else if (workloadPercent >= 60) availability = 'busy';
+    return {
+      id: row.id,
+      name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.email,
+      email: row.email,
+      role: row.role,
+      active,
+      dueToday: row.due_today,
+      overdue: row.overdue,
+      completedThisWeek: row.completed_this_week,
+      workloadPercent,
+      availability
+    };
+  });
+}
+
+export async function getStudioTaskAggregates({ assignedTo = null } = {}) {
+  const client = database();
+  const scopeFilter = assignedTo ? 'and t.assigned_to = $1' : '';
+  const scopeValues = assignedTo ? [assignedTo] : [];
+
+  const [summaryResult, pipelineResult, seriesResult, statusResult, typeResult, completionResult] = await Promise.all([
+    client.query(`
+      select
+        count(*) filter (where t.status not in ('DONE', 'CANCELLED') and t.assigned_to is not null)::int as active,
+        count(*) filter (where t.due_at is not null and t.due_at::date = current_date and t.status not in ('DONE', 'CANCELLED'))::int as due_today,
+        count(*) filter (where t.due_at is not null and t.due_at < now() and t.status not in ('DONE', 'CANCELLED'))::int as overdue,
+        count(*) filter (where t.status = 'SUBMITTED')::int as in_review,
+        count(*) filter (where t.status = 'WAITING_FOR_INFO')::int as changes_requested,
+        count(*) filter (where t.status = 'READY_FOR_DELIVERY')::int as ready_for_delivery,
+        count(*) filter (where t.status = 'DONE' and t.completed_at >= date_trunc('week', now()))::int as completed_this_week,
+        count(*) filter (where t.status = 'DONE' and t.completed_at >= date_trunc('week', now()) - interval '7 days' and t.completed_at < date_trunc('week', now()))::int as completed_last_week,
+        count(distinct t.event_id) filter (where t.status not in ('DONE', 'CANCELLED') and t.event_id is not null)::int as active_events
+      from public.tasks t
+      where true ${scopeFilter}
+    `, scopeValues),
+    client.query(`
+      select
+        count(*) filter (where t.status = 'PENDING' and t.assigned_to is null)::int as incoming,
+        count(*) filter (where (t.status = 'PENDING' and t.assigned_to is not null) or t.status = 'ASSIGNED')::int as assigned,
+        count(*) filter (where t.status = 'IN_PROGRESS')::int as in_progress,
+        count(*) filter (where t.status = 'SUBMITTED')::int as review,
+        count(*) filter (where t.status = 'WAITING_FOR_INFO')::int as changes_requested,
+        count(*) filter (where t.status = 'READY_FOR_DELIVERY')::int as ready_for_delivery,
+        count(*) filter (where t.status = 'DONE' and t.completed_at::date = current_date)::int as completed_today
+      from public.tasks t
+      where true ${scopeFilter}
+    `, scopeValues),
+    client.query(`
+      select to_char(date_trunc('day', t.completed_at), 'YYYY-MM-DD') as day, count(*)::int as completed
+      from public.tasks t
+      where t.status = 'DONE' and t.completed_at >= current_date - interval '13 days' ${scopeFilter}
+      group by 1
+      order by 1
+    `, scopeValues),
+    client.query(`
+      select t.status, count(*)::int as total
+      from public.tasks t
+      where t.assigned_to is not null ${scopeFilter}
+      group by t.status
+    `, scopeValues),
+    client.query(`
+      select t.task_type, count(*)::int as total
+      from public.tasks t
+      where t.assigned_to is not null ${scopeFilter}
+      group by t.task_type
+      order by total desc
+    `, scopeValues),
+    client.query(`
+      select
+        avg(extract(epoch from (t.completed_at - t.started_at))) filter (where t.completed_at >= date_trunc('week', now())) as this_week_seconds,
+        avg(extract(epoch from (t.completed_at - t.started_at))) filter (where t.completed_at >= date_trunc('week', now()) - interval '7 days' and t.completed_at < date_trunc('week', now())) as last_week_seconds
+      from public.tasks t
+      where t.status = 'DONE' and t.started_at is not null and t.completed_at is not null ${scopeFilter}
+    `, scopeValues)
+  ]);
+
+  const summary = summaryResult.rows[0];
+  const pipeline = pipelineResult.rows[0];
+  const statusCounts = { in_progress: 0, ready_for_review: 0, changes_requested: 0, ready_for_delivery: 0, completed: 0 };
+  for (const row of statusResult.rows) {
+    statusCounts[uiStatus(row.status)] = (statusCounts[uiStatus(row.status)] || 0) + row.total;
+  }
+  const completion = completionResult.rows[0];
+
+  return {
+    summary: {
+      activeTasks: summary.active,
+      dueToday: summary.due_today,
+      overdue: summary.overdue,
+      inReview: summary.in_review,
+      changesRequested: summary.changes_requested,
+      readyForDelivery: summary.ready_for_delivery,
+      completedThisWeek: summary.completed_this_week,
+      completedLastWeek: summary.completed_last_week,
+      activeEvents: summary.active_events
+    },
+    pipeline: {
+      incoming: pipeline.incoming,
+      assigned: pipeline.assigned,
+      inProgress: pipeline.in_progress,
+      review: pipeline.review,
+      changesRequested: pipeline.changes_requested,
+      readyForDelivery: pipeline.ready_for_delivery,
+      completedToday: pipeline.completed_today
+    },
+    performance: {
+      completedPerDay: seriesResult.rows.map((row) => ({ date: row.day, completed: row.completed })),
+      statusDistribution: statusCounts,
+      workByType: typeResult.rows.map((row) => ({ type: row.task_type, total: row.total })),
+      averageCompletionHours: {
+        thisWeek: completion.this_week_seconds ? Math.round((completion.this_week_seconds / 3600) * 10) / 10 : null,
+        lastWeek: completion.last_week_seconds ? Math.round((completion.last_week_seconds / 3600) * 10) / 10 : null
+      }
+    }
+  };
 }
 
 export async function getProductionDashboard(actor, portal) {
@@ -398,8 +648,8 @@ export async function createProductionTask(payload, actor) {
     const taskNumber = `TSK-${new Date().getFullYear()}-${String(taskNumberResult.rows[0].value).padStart(5, '0')}`;
 
     const taskResult = await client.query(`
-      insert into public.tasks (task_number, event_id, title, description, instructions, assigned_by, assigned_to, created_by_user_id, account_manager_id, studio_admin_id, status, priority, due_at)
-      values ($1, $2, $3, $4, $5, $6, $7, $6, $8, $6, $9, $10, $11)
+      insert into public.tasks (task_number, event_id, title, description, instructions, assigned_by, assigned_to, created_by_user_id, account_manager_id, studio_admin_id, status, priority, due_at, task_type, source_request_id)
+      values ($1, $2, $3, $4, $5, $6, $7, $6, $8, $6, $9, $10, $11, $12, $13)
       returning *
     `, [
       taskNumber,
@@ -412,7 +662,9 @@ export async function createProductionTask(payload, actor) {
       ACCOUNT_ROLES.has(actor?.role) ? actorProfileId(actor) : null,
       normalizeTaskStatus(payload.status, 'ASSIGNED'),
       normalizeTaskPriority(payload.priority),
-      payload.dueAt || payload.dueDate || payload.deadline || null
+      payload.dueAt || payload.dueDate || payload.deadline || null,
+      normalizeTaskType(payload.taskType || payload.requestType),
+      payload.sourceRequestId || null
     ]);
 
     const task = taskResult.rows[0];
@@ -478,6 +730,7 @@ export async function updateProductionTask(taskId, payload, actor, options = {})
     const nextProgress = payload.progressPercentage === undefined
       ? null
       : Math.min(100, Math.max(0, Number(payload.progressPercentage) || 0));
+    const nextTaskType = (payload.taskType || payload.requestType) ? normalizeTaskType(payload.taskType || payload.requestType) : null;
 
     const { rows } = await client.query(`
       update public.tasks set
@@ -489,9 +742,10 @@ export async function updateProductionTask(taskId, payload, actor, options = {})
         instructions = coalesce($7, instructions),
         assigned_to = coalesce($8, assigned_to),
         progress_percentage = coalesce($9, progress_percentage),
+        task_type = coalesce($10, task_type),
         started_at = case when $4 = 'IN_PROGRESS' and started_at is null then now() else started_at end,
         submitted_at = case when $4 = 'SUBMITTED' then now() else submitted_at end,
-        reviewed_at = case when $4 in ('DONE', 'WAITING_FOR_INFO') then now() else reviewed_at end,
+        reviewed_at = case when $4 in ('DONE', 'WAITING_FOR_INFO', 'READY_FOR_DELIVERY') then now() else reviewed_at end,
         completed_at = case when $4 = 'DONE' then now() when $4 is not null and $4 <> 'DONE' then null else completed_at end,
         updated_at = now()
       where id = $1
@@ -505,7 +759,8 @@ export async function updateProductionTask(taskId, payload, actor, options = {})
       nextDueAt || null,
       payload.instructions !== undefined ? String(payload.instructions || '').trim() : null,
       nextAssigneeId,
-      nextProgress
+      nextProgress,
+      nextTaskType
     ]);
 
     const updated = rows[0];

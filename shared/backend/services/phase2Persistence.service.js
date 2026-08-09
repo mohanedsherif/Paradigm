@@ -99,7 +99,7 @@ export async function profileForLegacyUser(legacyUserId) {
 
 function calendarScope(user, profile) {
   if (user.role === 'super_admin') return { clause: 'true', values: [] };
-  if (['studio_admin', 'account_manager_admin', 'manager'].includes(user.role)) return { clause: '(assigned_to = $1 or created_by = $1 or visibility in (\'TEAM\', \'ORGANIZATION\'))', values: [profile.id] };
+  if (['studio_admin', 'account_manager_admin', 'manager'].includes(user.role)) return { clause: '(department = $2 and (assigned_to = $1 or created_by = $1 or visibility in (\'TEAM\', \'ORGANIZATION\')))', values: [profile.id, profile.department] };
   return { clause: '(assigned_to = $1 or created_by = $1)', values: [profile.id] };
 }
 
@@ -134,15 +134,17 @@ export async function createCalendarEvent(user, input) {
   const { title, startsAt, endsAt, eventType, recurrenceRule, reminderMinutes } = calendarInput(input);
   const assignedTo = input.assignedTo || profile.id;
   if (assignedTo !== profile.id && !['super_admin', 'studio_admin', 'account_manager_admin', 'manager'].includes(user.role)) throw failure('PERMISSION_DENIED', 'You cannot assign calendar events to another user.', 403);
-  const { rows } = await db().query(`insert into public.calendar_events (title,description,event_type,starts_at,ends_at,all_day,created_by,assigned_to,related_client_id,related_event_id,related_task_id,visibility,reminder_at,location,color,recurrence_rule,recurrence_timezone,reminder_minutes) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18) returning *`, [title, input.description || null, eventType, startsAt.toISOString(), endsAt?.toISOString() || null, Boolean(input.allDay), profile.id, assignedTo, input.relatedClientId || null, input.relatedEventId || null, input.relatedTaskId || null, input.visibility || 'PRIVATE', input.reminderAt || null, input.location || null, input.color || null, recurrenceRule ? JSON.stringify(recurrenceRule) : null, input.timezone || null, reminderMinutes]);
+  const assignee = await profileForLegacyUser(assignedTo);
+  if (user.role !== 'super_admin' && assignee.department !== profile.department) throw failure('PERMISSION_DENIED', 'You can only assign calendar events within your department.', 403);
+  const { rows } = await db().query(`insert into public.calendar_events (title,description,event_type,starts_at,ends_at,all_day,created_by,assigned_to,department,related_client_id,related_event_id,related_task_id,visibility,reminder_at,location,color,recurrence_rule,recurrence_timezone,reminder_minutes) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb,$18,$19) returning *`, [title, input.description || null, eventType, startsAt.toISOString(), endsAt?.toISOString() || null, Boolean(input.allDay), profile.id, assignee.id, assignee.department || profile.department, input.relatedClientId || null, input.relatedEventId || null, input.relatedTaskId || null, input.visibility || 'PRIVATE', input.reminderAt || null, input.location || null, input.color || null, recurrenceRule ? JSON.stringify(recurrenceRule) : null, input.timezone || null, reminderMinutes]);
   await scheduleCalendarReminder(rows[0]);
   return rows[0];
 }
 
 export async function listTodos(user, query = {}) {
   const profile = await profileForLegacyUser(user.id); const page = Math.max(1, Number(query.page) || 1); const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 30));
-  const elevated = ['super_admin', 'studio_admin', 'account_manager_admin', 'manager'].includes(user.role); const values = elevated ? [] : [profile.id];
-  const where = elevated ? 'true' : '(owner_id = $1 or assigned_to = $1)';
+  const elevated = ['super_admin', 'studio_admin', 'account_manager_admin', 'manager'].includes(user.role); const values = user.role === 'super_admin' ? [] : elevated ? [profile.department] : [profile.id];
+  const where = user.role === 'super_admin' ? 'true' : elevated ? 'department = $1' : '(owner_id = $1 or assigned_to = $1)';
   const { rows } = await db().query(`select *, count(*) over() as total_count from public.todos where ${where} order by completed_at nulls first, due_at nulls last, created_at desc limit ${pageSize} offset ${(page - 1) * pageSize}`, values);
   return { items: rows, page, pageSize, total: Number(rows[0]?.total_count || 0) };
 }
@@ -151,7 +153,9 @@ export async function createTodo(user, input) {
   const profile = await profileForLegacyUser(user.id); const title = String(input.title || '').trim(); if (!title) throw failure('INVALID_TODO', 'Todo title is required.');
   const assignedTo = input.assignedTo || profile.id;
   if (assignedTo !== profile.id && !['super_admin', 'studio_admin', 'account_manager_admin', 'manager'].includes(user.role)) throw failure('PERMISSION_DENIED', 'You cannot assign todos to another user.', 403);
-  const { rows } = await db().query(`insert into public.todos (title,description,owner_id,assigned_by,assigned_to,status,priority,due_at,related_client_id,related_event_id,related_task_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`, [title, input.description || null, assignedTo, profile.id, assignedTo, input.status || 'PENDING', input.priority || 'MEDIUM', input.dueAt || null, input.relatedClientId || null, input.relatedEventId || null, input.relatedTaskId || null]);
+  const assignee = await profileForLegacyUser(assignedTo);
+  if (user.role !== 'super_admin' && assignee.department !== profile.department) throw failure('PERMISSION_DENIED', 'You can only assign todos within your department.', 403);
+  const { rows } = await db().query(`insert into public.todos (title,description,owner_id,assigned_by,assigned_to,department,status,priority,due_at,related_client_id,related_event_id,related_task_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning *`, [title, input.description || null, profile.id, profile.id, assignee.id, assignee.department || profile.department, input.status || 'PENDING', input.priority || 'MEDIUM', input.dueAt || null, input.relatedClientId || null, input.relatedEventId || null, input.relatedTaskId || null]);
   return rows[0];
 }
 
@@ -159,6 +163,7 @@ async function ownedTodo(user, id) {
   if (!isUuid(id)) throw failure('TODO_NOT_FOUND', 'Todo not found.', 404);
   const profile = await profileForLegacyUser(user.id); const { rows } = await db().query('select * from public.todos where id = $1', [id]); const todo = rows[0];
   if (!todo) throw failure('TODO_NOT_FOUND', 'Todo not found.', 404);
+  if (['studio_admin', 'account_manager_admin', 'manager'].includes(user.role) && todo.department !== profile.department) throw failure('PERMISSION_DENIED', 'You cannot access another department\'s todo.', 403);
   if (!['super_admin', 'studio_admin', 'account_manager_admin', 'manager'].includes(user.role) && todo.owner_id !== profile.id && todo.assigned_to !== profile.id) throw failure('PERMISSION_DENIED', 'You cannot access this todo.', 403);
   return { todo, profile };
 }
@@ -176,6 +181,7 @@ async function ownedCalendarEvent(user, id) {
   if (!isUuid(id)) throw failure('CALENDAR_EVENT_NOT_FOUND', 'Calendar event not found.', 404);
   const profile = await profileForLegacyUser(user.id); const { rows } = await db().query('select * from public.calendar_events where id = $1', [id]); const event = rows[0];
   if (!event) throw failure('CALENDAR_EVENT_NOT_FOUND', 'Calendar event not found.', 404);
+  if (['studio_admin', 'account_manager_admin', 'manager'].includes(user.role) && event.department !== profile.department) throw failure('PERMISSION_DENIED', 'You cannot access another department\'s calendar event.', 403);
   if (!['super_admin', 'studio_admin', 'account_manager_admin', 'manager'].includes(user.role) && event.created_by !== profile.id && event.assigned_to !== profile.id) throw failure('PERMISSION_DENIED', 'You cannot access this calendar event.', 403);
   return event;
 }

@@ -145,9 +145,8 @@ export const env = {
     requestTimeoutMs: Number(process.env.CLIP_EMBEDDING_REQUEST_TIMEOUT_MS) || 120_000
   },
   mediaSearch: {
-    vectorWeight: Number(process.env.VECTOR_WEIGHT) || 0.7,
-    detectionWeight: Number(process.env.DETECTION_WEIGHT) || 0.2,
-    metadataWeight: Number(process.env.METADATA_WEIGHT) || 0.1,
+    vectorWeight: Number(process.env.VECTOR_WEIGHT) || 0.6,
+    metadataWeight: Number(process.env.METADATA_WEIGHT) || 0.4,
     candidateMultiplier: Number(process.env.SEARCH_CANDIDATE_MULTIPLIER) || 4
   },
   omi: {

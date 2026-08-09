@@ -32,6 +32,8 @@ categories:
       - Event Photography
     description: People, speakers, guests, activities, crowd, ceremony, networking, and general event photography
   people:
+    canonicalKey: people
+    mediaGroup: general
     order: 1
     displayName: People
     folderName: 01_People
@@ -52,6 +54,8 @@ categories:
       - Audience
     description: People, guests, speakers, staff, and audience photographs
   podiums:
+    canonicalKey: podium
+    mediaGroup: setup
     order: 2
     displayName: Podiums
     folderName: 02_Podiums
@@ -65,6 +69,8 @@ categories:
       - Lecterns
     description: Podiums, lecterns, and podium details
   stage_setups:
+    canonicalKey: stage_setup
+    mediaGroup: setup
     order: 3
     displayName: Stage Setups
     folderName: 03_Stage_Setups
@@ -78,6 +84,8 @@ categories:
       - Production Setup
     description: Full stage and production setup photographs
   backdrops:
+    canonicalKey: backdrop
+    mediaGroup: setup
     order: 4
     displayName: Backdrops
     folderName: 04_Backdrops
@@ -91,6 +99,8 @@ categories:
       - Sponsor Wall
     description: Branded backdrops, stage backgrounds, and sponsor walls
   signage:
+    canonicalKey: signage
+    mediaGroup: setup
     order: 5
     displayName: Signage
     folderName: 05_Signage
@@ -104,6 +114,8 @@ categories:
       - Wayfinding
     description: Event signs, wayfinding, labels, and directional material
   logos:
+    canonicalKey: logos
+    mediaGroup: setup
     order: 6
     displayName: Logos
     folderName: 06_Logos
@@ -116,6 +128,8 @@ categories:
       - Branding
     description: Logo placements and branding closeups
   gates:
+    canonicalKey: gates
+    mediaGroup: setup
     order: 7
     displayName: Gates
     folderName: 07_Gates
@@ -129,6 +143,8 @@ categories:
       - Entrances
     description: Entry gates, portals, and access structures
   registration_counters:
+    canonicalKey: registration_counter
+    mediaGroup: setup
     order: 8
     displayName: Registration Counters
     folderName: 08_Registration_Counters
@@ -142,6 +158,8 @@ categories:
       - Check In
     description: Registration counters and check-in areas
   ballroom_layouts:
+    canonicalKey: ballroom_layouts
+    mediaGroup: setup
     order: 9
     displayName: Ballroom Layouts
     folderName: 09_Ballroom_Layouts
@@ -155,6 +173,8 @@ categories:
       - Room Layout
     description: Ballroom and room layout overview photographs
   chairs_and_side_tables:
+    canonicalKey: chairs_side_tables
+    mediaGroup: setup
     order: 10
     displayName: Chairs and Side Tables
     folderName: 10_Chairs_and_Side_Tables
@@ -168,6 +188,8 @@ categories:
       - Furniture
     description: Seating, chairs, side tables, and furniture details
   lighting_systems:
+    canonicalKey: lighting_system
+    mediaGroup: setup
     order: 11
     displayName: Lighting Systems
     folderName: 11_Lighting_Systems
@@ -181,6 +203,8 @@ categories:
       - Lights
     description: Lighting rigs, lighting systems, and atmosphere details
   exhibition_booths:
+    canonicalKey: exhibition_booths
+    mediaGroup: setup
     order: 12
     displayName: Exhibition Booths
     folderName: 12_Exhibition_Booths
@@ -194,6 +218,8 @@ categories:
       - Exhibition Booths
     description: Exhibition booths and exhibitor installations
   mockups:
+    canonicalKey: mockups
+    mediaGroup: setup
     order: 13
     displayName: Mockups
     folderName: 13_Mockups
@@ -207,6 +233,8 @@ categories:
       - Renders
     description: Mockups, renders, and produced visual references
   giveaways:
+    canonicalKey: giveaways
+    mediaGroup: setup
     order: 14
     displayName: Giveaways
     folderName: 14_Giveaways
@@ -220,6 +248,8 @@ categories:
       - Merchandise
     description: Giveaway items, gift tables, and branded merchandise
   other:
+    canonicalKey: other
+    mediaGroup: general
     order: 99
     displayName: Other
     folderName: 99_Other

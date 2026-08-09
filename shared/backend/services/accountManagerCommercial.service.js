@@ -23,7 +23,7 @@ import {
 } from './accountManagerPolicy.service.js';
 import { notifyAccountManagerResource, recordAccountManagerAction } from './accountManagerActivity.service.js';
 import { findActiveMediaByOneDriveLocation, listMediaWithDetectionsByPhotographerTask } from '../db/repositories/mediaDetections.repository.js';
-import { markOneDriveMediaWorkflowDeleted, updateOneDriveMediaWorkflowLocation } from '../db/repositories/media.repository.js';
+import { markOneDriveMediaWorkflowDeleted, updateOneDriveMediaReview, updateOneDriveMediaWorkflowLocation } from '../db/repositories/media.repository.js';
 import { runYoloForMedia } from './yoloProcessing.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 import { getPhotographerCategories } from '../config/storageTaxonomy.js';
@@ -33,7 +33,6 @@ import { listEventAreaCategories } from './studioSubmission.service.js';
 import {
   cancelPendingPhotographerMediaIngestion,
   ingestCompletedPhotographerUploads,
-  updatePendingPhotographerMediaCategory,
 } from './photographerMediaIngestion.service.js';
 
 function nowIso() { return new Date().toISOString(); }
@@ -124,7 +123,6 @@ function mediaDto(file) {
     processingStatus: file.processing_status || (file.upload_status === 'completed' ? 'QUEUED' : file.upload_status || 'UPLOADED'),
     classificationStatus: file.classification_status || (file.upload_status === 'completed' ? 'PENDING' : 'NOT_READY'),
     embeddingStatus: file.embedding_status || (file.upload_status === 'completed' ? 'PENDING' : 'NOT_READY'),
-    ocrStatus: file.ocr_status || 'NOT_STARTED',
     uploadedAt: file.uploaded_at || file.created_at || null,
     createdAt: file.created_at || null,
     replacedMediaId: file.replaced_media_id || null,
@@ -140,7 +138,23 @@ function mediaDto(file) {
     // once the AI pipeline has processed this photo; null/empty otherwise.
     aiSuggestedCategory: null,
     aiConfidence: null,
-    detections: []
+    detections: [],
+    // Review metadata is intentionally stored separately from the original
+    // photographer upload bucket and from the AI prediction.  A reviewer can
+    // therefore correct an image without either moving it out of staging or
+    // destroying useful model-evaluation data.
+    aiCategory: file.ai_category || null,
+    reviewedCategory: file.reviewed_category || null,
+    finalCategory: file.final_category || null,
+    mediaGroup: file.media_group || null,
+    reviewStatus: file.review_status || (file.final_category ? 'SEARCHABLE' : file.reviewed_category ? 'REVIEWED' : 'NEEDS_REVIEW'),
+    canonicalFilename: file.canonical_filename || null,
+    oneDrivePath: file.onedrive_path || null,
+    reviewedBy: file.reviewed_by || null,
+    reviewedAt: file.reviewed_at || null,
+    approvedBy: file.approved_by || null,
+    approvedAt: file.approved_at || null,
+    organizationError: file.organization_error || ''
   };
 }
 function latestUploadRequest(taskId) {
@@ -242,6 +256,12 @@ function photographerTaskDto(task) {
     } : null,
     progress,
     categories: progress.categories,
+    reviewCategories: reviewCategories().map((category) => ({
+      key: category.canonicalKey || category.key,
+      name: category.displayName,
+      folderName: category.folderName,
+      mediaGroup: category.mediaGroup || 'setup'
+    })),
     media: mediaForTask(task.id).map(mediaDto),
     deliveries: deliveriesForTask(task.id),
     changeRequests: changeRequestsForTask(task.id),
@@ -447,8 +467,9 @@ async function enrichMediaWithDetections(taskId, media) {
       processingStatus: match.processing_status || file.processingStatus,
       classificationStatus: match.classification_status || file.classificationStatus,
       embeddingStatus: match.embedding_status || file.embeddingStatus,
-      aiSuggestedCategory: match.primary_category || null,
-      aiConfidence: Number.isFinite(confidence) ? Math.round(confidence * 100) : null,
+      aiSuggestedCategory: match.primary_category || file.aiCategory || null,
+      aiCategory: match.primary_category || file.aiCategory || null,
+      aiConfidence: Number.isFinite(confidence) ? Math.round(confidence * 100) : file.aiConfidence,
       detections: Array.isArray(match.detections)
         ? match.detections.slice(0, 5).map((item) => ({
           label: item.label,
@@ -882,41 +903,201 @@ function assertPhotographyGalleryEditable(actor, taskId) {
   return task;
 }
 
-export async function changeAccountManagerPhotographyMediaCategory(actor, taskId, payload = {}, options = {}) {
+function reviewCategories() {
+  const seen = new Set();
+  return getPhotographerCategories().filter((category) => {
+    const canonical = String(category.canonicalKey || category.key || '').toLowerCase();
+    if (!canonical || seen.has(canonical)) return false;
+    seen.add(canonical);
+    return true;
+  });
+}
+
+function resolveReviewCategory(value) {
+  const candidate = String(value || '').trim().toLowerCase();
+  if (!candidate || ['review', 'no detection', 'no detections', 'none', 'unknown'].includes(candidate)) return null;
+  return reviewCategories().find((category) => [
+    category.key,
+    category.canonicalKey,
+    category.displayName,
+    category.folderName,
+    ...(category.synonyms || [])
+  ].filter(Boolean).some((name) => String(name).trim().toLowerCase() === candidate)) || null;
+}
+
+function reviewStatusFor({ reviewedCategory, finalCategory, processingStatus, aiConfidence }) {
+  if (finalCategory) return 'SEARCHABLE';
+  if (reviewedCategory) return 'REVIEWED';
+  if (String(processingStatus || '').toUpperCase() === 'FAILED') return 'FAILED';
+  const confidence = Number(aiConfidence);
+  return Number.isFinite(confidence) && confidence >= 85 ? 'NEEDS_REVIEW' : 'NEEDS_REVIEW';
+}
+
+function canonicalPart(value, fallback) {
+  const compact = String(value || fallback || '')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean)
+    .map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`).join('');
+  return compact || fallback;
+}
+
+function canonicalExtension(file) {
+  const source = String(file.original_filename || file.stored_filename || 'image.jpg');
+  const extension = source.match(/(\.[a-z0-9]{1,10})$/i)?.[1];
+  return extension ? extension.toUpperCase() : '.JPG';
+}
+
+function proposedCanonicalFilename(task, category, file, sequenceNumber) {
+  const group = String(category.mediaGroup || (category.canonicalKey === 'people' ? 'general' : 'setup')).toLowerCase() === 'general' ? 'General' : 'Setup';
+  const event = listRows('events', { filters: [{ column: 'id', value: task.eventId }], single: true }).data || {};
+  const eventName = canonicalPart(event.name || event.eventName || task.title, 'Event');
+  const location = canonicalPart(task.location || task.venue || event.location || event.venue, 'Location');
+  const eventDate = String(task.eventDate || task.shootDate || event.eventDate || event.startDate || event.date || '').slice(0, 10) || 'Undated';
+  return `${eventName}_${location}_${eventDate}_${group}_${canonicalPart(category.canonicalKey || category.displayName, 'Other')}_${String(sequenceNumber).padStart(4, '0')}${canonicalExtension(file)}`;
+}
+
+function nextCanonicalSequence(taskId, categoryKey, file) {
+  const existing = mediaForTask(taskId, { includeDeleted: true })
+    .filter((item) => String(item.final_category || item.reviewed_category || '') === String(categoryKey));
+  const own = String(file.canonical_filename || '');
+  if (own) return Number(own.match(/_(\d{4,})\.[^.]+$/)?.[1]) || existing.length + 1;
+  return existing.filter((item) => item.id !== file.id && item.canonical_filename).length + 1;
+}
+
+// This is a review-only operation.  Physical OneDrive moves are deliberately
+// deferred to approveAndOrganizeAccountManagerPhotographyMedia().
+export async function changeAccountManagerPhotographyMediaCategory(actor, taskId, payload = {}, _options = {}) {
   const task = assertPhotographyGalleryEditable(actor, taskId);
   const categoryKey = text(payload.categoryKey || payload.toCategory || payload.categoryId, 120);
-  const category = taskCategories(task.id).find((candidate) => String(candidate.key || candidate.id) === categoryKey || String(candidate.name) === categoryKey);
-  if (!category) throw accountManagerError('CATEGORY_NOT_FOUND', 'Photography category not found.', 404);
+  const category = resolveReviewCategory(categoryKey);
+  if (!category) throw accountManagerError('CATEGORY_NOT_FOUND', 'Select a valid final media category (not Review or No Detections).', 404);
   const mediaIds = list(payload.mediaIds || (payload.mediaId ? [payload.mediaId] : []));
   if (!mediaIds.length) throw accountManagerError('VALIDATION_FAILED', 'Select at least one image.', 400);
-  const storageService = options.storageService || new OneDriveStorageService(options);
   const availableMedia = mediaForTask(task.id);
   const selectedFiles = mediaIds.map((mediaId) => availableMedia.find((candidate) => String(candidate.id) === String(mediaId)));
   if (selectedFiles.some((file) => !file)) throw accountManagerError('MEDIA_NOT_FOUND', 'One or more selected media items are unavailable.', 404);
   const updatedMedia = [];
   for (const file of selectedFiles) {
-    let patch = { category_key: category.key || category.id, category_id: category.id, sync_status: file.sync_status || 'queued', updated_at: nowIso() };
-    if (file.drive_id && file.drive_item_id && category.oneDriveFolderId && String(file.parent_drive_item_id) !== String(category.oneDriveFolderId)) {
-      try {
-        const moved = await storageService.moveItem(file.drive_id, file.drive_item_id, category.oneDriveFolderId, file.stored_filename);
-        patch = { ...patch, parent_drive_item_id: moved.parentReference?.id || category.oneDriveFolderId, drive_item_id: moved.id || file.drive_item_id, web_url: moved.webUrl || file.web_url, sync_status: 'synced' };
-      } catch (error) {
-        patch.sync_status = 'failed';
-        patch.sync_error = error?.message || String(error);
-      }
-    }
+    const aiCategory = text(payload.aiCategoryByMediaId?.[file.id] || payload.aiCategory || file.ai_category, 120) || null;
+    const aiConfidence = payload.aiConfidenceByMediaId?.[file.id] ?? payload.aiConfidence ?? file.ai_confidence ?? null;
+    const patch = {
+      ai_category: aiCategory,
+      ai_confidence: aiConfidence === null || aiConfidence === '' ? null : Number(aiConfidence),
+      reviewed_category: category.canonicalKey || category.key,
+      media_group: category.mediaGroup || 'setup',
+      review_status: 'REVIEWED',
+      reviewed_by: actor.id,
+      reviewed_at: nowIso(),
+      organization_error: '',
+      updated_at: nowIso()
+    };
     const updated = updateRows('media_files', [{ column: 'id', value: file.id }], patch).data[0];
-    updatePendingPhotographerMediaCategory(file.id, category.key || category.id);
-    await updateOneDriveMediaWorkflowLocation({
-      driveId: file.drive_id,
-      itemId: updated.drive_item_id || file.drive_item_id,
-      categoryKey: category.key || category.id,
-      parentDriveItemId: updated.parent_drive_item_id || file.parent_drive_item_id,
-    });
+    await updateOneDriveMediaReview({ driveId: file.drive_id, itemId: file.drive_item_id, aiCategory, aiConfidence, reviewedCategory: category.canonicalKey || category.key, reviewStatus: 'REVIEWED', reviewedBy: actor.id });
     updatedMedia.push(mediaDto(updated));
   }
-  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_MOVED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds, categoryKey }, detail: `Moved ${mediaIds.length} photography images.` });
+  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_REVIEWED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds, categoryKey: category.canonicalKey || category.key }, detail: `Reviewed ${mediaIds.length} photography image(s); files remain in staging until approval.` });
   return { task: photographerTaskDto(task), media: updatedMedia };
+}
+
+export function approveAccountManagerPhotographyMedia(actor, taskId, payload = {}) {
+  const task = assertPhotographyGalleryEditable(actor, taskId);
+  const mediaIds = list(payload.mediaIds || (payload.mediaId ? [payload.mediaId] : []));
+  if (!mediaIds.length) throw accountManagerError('VALIDATION_FAILED', 'Select at least one image.', 400);
+  const files = mediaForTask(task.id);
+  const selected = mediaIds.map((id) => files.find((file) => String(file.id) === String(id)));
+  if (selected.some((file) => !file)) throw accountManagerError('MEDIA_NOT_FOUND', 'One or more selected media items are unavailable.', 404);
+  const updated = selected.map((file) => {
+    const category = resolveReviewCategory(file.reviewed_category || payload.categoryByMediaId?.[file.id]);
+    if (!category) throw accountManagerError('CATEGORY_REVIEW_REQUIRED', 'Assign a valid category before approval. “No Detections” is not a category.', 409);
+    const approved = updateRows('media_files', [{ column: 'id', value: file.id }], {
+      reviewed_category: category.canonicalKey || category.key,
+      media_group: category.mediaGroup || 'setup',
+      review_status: 'APPROVED',
+      approved_by: actor.id,
+      approved_at: nowIso(),
+      updated_at: nowIso()
+    }).data[0];
+    // Fire only after the local review record has been committed; embeddings
+    // are untouched because changing metadata does not change image content.
+    updateOneDriveMediaReview({ driveId: file.drive_id, itemId: file.drive_item_id, reviewedCategory: category.canonicalKey || category.key, reviewStatus: 'APPROVED', approvedBy: actor.id, approvedAt: approved.approved_at }).catch(() => {});
+    return approved;
+  });
+  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_APPROVED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds }, detail: `Approved ${updated.length} photography image(s) for final organization.` });
+  return { task: photographerTaskDto(task), media: updated.map(mediaDto) };
+}
+
+export async function approveAndOrganizeAccountManagerPhotographyMedia(actor, taskId, payload = {}, options = {}) {
+  // A retry after a network timeout or partial failure must be safe. Unlike
+  // category editing, the organizer also accepts its own terminal states and
+  // skips already-searchable items rather than allocating a second filename.
+  const task = assertReviewableTask(actor, taskId);
+  if (!['under_review', 'am_editing', 'organizing', 'completed', 'completed_with_errors'].includes(String(task.status || '').toLowerCase())) {
+    throw accountManagerError('PHOTOGRAPHY_GALLERY_LOCKED', 'Start the delivery review before organizing gallery media.', 409);
+  }
+  const approvedOnly = payload.approvedOnly === true;
+  const files = mediaForTask(task.id);
+  const unresolved = files.filter((file) => !['APPROVED', 'SEARCHABLE'].includes(String(file.review_status || '').toUpperCase()));
+  if (unresolved.length && !approvedOnly) {
+    throw accountManagerError('UNRESOLVED_MEDIA_REVIEW', `${unresolved.length} image(s) still need review. Choose “Approve reviewed images only” or review every image.`, 409);
+  }
+  const selectedIds = new Set(list(payload.mediaIds).map(String));
+  const candidates = files.filter((file) => (
+    ['APPROVED', 'SEARCHABLE', 'ORGANIZATION_FAILED'].includes(String(file.review_status || '').toUpperCase())
+    && (!selectedIds.size || selectedIds.has(String(file.id)))
+  ));
+  if (!candidates.length) throw accountManagerError('NO_APPROVED_MEDIA', 'No approved media is ready to organize.', 409);
+
+  const storageService = options.storageService || new OneDriveStorageService(options);
+  const inspection = await storageService.ensureRootFolder();
+  const driveId = inspection.drive?.id;
+  const rootItemId = inspection.targetRoot?.id;
+  if (!driveId || !rootItemId) throw accountManagerError('ONEDRIVE_UNAVAILABLE', 'OneDrive storage root is unavailable.', 502);
+  const event = listRows('events', { filters: [{ column: 'id', value: task.eventId }], single: true }).data || {};
+  const client = listRows('clients', { filters: [{ column: 'id', value: task.clientId || event.clientId }], single: true }).data || {};
+  const year = String(task.eventDate || task.shootDate || event.eventDate || event.startDate || event.date || new Date().toISOString()).slice(0, 4);
+  const eventFolder = `${canonicalPart(event.name || event.eventName || task.title, 'Event')}_${String(task.eventDate || task.shootDate || event.eventDate || event.startDate || event.date || '').slice(0, 10) || 'Undated'}_${canonicalPart(task.location || task.venue || event.location || event.venue, 'Location')}`;
+  const result = { total: candidates.length, organized: 0, failed: 0, skipped: 0, failures: [], finalPath: `Clients/${canonicalPart(client.name, 'Client')}/Events/${year}/${eventFolder}` };
+  updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'organizing', updatedAt: nowIso() });
+
+  for (const file of candidates) {
+    if (String(file.review_status || '').toUpperCase() === 'SEARCHABLE' && file.canonical_filename && file.onedrive_path) { result.skipped += 1; continue; }
+    const category = resolveReviewCategory(file.reviewed_category || file.final_category);
+    if (!category || !file.drive_id || !file.drive_item_id) {
+      const reason = !category ? 'A final category is required before organization.' : 'The staged OneDrive item is unavailable.';
+      updateRows('media_files', [{ column: 'id', value: file.id }], { review_status: 'ORGANIZATION_FAILED', organization_error: reason, updated_at: nowIso() });
+      result.failed += 1; result.failures.push({ mediaId: file.id, reason }); continue;
+    }
+    try {
+      const groupFolder = String(category.mediaGroup || 'setup').toLowerCase() === 'general' ? 'General' : 'Setup';
+      const folderSegments = ['Clients', canonicalPart(client.name, 'Client'), 'Events', year, eventFolder, '02_Post_Event', 'Photos', groupFolder, category.folderName || canonicalPart(category.displayName, 'Other')];
+      const folders = await storageService.ensureFolderPath(driveId, rootItemId, folderSegments);
+      const destination = folders.at(-1);
+      const canonicalFilename = file.canonical_filename || proposedCanonicalFilename(task, category, file, nextCanonicalSequence(task.id, category.canonicalKey || category.key, file));
+      updateRows('media_files', [{ column: 'id', value: file.id }], { canonical_filename: canonicalFilename, review_status: 'ORGANIZING', updated_at: nowIso() });
+      const moved = await storageService.moveItem(file.drive_id, file.drive_item_id, destination.id, canonicalFilename);
+      const finalPath = `${result.finalPath}/02_Post_Event/Photos/${groupFolder}/${category.folderName || canonicalPart(category.displayName, 'Other')}/${canonicalFilename}`;
+      const updated = updateRows('media_files', [{ column: 'id', value: file.id }], {
+        final_category: category.canonicalKey || category.key,
+        media_group: category.mediaGroup || 'setup',
+        review_status: 'SEARCHABLE', processing_status: 'SEARCHABLE',
+        canonical_filename: canonicalFilename, onedrive_path: finalPath,
+        parent_drive_item_id: moved.parentReference?.id || destination.id,
+        drive_item_id: moved.id || file.drive_item_id, web_url: moved.webUrl || file.web_url,
+        sync_status: 'synced', organization_error: '', updated_at: nowIso()
+      }).data[0];
+      await updateOneDriveMediaWorkflowLocation({ driveId: file.drive_id, itemId: updated.drive_item_id || file.drive_item_id, categoryKey: category.canonicalKey || category.key, parentDriveItemId: updated.parent_drive_item_id });
+      await updateOneDriveMediaReview({ driveId: file.drive_id, itemId: updated.drive_item_id || file.drive_item_id, finalCategory: category.canonicalKey || category.key, reviewedCategory: category.canonicalKey || category.key, reviewStatus: 'SEARCHABLE', canonicalFilename, onedrivePath: finalPath });
+      result.organized += 1;
+    } catch (error) {
+      const reason = text(error?.message || error, 1000);
+      updateRows('media_files', [{ column: 'id', value: file.id }], { review_status: 'ORGANIZATION_FAILED', processing_status: 'FAILED', organization_error: reason, updated_at: nowIso() });
+      result.failed += 1; result.failures.push({ mediaId: file.id, reason });
+    }
+  }
+  const finalStatus = result.failed ? 'completed_with_errors' : 'completed';
+  updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: finalStatus, completedAt: result.failed ? null : nowIso(), updatedAt: nowIso() });
+  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_ORGANIZED', resourceType: 'photographer_tasks', resourceId: task.id, next: result, detail: `Organized ${result.organized} of ${result.total} approved photography image(s).` });
+  return { ...result, task: await getAccountManagerPhotographerTaskWithAi(actor, task.id) };
 }
 
 // Re-runs YOLO detection for selected media_files rows. Pending storage events

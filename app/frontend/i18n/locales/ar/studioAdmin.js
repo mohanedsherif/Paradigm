@@ -496,5 +496,72 @@ export default {
         activity: 'سجلات نشاط الاستوديو'
       }
     }
+  },
+  studioDashboard: {
+    admin: {
+      loading: 'جارٍ تحميل لوحة الاستوديو...',
+      searchPlaceholder: 'البحث في المهام والطلبات',
+      assignTask: '+ تعيين مهمة',
+      summarySentence: 'لديك {{activeEvents}} فعالية نشطة، و{{dueToday}} مهمة مستحقة اليوم، و{{waitingForAssignment}} طلب بانتظار التعيين.',
+      teamWorkload: {
+        title: 'حمل الفريق',
+        subtitle: 'من يمكنه استقبال عمل جديد الآن.',
+        viewTeam: 'عرض الفريق',
+        emptyTitle: 'لا يوجد أعضاء فريق استوديو بعد',
+        emptyMessage: 'أضف موظفي الاستوديو لعرض الحمل هنا.'
+      },
+      pipeline: { title: 'مسار العمل' },
+      priorityTasks: {
+        title: 'يحتاج إلى اهتمام',
+        subtitle: 'المتأخرة، المستحقة اليوم، عالية الأولوية، والمعطّلة أولًا.',
+        emptyTitle: 'لا شيء يحتاج إلى اهتمام',
+        emptyMessage: 'لا توجد مهام متأخرة أو معطّلة أو عالية الأولوية الآن. فريق الاستوديو ضمن الجدول الزمني.'
+      },
+      incomingRequests: {
+        title: 'الطلبات الواردة',
+        subtitle: 'طلبات مديري الحسابات بانتظار الاستوديو.',
+        openAll: 'فتح الطلبات',
+        assignEmployee: 'تعيين موظف',
+        openRequest: 'فتح الطلب',
+        emptyTitle: 'لا توجد طلبات واردة',
+        emptyMessage: 'لا توجد طلبات استوديو واردة بانتظار التعيين.'
+      },
+      activeEvents: {
+        title: 'الفعاليات النشطة',
+        viewAll: 'عرض كل الفعاليات',
+        emptyTitle: 'لا توجد فعاليات نشطة',
+        emptyMessage: 'لا توجد لدى الاستوديو فعاليات بها عمل مفتوح حاليًا.'
+      },
+      mediaProcessing: {
+        title: 'معالجة الوسائط',
+        subtitle: 'أداء خط معالجة الوسائط بالذكاء الاصطناعي عبر الفعاليات.',
+        open: 'فتح مكتبة الوسائط',
+        emptyJobs: 'لا توجد وسائط فعاليات قيد المعالجة حاليًا.'
+      },
+      performance: {
+        title: 'أداء الاستوديو',
+        completedPerDay: 'المهام المكتملة (آخر 14 يومًا)',
+        statusDistribution: 'توزيع حالة المهام',
+        workByType: 'العمل حسب نوع الطلب',
+        averageCompletion: 'متوسط زمن الإنجاز هذا الأسبوع',
+        hours: '{{hours}} س',
+        emptyCompleted: 'لا توجد مهام مكتملة في هذه الفترة بعد.',
+        emptyStatus: 'لا توجد مهام نشطة للتوزيع بعد.',
+        emptyType: 'لا يوجد عمل مصنّف بعد.'
+      },
+      deadlines: { title: 'المواعيد النهائية القادمة', viewCalendar: 'عرض التقويم' },
+      messages: { title: 'الرسائل والتحديثات الأخيرة', empty: 'لا توجد رسائل حديثة من مديري الحسابات.' },
+      activity: { title: 'النشاط الأخير', empty: 'لا يوجد نشاط استوديو حديث بعد.' },
+      quickActions: {
+        title: 'إجراءات سريعة',
+        assignTask: 'تعيين مهمة',
+        reviewRequests: 'مراجعة الطلبات الواردة',
+        openEvents: 'فتح الفعاليات النشطة',
+        viewOverdue: 'عرض المهام المتأخرة',
+        manageTeam: 'إدارة فريق الاستوديو',
+        openMedia: 'فتح معالجة الوسائط',
+        openCalendar: 'فتح التقويم'
+      }
+    }
   }
 };

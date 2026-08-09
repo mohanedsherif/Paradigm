@@ -114,6 +114,8 @@ export function loadStorageTaxonomy() {
       : taxonomy.defaultAllowedExtensions
     ).map((extension) => extension.toLowerCase());
     category.synonyms = category.synonyms || [];
+    category.canonicalKey = category.canonicalKey || category.key;
+    category.mediaGroup = category.mediaGroup || (['people', 'other'].includes(category.key) ? 'general' : 'setup');
     category.photographerUpload = Boolean(category.photographerUpload);
     category.required = Boolean(category.required);
   }

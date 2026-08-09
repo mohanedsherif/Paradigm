@@ -397,5 +397,144 @@ export default {
       failed: 'فشل',
       warning: 'تحذير'
     }
+  },
+  studioDashboard: {
+    greeting: {
+      morning: 'صباح الخير، {{name}}',
+      afternoon: 'مساء الخير، {{name}}',
+      evening: 'مساء الخير، {{name}}'
+    },
+    department: 'القسم: الاستوديو',
+    status: {
+      unassigned: 'غير مُعيَّنة',
+      assigned: 'مُعيَّنة',
+      in_progress: 'قيد التنفيذ',
+      ready_for_review: 'مراجعة',
+      changes_requested: 'طُلبت تعديلات',
+      ready_for_delivery: 'جاهزة للتسليم',
+      completed: 'مكتملة',
+      cancelled: 'ملغاة'
+    },
+    priority: {
+      low: 'منخفضة',
+      normal: 'عادية',
+      medium: 'عادية',
+      high: 'مرتفعة',
+      urgent: 'عاجلة'
+    },
+    kpi: {
+      activeTasks: 'المهام النشطة',
+      dueToday: 'مستحقة اليوم',
+      overdue: 'متأخرة',
+      waitingForAssignment: 'بانتظار التعيين',
+      completedThisWeek: 'مكتملة هذا الأسبوع',
+      activeEvents: 'الفعاليات النشطة',
+      vsLastWeek: 'مقارنة بالأسبوع الماضي',
+      myActiveTasks: 'مهامي النشطة',
+      waitingForReview: 'بانتظار المراجعة',
+      changesRequested: 'طُلبت تعديلات'
+    },
+    table: {
+      task: 'المهمة',
+      event: 'الفعالية',
+      client: 'العميل',
+      assignedTo: 'مُعيَّنة إلى',
+      priority: 'الأولوية',
+      deadline: 'الموعد النهائي',
+      status: 'الحالة',
+      action: 'إجراء',
+      viewTask: 'عرض المهمة',
+      request: 'الطلب',
+      accountManager: 'مدير الحساب',
+      attachments: 'الملفات',
+      assignment: 'التعيين',
+      progress: 'التقدم',
+      continueWork: 'استمرار العمل',
+      openTask: 'فتح المهمة'
+    },
+    pipeline: {
+      incoming: 'واردة',
+      assigned: 'مُعيَّنة',
+      inProgress: 'قيد التنفيذ',
+      review: 'مراجعة',
+      changesRequested: 'طُلبت تعديلات',
+      readyForDelivery: 'جاهزة للتسليم',
+      completedToday: 'مكتملة اليوم'
+    },
+    workload: {
+      active: 'نشطة',
+      dueToday: 'مستحقة اليوم',
+      overdue: 'متأخرة',
+      completed: 'مكتملة',
+      workload: 'الحمل'
+    },
+    availability: {
+      available: 'متاح',
+      busy: 'مشغول',
+      overloaded: 'محمّل بشدة',
+      offline: 'غير متصل'
+    },
+    event: {
+      tasks: 'مهام الاستوديو',
+      mediaProgress: 'معالجة الوسائط',
+      noMedia: 'لا توجد وسائط بعد',
+      delivery: 'الموعد النهائي التالي',
+      myTasks: 'مهامي',
+      progress: 'تقدم الفعالية',
+      nextDeadline: 'الموعد النهائي التالي'
+    },
+    media: {
+      uploadedToday: 'مرفوعة اليوم',
+      processing: 'قيد المعالجة',
+      classified: 'مصنّفة',
+      embeddings: 'التمثيلات الرقمية',
+      failed: 'فاشلة',
+      eventsProcessing: 'فعاليات قيد المعالجة',
+      classification: 'التصنيف',
+      embedding: 'التمثيلات الرقمية',
+      oneDrive: 'مزامنة OneDrive',
+      retry: 'إعادة المحاولة'
+    },
+    deadlines: {
+      today: 'اليوم',
+      tomorrow: 'غدًا',
+      thisWeek: 'هذا الأسبوع'
+    },
+    employee: {
+      loading: 'جارٍ تحميل لوحتك...',
+      summarySentence: 'لديك {{activeTasks}} مهمة نشطة. {{dueToday}} مستحقة اليوم و{{changes}} طلب بانتظار مراجعتك.',
+      currentTask: {
+        title: 'العمل الحالي',
+        started: 'بدأ في',
+        deadline: 'الموعد النهائي',
+        checklist: '{{done}} / {{total}} من عناصر القائمة',
+        progress: 'التقدم',
+        continue: 'الاستمرار في المهمة',
+        openFiles: 'فتح الملفات',
+        openConversation: 'فتح المحادثة'
+      },
+      workQueue: {
+        title: 'قائمة أعمالي',
+        subtitle: 'مرتبة حسب الأولوية: المتأخرة، المستحقة اليوم، عالية الأولوية، ثم التي طُلب تعديلها.',
+        emptyTitle: 'قائمتك خالية',
+        emptyMessage: 'لا توجد مهام نشطة الآن. ستظهر المهام الجديدة هنا.'
+      },
+      changesRequested: {
+        title: 'طُلبت تعديلات',
+        requestedBy: 'طلبها',
+        view: 'عرض التعديلات',
+        empty: 'لم يُطلب أي تعديل على عملك.'
+      },
+      myEvents: {
+        title: 'فعالياتي',
+        emptyTitle: 'لا توجد فعاليات مُعيَّنة بعد',
+        emptyMessage: 'ستظهر هنا الفعاليات التي لديك مهام فيها.'
+      },
+      mediaJobs: { title: 'مهام الوسائط الخاصة بي' },
+      deadlines: { title: 'المواعيد النهائية القادمة', empty: 'لا توجد مواعيد نهائية خلال 7 أيام.' },
+      notifications: { title: 'الإشعارات', empty: 'لا توجد إشعارات جديدة.' },
+      announcements: { title: 'إعلانات الاستوديو', empty: 'لا توجد إعلانات حاليًا.', markRead: 'وضع علامة مقروء' },
+      activity: { title: 'النشاط الأخير', empty: 'لا يوجد نشاط حديث بعد.' }
+    }
   }
 };

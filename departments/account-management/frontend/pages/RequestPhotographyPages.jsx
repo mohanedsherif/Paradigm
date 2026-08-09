@@ -61,6 +61,9 @@ export function AccountManagerStudioRequestsPage({ requestId, create = false }) 
   const action = useAccountManagerAction();
   const [form, setForm] = useState({ clientId: params.get('clientId') || '', eventId: params.get('eventId') || '', title: '', requestType: 'IMAGE_SELECTION', categories: '', instructions: '', priority: 'NORMAL', deadline: '' });
   const [message, setMessage] = useState('');
+  const [changeInstructions, setChangeInstructions] = useState('');
+  const [confirmingApprove, setConfirmingApprove] = useState(false);
+  const [listFilter, setListFilter] = useState('all');
   const resource = useAccountManagerResource(async () => {
     if (!requestId) return accountManagerApi.listStudioRequests();
     const [request, messages] = await Promise.all([accountManagerApi.getStudioRequest(requestId), accountManagerApi.listStudioRequestMessages(requestId)]);
@@ -84,6 +87,15 @@ export function AccountManagerStudioRequestsPage({ requestId, create = false }) 
     event.preventDefault();
     const created = await action.run(() => accountManagerApi.addStudioRequestMessage(requestId, { content: message }), t('accountManager.messages.messageSent'));
     if (created) { setMessage(''); resource.retry(); }
+  }
+  async function approveRequest() {
+    const updated = await action.run(() => accountManagerApi.approveStudioRequest(requestId), t('accountManager.messages.studioRequestApproved'));
+    if (updated) { setConfirmingApprove(false); resource.retry(); }
+  }
+  async function requestChanges(event) {
+    event.preventDefault();
+    const updated = await action.run(() => accountManagerApi.requestStudioRequestChanges(requestId, { instructions: changeInstructions }), t('accountManager.messages.studioRequestChangesRequested'));
+    if (updated) { setChangeInstructions(''); resource.retry(); }
   }
   const columns = [
     { key: 'requestNumber', label: t('accountManager.labels.requestNumber'), render: (item) => item.requestNumber || item.id },
@@ -134,6 +146,47 @@ export function AccountManagerStudioRequestsPage({ requestId, create = false }) 
             <p dir="auto">{record.instructions}</p>
             {String(record.status).toUpperCase() === 'DRAFT' ? <button className="primary-button" type="button" onClick={submitRequest} disabled={action.pending}>{t('accountManager.actions.submitRequest')}</button> : null}
           </AccountManagerSection>
+
+          {record.versions?.length ? (
+            <AccountManagerSection title={t('accountManager.studioRequests.versions', 'Delivery Versions')}>
+              <div className="activity-list">
+                {record.versions.map((version) => (
+                  <article className="activity-item" key={version.id}>
+                    <span className="activity-dot activity-dot--green" />
+                    <div>
+                      <strong>{t('accountManager.studioRequests.versionNumber', 'Version {{number}}', { number: version.currentVersion?.versionNumber || 1 })}</strong>
+                      <p dir="auto">{version.currentVersion?.description || version.description}</p>
+                      <small>{String(version.status || '').replaceAll('_', ' ')} · {formatAccountManagerDate(version.publishedAt || version.createdAt)}</small>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </AccountManagerSection>
+          ) : null}
+
+          {String(record.status) === 'waiting_for_review' ? (
+            <AccountManagerSection title={t('accountManager.studioRequests.reviewDelivery', 'Review Studio Delivery')} description={t('accountManager.studioRequests.reviewDeliveryNotice', 'Studio has sent a version for your approval.')}>
+              {confirmingApprove ? (
+                <div className="stack-form">
+                  <p dir="auto">{t('accountManager.studioRequests.approveConfirm', 'Approving this version will mark the Studio Request as completed and close the request.')}</p>
+                  <div className="studio-actions">
+                    <button className="secondary-button" type="button" onClick={() => setConfirmingApprove(false)} disabled={action.pending}>{t('accountManager.actions.cancel', 'Cancel')}</button>
+                    <button className="primary-button" type="button" onClick={approveRequest} disabled={action.pending}>{t('accountManager.studioRequests.approveAndClose', 'Approve & Close')}</button>
+                  </div>
+                </div>
+              ) : (
+                <button className="primary-button" type="button" onClick={() => setConfirmingApprove(true)} disabled={action.pending}>{t('accountManager.studioRequests.approve', 'Approve')}</button>
+              )}
+              <form className="stack-form" onSubmit={requestChanges}>
+                <AccountManagerField label={t('accountManager.studioRequests.changeInstructions', 'Change Instructions')}>
+                  <textarea required dir="auto" value={changeInstructions} onChange={(event) => setChangeInstructions(event.target.value)} />
+                </AccountManagerField>
+                <button className="secondary-button" type="submit" disabled={action.pending}>{t('accountManager.studioRequests.requestChanges', 'Request Changes')}</button>
+              </form>
+              <AccountManagerActionMessage error={action.error} success={action.success} />
+            </AccountManagerSection>
+          ) : null}
+
           <AccountManagerSection title={t('accountManager.studioRequests.sharedConversation')} description={t('accountManager.studioRequests.sharedConversationNotice')}>
             <div className="activity-list">{messages.map((item) => <article className="activity-item" key={item.id}><span className="activity-dot activity-dot--green" /><div><strong>{item.authorName || item.senderName}</strong><p dir="auto">{item.content}</p><small>{formatAccountManagerDate(item.createdAt)}</small></div></article>)}</div>
             <form className="stack-form" onSubmit={sendMessage}><AccountManagerField label={t('accountManager.labels.message')}><textarea required dir="auto" value={message} onChange={(event) => setMessage(event.target.value)} /></AccountManagerField><button className="secondary-button" type="submit" disabled={action.pending}>{t('accountManager.actions.send')}</button></form>
@@ -144,11 +197,20 @@ export function AccountManagerStudioRequestsPage({ requestId, create = false }) 
     </AccountManagerPermissionBoundary>
   );
 
+  const waitingForApprovalCount = items.filter((item) => item.status === 'waiting_for_review').length;
+  const visibleItems = listFilter === 'waiting_for_review' ? items.filter((item) => item.status === 'waiting_for_review') : items;
+
   return (
     <AccountManagerPermissionBoundary permission="account_manager.studio_requests.view_own">
       <AccountManagerPage title={t('accountManager.pages.studioRequests')} description={t('accountManager.studioRequests.description')} actions={<AccountManagerLink className="primary-button" to="/account-manager/studio-requests/new">{t('accountManager.actions.createRequest')}</AccountManagerLink>}>
-        <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!items.length} emptyTitle={t('accountManager.states.noStudioRequests')} emptyMessage={t('accountManager.states.noStudioRequestsMessage')}>
-          <section className="portal-panel"><AccountManagerTable columns={columns} rows={items} /></section>
+        <div className="studio-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={listFilter === 'all'} className={listFilter === 'all' ? 'studio-tab studio-tab--active' : 'studio-tab'} onClick={() => setListFilter('all')}>{t('accountManager.studioRequests.tabs.all', 'All')}</button>
+          <button type="button" role="tab" aria-selected={listFilter === 'waiting_for_review'} className={listFilter === 'waiting_for_review' ? 'studio-tab studio-tab--active' : 'studio-tab'} onClick={() => setListFilter('waiting_for_review')}>
+            {t('accountManager.studioRequests.tabs.waitingForApproval', 'Waiting for My Approval')}{waitingForApprovalCount ? ` (${waitingForApprovalCount})` : ''}
+          </button>
+        </div>
+        <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!visibleItems.length} emptyTitle={t('accountManager.states.noStudioRequests')} emptyMessage={t('accountManager.states.noStudioRequestsMessage')}>
+          <section className="portal-panel"><AccountManagerTable columns={columns} rows={visibleItems} /></section>
         </AccountManagerResourceState>
       </AccountManagerPage>
     </AccountManagerPermissionBoundary>
@@ -372,6 +434,9 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
   const [selectedMedia, setSelectedMedia] = useState([]);
   const [targetCategory, setTargetCategory] = useState('');
   const [galleryCategory, setGalleryCategory] = useState('all');
+  const [reviewFilter, setReviewFilter] = useState('all');
+  const [confidenceFilter, setConfidenceFilter] = useState('all');
+  const [showOrganizationDialog, setShowOrganizationDialog] = useState(false);
   const [changeMessage, setChangeMessage] = useState('');
   const [reviewNote, setReviewNote] = useState('');
   const [extendedExpiry, setExtendedExpiry] = useState('');
@@ -389,9 +454,20 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
   const items = taskId ? [] : asAccountManagerList(resource.data);
   const media = record.media || [];
   const categories = record.categories || [];
-  const visibleMedia = galleryCategory === 'all'
-    ? media
-    : media.filter((item) => String(item.categoryKey || '').toLowerCase() === String(galleryCategory).toLowerCase());
+  const reviewCategories = record.reviewCategories || categories;
+  const visibleMedia = media.filter((item) => {
+    const category = item.reviewedCategory || item.finalCategory || item.aiSuggestedCategory || item.aiCategory || item.categoryKey;
+    const status = String(item.reviewStatus || item.processingStatus || item.status || '').toUpperCase();
+    const confidence = Number(item.aiConfidence);
+    const categoryMatch = galleryCategory === 'all' || String(category || '').toLowerCase() === String(galleryCategory).toLowerCase();
+    const statusMatch = reviewFilter === 'all'
+      || (reviewFilter === 'needs_review' && ['NEEDS_REVIEW', 'FAILED'].includes(status))
+      || status === reviewFilter.toUpperCase()
+      || (reviewFilter === 'high_confidence' && confidence >= 85)
+      || (reviewFilter === 'low_confidence' && (!Number.isFinite(confidence) || confidence < 60));
+    const confidenceMatch = confidenceFilter === 'all' || (confidenceFilter === 'high' && confidence >= 85) || (confidenceFilter === 'low' && confidence < 60);
+    return categoryMatch && statusMatch && confidenceMatch;
+  });
   const galleryAccess = getPhotographyGalleryAccess(record.status);
   const { status, canReview, editable: editableByAm, canStartReview } = galleryAccess;
   const missingRequiredCategories = categories.filter((category) => category.required && !category.completed);
@@ -431,12 +507,31 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
     const mediaIds = selectedMedia;
     setGallerySuccess('');
     setGalleryWarning('');
-    const result = await galleryAction.run(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey: targetCategory }));
+    const aiCategoryByMediaId = Object.fromEntries(mediaIds.map((id) => {
+      const item = media.find((candidate) => String(candidate.id) === String(id));
+      return [id, item?.aiSuggestedCategory || item?.aiCategory || null];
+    }));
+    const result = await galleryAction.run(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey: targetCategory, aiCategoryByMediaId }));
     if (!result) return;
     setSelectedMedia([]);
     if (result.task?.taskNumber) resource.setData(result.task);
     else resource.retry();
-    setGallerySuccess(`${mediaIds.length} image${mediaIds.length === 1 ? '' : 's'} moved.`);
+    setGallerySuccess(`${mediaIds.length} image${mediaIds.length === 1 ? '' : 's'} reviewed. Files remain in staging until organized.`);
+  }
+  async function approveSelectedMedia() {
+    const mediaIds = selectedMedia;
+    const result = await galleryAction.run(() => accountManagerApi.approvePhotographyMedia(taskId, { mediaIds }));
+    if (!result) return;
+    setSelectedMedia([]);
+    resource.retry();
+    setGallerySuccess(`${mediaIds.length} image${mediaIds.length === 1 ? '' : 's'} approved for final organization.`);
+  }
+  async function organizeApprovedMedia(approvedOnly) {
+    const result = await galleryAction.run(() => accountManagerApi.approveAndOrganizePhotographyMedia(taskId, { approvedOnly }));
+    if (!result) return;
+    setShowOrganizationDialog(false);
+    resource.setData(result.task || record);
+    setGallerySuccess(`Organized ${result.organized} image${result.organized === 1 ? '' : 's'}${result.failed ? `; ${result.failed} failed and can be retried.` : ''}`);
   }
   async function updateCategoryAndDetect() {
     const mediaIds = selectedMedia;
@@ -494,6 +589,10 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
         <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry}>
           <AccountManagerSummary items={[
             { label: 'Images', value: record.progress?.imageCount || 0 },
+            { label: 'AI Processed', value: media.filter((item) => ['SEARCHABLE', 'NEEDS_REVIEW', 'REVIEWED', 'APPROVED'].includes(String(item.reviewStatus || '').toUpperCase())).length },
+            { label: 'Reviewed', value: media.filter((item) => ['REVIEWED', 'APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length },
+            { label: 'Needs Review', value: media.filter((item) => String(item.reviewStatus || '').toUpperCase() === 'NEEDS_REVIEW').length },
+            { label: 'Approved', value: media.filter((item) => ['APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length },
             { label: 'Total Size', value: record.progress?.totalSizeLabel || '0 B' },
             { label: 'Upload Buckets', value: `${record.progress?.completedRequiredCategoryCount || 0} / ${record.progress?.requiredCategoryCount || categories.length || 2}` },
             { label: 'Failed Files', value: record.progress?.failedFiles || 0 },
@@ -501,6 +600,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
             { label: 'Delivery', value: `Version ${record.currentDeliveryVersion || Math.max(1, record.deliveries?.length || 1)}` },
             { label: 'Status', value: <AccountManagerStatus value={record.status} /> },
           ]} />
+          <AccountManagerSection title="Review Progress"><strong>{media.length ? Math.round((media.filter((item) => ['REVIEWED', 'APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length / media.length) * 100) : 0}%</strong><progress max={Math.max(1, media.length)} value={media.filter((item) => ['REVIEWED', 'APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length} aria-label="Media review progress" /><span>{media.filter((item) => ['REVIEWED', 'APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length} reviewed of {media.length} uploaded images</span></AccountManagerSection>
           {missingRequiredCategories.length ? <div className="photography-upload-warning" role="status"><strong>Required upload buckets are incomplete.</strong><span>{missingRequiredCategories.map((category) => category.name).join(', ')} still need files.</span></div> : null}
           <AccountManagerSection title="Overview">
             <dl className="detail-metadata">
@@ -533,7 +633,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
           </AccountManagerSection>
           <AccountManagerSection title="Processing">
             <div className="photography-processing-grid">
-              {['UPLOADED', 'QUEUED', 'VALIDATING', 'CLASSIFYING', 'EMBEDDING', 'INDEXING', 'READY', 'NEEDS_REVIEW', 'FAILED'].map((stage) => {
+              {['UPLOADED', 'QUEUED', 'CATEGORIZING', 'GENERATING_EMBEDDING', 'ORGANIZING', 'SEARCHABLE', 'NEEDS_REVIEW', 'FAILED'].map((stage) => {
                 const count = media.filter((item) => String(item.processingStatus || item.status || '').toUpperCase() === stage).length;
                 return <article className="portal-card" key={stage}><span>{stage.replaceAll('_', ' ')}</span><strong>{count}</strong></article>;
               })}
@@ -541,7 +641,8 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
           </AccountManagerSection>
           <AccountManagerSection title="Review Actions">
             <div className="studio-actions">
-              <button className="primary-button" type="button" disabled={!canReview || action.pending} onClick={() => runAndRefresh(() => accountManagerApi.approvePhotographyDelivery(taskId, { note: reviewNote }), 'Delivery approved')}>Approve Delivery</button>
+              <button className="primary-button" type="button" disabled={!editableByAm || galleryAction.pending} onClick={() => setShowOrganizationDialog(true)}>Approve &amp; Organize Event</button>
+              {media.some((item) => String(item.reviewStatus || '').toUpperCase() === 'ORGANIZATION_FAILED') ? <button className="secondary-button" type="button" disabled={galleryAction.pending} onClick={() => organizeApprovedMedia(true)}>Retry Failed</button> : null}
               <button className="secondary-button" type="button" disabled={!canReview || action.pending} onClick={() => runAndRefresh(() => accountManagerApi.requestPhotographyChanges(taskId, { generalMessage: changeMessage, items: selectedMedia.map((mediaId) => ({ mediaId, type: 'OTHER', message: changeMessage })) }), 'Changes requested')}>Request Changes</button>
               <button className="secondary-button" type="button" disabled={!canReview || action.pending} onClick={() => runAndRefresh(() => accountManagerApi.startPhotographySelfEdit(taskId), 'Self edit started')}>Edit Myself</button>
             </div>
@@ -550,7 +651,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
               <AccountManagerField label="Change request message"><textarea value={changeMessage} onChange={(event) => setChangeMessage(event.target.value)} /></AccountManagerField>
             </div>
           </AccountManagerSection>
-          <AccountManagerSection title="Editable Gallery" description="Select one or more images, then choose an action.">
+          <AccountManagerSection title="Media Review" description="AI classifications stay in staging until a reviewer explicitly approves and organizes them.">
             <div className="photography-gallery-toolbar">
               <div className="photography-gallery-toolbar__selection" id="photography-gallery-selection-help">
                 <div>
@@ -570,27 +671,28 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
               ) : null}
               {!editableByAm && !canStartReview ? <p className="photography-gallery-toolbar__notice" role="status">Gallery actions are unavailable while this task is {status.replaceAll('_', ' ') || 'not ready for review'}.</p> : null}
               <div className="studio-actions photography-gallery-toolbar__actions">
-                <AccountManagerField label="Move to Category"><select value={targetCategory} onChange={(event) => { setTargetCategory(event.target.value); setGallerySuccess(''); setGalleryWarning(''); }}><option value="">Select</option>{categories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{category.name}</option>)}</select></AccountManagerField>
+                <AccountManagerField label="Change Category"><select value={targetCategory} onChange={(event) => { setTargetCategory(event.target.value); setGallerySuccess(''); setGalleryWarning(''); }}><option value="">Select</option>{reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{category.name}</option>)}</select></AccountManagerField>
+                <button className="primary-button" type="button" disabled={!editableByAm || !selectedMedia.length || galleryAction.pending} onClick={approveSelectedMedia}>Approve Selected</button>
                 <button className="secondary-button" type="button" disabled={galleryButtons.moveDisabled} onClick={moveSelectedMedia}>{galleryAction.pending ? 'Moving…' : `Move ${selectedMedia.length || ''} Images`}</button>
                 <button className="secondary-button" type="button" disabled={galleryButtons.redetectDisabled} onClick={updateCategoryAndDetect}>{galleryAction.pending ? 'Running AI…' : (targetCategory ? 'Update & Run AI Detection' : 'Run AI Detection')}</button>
                 <button className="secondary-button" type="button" disabled={galleryButtons.removeDisabled} onClick={removeSelectedMedia}>{galleryAction.pending ? 'Removing…' : 'Remove'}</button>
               </div>
-              <div className="photography-gallery-filters" role="tablist" aria-label="Gallery categories">
+              <div className="photography-gallery-filters" role="tablist" aria-label="Gallery filters">
                 <button type="button" className={galleryCategory === 'all' ? 'is-active' : ''} onClick={() => setGalleryCategory('all')}>All <span>{media.length}</span></button>
-                {categories.map((category) => <button type="button" key={category.key || category.id} className={galleryCategory === (category.key || category.id) ? 'is-active' : ''} onClick={() => setGalleryCategory(category.key || category.id)}>{category.name} <span>{media.filter((item) => String(item.categoryKey) === String(category.key || category.id)).length}</span></button>)}
+                <button type="button" className={reviewFilter === 'needs_review' ? 'is-active' : ''} onClick={() => setReviewFilter((value) => value === 'needs_review' ? 'all' : 'needs_review')}>Needs Review <span>{media.filter((item) => String(item.reviewStatus || '').toUpperCase() === 'NEEDS_REVIEW').length}</span></button>
+                <button type="button" className={reviewFilter === 'approved' ? 'is-active' : ''} onClick={() => setReviewFilter((value) => value === 'approved' ? 'all' : 'approved')}>Approved <span>{media.filter((item) => String(item.reviewStatus || '').toUpperCase() === 'APPROVED').length}</span></button>
+                <button type="button" className={reviewFilter === 'low_confidence' ? 'is-active' : ''} onClick={() => setReviewFilter((value) => value === 'low_confidence' ? 'all' : 'low_confidence')}>Low Confidence</button>
+                {reviewCategories.map((category) => <button type="button" key={category.key || category.id} className={galleryCategory === (category.key || category.id) ? 'is-active' : ''} onClick={() => setGalleryCategory(category.key || category.id)}>{category.name} <span>{media.filter((item) => String(item.reviewedCategory || item.finalCategory || item.aiSuggestedCategory || '').toLowerCase() === String(category.key || category.id).toLowerCase()).length}</span></button>)}
               </div>
               <AccountManagerActionMessage error={galleryAction.error || galleryWarning} success={gallerySuccess} />
             </div>
             {resource.loading ? <div className="photography-gallery-loading" role="status">Loading gallery images…</div> : null}
             <div className="photography-gallery">{visibleMedia.map((item) => {
-              // AI labels (for example `stage_setup` or `logo`) are detailed
-              // detection taxonomy values, while this gallery can only move
-              // media between the photographer intake buckets configured for
-              // the task (currently Setup and General). Resolve an AI value
-              // against those buckets before rendering the move action so we
-              // never POST an unsupported category and receive CATEGORY_NOT_FOUND.
+              // AI labels resolve against the centralized final taxonomy. A
+              // correction is persisted as review metadata; it never moves a
+              // OneDrive item before the explicit organization gate.
               const aiCategory = item.aiSuggestedCategory
-                ? categories.find((category) => {
+                ? reviewCategories.find((category) => {
                   const suggestion = String(item.aiSuggestedCategory).trim().toLowerCase();
                   return [category.key, category.id, category.name]
                     .filter(Boolean)
@@ -618,7 +720,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
                     <span>{fileName}</span>
                   </button>
                   <small>{item.categoryKey} · {item.fileSizeLabel || formatBytes(item.fileSize)}</small>
-                  <AccountManagerStatus value={item.syncStatus || item.status} />
+                  <AccountManagerStatus value={item.reviewStatus || item.processingStatus || item.status} />
                   {(item.previewUrl || item.thumbnailUrl) && !brokenPreviews.has(item.id) ? (
                     <button className="secondary-button photography-thumb__review" type="button" onClick={() => setReviewMedia(item)}>
                       Review image
@@ -633,7 +735,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
                           type="button"
                           className="secondary-button"
                           disabled={action.pending}
-                          onClick={() => runAndRefresh(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds: [item.id], categoryKey: aiCategoryKey }), 'Category updated from AI suggestion')}
+                          onClick={() => runAndRefresh(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds: [item.id], categoryKey: aiCategoryKey, aiCategory: item.aiSuggestedCategory, aiConfidence: item.aiConfidence }), 'Category reviewed from AI suggestion')}
                         >
                           Use AI suggestion
                         </button>
@@ -656,6 +758,20 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
                     <span>AI category: {reviewMedia.aiSuggestedCategory || 'Not detected'}</span>
                     {reviewMedia.aiConfidence !== null && reviewMedia.aiConfidence !== undefined ? <span>AI confidence: {reviewMedia.aiConfidence}%</span> : null}
                     {reviewMedia.detections?.length ? <span>Detected objects: {reviewMedia.detections.map((detection) => `${detection.label} (${detection.confidence ?? '—'}%)`).join(', ')}</span> : null}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+            {showOrganizationDialog ? (
+              <div className="photography-review-modal" role="dialog" aria-modal="true" aria-label="Approve and organize event media" onClick={(event) => { if (event.target === event.currentTarget) setShowOrganizationDialog(false); }}>
+                <div className="photography-review-modal__content">
+                  <div className="photography-review-modal__header"><strong>Approve Event Media</strong><button className="secondary-button" type="button" onClick={() => setShowOrganizationDialog(false)}>Cancel</button></div>
+                  <p>{media.filter((item) => String(item.reviewStatus || '').toUpperCase() === 'APPROVED').length} approved images will receive canonical filenames and move from staging into the final OneDrive event structure.</p>
+                  <p>{media.filter((item) => !['APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length} images still need review.</p>
+                  <p><strong>Final folder:</strong> Clients / {record.clientName || 'Client'} / Events / {String(record.eventDate || record.shootDate || '').slice(0, 4) || 'Year'} / {record.eventName || 'Event'} / 02_Post_Event / Photos</p>
+                  <div className="studio-actions">
+                    <button className="secondary-button" type="button" disabled={galleryAction.pending} onClick={() => organizeApprovedMedia(true)}>Approve Reviewed Only</button>
+                    <button className="primary-button" type="button" disabled={galleryAction.pending || media.some((item) => !['APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase()))} onClick={() => organizeApprovedMedia(false)}>Approve &amp; Organize Event</button>
                   </div>
                 </div>
               </div>

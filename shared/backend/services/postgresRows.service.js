@@ -17,6 +17,7 @@ const tableNames = new Set([
   'graph_upload_sessions', 'storage_sync_state', 'storage_audit_logs', 'storage_events',
   'account_manager_assignments', 'account_manager_task_status_history', 'account_manager_announcements',
   'account_manager_announcement_recipients', 'studio_announcements', 'studio_announcement_recipients',
+  'studio_announcement_reads',
   'studio_requests', 'studio_request_categories', 'shared_request_messages', 'package_feedback',
   'photo_update_items', 'photographer_tasks', 'photographer_task_messages', 'photography_categories',
   'photography_deliveries', 'photography_change_requests', 'photography_change_items', 'proposals',

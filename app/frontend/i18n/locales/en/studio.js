@@ -397,5 +397,144 @@ export default {
       failed: 'Failed',
       warning: 'Warning'
     }
+  },
+  studioDashboard: {
+    greeting: {
+      morning: 'Good morning, {{name}}',
+      afternoon: 'Good afternoon, {{name}}',
+      evening: 'Good evening, {{name}}'
+    },
+    department: 'Department: Studio',
+    status: {
+      unassigned: 'Unassigned',
+      assigned: 'Assigned',
+      in_progress: 'In Progress',
+      ready_for_review: 'Review',
+      changes_requested: 'Changes Requested',
+      ready_for_delivery: 'Ready for Delivery',
+      completed: 'Completed',
+      cancelled: 'Cancelled'
+    },
+    priority: {
+      low: 'Low',
+      normal: 'Normal',
+      medium: 'Normal',
+      high: 'High',
+      urgent: 'Urgent'
+    },
+    kpi: {
+      activeTasks: 'Active Tasks',
+      dueToday: 'Due Today',
+      overdue: 'Overdue',
+      waitingForAssignment: 'Waiting for Assignment',
+      completedThisWeek: 'Completed This Week',
+      activeEvents: 'Active Events',
+      vsLastWeek: 'vs last week',
+      myActiveTasks: 'My Active Tasks',
+      waitingForReview: 'Waiting for Review',
+      changesRequested: 'Changes Requested'
+    },
+    table: {
+      task: 'Task',
+      event: 'Event',
+      client: 'Client',
+      assignedTo: 'Assigned To',
+      priority: 'Priority',
+      deadline: 'Deadline',
+      status: 'Status',
+      action: 'Action',
+      viewTask: 'View Task',
+      request: 'Request',
+      accountManager: 'Account Manager',
+      attachments: 'Files',
+      assignment: 'Assignment',
+      progress: 'Progress',
+      continueWork: 'Continue Work',
+      openTask: 'Open Task'
+    },
+    pipeline: {
+      incoming: 'Incoming',
+      assigned: 'Assigned',
+      inProgress: 'In Progress',
+      review: 'Review',
+      changesRequested: 'Changes Requested',
+      readyForDelivery: 'Ready for Delivery',
+      completedToday: 'Completed Today'
+    },
+    workload: {
+      active: 'Active',
+      dueToday: 'Due Today',
+      overdue: 'Overdue',
+      completed: 'Completed',
+      workload: 'Workload'
+    },
+    availability: {
+      available: 'Available',
+      busy: 'Busy',
+      overloaded: 'Overloaded',
+      offline: 'Offline'
+    },
+    event: {
+      tasks: 'Studio Tasks',
+      mediaProgress: 'Media Processing',
+      noMedia: 'No media yet',
+      delivery: 'Next Deadline',
+      myTasks: 'My Tasks',
+      progress: 'Event Progress',
+      nextDeadline: 'Next Deadline'
+    },
+    media: {
+      uploadedToday: 'Uploaded Today',
+      processing: 'Processing',
+      classified: 'Classified',
+      embeddings: 'Embeddings',
+      failed: 'Failed',
+      eventsProcessing: 'Events Processing',
+      classification: 'Classification',
+      embedding: 'Embeddings',
+      oneDrive: 'OneDrive Sync',
+      retry: 'Retry'
+    },
+    deadlines: {
+      today: 'Today',
+      tomorrow: 'Tomorrow',
+      thisWeek: 'This Week'
+    },
+    employee: {
+      loading: 'Loading your dashboard...',
+      summarySentence: 'You have {{activeTasks}} active tasks. {{dueToday}} are due today and {{changes}} request is waiting for your review.',
+      currentTask: {
+        title: 'Currently Working On',
+        started: 'Started',
+        deadline: 'Deadline',
+        checklist: '{{done}} / {{total}} checklist items',
+        progress: 'Progress',
+        continue: 'Continue Task',
+        openFiles: 'Open Files',
+        openConversation: 'Open Conversation'
+      },
+      workQueue: {
+        title: 'My Work Queue',
+        subtitle: 'Sorted by what needs you first: overdue, due today, high priority, then changes requested.',
+        emptyTitle: 'Your queue is clear',
+        emptyMessage: 'No active tasks right now. New assignments will show up here.'
+      },
+      changesRequested: {
+        title: 'Changes Requested',
+        requestedBy: 'Requested by',
+        view: 'View Changes',
+        empty: 'No changes have been requested on your work.'
+      },
+      myEvents: {
+        title: 'My Events',
+        emptyTitle: 'No assigned events yet',
+        emptyMessage: 'Events you have tasks on will show up here.'
+      },
+      mediaJobs: { title: 'My Media Jobs' },
+      deadlines: { title: 'Upcoming Deadlines', empty: 'No deadlines in the next 7 days.' },
+      notifications: { title: 'Notifications', empty: 'No new notifications.' },
+      announcements: { title: 'Studio Announcements', empty: 'No announcements right now.', markRead: 'Mark as read' },
+      activity: { title: 'Recent Activity', empty: 'No recent activity yet.' }
+    }
   }
 };

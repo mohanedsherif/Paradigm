@@ -4,7 +4,6 @@ import { getDatabasePool } from '../../../shared/backend/db/client.js';
 import { requireAnyRole, requirePermission } from '../../../shared/backend/middleware/auth.middleware.js';
 import {
   createTask,
-  getDashboard,
   getTasksForUser,
   listDepartmentMedia,
   updateMediaAsset,
@@ -51,6 +50,13 @@ import {
   updateStudioTaskWorkflow
 } from '../../../shared/backend/services/studioAdmin.service.js';
 import {
+  listStudioAdminRequests,
+  getStudioAdminRequestWorkspace,
+  createStudioRequestTask,
+  createStudioRequestVersion,
+  sendStudioRequestVersion
+} from '../../../shared/backend/services/studioRequestWorkspace.service.js';
+import {
   archiveStudioMedia,
   archiveOneDriveMedia,
   bulkUpdateStudioMetadata,
@@ -58,12 +64,12 @@ import {
   createStudioNote,
   createStudioPackage,
   createStudioUploadBatch,
-  getStudioDashboard,
   getStudioNavigationSummary,
   getStudioMediaDetail,
   getStudioMediaPreviewUrl,
   getStudioWorkload,
   fulfillStudioPhotoUpdateItem,
+  listStudioAnnouncementsForEmployee,
   listStudioArchive,
   listStudioEvents,
   listStudioMedia,
@@ -74,6 +80,7 @@ import {
   listStudioReviews,
   listStudioUploadBatches,
   markAllStudioNotificationsRead,
+  markStudioAnnouncementRead,
   markStudioNotificationRead,
   restoreStudioMedia,
   reviewStudioPackage,
@@ -97,6 +104,7 @@ import {
   listStudioAdminEvents,
   updateStudioAdminEvent
 } from '../../../shared/backend/services/studioEvent.service.js';
+import { getStudioAdminDashboardData, getStudioEmployeeDashboardData } from '../../../shared/backend/services/studioDashboard.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 import { bootstrapConnectedStudioFolders, getStudioStorageStatus, reconcileStudioStorage, testStudioStorageConnection } from '../../../shared/backend/services/studioStorageOperations.service.js';
 
@@ -192,8 +200,16 @@ function createLocalTaskMessage(taskId, payload, actor) {
   };
 }
 
-router.get('/studio/dashboard', requireAnyRole(studioRoles), requirePermission('studio.dashboard.view'), asyncHandler((req, res) => {
-  data(res, getStudioDashboard(req.user));
+router.get('/studio/dashboard', requireAnyRole(studioRoles), requirePermission('studio.dashboard.view'), asyncHandler(async (req, res) => {
+  data(res, await getStudioEmployeeDashboardData(req.user));
+}));
+
+router.get('/studio/announcements', requireAnyRole(studioRoles), requirePermission('studio.dashboard.view'), asyncHandler((req, res) => {
+  data(res, listStudioAnnouncementsForEmployee(req.user));
+}));
+
+router.post('/studio/announcements/:id/read', requireAnyRole(studioRoles), requirePermission('studio.dashboard.view'), asyncHandler((req, res) => {
+  data(res, markStudioAnnouncementRead(req.params.id, req.user));
 }));
 
 router.get('/studio/navigation-summary', requireAnyRole(studioRoles), requirePermission('studio.dashboard.view'), asyncHandler((req, res) => {
@@ -433,8 +449,8 @@ router.post('/studio/archive', requireAnyRole(studioRoles), requirePermission('m
   data(res, await archiveOneDriveMedia(req.body || {}, req.user), 201);
 }));
 
-router.get('/studio-admin/dashboard', requireAnyRole(['studio_admin']), asyncHandler((req, res) => {
-  data(res, getDashboard(req.user, 'studio-admin'));
+router.get('/studio-admin/dashboard', requireAnyRole(['studio_admin']), requirePermission('studio.dashboard.view_all'), asyncHandler(async (req, res) => {
+  data(res, await getStudioAdminDashboardData(req.user));
 }));
 
 router.get('/studio-admin/events', requireAnyRole(['studio_admin']), requirePermission('studio.events.view_all'), asyncHandler((_req, res) => {
@@ -586,6 +602,26 @@ router.get('/studio-admin/progress', requireAnyRole(['studio_admin']), requirePe
 
 router.get('/studio-admin/team', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((_req, res) => {
   data(res, getStudioTeamOverview());
+}));
+
+router.get('/studio-admin/requests', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler(async (req, res) => {
+  data(res, await listStudioAdminRequests(req.user, req.query));
+}));
+
+router.get('/studio-admin/requests/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler(async (req, res) => {
+  data(res, await getStudioAdminRequestWorkspace(req.user, req.params.id));
+}));
+
+router.post('/studio-admin/requests/:id/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler(async (req, res) => {
+  data(res, await createStudioRequestTask(req.user, req.params.id, req.body || {}), 201);
+}));
+
+router.post('/studio-admin/requests/:id/versions', requireAnyRole(['studio_admin']), requirePermission('studio.packages.create'), asyncHandler((req, res) => {
+  data(res, createStudioRequestVersion(req.user, req.params.id, req.body || {}), 201);
+}));
+
+router.post('/studio-admin/requests/:id/versions/:versionId/send', requireAnyRole(['studio_admin']), requirePermission('studio.package.publish'), asyncHandler((req, res) => {
+  data(res, sendStudioRequestVersion(req.user, req.params.id, req.params.versionId, req.body || {}));
 }));
 
 router.get('/studio-admin/tickets', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {

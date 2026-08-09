@@ -57,8 +57,8 @@ create table if not exists public.photographer_media (
   onedrive_item_id text not null,
   upload_status text not null default 'UPLOADED',
   processing_status text not null default 'QUEUED' check (processing_status in (
-    'UPLOADED','QUEUED','VALIDATING','CLASSIFYING','EMBEDDING','INDEXING',
-    'READY','NEEDS_REVIEW','FAILED'
+    'UPLOADED','QUEUED','CATEGORIZING','GENERATING_EMBEDDING','ORGANIZING',
+    'SEARCHABLE','NEEDS_REVIEW','FAILED'
   )),
   processing_error text,
   retry_count integer not null default 0 check (retry_count >= 0),
@@ -89,7 +89,7 @@ create unique index if not exists media_classifications_one_primary_idx
 create table if not exists public.media_processing_jobs (
   id uuid primary key default gen_random_uuid(),
   media_id uuid not null references public.media(id) on delete cascade,
-  job_type text not null check (job_type in ('VALIDATE','CLASSIFY','EMBED','OCR','INDEX')),
+  job_type text not null check (job_type in ('VALIDATE','CLASSIFY','EMBED','INDEX')),
   status text not null default 'QUEUED' check (status in ('QUEUED','RUNNING','COMPLETED','FAILED','DEAD')),
   attempts integer not null default 0 check (attempts >= 0),
   max_attempts integer not null default 3 check (max_attempts > 0),

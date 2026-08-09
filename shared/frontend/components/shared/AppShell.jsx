@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { getPortalResource } from '@shared/services/api.js';
+import { canAccessPortal, getDashboardPath } from '@departments/registry.js';
 import { ParadigmLogoLockup } from '../ParadigmLogoLockup.jsx';
 import { RoleBadge } from './RoleBadge.jsx';
 import { ThemeSwitcher, LanguageSwitcher } from '@app/components/PreferenceSwitchers.jsx';
@@ -215,16 +216,20 @@ export function AppShell({ config }) {
   const shellRef = useRef(null);
   const menuButtonRef = useRef(null);
   const drawerRef = useRef(null);
+  const hasPortalAccess = canAccessPortal(user, config);
   const navGroups = useMemo(() => normalizeNavigation(config.nav), [config.nav]);
+  const permissions = useMemo(() => new Set(user?.permissions || []), [user?.permissions]);
   const visibleGroups = useMemo(() => {
-    const permissions = new Set(user?.permissions || []);
     return navGroups.map((section) => ({
       ...section,
       items: section.items.filter((item) => !item.hidden
+        && !(config.key === 'studioAdmin' && item.route === '/studio-admin/events')
+        && !(config.key === 'studioAdmin' && item.route === '/studio-admin/reviews')
+        && !(config.key === 'studioAdmin' && item.route === '/studio-admin/publications')
         && isProductionFeatureActive(config.key, item.route)
         && (!item.permission || permissions.has('*') || permissions.has(item.permission)))
     })).filter((section) => section.items.length);
-  }, [navGroups, user?.permissions]);
+  }, [navGroups, permissions]);
   const visibleNav = useMemo(() => visibleGroups.flatMap((section) => section.items), [visibleGroups]);
   const currentNav = [...visibleNav]
     .sort((left, right) => right.route.length - left.route.length)
@@ -241,6 +246,7 @@ export function AppShell({ config }) {
   }, [collapsed, sidebarStorageKey]);
 
   useEffect(() => {
+    if (!hasPortalAccess) return undefined;
     const endpoint = config.key === 'studioAdmin'
       ? 'studio-admin/navigation-summary'
       : config.key === 'studio'
@@ -256,7 +262,7 @@ export function AppShell({ config }) {
     refresh();
     const interval = window.setInterval(refresh, 30_000);
     return () => { cancelled = true; window.clearInterval(interval); };
-  }, [config.key, location.pathname]);
+  }, [config.key, hasPortalAccess, location.pathname]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return undefined;
@@ -346,10 +352,20 @@ export function AppShell({ config }) {
       media: ['Upload Media', '/studio/upload'],
       upload: ['View Upload Activity', '/studio/uploads'],
       pr: ['Create Package', '/studio/pr'],
-      tickets: ['Create Ticket', '/studio/tickets']
+      tickets: ['Create Ticket', '/studio/tickets'],
+      'studio-requests': ['Create Studio Request', '/account-manager/studio-requests/new', 'account_manager.studio_requests.create']
     };
-    const action = config.key === 'studio' ? actions[currentNav?.route?.split('/').pop()] : null;
+    const action = config.key === 'studio'
+      ? actions[currentNav?.route?.split('/').pop()]
+      : config.key === 'accountManager' && currentNav?.route?.includes('/studio-requests')
+        ? actions['studio-requests']
+        : null;
+    if (action?.[2] && !(permissions.has('*') || permissions.has(action[2]))) return null;
     return action ? <button className="primary-button portal-header-action" type="button" onClick={() => navigate(action[1])}>{action[0]}</button> : null;
+  }
+
+  if (!hasPortalAccess) {
+    return <Navigate to={getDashboardPath(user)} replace />;
   }
 
   return (

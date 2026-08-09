@@ -176,6 +176,36 @@ export async function upsertOneDriveMediaMetadata(input) {
         );
       }
     }
+    if (input.requestId || input.taskId || input.mediaPhase || input.mediaGroup || input.category || input.mediaType || input.designType || input.designVersion || input.approvalStatus) {
+      const enriched = await db.query(
+        `update public.media
+         set request_id = coalesce($2, request_id),
+             task_id = coalesce($3, task_id),
+             media_phase = coalesce($4, media_phase),
+             media_group = coalesce($5, media_group),
+             category = coalesce($6, category),
+             media_type = coalesce($7, media_type),
+             design_type = coalesce($8, design_type),
+             design_version = coalesce($9, design_version),
+             approval_status = coalesce($10, approval_status),
+             updated_at = now()
+         where id = $1
+         returning *`,
+        [
+          rows[0].id,
+          input.requestId || null,
+          input.taskId || null,
+          input.mediaPhase || null,
+          input.mediaGroup || null,
+          input.category || null,
+          input.mediaType || null,
+          input.designType || null,
+          input.designVersion || null,
+          input.approvalStatus || null,
+        ],
+      );
+      return enriched.rows[0] || rows[0];
+    }
     return rows[0];
   });
 }
@@ -193,6 +223,36 @@ export async function updateOneDriveMediaWorkflowLocation({ driveId, itemId, cat
      where onedrive_drive_id = $1 and onedrive_item_id = $2
      returning *`,
     [driveId, itemId, parentDriveItemId || null, categoryKey || null],
+  );
+  return rows[0] || null;
+}
+
+export async function updateOneDriveMediaReview({ driveId, itemId, aiCategory, aiConfidence, reviewedCategory, finalCategory, reviewStatus, reviewedBy, approvedBy, approvedAt, canonicalFilename, onedrivePath, organizationError }) {
+  if (!driveId || !itemId) return null;
+  const db = getDatabasePool();
+  if (!db) return null;
+  const { rows } = await db.query(
+    `update public.media
+     set ai_category = coalesce($3, ai_category),
+         ai_confidence = coalesce($4, ai_confidence),
+         reviewed_category = coalesce($5, reviewed_category),
+         final_category = coalesce($6, final_category),
+         review_status = coalesce($7, review_status),
+         reviewed_by_user_id = coalesce($8, reviewed_by_user_id),
+         approved_by_user_id = coalesce($9, approved_by_user_id),
+         approved_at = coalesce($10::timestamptz, approved_at),
+         canonical_filename = coalesce($11, canonical_filename),
+         onedrive_path = coalesce($12, onedrive_path),
+         organization_error = $13,
+         category = coalesce($6, $5, category),
+         category_source = case when coalesce($6, $5) is null then category_source else 'manual' end,
+         processing_status = case when $7 = 'SEARCHABLE' then 'searchable' when $7 = 'ORGANIZATION_FAILED' then 'failed' else processing_status end,
+         searchable_at = case when $7 = 'SEARCHABLE' then now() else searchable_at end,
+         approval_status = case when $7 in ('APPROVED', 'ORGANIZING', 'SEARCHABLE') then 'approved' else approval_status end,
+         updated_at = now()
+     where onedrive_drive_id = $1 and onedrive_item_id = $2
+     returning *`,
+    [driveId, itemId, aiCategory || null, Number.isFinite(Number(aiConfidence)) ? Number(aiConfidence) : null, reviewedCategory || null, finalCategory || null, reviewStatus || null, reviewedBy || null, approvedBy || null, approvedAt || null, canonicalFilename || null, onedrivePath || null, organizationError || null],
   );
   return rows[0] || null;
 }

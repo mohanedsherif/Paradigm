@@ -1,5 +1,6 @@
 import { insertRows, listRows, updateRows } from './dataStore.service.js';
 import { assertWorkflowStatus, assertWorkflowTransition, normalizeStatusCode, workflowInitial } from './accountManagerWorkflow.service.js';
+import { approveAccountManagerStudioPackage, listStudioPackagesForRequest, requestAccountManagerStudioChanges } from './studioPortal.service.js';
 import {
   accountManagerError,
   assertAssignedClient,
@@ -49,8 +50,16 @@ function requestCategories(requestId) {
     .map((item) => ({ id: item.id, categoryId: item.categoryId, isRequired: Boolean(item.isRequired), notes: item.notes || '' }));
 }
 
-function requestDto(request) {
-  return { ...safeStudioRequestDto(request), categories: requestCategories(request.id) };
+function requestDto(request, actor = null) {
+  return {
+    ...safeStudioRequestDto(request),
+    categories: requestCategories(request.id),
+    approvedAt: request.approvedAt || null,
+    approvedBy: request.approvedBy || null,
+    changeInstructions: request.changeInstructions || '',
+    changesRequestedAt: request.changesRequestedAt || null,
+    versions: actor ? listStudioPackagesForRequest(request.id) : []
+  };
 }
 
 function accessibleStudioRequests(actor) {
@@ -152,7 +161,7 @@ export function createAccountManagerStudioRequest(actor, payload = {}) {
 }
 
 export function getAccountManagerStudioRequest(actor, requestId) {
-  return requestDto(assertStudioRequestParticipant(actor, requestId));
+  return requestDto(assertStudioRequestParticipant(actor, requestId), actor);
 }
 
 export function updateAccountManagerStudioRequest(actor, requestId, payload = {}) {
@@ -207,6 +216,70 @@ export function submitAccountManagerStudioRequest(actor, requestId) {
   updated = notifyStudioRequestParticipants(updated, actor, 'STUDIO_REQUEST_SUBMITTED', 'notifications.studioRequestSubmitted');
   recordAccountManagerAction({ actor, action: 'account_manager.studio_request.submit', resourceType: 'studio_requests', resourceId: current.id, previous: requestDto(current), next: requestDto(updated), detail: 'Submitted Studio request.' });
   return requestDto(updated);
+}
+
+// "Waiting for review" is the request-level state Studio moves a request into when it
+// sends a delivery version (see studioRequestWorkspace.service.js#sendStudioRequestVersion) -
+// it's the only state that transitions to both 'completed' and 'changes_requested', matching
+// the Account Manager's two decisions here (spec: Approve & Close / Request Changes).
+function assertRequestAwaitingApproval(request) {
+  if (normalizeStatusCode(request.status) !== 'waiting_for_review') {
+    throw accountManagerError('REQUEST_NOT_AWAITING_APPROVAL', 'This request has no delivered version waiting for your approval.', 409);
+  }
+}
+
+function currentRequestPackage(requestId) {
+  const packages = listStudioPackagesForRequest(requestId);
+  return packages.at(-1) || null;
+}
+
+export function approveAccountManagerStudioRequest(actor, requestId, payload = {}) {
+  const current = assertStudioRequestParticipant(actor, requestId);
+  assertRequestAwaitingApproval(current);
+  const status = assertWorkflowTransition('studio_request', current.status, 'completed');
+  const timestamp = nowIso();
+
+  const prPackage = currentRequestPackage(current.id);
+  if (prPackage) {
+    try { approveAccountManagerStudioPackage(prPackage.id, actor); } catch { /* package may already be in a terminal state; the request is the source of truth */ }
+  }
+
+  const updated = updateRows('studio_requests', [{ column: 'id', value: current.id }], {
+    status,
+    completedAt: timestamp,
+    approvedAt: timestamp,
+    approvedBy: actor.id,
+    approvedVersionId: payload.versionId || prPackage?.id || null,
+    updatedAt: timestamp
+  }).data[0];
+  notifyStudioRequestParticipants(updated, actor, 'STUDIO_REQUEST_APPROVED', 'notifications.studioRequestApproved');
+  recordAccountManagerAction({ actor, action: 'account_manager.studio_request.approve', resourceType: 'studio_requests', resourceId: current.id, previous: requestDto(current), next: requestDto(updated), detail: 'Approved and closed Studio request.' });
+  return requestDto(updated, actor);
+}
+
+export function requestAccountManagerStudioRequestChanges(actor, requestId, payload = {}) {
+  const current = assertStudioRequestParticipant(actor, requestId);
+  assertRequestAwaitingApproval(current);
+  const instructions = text(payload.instructions || payload.comment, 4000);
+  if (!instructions) throw accountManagerError('VALIDATION_FAILED', 'Change instructions are required.', 400);
+  const status = assertWorkflowTransition('studio_request', current.status, 'changes_requested');
+  const timestamp = nowIso();
+
+  const prPackage = currentRequestPackage(current.id);
+  if (prPackage) {
+    try { requestAccountManagerStudioChanges(prPackage.id, { comment: instructions }, actor); } catch { /* package may already be in a terminal state; the request is the source of truth */ }
+  }
+
+  const updated = updateRows('studio_requests', [{ column: 'id', value: current.id }], {
+    status,
+    changeInstructions: instructions,
+    changesRequestedAt: timestamp,
+    changesRequestedBy: actor.id,
+    updatedAt: timestamp
+  }).data[0];
+  notifyStudioRequestParticipants(updated, actor, 'STUDIO_REQUEST_CHANGES_REQUESTED', 'notifications.studioRequestChangesRequested');
+  recordAccountManagerAction({ actor, action: 'account_manager.studio_request.request_changes', resourceType: 'studio_requests', resourceId: current.id, previous: requestDto(current), next: requestDto(updated), detail: 'Requested changes on Studio request.' });
+  return requestDto(updated, actor);
 }
 
 function notifyStudioRequestParticipants(request, actor, type, translationKey, eventDiscriminator = '') {

@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia } from '../services/api.js';
+import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia, searchSemanticMedia } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import Folder from '../components/Folder.jsx';
-import { StudioTeamManagementPage, StudioTicketsPage } from './StudioCollaborationPages.jsx';
+import { StudioTeamManagementPage } from './StudioCollaborationPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
+import { StudioAdminDashboardPage } from './studioAdmin/StudioAdminDashboardPage.jsx';
+import { StudioAdminRequestsPage } from './studioAdmin/StudioAdminRequestsPage.jsx';
+import { StudioAdminRequestWorkspacePage } from './studioAdmin/StudioAdminRequestWorkspacePage.jsx';
 
 const priorities = ['low', 'normal', 'medium', 'high', 'urgent'];
 const statuses = ['pending', 'assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'approved', 'completed', 'cancelled'];
@@ -524,14 +527,32 @@ function StudioEventsPage() {
   </div>;
 }
 
+const DEEP_LINK_STATUS_FILTERS = new Set(['assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'ready_for_delivery', 'completed', 'cancelled']);
+
 function TeamTasksPage({ tasks, employees, refresh }) {
   const { t, i18n } = useTranslation();
   const locale = getLocale(i18n);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [filters, setFilters] = useState({ status: '', assignedTo: '', priority: '', clientName: '', eventName: '' });
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
   const [selectedMode, setSelectedMode] = useState('view');
   const [loadingTask, setLoadingTask] = useState(false);
+
+  // Dashboard cards/links deep-link here with ?taskId= and/or ?filter=<status>
+  // instead of a dedicated task-detail route -- this page already opens a task
+  // inline, so we just seed that same state from the URL once on arrival.
+  useEffect(() => {
+    const deepLinkTaskId = searchParams.get('taskId');
+    const deepLinkFilter = searchParams.get('filter');
+    if (deepLinkTaskId) setSelectedTaskId(deepLinkTaskId);
+    if (deepLinkFilter && DEEP_LINK_STATUS_FILTERS.has(deepLinkFilter)) {
+      setFilters((current) => ({ ...current, status: deepLinkFilter }));
+    }
+    if (deepLinkTaskId || deepLinkFilter) setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Keep active work at the top of the queue and completed work at the bottom.
   const rows = filterTasks(tasks, filters)
     .filter((task) => filters.status === 'done' || !['approved', 'completed'].includes(task.status))
@@ -1278,13 +1299,24 @@ function ReassignTasksPage({ tasks, employees, refresh }) {
   );
 }
 
-export function OneDriveMediaLibraryPage() {
+export function OneDriveMediaLibraryPage({
+  searchMedia = searchOneDriveMedia,
+  searchSemantic = searchSemanticMedia,
+  imagesOnly = false,
+  eyebrow,
+  title,
+  subtitle,
+} = {}) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const locale = getLocale(i18n);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialFilters = {
     category: searchParams.get('category') || '',
+    phase: searchParams.get('phase') || '',
+    mediaGroup: searchParams.get('mediaGroup') || '',
+    mediaType: imagesOnly ? '' : searchParams.get('mediaType') || '',
+    approvalStatus: searchParams.get('approvalStatus') || '',
     dateFrom: searchParams.get('dateFrom') || '',
     dateTo: searchParams.get('dateTo') || '',
     month: searchParams.get('month') || ''
@@ -1313,7 +1345,10 @@ export function OneDriveMediaLibraryPage() {
   const examples = ['Paradigm', 'Cairo ICT', 'podium', 'registration counter', '2026-07-20', 'Four Seasons', 'backdrop'];
   const categories = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
   const folderTrail = parseFolderTrail(searchParams.get('folderTrail'), currentFolder);
-  const previewableItems = items.filter((item) => item.type !== 'folder');
+  const visibleItems = imagesOnly
+    ? items.filter((item) => item.type === 'image' || String(item.mimeType || '').toLowerCase().startsWith('image/'))
+    : items;
+  const previewableItems = visibleItems.filter((item) => item.type !== 'folder');
   const previewIndex = previewableItems.findIndex((item) => item.id === previewItem?.id);
 
   function changePreview(direction) {
@@ -1382,7 +1417,42 @@ export function OneDriveMediaLibraryPage() {
       });
     }
 
-    return searchOneDriveMedia({
+    const searchRequest = !folderId && q.trim() && searchSemantic
+      ? searchSemantic({
+        query: q,
+        category: nextFilters.category,
+        mediaPhase: nextFilters.phase,
+        mediaGroup: nextFilters.mediaGroup,
+        mediaType: nextFilters.mediaType,
+        approvalStatus: nextFilters.approvalStatus,
+        dateFrom: nextFilters.dateFrom,
+        dateTo: nextFilters.dateTo,
+        year: nextFilters.month ? nextFilters.month.split('-')[0] : '',
+        month: nextFilters.month ? nextFilters.month.split('-')[1] : '',
+        limit: 50,
+      }).then((response) => ({
+        ...response,
+        nextCursor: '',
+        items: (response.items || []).map((item) => ({
+          id: item.id,
+          type: 'image',
+          name: item.name,
+          size: item.size || 0,
+          mimeType: item.mimeType,
+          folderPath: item.folderPath || '',
+          driveId: item.oneDrive?.driveId || '',
+          webUrl: item.oneDrive?.webUrl || '',
+          downloadUrl: item.previewUrl || item.downloadUrl || '',
+          thumbnailUrl: item.metadata?.thumbnailUrl || item.previewUrl || '',
+          event: item.event?.name || '',
+          category: item.category || item.primaryCategory || '',
+          location: item.event?.location || '',
+          date: item.event?.date || item.capturedAt || item.uploadedAt || '',
+          modifiedAt: item.uploadedAt || '',
+          approvalStatus: item.approvalStatus || '',
+        })),
+      }))
+      : searchMedia({
       q: folderId ? '' : q,
       folderId,
       category: folderId ? '' : nextFilters.category,
@@ -1391,7 +1461,9 @@ export function OneDriveMediaLibraryPage() {
       month: folderId ? '' : nextFilters.month,
       cursor,
       limit: 50
-    })
+      });
+
+    return searchRequest
       .then((response) => {
         if (sequence !== requestSequence.current) return;
         setItems((current) => (append ? [...current, ...(response.items || [])] : response.items || []));
@@ -1457,7 +1529,7 @@ export function OneDriveMediaLibraryPage() {
   }
 
   function resetSearch() {
-    const emptyFilters = { category: '', dateFrom: '', dateTo: '', month: '' };
+    const emptyFilters = { category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' };
     setQuery('');
     setFilters(emptyFilters);
     setCurrentFolder({ id: '', path: '' });
@@ -1468,7 +1540,7 @@ export function OneDriveMediaLibraryPage() {
 
   function openFolder(item) {
     setQuery('');
-    setFilters({ category: '', dateFrom: '', dateTo: '', month: '' });
+    setFilters({ category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' });
     const nextFolder = { id: item.id, path: folderFullPath(item) };
     const nextTrail = [...folderTrail, { id: item.id, name: item.name, path: nextFolder.path }];
     setCurrentFolder(nextFolder);
@@ -1535,9 +1607,9 @@ export function OneDriveMediaLibraryPage() {
   return (
     <section className="portal-page studio-onedrive-media">
       <div className="portal-page__intro portal-page__intro--glass">
-        <p className="eyebrow">{t('studioAdmin.media.eyebrow')}</p>
-        <h2>{t('studioAdmin.media.title')}</h2>
-        <p>{t('studioAdmin.media.subtitle')}</p>
+        <p className="eyebrow">{eyebrow || t('studioAdmin.media.eyebrow')}</p>
+        <h2>{title || t('studioAdmin.media.title')}</h2>
+        <p>{subtitle || t('studioAdmin.media.subtitle')}</p>
       </div>
 
       <form className="portal-panel studio-media-search" onSubmit={submit}>
@@ -1556,7 +1628,7 @@ export function OneDriveMediaLibraryPage() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('studioAdmin.media.searchPlaceholder')}
+            placeholder="Search podiums, stages, approved designs, events, locations..."
           />
           <button className="primary-button" type="submit" disabled={loading}>{t('studioAdmin.media.searchAction')}</button>
         </label>
@@ -1566,7 +1638,15 @@ export function OneDriveMediaLibraryPage() {
             <button key={example} type="button" className="studio-chip" onClick={() => { setQuery(example); runSearch({ q: example }); }}>{example}</button>
           ))}
         </div>
+        {!imagesOnly ? <div className="studio-media-examples" role="tablist" aria-label="Media type">
+          {[['', 'All'], ['design', 'Designs'], ['photo', 'Event Photos'], ['video', 'Videos']].map(([value, label]) => (
+            <button key={label} type="button" className={`studio-chip ${filters.mediaType === value ? 'is-active' : ''}`} role="tab" aria-selected={filters.mediaType === value} onClick={() => { const nextFilters = { ...filters, mediaType: value }; setFilters(nextFilters); runSearch({ nextFilters }); }}>{label}</button>
+          ))}
+        </div> : null}
         <div className="studio-media-filters">
+          {!imagesOnly ? <label><span>Phase</span><select value={filters.phase} onChange={(event) => setFilters({ ...filters, phase: event.target.value })}><option value="">All</option><option value="pre_event">Pre Event</option><option value="post_event">Post Event</option></select></label> : null}
+          {!imagesOnly ? <label><span>Media type</span><select value={filters.mediaType} onChange={(event) => setFilters({ ...filters, mediaType: event.target.value })}><option value="">All</option><option value="design">Designs</option><option value="photo">Event Photos</option><option value="video">Videos</option></select></label> : null}
+          {!imagesOnly ? <label><span>Approval</span><select value={filters.approvalStatus} onChange={(event) => setFilters({ ...filters, approvalStatus: event.target.value })}><option value="">All</option><option value="approved">Approved</option><option value="review">Review</option><option value="changes_requested">Changes Requested</option></select></label> : null}
           <label>
             <span>{t('studioAdmin.media.category')}</span>
             <select value={filters.category} onChange={(event) => setFilters({ ...filters, category: event.target.value })}>
@@ -1589,7 +1669,7 @@ export function OneDriveMediaLibraryPage() {
         </div>
       </form>
 
-      {currentFolder.id ? (
+      {!imagesOnly && currentFolder.id ? (
         <nav className="studio-folder-url" aria-label="Current OneDrive folder">
           <button type="button" onClick={resetSearch}>Media Library</button>
           {folderTrail.map((trailItem, index) => (
@@ -1605,14 +1685,14 @@ export function OneDriveMediaLibraryPage() {
       {error ? <section className="portal-panel"><EmptyState title={t('studioAdmin.media.loadError')} message={error} /></section> : null}
       {archiveMessage ? <div className="studio-media-archive-message" role="status">{archiveMessage}</div> : null}
       {loading ? <LoadingState label={t('studioAdmin.media.loading')} /> : null}
-      {!loading && !error && !items.length ? <section className="portal-panel"><EmptyState title={t('studioAdmin.media.empty')} message={t('studioAdmin.media.emptyDescription')} /></section> : null}
+      {!loading && !error && !visibleItems.length ? <section className="portal-panel"><EmptyState title={t('studioAdmin.media.empty')} message={t('studioAdmin.media.emptyDescription')} /></section> : null}
 
-      {!loading && items.length ? (
+      {!loading && visibleItems.length ? (
         <>
           <div className="studio-media-results-toolbar">
             <div className="studio-media-results-meta" aria-live="polite">
               <strong>{currentFolder.id ? 'Folder contents' : query || Object.values(filters).some(Boolean) ? 'Search results' : 'Recent media'}</strong>
-              <span>{t('studioAdmin.media.resultsCount', { count: resultTotal || items.length })}{nextCursor ? '+' : ''}</span>
+              <span>{t('studioAdmin.media.resultsCount', { count: imagesOnly ? visibleItems.length : resultTotal || items.length })}{nextCursor ? '+' : ''}</span>
               {selectedIds.size ? <span>{t('studioAdmin.media.selectedCount', { count: selectedIds.size })}</span> : null}
             </div>
             <div className="studio-media-view-toggle" role="group" aria-label="Gallery layout">
@@ -1621,7 +1701,7 @@ export function OneDriveMediaLibraryPage() {
             </div>
           </div>
           <div className={`studio-onedrive-grid studio-onedrive-grid--${viewMode}`}>
-            {items.map((item) => (
+            {visibleItems.map((item) => (
               <article key={item.id} className={`studio-onedrive-card ${selectedIds.has(item.id) ? 'is-selected' : ''}`}>
                 <label className="studio-onedrive-card__select">
                   <input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => toggleSelected(item)} />
@@ -1783,528 +1863,6 @@ function StudioDashboardEmptyState() {
       <h3>{t('studioAdmin.progress.emptyTitle')}</h3>
       <p className="studio-muted">{t('studioAdmin.progress.emptyDescription')}</p>
     </section>
-  );
-}
-
-function StudioAdminTrend({ tone = 'up', children }) {
-  return <span className={`replica-trend replica-trend--${tone}`}>{children}</span>;
-}
-
-function parseTaskDate(value) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function startOfLocalDay(value = new Date()) {
-  const date = new Date(value);
-  date.setHours(0, 0, 0, 0);
-  return date;
-}
-
-function endOfLocalDay(value = new Date()) {
-  const date = new Date(value);
-  date.setHours(23, 59, 59, 999);
-  return date;
-}
-
-function addLocalDays(value, days) {
-  const date = new Date(value);
-  date.setDate(date.getDate() + days);
-  return date;
-}
-
-function getTaskCreatedDate(task, fallback) {
-  return parseTaskDate(task.createdAt || task.created_at || task.startedAt || task.latestUpdate || task.updatedAt || task.updated_at || task.deadline || task.dueDate) || fallback;
-}
-
-function getTaskLatestDate(task, fallback) {
-  return parseTaskDate(task.latestUpdate || task.updatedAt || task.updated_at || task.completedAt || task.createdAt || task.created_at || task.deadline || task.dueDate) || fallback;
-}
-
-function getTaskCompletedDate(task) {
-  const completed = parseTaskDate(task.completedAt || task.completed_at);
-  if (completed) return completed;
-  if (!isTaskCompleted(task)) return null;
-  return parseTaskDate(task.latestUpdate || task.updatedAt || task.updated_at || task.createdAt || task.created_at || task.deadline || task.dueDate);
-}
-
-function getTaskDeadlineDate(task) {
-  return parseTaskDate(task.deadline || task.dueDate);
-}
-
-function isTaskCompleted(task) {
-  return ['completed', 'approved'].includes(task.status);
-}
-
-function isTaskCancelled(task) {
-  return task.status === 'cancelled';
-}
-
-function isTaskLiveOnDay(task, day, fallback) {
-  if (isTaskCancelled(task)) return false;
-  const created = getTaskCreatedDate(task, fallback);
-  const completed = getTaskCompletedDate(task);
-  const dayEnd = endOfLocalDay(day);
-  return created <= dayEnd && (!completed || completed > dayEnd);
-}
-
-function countCompletedInRange(tasks, start, end) {
-  const rangeStart = startOfLocalDay(start);
-  const rangeEnd = endOfLocalDay(end);
-  return tasks.filter((task) => {
-    const completed = getTaskCompletedDate(task);
-    return completed && completed >= rangeStart && completed <= rangeEnd;
-  }).length;
-}
-
-function countCompletedOnDate(tasks, date) {
-  const rangeStart = startOfLocalDay(date);
-  const rangeEnd = endOfLocalDay(date);
-  return tasks.filter((task) => {
-    const completed = getTaskCompletedDate(task);
-    return completed && completed >= rangeStart && completed <= rangeEnd;
-  }).length;
-}
-
-function countLatestUpdatesInRange(tasks, start, end, predicate) {
-  const rangeStart = startOfLocalDay(start);
-  const rangeEnd = endOfLocalDay(end);
-  return tasks.filter((task) => {
-    if (predicate && !predicate(task)) return false;
-    const latest = getTaskLatestDate(task, rangeEnd);
-    return latest >= rangeStart && latest <= rangeEnd;
-  }).length;
-}
-
-function countActiveOnDate(tasks, date, fallback) {
-  return tasks.filter((task) => isTaskLiveOnDay(task, date, fallback)).length;
-}
-
-function countReviewOnDate(tasks, date, fallback) {
-  return tasks.filter((task) => task.status === 'ready_for_review' && isTaskLiveOnDay(task, date, fallback)).length;
-}
-
-function countDeadlineRiskOnDate(tasks, date, fallback) {
-  const dayStart = startOfLocalDay(date);
-  return tasks.filter((task) => {
-    const deadline = getTaskDeadlineDate(task);
-    return deadline && deadline < dayStart && isTaskLiveOnDay(task, date, fallback);
-  }).length;
-}
-
-function formatTrendDelta(current, previous, inverse = false) {
-  if (!previous && !current) return { label: '0%', tone: 'up' };
-  if (!previous) return { label: 'New', tone: inverse ? 'down' : 'up' };
-  const delta = Math.round(((current - previous) / previous) * 100);
-  const better = inverse ? delta <= 0 : delta >= 0;
-  return {
-    label: `${delta > 0 ? '+' : ''}${delta}%`,
-    tone: better ? 'up' : 'down'
-  };
-}
-
-function formatCompactDate(date, locale, includeYear = false) {
-  return new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-    ...(includeYear ? { year: 'numeric' } : {})
-  }).format(date);
-}
-
-function formatDashboardRange(start, end, locale) {
-  return `${formatCompactDate(start, locale, true)} - ${formatCompactDate(end, locale, true)}`;
-}
-
-function formatAxisValue(value) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-function buildAreaPath(points, key, baseKey, maxValue) {
-  const width = 1480;
-  const bottom = 254;
-  const height = 220;
-  const safeMax = Math.max(maxValue, 1);
-  const xFor = (index) => points.length <= 1 ? 0 : (index / (points.length - 1)) * width;
-  const yFor = (value) => bottom - (Math.max(0, value) / safeMax) * height;
-  const top = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${xFor(index).toFixed(2)} ${yFor(point[key]).toFixed(2)}`).join(' ');
-  const base = [...points].reverse().map((point, reverseIndex) => {
-    const index = points.length - 1 - reverseIndex;
-    return `L${xFor(index).toFixed(2)} ${yFor(point[baseKey]).toFixed(2)}`;
-  }).join(' ');
-  return `${top} ${base} Z`;
-}
-
-function buildStudioManagerChart(tasks, locale) {
-  const signalDates = tasks
-    .flatMap((task) => [
-      getTaskLatestDate(task),
-      getTaskCompletedDate(task),
-      getTaskDeadlineDate(task)
-    ])
-    .filter(Boolean)
-    .sort((left, right) => left - right);
-  const fallbackEnd = startOfLocalDay(new Date());
-  const activityStart = signalDates[0] ? startOfLocalDay(signalDates[0]) : addLocalDays(fallbackEnd, -7);
-  const lastSignalDate = signalDates[signalDates.length - 1];
-  const activityEnd = lastSignalDate ? startOfLocalDay(lastSignalDate) : fallbackEnd;
-  const paddedStart = addLocalDays(activityStart, -1);
-  const paddedSpanDays = Math.max(1, Math.round((activityEnd - paddedStart) / 86400000) + 1);
-  const end = activityEnd;
-  const start = paddedSpanDays > 14
-    ? addLocalDays(end, -13)
-    : paddedSpanDays < 8
-      ? addLocalDays(end, -7)
-      : paddedStart;
-  const bucketCount = Math.max(2, Math.round((end - start) / 86400000) + 1);
-  const previousStart = addLocalDays(start, -bucketCount);
-  const previousEnd = addLocalDays(start, -1);
-  const buckets = Array.from({ length: bucketCount }, (_, index) => {
-    const date = addLocalDays(start, index);
-    const active = countActiveOnDate(tasks, date, start);
-    const review = countReviewOnDate(tasks, date, start);
-    const delivered = countCompletedOnDate(tasks, date);
-    const deadlineRisk = countDeadlineRiskOnDate(tasks, date, start);
-    return {
-      date,
-      zero: 0,
-      active,
-      review,
-      delivered,
-      deadlineRisk,
-      activeTop: active,
-      reviewBase: active,
-      reviewTop: active + review,
-      deliveredBase: active + review,
-      deliveredTop: active + review + delivered
-    };
-  });
-  const maxValue = Math.max(1, ...buckets.map((bucket) => bucket.deliveredTop));
-  const axisMax = Math.ceil(maxValue / 4) * 4 || 4;
-  const axisValues = [axisMax, axisMax * 0.75, axisMax * 0.5, axisMax * 0.25, 0];
-  const axisLabels = buckets
-    .map((bucket, index) => ({ bucket, index }))
-    .filter(({ index }) => index === 0 || index === buckets.length - 1 || index % 2 === 0)
-    .map(({ bucket, index }) => ({
-      label: index === 0 ? formatCompactDate(bucket.date, locale) : formatCompactDate(bucket.date, locale),
-      x: buckets.length <= 1 ? 0 : (index / (buckets.length - 1)) * 1480
-    }));
-
-  return {
-    start,
-    end,
-    previousStart,
-    previousEnd,
-    buckets,
-    bucketCount,
-    axisMax,
-    axisValues,
-    axisLabels,
-    paths: {
-      active: buildAreaPath(buckets, 'activeTop', 'zero', axisMax),
-      review: buildAreaPath(buckets, 'reviewTop', 'reviewBase', axisMax),
-      delivered: buildAreaPath(buckets, 'deliveredTop', 'deliveredBase', axisMax)
-    }
-  };
-}
-
-function StudioAdminAreaChart({ chart }) {
-  return (
-    <svg className="replica-area-chart" viewBox="0 0 1480 270" role="img" aria-label="Studio work volume chart">
-      <g className="replica-grid">
-        {[30, 90, 150, 210].map((y) => <line key={y} x1="0" x2="1480" y1={y} y2={y} />)}
-      </g>
-      <g className="replica-axis-values">
-        {chart.axisValues.map((value, index) => (
-          <text key={value} x="-8" y={[34, 94, 154, 214, 254][index]}>{formatAxisValue(value)}</text>
-        ))}
-      </g>
-      <path className="replica-layer replica-layer--violet" d={chart.paths.delivered} />
-      <path className="replica-layer replica-layer--green" d={chart.paths.review} />
-      <path className="replica-layer replica-layer--blue" d={chart.paths.active} />
-      <g className="replica-x-axis">
-        {chart.axisLabels.map(({ label, x }) => (
-          <text key={`${label}-${x}`} x={x} y="268">{label}</text>
-        ))}
-      </g>
-    </svg>
-  );
-}
-
-function StudioAdminDonut({ value = 70, compact = false }) {
-  const radius = compact ? 31 : 56;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - ((Math.max(0, Math.min(100, value)) / 100) * circumference);
-
-  return (
-    <svg className={compact ? 'replica-donut replica-donut--compact' : 'replica-donut'} viewBox="0 0 140 140" role="img" aria-label={`${value} percent`}>
-      <circle className="replica-donut__track" cx="70" cy="70" r={radius} />
-      <circle className="replica-donut__value" cx="70" cy="70" r={radius} strokeDasharray={circumference} strokeDashoffset={offset} />
-      <text className="replica-donut__label" x="70" y={compact ? '76' : '64'}>{compact ? `${value}` : 'Ready'}</text>
-      {!compact ? <text className="replica-donut__number" x="70" y="88">{value}%</text> : null}
-    </svg>
-  );
-}
-
-function StudioAdminMiniBars({ employees = [] }) {
-  const fallbackRows = [
-    [7, 23, 48],
-    [11, 27, 38],
-    [12, 32, 37],
-    [33, 36, 54],
-    [22, 46, 54],
-    [16, 32, 36]
-  ];
-  const rows = employees.length ? employees.slice(0, 7).map((employee) => {
-    const active = Math.min(42, 8 + (employee.activeTasks || employee.openTasks || 0) * 8);
-    const review = Math.min(42, 10 + (employee.reviewTasks || employee.readyForReviewTasks || 0) * 10);
-    const done = Math.min(54, 12 + (employee.completedTasks || 0) * 8);
-    return [active, review, done];
-  }) : fallbackRows;
-
-  return (
-    <div className="replica-mini-bars" aria-label="Studio workload by employee">
-      {rows.map((row, index) => (
-        <div className="replica-mini-bar" key={index}>
-          <span style={{ width: `${row[0]}%` }} />
-          <span style={{ width: `${row[1]}%` }} />
-          <span style={{ width: `${row[2]}%` }} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function StudioAdminDashboardPage({ tasks, employees, config }) {
-  const { t, i18n } = useTranslation();
-  const locale = getLocale(i18n);
-  const chart = useMemo(() => buildStudioManagerChart(tasks, locale), [locale, tasks]);
-  const activeStatuses = new Set(['assigned', 'pending', 'open', 'in_progress', 'ready_for_review', 'changes_requested']);
-  const completedStatuses = new Set(['completed', 'approved']);
-  const activeTasks = tasks.filter((task) => activeStatuses.has(task.status));
-  const completedTasks = tasks.filter((task) => completedStatuses.has(task.status));
-  const reviewTasks = tasks.filter((task) => task.status === 'ready_for_review');
-  const overdueTasks = tasks.filter((task) => isPastDate(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status));
-  const teamDashboard = buildTeamDashboardProps(tasks, employees);
-  const previousActive = countActiveOnDate(tasks, chart.previousEnd, chart.previousStart);
-  const previousReview = countReviewOnDate(tasks, chart.previousEnd, chart.previousStart);
-  const currentDelivered = countCompletedInRange(tasks, chart.start, chart.end);
-  const previousDelivered = countCompletedInRange(tasks, chart.previousStart, chart.previousEnd);
-  const previousOverdue = countDeadlineRiskOnDate(tasks, chart.previousEnd, chart.previousStart);
-  const currentCapacityRatio = employees.length ? activeTasks.length / employees.length : 0;
-  const previousCapacityRatio = employees.length ? previousActive / employees.length : 0;
-  const activeTrend = formatTrendDelta(activeTasks.length, previousActive);
-  const reviewTrend = formatTrendDelta(reviewTasks.length, previousReview);
-  const capacityTrend = formatTrendDelta(currentCapacityRatio, previousCapacityRatio);
-  const deliveredTrend = formatTrendDelta(currentDelivered, previousDelivered);
-  const overdueTrend = formatTrendDelta(overdueTasks.length, previousOverdue, true);
-  const completionRate = tasks.length ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
-  const readyRate = tasks.length ? Math.round((reviewTasks.length / tasks.length) * 100) : 0;
-  const avgProgress = tasks.length
-    ? Math.round(tasks.reduce((sum, task) => sum + Number(task.progressPercentage || 0), 0) / tasks.length)
-    : 0;
-  const trackedSeconds = tasks.reduce((sum, task) => sum + Number(task.trackedSeconds || 0), 0);
-  const latestTasks = [...tasks].sort((left, right) => (
-    String(right.latestUpdate || right.updatedAt || right.createdAt || '').localeCompare(String(left.latestUpdate || left.updatedAt || left.createdAt || ''))
-  ));
-  const managerBoardColumns = [
-    {
-      key: 'urgent',
-      title: 'Needs Manager',
-      note: 'Overdue or changes requested',
-      tasks: [...overdueTasks, ...tasks.filter((task) => task.status === 'changes_requested' && !overdueTasks.some((overdueTask) => overdueTask.id === task.id))]
-    },
-    {
-      key: 'review',
-      title: 'Approve Next',
-      note: 'Ready for manager review',
-      tasks: reviewTasks
-    },
-    {
-      key: 'active',
-      title: 'In Production',
-      note: 'Assigned and moving',
-      tasks: activeTasks.filter((task) => ['assigned', 'pending', 'open', 'in_progress'].includes(task.status))
-    },
-    {
-      key: 'done',
-      title: 'Delivered',
-      note: 'Recently completed',
-      tasks: completedTasks
-    }
-  ];
-  const peakBucket = chart.buckets.reduce((peak, bucket) => (
-    bucket.deliveredTop > peak.deliveredTop ? bucket : peak
-  ), chart.buckets[0]);
-  const quietDays = chart.buckets.filter((bucket) => bucket.deliveredTop === 0).length;
-
-  const metricCards = [
-    { label: 'Production Load', value: formatNumber(activeTasks.length, locale), trend: activeTrend.label, tone: activeTrend.tone, copy: 'Open work across event edits, media requests, review fixes, and publication handoff.' },
-    { label: 'Manager Review', value: formatNumber(reviewTasks.length, locale), trend: reviewTrend.label, tone: reviewTrend.tone },
-    { label: 'Studio Capacity', value: formatNumber(employees.length, locale), trend: capacityTrend.label, tone: capacityTrend.tone },
-    { label: 'Delivered Work', value: formatNumber(currentDelivered, locale), trend: deliveredTrend.label, tone: deliveredTrend.tone },
-    { label: 'Deadline Risk', value: formatNumber(overdueTasks.length, locale), trend: overdueTrend.label, tone: overdueTrend.tone }
-  ];
-
-  return (
-    <div className="dashboard-replica dashboard-replica--studio-admin">
-      <header className="dashboard-replica__topbar">
-        <h1>Studio Manager Dashboard</h1>
-        <div className="dashboard-replica__actions" aria-label="Dashboard controls">
-          <span>{formatDashboardRange(chart.start, chart.end, locale)}</span>
-          <button className="replica-action-button" type="button" aria-label="Refresh studio data" onClick={() => window.location.reload()}>Refresh</button>
-          <button className="replica-action-button" type="button" aria-label="View manager worklist" onClick={() => document.querySelector('.replica-table-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Worklist</button>
-        </div>
-      </header>
-
-      <section className="replica-card replica-card--hero">
-        <div className="replica-metrics">
-          {metricCards.map((metric) => (
-            <article className="replica-metric" key={metric.label}>
-              <span>{metric.label}</span>
-              <strong>{metric.value}</strong>
-              <StudioAdminTrend tone={metric.tone}>{metric.trend}</StudioAdminTrend>
-              {metric.copy ? <p>{metric.copy}</p> : null}
-            </article>
-          ))}
-        </div>
-        <StudioAdminAreaChart chart={chart} />
-        <div className="replica-hero-insights">
-          <article>
-            <span>Chart Window</span>
-            <strong>{formatNumber(chart.bucketCount, locale)} days</strong>
-            <small>Matched to real studio activity</small>
-          </article>
-          <article>
-            <span>Peak Day</span>
-            <strong>{formatCompactDate(peakBucket?.date || chart.end, locale)}</strong>
-            <small>{formatNumber(peakBucket?.deliveredTop || 0, locale)} total signals</small>
-          </article>
-          <article>
-            <span>Quiet Days</span>
-            <strong>{formatNumber(quietDays, locale)}</strong>
-            <small>No active delivery movement</small>
-          </article>
-          <article>
-            <span>Risk Signal</span>
-            <strong>{formatNumber(overdueTasks.length, locale)}</strong>
-            <small>{overdueTasks.length ? 'Needs manager action' : 'No overdue work'}</small>
-          </article>
-        </div>
-      </section>
-
-      <section className="replica-summary-grid">
-        <article className="replica-card replica-earning-card">
-          <div>
-            <span className="replica-label">PRODUCTION HOURS</span>
-            <strong>{formatDuration(trackedSeconds, t, locale)}</strong>
-            <p>Total tracked studio time across active production, review, and delivery work.</p>
-          </div>
-          <StudioAdminDonut value={avgProgress} compact />
-          <div className="replica-card-footer">
-            <div><span>Assigned</span><strong>{formatNumber(activeTasks.length, locale)}</strong><small>Open work</small></div>
-            <div><span>Review</span><strong>{formatNumber(reviewTasks.length, locale)}</strong><small>Manager queue</small></div>
-          </div>
-        </article>
-
-        <article className="replica-card replica-center-card">
-          <StudioAdminDonut value={readyRate || completionRate} />
-          <div className="replica-card-footer replica-card-footer--three">
-            <div><span>Delivered</span><strong>{formatNumber(completedTasks.length, locale)}</strong><small>{completionRate}%</small></div>
-            <div><span>At Risk</span><strong>{formatNumber(overdueTasks.length, locale)}</strong><small>Manager follow-up</small></div>
-            <div><span>Crew</span><strong>{formatNumber(employees.length, locale)}</strong><small>Studio members</small></div>
-          </div>
-        </article>
-
-        <article className="replica-card replica-bars-card">
-          <div className="replica-bars-head">
-            <div><span>Assignment Load</span><strong>{formatNumber(teamDashboard.stats?.activeAssignments || activeTasks.length, locale)}</strong><small>Open assigned work</small></div>
-            <StudioAdminMiniBars employees={teamDashboard.members} />
-          </div>
-          <div className="replica-card-footer">
-            <div><strong>{formatNumber(reviewTasks.length, locale)} <small>ready</small></strong><span>Approval Queue</span></div>
-            <div><strong>{formatNumber(completedTasks.length, locale)} <small>done</small></strong><span>Delivery Flow</span></div>
-          </div>
-        </article>
-      </section>
-
-      <section className="replica-card manager-info-board">
-        <div className="replica-section-head">
-          <div>
-            <h2>Manager Information Board</h2>
-            <span>Quick view for what needs a decision, approval, production follow-up, or delivery check.</span>
-          </div>
-          <button type="button" onClick={() => document.querySelector('.replica-table-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Open worklist</button>
-        </div>
-        <div className="manager-info-board__columns">
-          {managerBoardColumns.map((column) => (
-            <section className={`manager-info-column manager-info-column--${column.key}`} key={column.key}>
-              <header>
-                <div>
-                  <span>{column.title}</span>
-                  <small>{column.note}</small>
-                </div>
-                <strong>{formatNumber(column.tasks.length, locale)}</strong>
-              </header>
-              <div className="manager-info-column__tasks">
-                {(column.tasks.length ? column.tasks.slice(0, 4) : [{ id: `${column.key}-empty`, title: 'No items in this lane', assignedEmployee: 'Studio is clear', status: 'completed' }]).map((task) => (
-                  <article className="manager-info-task" key={task.id}>
-                    <div>
-                      <strong>{task.title}</strong>
-                      <span>{task.assignedEmployee || task.employeeName || task.clientName || 'Unassigned'}</span>
-                    </div>
-                    <small>{formatDate(task.deadline, t, locale)}</small>
-                  </article>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      </section>
-
-      <section className="replica-lower-grid">
-        <article className="replica-card replica-activity-card">
-          <div className="replica-section-head">
-            <h2>Manager Activity Feed</h2>
-            <button type="button">View all</button>
-          </div>
-          <div className="replica-timeline">
-            <span className="replica-label">TODAY</span>
-            {(latestTasks.slice(0, 2).length ? latestTasks.slice(0, 2) : [{ id: 'empty-1', title: 'New event media package', assignedEmployee: 'Studio team', status: 'in_progress' }, { id: 'empty-2', title: 'Client gallery review', assignedEmployee: 'Creative desk', status: 'ready_for_review' }]).map((task, index) => (
-              <div className={`replica-timeline-item replica-timeline-item--${index === 0 ? 'blue' : 'amber'}`} key={task.id}>
-                <p><strong>{task.assignedEmployee || task.employeeName || 'Studio team'}</strong> updated <strong>{task.title}</strong></p>
-                <small>{formatStatusLabel(task.status, t)} / 1h ago</small>
-              </div>
-            ))}
-          </div>
-        </article>
-
-        <article className="replica-card replica-table-card">
-          <div className="replica-section-head">
-            <h2>Studio Manager Worklist</h2>
-            <button type="button">View all</button>
-          </div>
-          <div className="replica-table-wrap">
-            <table className="replica-table">
-              <thead>
-                <tr><th>ID</th><th>Assignment</th><th>Client / Event</th><th>Manager Deadline</th><th>Action</th></tr>
-              </thead>
-              <tbody>
-                {(latestTasks.slice(0, 5).length ? latestTasks.slice(0, 5) : activeTasks.slice(0, 5)).map((task) => (
-                  <tr key={task.id}>
-                    <td>{task.id}</td>
-                    <td>{task.title}</td>
-                    <td>{task.clientName || task.eventName || config.title}</td>
-                    <td>{formatDate(task.deadline, t, locale)}</td>
-                    <td><button type="button" aria-label={`Open actions for ${task.title}`}>...</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </article>
-      </section>
-    </div>
   );
 }
 
@@ -3170,12 +2728,10 @@ function StudioAdminDataPage({ slug, title, config }) {
   if (error) return <EmptyState title={t('studioAdmin.page.dataError')} message={error} />;
 
   const pages = {
-    dashboard: <StudioAdminDashboardPage tasks={tasks} employees={employees} config={config} />,
-    events: <StudioEventsPage />,
     'tasks/assign': <AssignTaskPage employees={employees} refresh={refresh} />,
     tasks: <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
     team: <StudioTeamManagementPage members={teamDashboard.members} stats={teamDashboard.stats} />,
-    requests: <StudioTicketsPage scope="studio-admin" mode="requests" employees={employees} />,
+    requests: <StudioAdminRequestsPage />,
     media: <OneDriveMediaLibraryPage />,
     progress: <StudioProgressPage employees={employees} />,
     reviews: <><ReviewReadyMediaPage refresh={refresh} /><StudioPortalPage slug="reviews" /></>,
@@ -3198,6 +2754,14 @@ function StudioAdminDataPage({ slug, title, config }) {
 }
 
 export function StudioAdminPage({ slug, title, config }) {
+  if (slug === 'dashboard') {
+    return <StudioAdminDashboardPage />;
+  }
+
+  if (slug.startsWith('requests/')) {
+    return <StudioAdminRequestWorkspacePage requestId={slug.slice('requests/'.length)} />;
+  }
+
   if (['announcements', 'uploads'].includes(slug)) {
     return <StudioAdminStandalonePage slug={slug} title={title} config={config} />;
   }

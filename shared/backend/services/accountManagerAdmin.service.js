@@ -1,9 +1,7 @@
 import { hasPermission } from '../config/permissions.js';
-import { usingPostgres } from '../config/env.js';
 import { insertRows, listRows, updateRows } from './dataStore.service.js';
 import { writeAuditLog } from './audit.service.js';
 import { createNotification } from './notification.service.js';
-import { createCalendarEvent, profileForLegacyUser } from './phase2Persistence.service.js';
 import {
   getAccountManagerClient,
   getAccountManagerEventWorkspace,
@@ -340,34 +338,6 @@ function workloadForAssignees(ids) {
   return ids.length === 1 ? calculateAccountManagerWorkload(ids[0]) : ids.map((id) => calculateAccountManagerWorkload(id));
 }
 
-// calendar_events is Postgres-only (no local-JSON fallback, unlike the
-// generic "tasks" collection), so this is a best-effort side effect: skipped
-// entirely outside Postgres mode, and a failure for one assignee (e.g. an
-// un-migrated profile) is logged and never blocks the task assignment itself.
-async function syncTaskAssignmentToCalendar(actor, task, assigneeIds) {
-  if (!usingPostgres || !assigneeIds.length || !task.dueDate) return;
-  for (const assigneeId of assigneeIds) {
-    try {
-      const profile = await profileForLegacyUser(assigneeId);
-      await createCalendarEvent(actor, {
-        title: `Task: ${task.title}`,
-        description: task.instructions || '',
-        eventType: 'TASK',
-        startsAt: task.dueDate,
-        allDay: true,
-        assignedTo: profile.id,
-        relatedClientId: task.clientId || null,
-        relatedEventId: task.eventId || null,
-        relatedTaskId: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(task.id)) ? task.id : null,
-        reminderMinutes: 1440,
-        visibility: 'PRIVATE',
-      });
-    } catch (error) {
-      console.error('Failed to sync task assignment to calendar.', { taskId: task.id, assigneeId, message: error?.message });
-    }
-  }
-}
-
 export async function createAccountManagerAdminTask(actor, payload = {}) {
   assertAdmin(actor, 'account_manager_admin.tasks.create');
   const values = validateTaskPayload(payload);
@@ -377,7 +347,6 @@ export async function createAccountManagerAdminTask(actor, payload = {}) {
   for (const assigneeId of task.assigneeUserIds) {
     notify(assigneeId, 'taskAssigned', 'task', task.id, task.priority === 'urgent' ? 'URGENT' : 'NORMAL', { taskNumber: task.taskNumber });
   }
-  await syncTaskAssignmentToCalendar(actor, task, task.assigneeUserIds);
   audit(actor, 'account_manager_admin.task.create', `tasks/${task.id}`, `Created ${task.taskNumber}.`, { assigneeUserIds: task.assigneeUserIds });
   return { task: safeTask(task), workload: workloadForAssignees(task.assigneeUserIds) };
 }
@@ -395,7 +364,6 @@ export async function updateAccountManagerAdminTask(actor, taskId, payload = {})
     for (const assigneeId of newlyAdded) {
       notify(assigneeId, 'taskAssigned', 'task', current.id, 'NORMAL', { taskNumber: current.taskNumber || `AMT-${current.id}` });
     }
-    await syncTaskAssignmentToCalendar(actor, updated, newlyAdded);
   }
   audit(actor, 'account_manager_admin.task.update', `tasks/${current.id}`, `Updated ${current.taskNumber || current.id}.`, { previousAssignees: taskAssigneeIds(current), nextAssignees: patch.assigneeUserIds });
   return { task: safeTask(updated), workload: patch.assigneeUserIds ? workloadForAssignees(patch.assigneeUserIds) : null };

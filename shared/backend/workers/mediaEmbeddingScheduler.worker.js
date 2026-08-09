@@ -52,7 +52,7 @@ async function refreshPhotographerTaskProcessingState() {
     select
       metadata->>'photographerTaskId' as task_id,
       count(*)::integer as total,
-      count(*) filter (where processing_status in ('completed','skipped_duplicate'))::integer as ready,
+      count(*) filter (where processing_status in ('searchable','skipped_duplicate'))::integer as ready,
       count(*) filter (
         where processing_status = 'failed'
            or classification_status = 'failed'

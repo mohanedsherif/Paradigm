@@ -78,6 +78,11 @@ function toResult(row, actor) {
     similarity: Number(row.similarity || 0),
     primaryCategory: row.primary_category,
     manualCategory: row.manual_category,
+    mediaPhase: row.media_phase,
+    mediaGroup: row.media_group,
+    mediaType: row.media_type,
+    designVersion: row.design_version,
+    approvalStatus: row.approval_status,
     category: row.effective_category,
     classificationStatus: row.classification_status,
     classificationConfidence: row.classification_confidence == null ? null : Number(row.classification_confidence),
@@ -111,6 +116,18 @@ function cleanDate(value) {
     throw error;
   }
   return text;
+}
+
+function cleanIntegerFilter(value, { min, max, label }) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < min || number > max) {
+    const error = new Error(`${label} filter is invalid.`);
+    error.status = 400;
+    error.code = 'SEMANTIC_FILTER_INVALID';
+    throw error;
+  }
+  return number;
 }
 
 export async function searchMediaSemantically(input, actor) {
@@ -148,7 +165,13 @@ export async function searchMediaSemantically(input, actor) {
     dateTo: cleanDate(input.dateTo),
     fileType: cleanOptional(input.fileType, 20),
     category: cleanOptional(input.category),
-    detectionClass: cleanOptional(input.detectionClass),
+    mediaPhase: cleanOptional(input.mediaPhase),
+    mediaGroup: cleanOptional(input.mediaGroup),
+    mediaType: cleanOptional(input.mediaType),
+    approvalStatus: cleanOptional(input.approvalStatus),
+    designVersion: cleanOptional(input.designVersion),
+    year: cleanIntegerFilter(input.year, { min: 1970, max: 2200, label: 'Year' }),
+    month: cleanIntegerFilter(input.month, { min: 1, max: 12, label: 'Month' }),
   });
   const vectorSearchMs = performance.now() - vectorStartedAt;
   const items = hybridRank(
@@ -156,7 +179,6 @@ export async function searchMediaSemantically(input, actor) {
     trimmedQuery,
     {
       vector: env.mediaSearch.vectorWeight,
-      detection: env.mediaSearch.detectionWeight,
       metadata: env.mediaSearch.metadataWeight,
     },
   ).slice(0, resultLimit);
@@ -179,7 +201,7 @@ export async function searchMediaSemantically(input, actor) {
     modelName: embedded.modelName,
     modelVersion: embedded.modelVersion,
     embeddingSpace: embedded.embeddingSpace,
-    searchMode: 'hybrid_vector_yolo_metadata',
+    searchMode: 'hybrid_semantic_metadata_text',
     items,
     total: items.length,
   };
@@ -187,7 +209,6 @@ export async function searchMediaSemantically(input, actor) {
     response.diagnostics = {
       weights: {
         vector: env.mediaSearch.vectorWeight,
-        detection: env.mediaSearch.detectionWeight,
         metadata: env.mediaSearch.metadataWeight,
       },
       metrics,

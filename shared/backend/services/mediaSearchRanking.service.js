@@ -51,7 +51,12 @@ export function scoreMetadataEvidence(query, result = {}) {
   const metadata = normalizedText([
     result.name,
     result.folderPath,
+    result.category,
     result.primaryCategory,
+    result.mediaGroup,
+    result.mediaType,
+    result.approvalStatus,
+    result.designVersion,
     result.event?.name,
     result.event?.location,
     result.client?.name,
@@ -61,21 +66,33 @@ export function scoreMetadataEvidence(query, result = {}) {
 }
 
 export function hybridRank(items, query, weights) {
-  const totalWeight = weights.vector + weights.detection + weights.metadata;
+  // `detection` is accepted only for backwards-compatible callers/tests. The
+  // production search configuration no longer supplies it; categorization and
+  // business metadata are the authoritative structured signals.
+  const legacyDetectionWeight = Number(weights.detection) || 0;
+  const totalWeight = weights.vector + weights.metadata + legacyDetectionWeight;
   if (!Number.isFinite(totalWeight) || totalWeight <= 0) {
     throw new Error('Semantic search ranking weights must have a positive total.');
   }
   return items
     .map((item) => {
       const vectorScore = Math.max(0, Math.min(1, Number(item.similarity) || 0));
-      const detectionScore = scoreDetectionEvidence(query, item.detections);
       const metadataScore = scoreMetadataEvidence(query, item);
+      const detectionScore = legacyDetectionWeight ? scoreDetectionEvidence(query, item.detections) : 0;
+      const normalizedQuery = normalizedText(query);
+      const versionHistoryRequested = normalizedQuery.includes('all versions') || normalizedQuery.includes('version history');
+      const approvalScore = !versionHistoryRequested
+        && normalizedText(item.mediaType) === 'design'
+        && normalizedText(item.approvalStatus) === 'approved'
+        ? 0.15
+        : normalizedQuery.includes('approved') && normalizedText(item.approvalStatus) === 'approved' ? 1 : 0;
+      const businessMetadataScore = Math.min(1, metadataScore + approvalScore);
       const finalScore = (
         weights.vector * vectorScore
-        + weights.detection * detectionScore
-        + weights.metadata * metadataScore
+        + weights.metadata * businessMetadataScore
+        + legacyDetectionWeight * detectionScore
       ) / totalWeight;
-      return { ...item, vectorScore, detectionScore, metadataScore, finalScore };
+      return { ...item, vectorScore, metadataScore: businessMetadataScore, detectionScore, approvalScore, finalScore };
     })
     .sort((left, right) => right.finalScore - left.finalScore);
 }

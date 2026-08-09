@@ -13,7 +13,10 @@ if (!testFiles.length) {
   throw new Error(`No test files found in ${testsDirectory}.`);
 }
 
-const child = spawn(process.execPath, ['--test', ...testFiles], {
+// Several local-persistence contract tests intentionally exercise the same
+// JSON fallback. Run files serially so one test cannot read the fixture while
+// another test is rewriting it.
+const child = spawn(process.execPath, ['--test', '--test-concurrency=1', ...testFiles], {
   stdio: 'inherit',
   env: process.env
 });

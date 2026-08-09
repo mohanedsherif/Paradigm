@@ -1128,7 +1128,7 @@ export function finalizePublicSubmission(publicToken) {
   updateRows('photographer_submissions', [{ column: 'id', value: submission.id }], {
     upload_status: 'submitted',
     validation_status: 'valid',
-    processing_status: 'ready_for_embedding',
+    processing_status: 'queued',
     embedding_status: 'pending',
     manifest_json: JSON.stringify(manifest),
     submitted_at: timestamp,

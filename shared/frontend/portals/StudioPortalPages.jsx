@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getPortalDashboard, getPortalResource, patchPortalResource, postPortalResource, putPortalResource, resolveApiAssetUrl } from '../services/api.js';
+import { useSearchParams } from 'react-router';
+import { getPortalResource, patchPortalResource, postPortalResource, putPortalResource, resolveApiAssetUrl } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
+import { StudioEmployeeDashboardPage } from './studio/StudioEmployeeDashboardPage.jsx';
 
 function formatLabel(value) {
   return String(value || '').replaceAll('_', ' ') || 'None';
@@ -169,128 +171,29 @@ function Panel({ eyebrow, title, children, actions }) {
   );
 }
 
-function SummaryGrid({ cards }) {
-  return (
-    <div className="studio-summary-grid">
-      {cards.map((card) => (
-        <article key={card.label} className="portal-card">
-          <span>{card.label}</span>
-          <strong>{card.value}</strong>
-          {card.note ? <p>{card.note}</p> : null}
-        </article>
-      ))}
-    </div>
-  );
-}
-
-function StudioDashboardPage() {
-  const [dashboard, setDashboard] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    getPortalDashboard('studio')
-      .then((response) => setDashboard(response.data))
-      .catch((requestError) => setError(requestError.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <LoadingState label="Loading Studio dashboard" />;
-  if (error) return <EmptyState title="Unable to load Studio dashboard" message={error} />;
-
-  const summary = dashboard.summary || {};
-  const cards = [
-    ['Assigned events', summary.assignedEvents],
-    ['Active tasks', summary.activeTasks],
-    ['Media waiting', summary.mediaWaitingForProcessing],
-    ['Review queue', summary.packagesWaitingForReview],
-    ['Revision requests', summary.revisionRequests],
-    ['Upcoming deadlines', summary.upcomingDeadlines],
-    ['Overdue tasks', summary.overdueTasks],
-    ['Completed this month', summary.completedThisMonth],
-    ['OneDrive issues', summary.oneDriveSyncProblems],
-    ['Failed uploads', summary.failedUploads]
-  ].map(([label, value]) => ({ label, value: value ?? 0 }));
-
-  return (
-    <section className="studio-workspace studio-portal">
-      <section className="studio-command-hero">
-        <div>
-          <p className="eyebrow">Studio Department</p>
-          <h3>{dashboard.scope === 'department' ? 'Department command center' : 'My production cockpit'}</h3>
-          <p className="studio-muted">Track raw arrivals, active edits, review queues, publishing handoffs, and upload health from one protected workspace.</p>
-        </div>
-        <div className="studio-command-hero__stats">
-          {cards.slice(0, 4).map((card) => (
-            <article key={card.label} className="studio-command-stat">
-              <span>{card.label}</span>
-              <strong>{card.value}</strong>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <SummaryGrid cards={cards} />
-
-      <div className="studio-two-column">
-        <Panel eyebrow="Work" title="My active tasks">
-          <div className="studio-compact-list">
-            {(dashboard.activeTasks || []).map((task) => (
-              <article key={task.id} className="studio-list-card">
-                <strong>{task.title}</strong>
-                <span>{task.clientName || task.department} / {formatDate(task.dueDate || task.deadline)}</span>
-                <StatusChip value={task.status} />
-              </article>
-            ))}
-          </div>
-        </Panel>
-        <Panel eyebrow="Review" title="Packages awaiting review">
-          <div className="studio-compact-list">
-            {(dashboard.packagesAwaitingReview || []).map((item) => (
-              <article key={item.id} className="studio-list-card">
-                <strong>{item.name}</strong>
-                <span>{item.clientName || item.clientId} / {formatDate(item.deadline)}</span>
-                <StatusChip value={item.status} />
-              </article>
-            ))}
-          </div>
-        </Panel>
-        <Panel eyebrow="Uploads" title="Upload and processing activity">
-          <div className="studio-compact-list">
-            {(dashboard.uploadActivity || []).map((batch) => (
-              <article key={batch.id} className="studio-list-card">
-                <strong>{batch.name}</strong>
-                <span>{batch.completedFiles || 0}/{batch.totalFiles || 0} files / {batch.oneDriveSyncStatus}</span>
-                <StatusChip value={batch.status} />
-              </article>
-            ))}
-          </div>
-        </Panel>
-        <Panel eyebrow="Deadlines" title="Upcoming deadlines">
-          <div className="studio-compact-list">
-            {(dashboard.upcomingDeadlines || []).map((task) => (
-              <article key={task.id} className="studio-list-card">
-                <strong>{task.title}</strong>
-                <span>{formatDate(task.dueDate || task.deadline)}</span>
-                <StatusChip value={task.priority} />
-              </article>
-            ))}
-          </div>
-        </Panel>
-      </div>
-    </section>
-  );
-}
+const DEEP_LINK_STATUS_FILTERS = new Set(['assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'ready_for_delivery', 'completed', 'cancelled']);
 
 function StudioTasksPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { data: tasks, loading, error, refresh } = useStudioResource('studio/tasks', []);
   const { data: eventAreaCategories } = useStudioResource('studio/event-area-categories', []);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState('kanban');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState(null);
+
+  // Dashboard deep-links here with ?taskId= and/or ?filter=<status> instead of a
+  // dedicated task-detail route -- this page already opens a task inline.
+  useEffect(() => {
+    const deepLinkTaskId = searchParams.get('taskId');
+    const deepLinkFilter = searchParams.get('filter');
+    if (deepLinkTaskId) setSelectedTaskId(deepLinkTaskId);
+    if (deepLinkFilter && DEEP_LINK_STATUS_FILTERS.has(deepLinkFilter)) setStatus(deepLinkFilter);
+    if (deepLinkTaskId || deepLinkFilter) setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [submission, setSubmission] = useState({ submissionType: '', submissionScope: 'single_category', categoryIds: [], versionLabel: '', changeType: 'initial_submission', notes: '', files: [], idempotencyKey: '' });
   const [submitting, setSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState('');
@@ -1211,7 +1114,7 @@ function NotificationsPage() {
 }
 
 export function StudioPortalPage({ slug, uploadActivityEndpoint = 'studio/uploads' }) {
-  if (slug === 'dashboard') return <StudioDashboardPage />;
+  if (slug === 'dashboard') return <StudioEmployeeDashboardPage />;
   if (slug === 'tasks') return <StudioTasksPage />;
   if (slug === 'media') return <StudioMediaPage />;
   if (slug === 'upload-data') return <UploadPage />;

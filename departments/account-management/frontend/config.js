@@ -119,6 +119,8 @@ export const accountManagerAdminNavigation = [
   ] },
   { id: 'studioDelivery', label: 'Studio Delivery', labelKey: 'accountManagerAdmin.groups.studioDelivery', items: [
     adminItem('studioRequests', 'Studio Requests', '/account-manager-admin/studio-requests', 'account_manager_admin.studio_requests.view_all', { icon: 'inbox', badge: { keys: ['studioRequestsNeedResponse', 'urgentStudioRequests'], urgentKeys: ['urgentStudioRequests'], labelKey: 'accountManagerAdmin.badges.studioRequests' } }),
+    adminItem('packages', 'Published Packages', '/account-manager-admin/packages', 'account_manager_admin.packages.view_all', { icon: 'cube' }),
+    adminItem('photoUpdates', 'Photo Update Requests', '/account-manager-admin/photo-updates', 'account_manager_admin.photo_updates.view_all', { icon: 'image' }),
     adminItem('feedback', 'Feedback', '/account-manager-admin/feedback', 'account_manager_admin.feedback.view_all', { icon: 'feedback' }),
   ] },
   { id: 'photography', label: 'Photography', labelKey: 'accountManagerAdmin.groups.photography', items: [

@@ -8,7 +8,6 @@ const browsePermissionsByRole = {
   manager: ['media.view_all_departments'],
   studio: ['media.view_studio'],
   studio_admin: ['media.view_studio', 'studio.media.view_all'],
-  account_manager_admin: ['account_manager_admin.media.view_department'],
   super_admin: ['*']
 };
 const itemSelect = [
@@ -372,7 +371,9 @@ export async function searchOneDriveMedia({
   month = '',
   page = '',
   limit = 50,
-  cursor = ''
+  cursor = '',
+  includeDescendants = false,
+  imagesOnly = false
 } = {}) {
   const resolvedLimit = clampLimit(limit);
   const nextLink = decodeCursor(cursor || page);
@@ -390,10 +391,11 @@ export async function searchOneDriveMedia({
   const rawItems = Array.isArray(payload?.value) ? payload.value : [];
   const hasDateFilter = Boolean(clean(date) || clean(dateFrom) || clean(dateTo) || clean(month));
   let resultItems = rawItems
-    .filter((item) => filterSearchResults([item]).length && itemMatchesFilters(item, { q, category, date, dateFrom, dateTo, month }))
+    .filter((item) => (imagesOnly ? isSupportedImage(item) : filterSearchResults([item]).length)
+      && itemMatchesFilters(item, { q, category, date, dateFrom, dateTo, month }))
     .map(toMediaSearchItem);
 
-  if (!nextLink && (searchText || clean(category) || hasDateFilter)) {
+  if (!nextLink && (includeDescendants || searchText || clean(category) || hasDateFilter)) {
     const folders = rawItems.filter(isFolder);
     const descendantItems = await collectDescendantMedia({
       driveId: drive.id,

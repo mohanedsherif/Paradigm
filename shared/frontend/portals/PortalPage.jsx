@@ -6,7 +6,8 @@ import { DataTable } from '../components/shared/DataTable.jsx';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { PermissionGate } from '../components/shared/PermissionGate.jsx';
-import { departmentResourceEndpoints, getPagePermission } from '@departments/registry.js';
+import { useAuth } from '../auth/AuthProvider.jsx';
+import { canAccessPortal, departmentResourceEndpoints, getDashboardPath, getPagePermission } from '@departments/registry.js';
 import { isProductionFeatureActive } from '@shared/config/productionNavigation.js';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -238,6 +239,15 @@ export function PortalPage({ config }) {
   const slug = params['*'] || 'dashboard';
   const title = config.pages[slug] || config.pages.dashboard;
   const { t } = useTranslation();
+  const { user } = useAuth();
+
+  if (!canAccessPortal(user, config)) {
+    return <Navigate to={getDashboardPath(user)} replace />;
+  }
+
+  if (config.key === 'studioAdmin' && ['events', 'reviews', 'publications'].includes(slug)) {
+    return <Navigate to="/studio-admin/dashboard" replace />;
+  }
 
   if (!isProductionFeatureActive(config.key, `/${config.prefix}/${slug}`)) {
     return <EmptyState title={t('resource.featureUnavailable')} message={t('resource.featureUnavailableMessage')} />;

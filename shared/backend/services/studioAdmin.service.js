@@ -297,6 +297,7 @@ function normalizeTaskPayload(payload, actor, current = {}) {
     referenceFiles: Array.isArray(payload.referenceFiles) ? payload.referenceFiles : current.referenceFiles || [],
     requiredCategoryIds: Array.isArray(payload.requiredCategoryIds) ? [...new Set(payload.requiredCategoryIds.map(String))] : current.requiredCategoryIds || [],
     taskCategoryMode: payload.taskCategoryMode || current.taskCategoryMode || 'single_category',
+    sourceRequestId: payload.sourceRequestId ?? current.sourceRequestId ?? null,
     startedAt: payload.startedAt ?? current.startedAt ?? null,
     completedAt: payload.completedAt ?? current.completedAt ?? null,
     timerStartedAt: payload.timerStartedAt ?? current.timerStartedAt ?? null,

@@ -59,9 +59,11 @@ export async function upsertMediaEmbedding({
   );
   await database.query(
     `update public.media
-       set embedding_status = 'completed',
+     set embedding_status = 'completed',
            embedding_model_name = $2,
            embedding_model_version = $3,
+           embedding_model = $2,
+           embedding_version = $3,
            embedding_dimension = $4,
            embedding_source_file_hash = $5,
            embedding_last_error = null,
@@ -73,13 +75,12 @@ export async function upsertMediaEmbedding({
   await database.query(
     `update public.media
      set processing_status = case
-           when classification_status in ('completed', 'review') then 'completed'
-           else 'partial'
+           when classification_status = 'review' then 'needs_review'
+           when classification_status = 'completed' then 'searchable'
+           else 'generating_embedding'
          end,
-         processed_at = case
-           when classification_status in ('completed', 'review') then now()
-           else processed_at
-         end,
+         searchable_at = case when classification_status = 'completed' then now() else searchable_at end,
+         processed_at = case when classification_status in ('completed', 'review') then now() else processed_at end,
          updated_at = now()
      where id = $1`,
     [mediaId],
@@ -117,7 +118,13 @@ export async function searchAuthorizedMediaByEmbedding({
   dateTo = null,
   fileType = null,
   category = null,
-  detectionClass = null,
+  mediaPhase = null,
+  mediaGroup = null,
+  mediaType = null,
+  approvalStatus = null,
+  designVersion = null,
+  year = null,
+  month = null,
 }) {
   const actorProfileId = actor?.profileId || actor?.id;
   if (!actorProfileId) throw new Error('Authenticated user is required for semantic media search.');
@@ -173,6 +180,12 @@ export async function searchAuthorizedMediaByEmbedding({
        media.duplicate_of_media_id,
        media.primary_category,
        media.manual_category,
+       media.category,
+       media.media_phase,
+       media.media_group,
+       media.media_type,
+       media.design_version,
+       media.approval_status,
        media.classification_status,
        media.classification_confidence,
        media.captured_at,
@@ -185,7 +198,7 @@ export async function searchAuthorizedMediaByEmbedding({
        clients.account_manager_id,
        categories.slug as category_slug,
        categories.name as category_name,
-       coalesce(media.manual_category, media.primary_category, categories.slug) as effective_category,
+       coalesce(media.manual_category, media.category, media.primary_category, categories.slug) as effective_category,
        coalesce(detection_data.detections, '[]'::jsonb) as detections,
        1 - (embeddings.embedding <=> $1::extensions.vector) as similarity
      from public.media media
@@ -211,11 +224,15 @@ export async function searchAuthorizedMediaByEmbedding({
        and embeddings.embedding_space = $2
        and media.status = 'ACTIVE'
        and media.source_status = 'available'
-       and media.mime_type like 'image/%'
+       and (media.mime_type like 'image/%' or media.media_type in ('photo', 'design'))
        and (
          media.embedding_status = 'completed'
          or (media.duplicate_of_media_id is not null and embeddings.is_active)
        )
+       -- Photographer task media is private to the processing/review queue
+       -- until the human approval gate has completed. Other established media
+       -- keeps its existing library visibility contract.
+       and (media.task_id is null or media.review_status = 'SEARCHABLE' or $16::text is not null)
        and ($4::uuid is null or media.client_id = $4::uuid)
        and ($5::uuid is null or media.event_id = $5::uuid)
        and ($7::text is null or coalesce(events.location, media.metadata->>'location', '') ilike '%' || $7 || '%')
@@ -223,12 +240,14 @@ export async function searchAuthorizedMediaByEmbedding({
        and ($9::date is null or coalesce(media.captured_at::date, events.event_date, media.uploaded_at::date) >= $9::date)
        and ($10::date is null or coalesce(media.captured_at::date, events.event_date, media.uploaded_at::date) <= $10::date)
        and ($11::text is null or lower(coalesce(media.extension, split_part(media.file_name, '.', 2), media.mime_type)) = lower($11))
-       and ($12::text is null or lower(coalesce(media.manual_category, media.primary_category, categories.slug, categories.name)) = lower($12))
-       and ($13::text is null or exists (
-         select 1 from public.media_detections filter_detection
-         where filter_detection.media_id = coalesce(media.duplicate_of_media_id, media.id)
-           and filter_detection.class_name = lower($13)
-       ))
+       and ($12::text is null or lower(coalesce(media.manual_category, media.category, media.primary_category, categories.slug, categories.name)) = lower($12))
+       and ($13::text is null or lower(media.media_phase) = lower($13))
+       and ($14::text is null or lower(media.media_group) = lower($14))
+       and ($15::text is null or lower(coalesce(media.media_type, '')) = lower($15))
+       and ($16::text is null or lower(coalesce(media.approval_status, '')) = lower($16))
+       and ($17::text is null or lower(coalesce(media.design_version, '')) = lower($17))
+       and ($18::int is null or extract(year from coalesce(media.captured_at, events.event_date::timestamptz, media.uploaded_at)) = $18)
+       and ($19::int is null or extract(month from coalesce(media.captured_at, events.event_date::timestamptz, media.uploaded_at)) = $19)
        and ${authorizationClause}
      order by embeddings.embedding <=> $1::extensions.vector
      limit $3`,
@@ -240,7 +259,13 @@ export async function searchAuthorizedMediaByEmbedding({
       dateTo || null,
       fileType ? String(fileType).replace(/^\./, '').toLowerCase() : null,
       category || null,
-      detectionClass || null,
+      mediaPhase || null,
+      mediaGroup || null,
+      mediaType || null,
+      approvalStatus || null,
+      designVersion || null,
+      year ? Number(year) : null,
+      month ? Number(month) : null,
     ],
   );
   return rows;
@@ -257,6 +282,7 @@ export async function markMediaEmbeddingStatus(mediaId, status, patch = {}) {
            embedding_retry_count = case when $2 in ('failed', 'retrying') then embedding_retry_count + 1 else embedding_retry_count end,
            embedding_started_at = case when $2 = 'processing' then now() else embedding_started_at end,
            embedding_queued_at = case when $2 in ('pending', 'retrying') then now() else embedding_queued_at end,
+           processing_status = case when $2 = 'processing' then 'generating_embedding' when $2 = 'failed' then 'failed' else processing_status end,
            updated_at = now()
      where id = $1
      returning *`,
@@ -289,7 +315,7 @@ export async function findMediaNeedingEmbedding({
     `select media.*
      from public.media media
      where media.status = 'ACTIVE'
-       and media.mime_type like 'image/%'
+       and (media.mime_type like 'image/%' or media.media_type in ('photo', 'design'))
        and media.duplicate_of_media_id is null
        and media.sha256 is not null
        and ($2::uuid is null or media.event_id = $2::uuid)

@@ -35,8 +35,8 @@ test('remaining workflow services use the environment-selected data store', () =
 test('production adapter is PostgreSQL-only and schema is backend-only', () => {
   const selector = read('shared/backend/services/dataStore.service.js');
   const migration = read('supabase/migrations/202608020001_remaining_workflow_records.sql');
-  assert.match(selector, /NODE_ENV === 'production'[\s\S]*postgresRows\.service\.js/);
-  assert.match(selector, /NODE_ENV === 'production'[\s\S]*initializePostgresRows/);
+  assert.match(selector, /usingPostgres[\s\S]*postgresRows\.service\.js/);
+  assert.match(selector, /usingPostgres[\s\S]*initializePostgresRows/);
   assert.match(migration, /create table if not exists public\.application_records/i);
   assert.match(migration, /create table if not exists public\.application_storage_objects/i);
   assert.match(migration, /enable row level security/i);

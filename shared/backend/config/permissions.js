@@ -132,6 +132,7 @@ export const roles = {
       'account_manager.studio_requests.create',
       'account_manager.studio_requests.view_own',
       'account_manager.studio_requests.message',
+      'account_manager.studio_requests.review',
       'account_manager.photo_updates.create',
       'account_manager.photo_updates.view_own',
       'account_manager.photographer_tasks.create',

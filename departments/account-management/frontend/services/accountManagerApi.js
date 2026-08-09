@@ -74,6 +74,8 @@ export const accountManagerApi = {
   getStudioRequest: (requestId) => get(`studio-requests/${encodeURIComponent(requestId)}`),
   updateStudioRequest: (requestId, payload) => patch(`studio-requests/${encodeURIComponent(requestId)}`, payload),
   submitStudioRequest: (requestId) => post(`studio-requests/${encodeURIComponent(requestId)}/submit`, {}),
+  approveStudioRequest: (requestId, payload = {}) => post(`studio-requests/${encodeURIComponent(requestId)}/approve`, payload),
+  requestStudioRequestChanges: (requestId, payload) => post(`studio-requests/${encodeURIComponent(requestId)}/request-changes`, payload),
   listStudioRequestMessages: (requestId) => get(`studio-requests/${encodeURIComponent(requestId)}/messages`),
   addStudioRequestMessage: (requestId, payload) => post(`studio-requests/${encodeURIComponent(requestId)}/messages`, payload),
 
@@ -106,6 +108,8 @@ export const accountManagerApi = {
   disablePhotographerTaskLink: (taskId) => post(`photographer-tasks/${encodeURIComponent(taskId)}/link/disable`, {}),
   extendPhotographerTaskLink: (taskId, expiresAt) => post(`photographer-tasks/${encodeURIComponent(taskId)}/link/extend`, { expiresAt }),
   changePhotographyMediaCategory: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/category`, payload),
+  approvePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/approve`, payload),
+  approveAndOrganizePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/approve-and-organize`, payload),
   removePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/remove`, payload),
   redetectPhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/redetect`, payload),
   updatePhotographyMediaMetadata: (taskId, mediaId, payload) => patch(`photographer-tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}`, payload),

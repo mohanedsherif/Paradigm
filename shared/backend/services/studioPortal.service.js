@@ -182,7 +182,13 @@ function assertPackageVersionCanBePublished(prPackage, currentVersion) {
   }
 
   const items = packageVersionItems(currentVersion.id);
-  if (items.length === 0) throw createError('Package must contain at least one media item.', 409);
+  // A Studio Request delivery (e.g. a proposal or design file) carries its own generic
+  // `attachments` list rather than picked media-library items - see createStudioPackage's
+  // studioRequestId branch - so it satisfies the "must contain something to deliver" rule
+  // without going through the media-item pipeline.
+  if (items.length === 0 && !(Array.isArray(currentVersion.attachments) && currentVersion.attachments.length)) {
+    throw createError('Package must contain at least one media item.', 409);
+  }
 
   for (const item of items) {
     const mediaVersion = listRows('studio_media_versions', {
@@ -306,7 +312,6 @@ function ensureStudioPortalSeed() {
     oneDriveSyncStatus: 'warning',
     thumbnailStatus: 'completed',
     aiProcessingStatus: 'queued',
-    ocrStatus: 'queued',
     startedAt: '2026-07-10T08:10:00.000Z',
     completedAt: '2026-07-10T08:42:00.000Z'
   }).data[0];
@@ -657,7 +662,6 @@ export function createStudioUploadBatch(payload, actor) {
     oneDriveSyncStatus: 'queued',
     thumbnailStatus: 'queued',
     aiProcessingStatus: 'queued',
-    ocrStatus: 'queued',
     embeddingStatus: 'queued',
     startedAt: timestamp,
     completedAt: null
@@ -1220,6 +1224,7 @@ export function createStudioPackage(payload, actor) {
     name: sanitizeName(payload.name || 'Untitled PR package'),
     accountManagerId: payload.accountManagerId || null,
     studioOwnerId: payload.studioOwnerId || actor.id,
+    studioRequestId: payload.studioRequestId || null,
     currentVersionId: null,
     status: 'draft',
     priority: payload.priority || 'normal',
@@ -1238,6 +1243,7 @@ export function createStudioPackage(payload, actor) {
     description: payload.description || '',
     studioMessage: '',
     exportConfiguration: payload.exportConfiguration || { preset: 'press_release', watermark: false },
+    attachments: toArray(payload.attachments),
     immutable: false,
     createdBy: actor.id,
     createdAt: timestamp,
@@ -1354,6 +1360,34 @@ export function transitionStudioPackage(packageId, nextStatus, actor, payload = 
   return packageDetails(updated, actor);
 }
 
+// Deliberately bypasses packageVisibleTo/visiblePackages(actor) - the caller has already
+// authorized the actor against the *request* (assertStudioRequestParticipant for the AM
+// route, the studio_admin role gate for the Studio Admin route), and that event-based
+// visibility check doesn't recognize an Account Manager's assignment to their own request.
+export function listStudioPackagesForRequest(requestId) {
+  if (!requestId) return [];
+  return listRows('studio_pr_packages').data
+    .filter((item) => String(item.studioRequestId || '') === String(requestId))
+    .map((item) => {
+      const versions = listRows('studio_pr_package_versions').data
+        .filter((version) => String(version.packageId) === String(item.id))
+        .sort((a, b) => Number(a.versionNumber) - Number(b.versionNumber));
+      const currentVersion = versions.find((version) => String(version.id) === String(item.currentVersionId)) || versions.at(-1) || null;
+      return { ...item, versions, currentVersion };
+    })
+    .sort((a, b) => Number(a.createdAt ? Date.parse(a.createdAt) : 0) - Number(b.createdAt ? Date.parse(b.createdAt) : 0));
+}
+
+// Studio Admin's single "Send Version to Account Manager" action condenses the
+// package pipeline's three internal review gates (studio review -> studio approval ->
+// publish) into one call, since a request-scoped delivery is always reviewed and sent
+// by the same Studio Admin in one sitting rather than routed through a separate reviewer.
+export function sendStudioPackageToAccountManager(packageId, actor, payload = {}) {
+  transitionStudioPackage(packageId, 'ready_for_studio_review', actor, payload);
+  transitionStudioPackage(packageId, 'studio_approved', actor, payload);
+  return transitionStudioPackage(packageId, 'published_to_account_manager', actor, payload);
+}
+
 export function listStudioReviews(actor) {
   ensureStudioPortalSeed();
   const packages = visiblePackages(actor);
@@ -1457,6 +1491,58 @@ export function markAllStudioNotificationsRead(actor) {
     updateRows('notifications', [{ column: 'id', value: notification.id }], { readAt: nowIso() });
   }
   return { updatedCount: notifications.length };
+}
+
+function announcementAudienceIncludes(announcement, actor) {
+  const audienceType = String(announcement.audienceType || 'all_employees');
+  if (audienceType === 'selected_users') {
+    return (announcement.audienceUserIds || []).map(String).includes(String(actor.id));
+  }
+  if (audienceType === 'department') {
+    return String(announcement.department || '') === String(actor.department || '');
+  }
+  return true;
+}
+
+// Announcement notifications route through createNotification with a non-UUID
+// resourceId (dataStore announcement ids like "studio-announcement-1"), which the
+// Postgres notifications table rejects (entity_id is a uuid column) -- that write
+// fails silently today, so it cannot be used to track read state. This dedicated
+// collection is the reliable read-tracking primitive instead.
+export function listStudioAnnouncementsForEmployee(actor) {
+  const reads = listRows('studio_announcement_reads').data
+    .filter((item) => String(item.userId) === String(actor.id));
+  const readAtByAnnouncement = new Map(reads.map((item) => [String(item.announcementId), item.readAt]));
+
+  return listRows('studio_announcements').data
+    .filter((announcement) => announcement.status === 'published' && announcementAudienceIncludes(announcement, actor))
+    .map((announcement) => ({
+      id: announcement.id,
+      title: announcement.title,
+      message: announcement.message || announcement.content,
+      priority: announcement.priority || 'normal',
+      publishedAt: announcement.publishedAt,
+      isRead: readAtByAnnouncement.has(String(announcement.id)),
+      readAt: readAtByAnnouncement.get(String(announcement.id)) || null
+    }))
+    .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
+}
+
+export function markStudioAnnouncementRead(announcementId, actor) {
+  const announcement = listRows('studio_announcements', { filters: [{ column: 'id', value: announcementId }], single: true }).data;
+  if (!announcement) throw createError('Announcement not found.', 404);
+
+  const existing = listRows('studio_announcement_reads', {
+    filters: [{ column: 'announcementId', value: announcementId }, { column: 'userId', value: actor.id }],
+    single: true
+  }).data;
+  if (existing) return existing;
+
+  return insertRows('studio_announcement_reads', {
+    announcementId,
+    userId: actor.id,
+    readAt: nowIso()
+  }).data[0];
 }
 
 export function listStudioArchive(actor) {

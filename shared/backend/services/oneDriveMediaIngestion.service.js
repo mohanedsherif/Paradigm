@@ -87,6 +87,11 @@ export async function ingestOneDriveMediaItem(input = {}) {
     fileSize: input.fileSizeBytes || null,
     uploadedAt: input.uploadedAt || new Date().toISOString(),
     sha256: hashed.sha256,
+    requestId: input.requestId || input.uploadRequestId || null,
+    taskId: input.taskId || input.photographerTaskId || null,
+    mediaPhase: input.mediaPhase || (input.preEvent ? 'pre_event' : 'post_event'),
+    mediaGroup: input.mediaGroup || (['setup', 'general'].includes(String(input.categoryKey || '').toLowerCase()) ? String(input.categoryKey).toLowerCase() : null),
+    mediaType: input.mediaType || (String(input.mimeType || '').startsWith('video/') ? 'video' : 'photo'),
     metadata: {
       source: 'photographer-upload',
       photographerTaskId: input.photographerTaskId || null,

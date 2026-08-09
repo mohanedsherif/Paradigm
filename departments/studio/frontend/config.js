@@ -16,8 +16,7 @@ export const studioDepartmentConfigs = {
       ['Upload Data', '/studio/upload-data', 'Media workflow'],
       ['Publish', '/studio/publish', 'Media workflow'],
       ['Upload Activity', '/studio/uploads', 'Activity'],
-      ['Notifications', '/studio/notifications', 'Activity'],
-      ['Archive', '/studio/archive', 'Storage']
+      ['Notifications', '/studio/notifications', 'Activity']
     ],
     pages: {
       dashboard: 'Studio Dashboard',
@@ -44,13 +43,10 @@ export const studioDepartmentConfigs = {
       ['Dashboard', '/studio-admin/dashboard', 'Overview'],
       ['Studio Progress', '/studio-admin/progress', 'Overview'],
       ['Calendar', '/studio-admin/calendar', 'Overview'],
-      ['Events', '/studio-admin/events', 'Team'],
       ['Team Tasks', '/studio-admin/tasks', 'Team'],
       ['Team Management', '/studio-admin/team', 'Team'],
       ['Assign Task', '/studio-admin/tasks/assign', 'Team'],
       ['Media Library', '/studio-admin/media', 'Media Workflow'],
-      ['Review Queue', '/studio-admin/reviews', 'Media Workflow'],
-      ['Publish Packages', '/studio-admin/publications', 'Media Workflow'],
       ['Requests', '/studio-admin/requests', 'Communication'],
       ['Announcements', '/studio-admin/announcements', 'Communication'],
       ['Upload Activity', '/studio-admin/uploads', 'Operations'],
@@ -59,7 +55,6 @@ export const studioDepartmentConfigs = {
     pages: {
       dashboard: 'Studio Manager Dashboard',
       calendar: 'Calendar',
-      events: 'Studio Event Management',
       tasks: 'Studio Team Tasks',
       team: 'Studio Team Management',
       tickets: 'Tickets',
@@ -67,8 +62,6 @@ export const studioDepartmentConfigs = {
       'tasks/assign': 'Assign Studio Task',
       media: 'Studio Media Library',
       progress: 'Studio Progress',
-      reviews: 'Media and Package Review Queue',
-      publications: 'Publish Studio Packages',
       announcements: 'Studio Announcements',
       uploads: 'Studio Upload Activity',
       activity: 'Studio Activity Logs'
