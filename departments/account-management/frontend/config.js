@@ -39,6 +39,7 @@ export const accountManagerNavigation = [
     id: 'studioDelivery', label: 'Studio Delivery', labelKey: 'accountManager.groups.studioDelivery', items: [
       item('packages', 'Published Packages', '/account-manager/packages', 'account_manager.packages.view', { icon: 'packages', badge: { keys: ['packagesWaitingReview'], labelKey: 'accountManager.badges.packages' } }),
       item('studioRequests', 'Studio Requests', '/account-manager/studio-requests', 'account_manager.studio_requests.view_own', { icon: 'requests', badge: { keys: ['studioRequestsNeedInfo'], urgentKeys: ['studioRequestsNeedInfo'], labelKey: 'accountManager.badges.studioRequests' } }),
+      item('photoUpdates', 'Photo Update Requests', '/account-manager/photo-updates', 'account_manager.photo_updates.view_own', { icon: 'updates', badge: { keys: ['openPhotoUpdates'], urgentKeys: ['photoUpdatesWaitingConfirmation'], labelKey: 'accountManager.badges.photoUpdates' } }),
       item('feedback', 'Feedback', '/account-manager/feedback', 'account_manager.feedback.create', { icon: 'feedback' }),
     ]
   },
@@ -78,6 +79,7 @@ export const accountManagerNavigationBadges = {
   '/account-manager/tasks': ['activeTasks', 'overdueTasks'],
   '/account-manager/packages': ['newPublishedPackages', 'packagesWaitingReview'],
   '/account-manager/studio-requests': ['activeStudioRequests', 'studioRequestsNeedInfo'],
+  '/account-manager/photo-updates': ['openPhotoUpdates', 'photoUpdatesWaitingConfirmation'],
   '/account-manager/feedback': ['unresolvedFeedback', 'newStudioResponses'],
   '/account-manager/photography/tasks': ['activePhotographerTasks', 'overduePhotographerTasks'],
   '/account-manager/requests': ['unreadRequestActivity'],

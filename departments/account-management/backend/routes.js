@@ -168,11 +168,7 @@ import { createRateLimiter } from '../../../shared/backend/middleware/rateLimit.
 const router = Router();
 const accountManagerRoles = ['account_manager', 'account_manager_admin'];
 const accountManager = requireAnyRole(accountManagerRoles);
-// Account Manager Admin inherits the Account Manager media permissions and
-// supervises all assigned event media. Keep this role gate aligned with the
-// rest of the Account Manager portal so its secure preview URLs do not fail
-// before the permission and resource-scope checks run.
-const accountManagerMedia = requireAnyRole(accountManagerRoles);
+const accountManagerMedia = requireAnyRole(['account_manager']);
 
 router.get('/account-manager/dashboard', accountManager, requirePermission('account_manager.dashboard.view'), asyncHandler((req, res) => {
   data(res, getAccountManagerDashboard(req.user));

@@ -2,18 +2,29 @@ import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import '../config/env.js';
 import { getDatabasePool } from '../db/client.js';
-import { insertRows, listRows, flushDataStoreWrites } from '../services/dataStore.service.js';
 import { MockStorageService } from '../services/storage/MockStorageService.js';
-import {
-  enqueuePhotographerTaskOrganization,
-  getPhotographerTaskOrganizationStatus,
-  runQueuedOrganizationJob,
-} from '../services/photographerOrganization.service.js';
 
 // This suite exercises the real photographer_organization_jobs table and its
 // partial unique index, so it needs a live Postgres connection (same
 // convention as media-ai.database.integration.test.js). Skipped by default.
 const integration = process.env.RUN_DATABASE_INTEGRATION_TESTS === 'true' ? test : test.skip;
+let insertRows;
+let listRows;
+let flushDataStoreWrites;
+let enqueuePhotographerTaskOrganization;
+let getPhotographerTaskOrganizationStatus;
+let runQueuedOrganizationJob;
+
+// Avoid initializing the data store (and opening a database connection) when
+// this integration-only suite is skipped outside CI.
+if (process.env.RUN_DATABASE_INTEGRATION_TESTS === 'true') {
+  ({ insertRows, listRows, flushDataStoreWrites } = await import('../services/dataStore.service.js'));
+  ({
+    enqueuePhotographerTaskOrganization,
+    getPhotographerTaskOrganizationStatus,
+    runQueuedOrganizationJob,
+  } = await import('../services/photographerOrganization.service.js'));
+}
 
 const actor = { id: 'zz-test-org-job-admin', role: 'super_admin', permissions: ['*'] };
 const seededTaskIds = [];
