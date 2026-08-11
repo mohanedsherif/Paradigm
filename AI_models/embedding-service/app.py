@@ -1,6 +1,7 @@
 import base64
 import binascii
 import ipaddress
+import logging
 import os
 import secrets
 import socket
@@ -44,6 +45,34 @@ ALLOWED_HOST_SUFFIXES = tuple(
 )
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+logger = logging.getLogger("clip-embedding-service")
+
+if not API_KEY and not ALLOW_UNAUTHENTICATED:
+    # Fail fast rather than silently accepting requests unauthenticated or
+    # soft-failing every request with 503 once traffic arrives. Mirrors the
+    # verifyServiceStartup() fail-fast pattern used by the Node services
+    # (shared/backend/config/startup.js) for the same class of misconfiguration.
+    raise RuntimeError(
+        "FATAL: EMBEDDING_API_KEY is required. Set EMBEDDING_API_KEY, or set "
+        "ALLOW_UNAUTHENTICATED_EMBEDDING=true for local development only. "
+        "Embedding service startup aborted."
+    )
+
+logger.info(
+    "CLIP service starting service=clip model=%s pretrained=%s device=%s "
+    "precision=%s authentication=%s",
+    MODEL_NAME,
+    PRETRAINED,
+    DEVICE,
+    PRECISION,
+    "enabled" if API_KEY else "disabled(dev-only)",
+)
+if DEVICE == "cpu":
+    logger.warning(
+        "CLIP service starting service=clip event=cpu_fallback "
+        "reason=no_cuda_device_available impact=slower_inference"
+    )
 
 MODEL_TORCH_DTYPE = torch.bfloat16 if PRECISION == "bf16" else torch.float16 if PRECISION == "fp16" else torch.float32
 model_source = CHECKPOINT_PATH or MODEL_ID

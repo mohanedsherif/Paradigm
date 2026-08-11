@@ -57,15 +57,211 @@ function loadEnvFiles() {
 
 if (process.env.NODE_ENV !== 'production') loadEnvFiles();
 
-// A production process with no DATABASE_URL silently falls back to ephemeral,
-// per-instance persistence elsewhere in the stack (see dataStore.service.js).
-// Refuse to start rather than let that happen invisibly behind a passing
-// healthcheck.
-if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL) {
-  console.error(
-    'FATAL: NODE_ENV=production requires DATABASE_URL to be set. Refusing to start against ephemeral/local persistence in production.'
-  );
-  process.exit(1);
+const REAL_DEPLOYMENT_ENVIRONMENTS = new Set(['staging', 'production']);
+
+function configured(value) {
+  return String(value || '').trim();
+}
+
+function invalidEnvironment(message) {
+  const error = new Error(`FATAL: ${message} Application startup aborted.`);
+  error.code = 'ENVIRONMENT_CONFIGURATION_INVALID';
+  return error;
+}
+
+export function isRealDeployment(values = process.env) {
+  const explicitEnvironment = configured(values.PARADIGM_ENV).toLowerCase();
+  if (REAL_DEPLOYMENT_ENVIRONMENTS.has(explicitEnvironment)) return true;
+  // CI runs production-mode browser checks against loopback URLs. It is not a
+  // deploy target and must not be mistaken for staging/production solely from
+  // NODE_ENV. An explicit PARADIGM_ENV always takes precedence.
+  return values.CI !== 'true' && values.NODE_ENV === 'production';
+}
+
+export function normalizeHttpUrl(value, variableName, { requireApiPath = false } = {}) {
+  const raw = configured(value);
+  if (!raw) throw invalidEnvironment(`${variableName} is required.`);
+
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw invalidEnvironment(`${variableName} must be a valid absolute HTTP(S) URL.`);
+  }
+
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw invalidEnvironment(`${variableName} must be a valid absolute HTTP(S) URL without credentials.`);
+  }
+  if (requireApiPath && !(url.pathname === '/api' || url.pathname.startsWith('/api/'))) {
+    throw invalidEnvironment(`${variableName} must include the /api path.`);
+  }
+
+  url.pathname = url.pathname.replace(/\/+$/, '') || (requireApiPath ? '/api' : '/');
+  url.search = '';
+  url.hash = '';
+  return url.toString().replace(/\/$/, '');
+}
+
+export function validateRuntimeEnvironment(values = process.env) {
+  const realDeployment = isRealDeployment(values);
+  const paradigmEnvironment = configured(values.PARADIGM_ENV).toLowerCase();
+
+  if (!realDeployment) {
+    return { realDeployment: false, paradigmEnvironment: paradigmEnvironment || 'local' };
+  }
+  if (values.NODE_ENV !== 'production') {
+    throw invalidEnvironment('NODE_ENV must be production for staging and production deployments.');
+  }
+  if (paradigmEnvironment && !REAL_DEPLOYMENT_ENVIRONMENTS.has(paradigmEnvironment)) {
+    throw invalidEnvironment('PARADIGM_ENV must be staging or production when NODE_ENV=production.');
+  }
+  if (configured(values.PARADIGM_ENABLE_DEMO_SEED).toLowerCase() === 'true') {
+    throw invalidEnvironment('PARADIGM_ENABLE_DEMO_SEED cannot be enabled in staging or production.');
+  }
+
+  const databaseUrl = configured(values.DATABASE_URL);
+  if (!databaseUrl) throw invalidEnvironment('DATABASE_URL is required.');
+  let database;
+  try {
+    database = new URL(databaseUrl);
+  } catch {
+    throw invalidEnvironment('DATABASE_URL must be a valid PostgreSQL connection string.');
+  }
+  if (!['postgres:', 'postgresql:'].includes(database.protocol) || !database.hostname || !database.pathname || database.pathname === '/') {
+    throw invalidEnvironment('DATABASE_URL must be a valid PostgreSQL connection string.');
+  }
+
+  const storageKey = configured(values.STORAGE_ENCRYPTION_KEY);
+  // The encryption implementation derives an AES-256 key from this value.
+  // Requiring at least 32 UTF-8 bytes preserves existing deployments while
+  // preventing short placeholder/passphrase values from reaching storage code.
+  if (Buffer.byteLength(storageKey, 'utf8') < 32) {
+    throw invalidEnvironment('STORAGE_ENCRYPTION_KEY is missing or invalid (use at least 32 UTF-8 bytes).');
+  }
+
+  const frontendUrl = normalizeHttpUrl(values.FRONTEND_URL, 'FRONTEND_URL');
+  const publicApiUrl = normalizeHttpUrl(values.PUBLIC_API_URL, 'PUBLIC_API_URL', { requireApiPath: true });
+  for (const [name, url] of [['FRONTEND_URL', frontendUrl], ['PUBLIC_API_URL', publicApiUrl]]) {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname)) {
+      throw invalidEnvironment(`${name} must use a public HTTPS origin in staging and production.`);
+    }
+  }
+
+  if (paradigmEnvironment === 'staging') {
+    const productionHosts = configured(values.PARADIGM_PRODUCTION_DATABASE_HOSTS)
+      .split(',').map((host) => host.trim().toLowerCase()).filter(Boolean);
+    if (productionHosts.includes(database.hostname.toLowerCase())) {
+      throw invalidEnvironment('Staging DATABASE_URL points at a host listed in PARADIGM_PRODUCTION_DATABASE_HOSTS.');
+    }
+  }
+
+  return {
+    realDeployment: true,
+    paradigmEnvironment: paradigmEnvironment || 'production',
+    databaseUrl,
+    storageKey,
+    frontendUrl,
+    publicApiUrl
+  };
+}
+
+const runtimeValidation = validateRuntimeEnvironment();
+
+function configuredAlias(values, primaryName, legacyName) {
+  const primary = configured(values[primaryName]);
+  const legacy = configured(values[legacyName]);
+  if (primary && legacy && primary !== legacy) {
+    throw invalidEnvironment(`${primaryName} and legacy ${legacyName} are both set with different values.`);
+  }
+  return primary || legacy;
+}
+
+/**
+ * Supabase API credentials are optional in the current direct-PostgreSQL
+ * architecture, but they must form one consistent project whenever supplied.
+ * Legacy key names remain accepted to support self-hosted Supabase setups.
+ */
+export function validateSupabaseConfiguration(values = process.env, { required = false } = {}) {
+  const url = configured(values.SUPABASE_URL);
+  const publishableKey = configuredAlias(values, 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_ANON_KEY');
+  const secretKey = configuredAlias(values, 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY');
+  const jwksUrl = configured(values.SUPABASE_JWKS_URL);
+  const supplied = [url, publishableKey, secretKey, jwksUrl].filter(Boolean).length;
+
+  if (!supplied) {
+    if (required) throw invalidEnvironment('SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, and SUPABASE_JWKS_URL are required.');
+    return { configured: false, url: '', publishableKey: '', secretKey: '', jwksUrl: '', projectRef: '' };
+  }
+  if (supplied !== 4) {
+    throw invalidEnvironment('SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, and SUPABASE_JWKS_URL must be configured together.');
+  }
+  if (publishableKey.length < 20 || secretKey.length < 20) {
+    throw invalidEnvironment('Supabase publishable and secret/service keys are invalid.');
+  }
+
+  const normalizedUrl = normalizeHttpUrl(url, 'SUPABASE_URL');
+  const normalizedJwksUrl = normalizeHttpUrl(jwksUrl, 'SUPABASE_JWKS_URL');
+  const supabaseUrl = new URL(normalizedUrl);
+  const jwks = new URL(normalizedJwksUrl);
+  const expectedJwksPath = '/auth/v1/.well-known/jwks.json';
+  if (supabaseUrl.origin !== jwks.origin || jwks.pathname !== expectedJwksPath) {
+    throw invalidEnvironment('SUPABASE_JWKS_URL must be the /auth/v1/.well-known/jwks.json endpoint for SUPABASE_URL.');
+  }
+  if (isRealDeployment(values) && (supabaseUrl.protocol !== 'https:' || ['localhost', '127.0.0.1', '::1'].includes(supabaseUrl.hostname))) {
+    throw invalidEnvironment('SUPABASE_URL must use a public HTTPS origin in staging and production.');
+  }
+
+  const hostedProject = supabaseUrl.hostname.match(/^([a-z0-9-]+)\.supabase\.co$/i)?.[1] || '';
+  const databaseUrl = configured(values.DATABASE_URL);
+  let databaseProject = '';
+  if (databaseUrl) {
+    try {
+      databaseProject = new URL(databaseUrl).hostname.match(/^db\.([a-z0-9-]+)\.supabase\.co$/i)?.[1] || '';
+    } catch {
+      // DATABASE_URL has its own validation in validateRuntimeEnvironment.
+    }
+  }
+  if (hostedProject && databaseProject && hostedProject !== databaseProject) {
+    throw invalidEnvironment('SUPABASE_URL and DATABASE_URL identify different Supabase projects.');
+  }
+  const configuredProjectRef = configured(values.PARADIGM_SUPABASE_PROJECT_REF);
+  if (configuredProjectRef && hostedProject && configuredProjectRef !== hostedProject) {
+    throw invalidEnvironment('PARADIGM_SUPABASE_PROJECT_REF does not match the SUPABASE_URL project reference.');
+  }
+  const forbiddenProjectRefs = configured(values.PARADIGM_FORBIDDEN_SUPABASE_PROJECT_REFS)
+    .split(',').map((reference) => reference.trim()).filter(Boolean);
+  if (hostedProject && forbiddenProjectRefs.includes(hostedProject)) {
+    throw invalidEnvironment('SUPABASE_URL points to a project forbidden for this deployment environment.');
+  }
+
+  return {
+    configured: true,
+    url: normalizedUrl,
+    publishableKey,
+    secretKey,
+    jwksUrl: normalizedJwksUrl,
+    projectRef: hostedProject || configuredProjectRef
+  };
+}
+
+const supabaseValidation = validateSupabaseConfiguration();
+
+function normalizeOptionalHttpUrl(value) {
+  const raw = configured(value);
+  if (!raw) return '';
+  try {
+    return new URL(raw).toString().replace(/\/$/, '');
+  } catch {
+    return raw;
+  }
+}
+
+function defaultCookieSameSite(validation) {
+  if (!validation.realDeployment) return 'lax';
+  const frontendOrigin = new URL(validation.frontendUrl).origin;
+  const apiOrigin = new URL(validation.publicApiUrl).origin;
+  return frontendOrigin === apiOrigin ? 'lax' : 'none';
 }
 
 // Single source of truth for "should this process talk to Postgres or the
@@ -74,7 +270,7 @@ if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL) {
 // and a local/in-memory path should import this instead of re-checking
 // NODE_ENV, so a misconfigured NODE_ENV can't silently strand a real
 // DATABASE_URL-backed deployment on ephemeral storage.
-export const usingPostgres = Boolean(process.env.DATABASE_URL);
+export const usingPostgres = Boolean(configured(process.env.DATABASE_URL));
 
 export const env = {
   // Keep the default aligned with the Vite development proxy and local API client.
@@ -82,21 +278,26 @@ export const env = {
   port: Number(process.env.PORT) || 3001,
   host: process.env.HOST || '0.0.0.0',
   frontendDist: path.resolve(__dirname, '../../../frontend/dist'),
-  frontendUrl: process.env.FRONTEND_URL || 'https://paradigm-frontend-production.up.railway.app',
-  publicApiUrl: process.env.PUBLIC_API_URL || 'https://paradigm-backend-production.up.railway.app',
+  realDeployment: runtimeValidation.realDeployment,
+  paradigmEnvironment: runtimeValidation.paradigmEnvironment,
+  frontendUrl: runtimeValidation.frontendUrl || normalizeOptionalHttpUrl(process.env.FRONTEND_URL),
+  publicApiUrl: runtimeValidation.publicApiUrl || normalizeOptionalHttpUrl(process.env.PUBLIC_API_URL),
   databaseUrl: process.env.DATABASE_URL || '',
-  supabaseUrl: process.env.SUPABASE_URL || '',
-  supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY || '',
+  supabase: supabaseValidation,
+  supabaseUrl: supabaseValidation.url,
+  supabasePublishableKey: supabaseValidation.publishableKey,
   // Server-only. Never serialize this value or pass it to frontend code.
-  supabaseSecretKey: process.env.SUPABASE_SECRET_KEY || '',
-  supabaseJwksUrl: process.env.SUPABASE_JWKS_URL || '',
+  supabaseSecretKey: supabaseValidation.secretKey,
+  supabaseJwksUrl: supabaseValidation.jwksUrl,
+  // APP_ENCRYPTION_KEY is intentionally not accepted in real deployments: the
+  // documented STORAGE_ENCRYPTION_KEY must be present before boot.
   secureStorageKey: process.env.STORAGE_ENCRYPTION_KEY || process.env.APP_ENCRYPTION_KEY || '',
   auth: {
     sessionTtlMs: Number(process.env.AUTH_SESSION_TTL_MS) || 8 * 60 * 60 * 1000,
     rememberSessionTtlMs: Number(process.env.AUTH_REMEMBER_SESSION_TTL_MS) || 30 * 24 * 60 * 60 * 1000,
     sessionCookieName: process.env.AUTH_SESSION_COOKIE_NAME || 'paradigm_session',
     cookieSecure: process.env.AUTH_COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production',
-    cookieSameSite: process.env.AUTH_COOKIE_SAME_SITE || (process.env.NODE_ENV === 'production' ? 'none' : 'lax'),
+    cookieSameSite: process.env.AUTH_COOKIE_SAME_SITE || defaultCookieSameSite(runtimeValidation),
     loginMaxAttempts: Number(process.env.AUTH_LOGIN_MAX_ATTEMPTS) || 5,
     loginWindowMs: Number(process.env.AUTH_LOGIN_WINDOW_MS) || 15 * 60 * 1000,
     loginBlockMs: Number(process.env.AUTH_LOGIN_BLOCK_MS) || 15 * 60 * 1000,
@@ -164,6 +365,24 @@ export const env = {
   }
 };
 
+export function logStartupConfiguration(service) {
+  const frontendOrigin = env.frontendUrl ? new URL(env.frontendUrl).origin : 'not configured';
+  const publicApi = env.publicApiUrl || 'not configured';
+  console.log(JSON.stringify({
+    service,
+    event: 'startup_configuration_validated',
+    environment: env.paradigmEnvironment,
+    nodeEnv: process.env.NODE_ENV || 'development',
+    database: usingPostgres ? 'configured' : 'local development adapter',
+    storageEncryption: env.secureStorageKey ? 'configured' : 'not configured',
+    supabase: env.supabase.configured ? 'configured' : 'not configured',
+    supabaseProjectRef: env.supabase.projectRef || undefined,
+    frontendOrigin,
+    publicApiUrl: publicApi,
+    demoSeed: configured(process.env.PARADIGM_ENABLE_DEMO_SEED).toLowerCase() === 'true' ? 'enabled' : 'disabled'
+  }));
+}
+
 export function getMicrosoftStorageConfig({ requireWriteTarget = false } = {}) {
   const config = {
     ...env.microsoft,
@@ -180,6 +399,13 @@ export function getMicrosoftStorageConfig({ requireWriteTarget = false } = {}) {
   }
   if (!['client_secret', 'certificate', 'managed_identity'].includes(authMode)) {
     errors.push('MICROSOFT_AUTH_MODE must be client_secret, certificate, or managed_identity.');
+  }
+  // certificate/managed_identity are declared modes but have no working token
+  // acquisition implementation yet (see microsoftGraph.service.js). Fail at
+  // startup/config-read time instead of letting the first Graph call surface
+  // a confusing 501 deep in a photographer upload or worker cycle.
+  if (authMode === 'certificate' || authMode === 'managed_identity') {
+    errors.push(`MICROSOFT_AUTH_MODE=${authMode} is not yet implemented in this runtime. Use MICROSOFT_AUTH_MODE=client_secret.`);
   }
   if (requireWriteTarget && !config.driveId && !config.libraryName) {
     errors.push('Configure MICROSOFT_DRIVE_ID or MICROSOFT_LIBRARY_NAME before write operations.');

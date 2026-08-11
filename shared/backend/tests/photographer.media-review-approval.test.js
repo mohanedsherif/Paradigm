@@ -55,3 +55,31 @@ test('human review preserves the AI result and only moves approved media during 
   assert.equal(retried.organized, 0);
   assert.equal(retried.skipped, 1, 'a repeated click must not duplicate or rename a finalized file');
 });
+
+test('final organization persists staged category choices and approves them in one operation', async () => {
+  const actor = { id: 'staged-review-admin', role: 'super_admin', permissions: ['*'] };
+  insertRows('clients', { id: 'staged-review-client', name: 'Orange' });
+  insertRows('events', { id: 'staged-review-event', clientId: 'staged-review-client', name: 'Launch Event', eventDate: '2026-08-21', location: 'Cairo' });
+  insertRows('photographer_tasks', { id: 'staged-review-task', clientId: 'staged-review-client', eventId: 'staged-review-event', status: 'under_review', eventDate: '2026-08-21', location: 'Cairo' });
+  insertRows('photographer_upload_requests', { id: 'staged-review-request', photographer_task_id: 'staged-review-task' });
+  insertRows('photographer_submissions', { id: 'staged-review-submission', upload_request_id: 'staged-review-request' });
+
+  const storage = new MockStorageService();
+  const inspection = await storage.ensureRootFolder();
+  const staging = await storage.ensureFolder(inspection.drive.id, inspection.targetRoot.id, 'Staging');
+  const uploaded = await storage.uploadSmallFile(inspection.drive.id, staging.id, 'A13A5000.JPG', Buffer.from('image'));
+  insertRows('media_files', {
+    id: 'staged-review-media', submission_id: 'staged-review-submission', drive_id: inspection.drive.id, drive_item_id: uploaded.id,
+    parent_drive_item_id: staging.id, original_filename: 'A13A5000.JPG', stored_filename: 'A13A5000.JPG', upload_status: 'completed', category_key: 'setup',
+  });
+
+  const organized = await approveAndOrganizeAccountManagerPhotographyMedia(actor, 'staged-review-task', {
+    categoryByMediaId: { 'staged-review-media': 'backdrop' }
+  }, { storageService: storage });
+  const file = listRows('media_files', { filters: [{ column: 'id', value: 'staged-review-media' }], single: true }).data;
+
+  assert.equal(organized.organized, 1);
+  assert.equal(file.review_status, 'SEARCHABLE');
+  assert.equal(file.reviewed_category, 'backdrop');
+  assert.equal(file.final_category, 'backdrop');
+});

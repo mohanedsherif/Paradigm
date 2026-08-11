@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { env } from '../config/env.js';
 import { insertRows, listRows, updateRows } from './dataStore.service.js';
 import { writeAuditLog } from './audit.service.js';
 import { createNotification } from './notification.service.js';
@@ -246,6 +247,11 @@ function ensureStudioPortalSeed() {
   // Portal reads must be side-effect free in every normal environment. Demo
   // records are available only when a developer explicitly opts in.
   if (String(process.env.PARADIGM_ENABLE_DEMO_SEED || '').toLowerCase() !== 'true') return;
+  // Configuration validation blocks this before boot. Keep this check at the
+  // execution point as a second guard for embedded callers and future scripts.
+  if (env.realDeployment) {
+    throw new Error('PARADIGM_ENABLE_DEMO_SEED cannot run in staging or production.');
+  }
 
   if (listRows('studio_media_assets').data.length > 0) {
     const hasPublishedPackage = listRows('studio_pr_packages').data.some((item) => (

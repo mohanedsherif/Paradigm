@@ -58,6 +58,15 @@ test('Admin frontend uses one summary endpoint and contains no public chat workf
   assert.doesNotMatch(`${config}\n${api}\n${pages}`, /public chat|chat room|direct message/i);
 });
 
+test('Admin photography monitoring keeps light-mode titles and table labels readable', () => {
+  const css = source('app/frontend/styles.css');
+  const pages = source('departments/account-management/frontend/pages/AccountManagerAdminMonitoringPages.jsx');
+  assert.match(css, /\.account-manager-admin-page \.portal-page__intro h2,[\s\S]*?color:\s*var\(--text\);/);
+  assert.match(pages, /humanize\(key\.replace\(\/\(\[a-z\\d\]\)\(\[A-Z\]\)\/g, '\$1 \$2'\)\)/);
+  assert.match(pages, /export function AccountManagerAdminMonitoringPage[\s\S]*?if \(type === 'studioRequests'\)[\s\S]*?return <AccountManagerAdminStandardMonitoringPage/);
+  assert.doesNotMatch(pages, /function AccountManagerAdminStandardMonitoringPage[\s\S]*?if \(type === 'studioRequests'\)/);
+});
+
 test('navigation summary is a single scoped aggregate with no raw records', () => {
   const summary = service.getAccountManagerAdminNavigationSummary(admin);
   for (const key of ['activeTeamTasks', 'overdueTeamTasks', 'studioRequestsNeedResponse', 'packagesWaitingReview', 'failedUploads', 'unreadNotifications']) assert.equal(typeof summary[key], 'number');

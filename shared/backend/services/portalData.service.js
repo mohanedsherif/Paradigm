@@ -3,7 +3,7 @@ import { getMediaWorkspace } from './mediaWorkspace.service.js';
 import { writeAuditLog } from './audit.service.js';
 import { getManagedRoles, getRolePermissions, roles, toSafeUser } from '../config/permissions.js';
 import { hashPassword } from './password.service.js';
-import { sendTaskAssignmentEmail } from './microsoftMail.service.js';
+import { dispatchTaskAssignmentNotification, dispatchTaskUnassignedNotification } from './notificationDispatch.service.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -246,37 +246,14 @@ function resolveTaskAssignee(userId) {
   return assignee;
 }
 
-function triggerTaskAssignmentEmail({ task, assignee, actor, mode }) {
-  void sendTaskAssignmentEmail({ task, assignee, actor, mode })
-    .then((result) => {
-      if (result?.skipped) {
-        writeAuditLog({
-          actorUserId: actor?.id || null,
-          action: 'tasks.email.skipped',
-          resource: `tasks/${task.id}`,
-          status: 'info',
-          detail: `Task email was skipped for ${assignee?.email || 'unknown recipient'}: ${result.reason}.`
-        });
-        return;
-      }
-
-      writeAuditLog({
-        actorUserId: actor?.id || null,
-        action: 'tasks.email.sent',
-        resource: `tasks/${task.id}`,
-        status: 'success',
-        detail: `Task email was queued for ${assignee?.email || 'unknown recipient'}.`
-      });
-    })
-    .catch((error) => {
-      writeAuditLog({
-        actorUserId: actor?.id || null,
-        action: 'tasks.email.failed',
-        resource: `tasks/${task.id}`,
-        status: 'error',
-        detail: error.message
-      });
-    });
+function resolveTaskRelations(payload) {
+  const client = payload.relatedClientId
+    ? listRows('clients', { filters: [{ column: 'id', value: payload.relatedClientId }], single: true }).data
+    : null;
+  const event = payload.relatedEventId
+    ? listRows('events', { filters: [{ column: 'id', value: payload.relatedEventId }], single: true }).data
+    : null;
+  return { client, event };
 }
 
 export function createTask(payload, actor, defaults = {}) {
@@ -307,12 +284,8 @@ export function createTask(payload, actor, defaults = {}) {
   });
 
   if (assignee) {
-    triggerTaskAssignmentEmail({
-      task,
-      assignee,
-      actor,
-      mode: 'assigned'
-    });
+    const { client, event } = resolveTaskRelations(payload);
+    void dispatchTaskAssignmentNotification({ task, assignee, actor, mode: 'assigned', client, event });
   }
 
   return task;
@@ -369,12 +342,12 @@ export function updateAdminAssignedTask(taskId, payload, actor) {
   const updated = updateTask(taskId, patch, actor);
 
   if (nextAssignee && Number(nextAssignee.id) !== Number(current.assigneeUserId)) {
-    triggerTaskAssignmentEmail({
-      task: updated,
-      assignee: nextAssignee,
-      actor,
-      mode: 'reassigned'
-    });
+    const { client, event } = resolveTaskRelations({ ...current, ...payload });
+    void dispatchTaskAssignmentNotification({ task: updated, assignee: nextAssignee, actor, mode: 'reassigned', client, event });
+    if (current.assigneeUserId) {
+      const previousAssignee = listRows('users', { filters: [{ column: 'id', value: Number(current.assigneeUserId) }], single: true }).data;
+      if (previousAssignee) void dispatchTaskUnassignedNotification({ task: updated, previousAssignee, actor });
+    }
   }
 
   return updated;

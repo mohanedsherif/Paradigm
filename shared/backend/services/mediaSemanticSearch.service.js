@@ -22,7 +22,7 @@ export function assertInternalSemanticMediaAccess(actor) {
   }
 }
 
-function clampLimit(limit) {
+export function clampLimit(limit) {
   const value = Number(limit || 50);
   if (!Number.isFinite(value)) return 50;
   return Math.min(Math.max(Math.trunc(value), 1), 100);
@@ -44,7 +44,7 @@ function oneDriveWebUrl(row) {
   return metadata.webUrl || metadata.oneDriveWebUrl || metadata.web_url || '';
 }
 
-function toResult(row, actor) {
+export function toResult(row, actor) {
   const previewUrl = createSignedMediaAccessPath(row.media_id, 'preview', actor);
   const downloadUrl = createSignedMediaAccessPath(row.media_id, 'download', actor);
   return {
@@ -96,7 +96,7 @@ function toResult(row, actor) {
   };
 }
 
-function cleanOptional(value, maxLength = 200) {
+export function cleanOptional(value, maxLength = 200) {
   const text = String(value || '').trim();
   if (text.length > maxLength) {
     const error = new Error('Search filter is too long.');
@@ -107,7 +107,7 @@ function cleanOptional(value, maxLength = 200) {
   return text || null;
 }
 
-function cleanDate(value) {
+export function cleanDate(value) {
   const text = cleanOptional(value, 10);
   if (text && !/^\d{4}-\d{2}-\d{2}$/.test(text)) {
     const error = new Error('Date filters must use YYYY-MM-DD.');
@@ -118,7 +118,7 @@ function cleanDate(value) {
   return text;
 }
 
-function cleanIntegerFilter(value, { min, max, label }) {
+export function cleanIntegerFilter(value, { min, max, label }) {
   if (value === undefined || value === null || value === '') return null;
   const number = Number(value);
   if (!Number.isInteger(number) || number < min || number > max) {

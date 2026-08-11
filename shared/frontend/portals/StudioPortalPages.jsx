@@ -1080,39 +1080,6 @@ function NotesPage() {
   );
 }
 
-function NotificationsPage() {
-  const { data: notifications, loading, error, refresh } = useStudioResource('studio/notifications', []);
-
-  async function markAll() {
-    await postPortalResource('studio/notifications/read-all');
-    await refresh();
-  }
-
-  async function markOne(notification) {
-    await postPortalResource(`studio/notifications/${notification.id}/read`);
-    await refresh();
-  }
-
-  if (loading) return <LoadingState label="Loading notifications" />;
-  if (error) return <EmptyState title="Unable to load notifications" message={error} />;
-
-  return (
-    <section className="studio-workspace studio-portal">
-      <Panel eyebrow="Inbox" title="Studio notifications" actions={<button type="button" onClick={markAll}>Mark all read</button>}>
-        <div className="studio-compact-list">
-          {notifications.map((notification) => (
-            <article key={notification.id} className={`studio-list-card studio-list-card--wide ${notification.readAt ? '' : 'studio-list-card--unread'}`}>
-              <div><strong>{notification.title}</strong><span>{notification.message} / {formatDateTime(notification.createdAt)}</span></div>
-              <StatusChip value={notification.type} />
-              {!notification.readAt ? <button type="button" onClick={() => markOne(notification)}>Mark read</button> : null}
-            </article>
-          ))}
-        </div>
-      </Panel>
-    </section>
-  );
-}
-
 export function StudioPortalPage({ slug, uploadActivityEndpoint = 'studio/uploads' }) {
   if (slug === 'dashboard') return <StudioEmployeeDashboardPage />;
   if (slug === 'tasks') return <StudioTasksPage />;
@@ -1125,7 +1092,6 @@ export function StudioPortalPage({ slug, uploadActivityEndpoint = 'studio/upload
   if (slug === 'publish') return <PackagesPage mode="publish" />;
   if (slug === 'reviews') return <ReviewsPage />;
   if (slug === 'notes') return <NotesPage />;
-  if (slug === 'notifications') return <NotificationsPage />;
   if (slug === 'archive') return <StudioMediaPage mode="archive" />;
   return null;
 }

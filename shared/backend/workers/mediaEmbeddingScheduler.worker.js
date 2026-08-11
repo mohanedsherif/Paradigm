@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import '../config/env.js';
+import { env } from '../config/env.js';
+import { verifyServiceStartup } from '../config/startup.js';
 import { syncOneDriveMediaToPostgres } from '../services/oneDriveMediaIngestion.service.js';
 import { ingestCompletedPhotographerUploads } from '../services/photographerMediaIngestion.service.js';
 import { runEmbeddingBackfill } from '../scripts/media-embeddings-cli.js';
@@ -8,6 +9,10 @@ import { embedText, getEmbeddingHealth } from '../services/clipEmbedding.service
 import { listRows, updateRows } from '../services/dataStore.service.js';
 import { getDatabasePool } from '../db/client.js';
 import { registerGracefulShutdown } from '../utils/gracefulShutdown.js';
+import { recordSystemLog } from '../services/systemLog.service.js';
+import { heartbeat, newWorkerId } from '../services/automationQueue.service.js';
+
+const workerId = newWorkerId();
 
 function numberEnv(name, fallback) {
   const value = Number(process.env[name]);
@@ -88,6 +93,7 @@ async function refreshPhotographerTaskProcessingState() {
 }
 
 async function runCycle() {
+  await heartbeat('media-embedding-scheduler', workerId);
   const startedAt = new Date().toISOString();
   console.log(JSON.stringify({ worker: 'media-embedding-scheduler', event: 'cycle_started', startedAt }));
 
@@ -130,6 +136,13 @@ async function runCycle() {
 }
 
 async function main() {
+  await verifyServiceStartup({ service: 'media-worker', requireMicrosoftStorage: true });
+  await heartbeat('media-embedding-scheduler', workerId);
+  const heartbeatInterval = setInterval(() => {
+    void heartbeat('media-embedding-scheduler', workerId, 'HEALTHY').catch((error) => {
+      void recordSystemLog({ level: 'WARN', category: 'WORKER_ERROR', service: 'media-worker', action: 'heartbeat.failed', message: 'Media worker heartbeat failed.', error, workerName: 'media-embedding-scheduler' });
+    });
+  }, 30_000);
   try {
     const health = await getEmbeddingHealth();
     const probe = await embedText('production readiness probe');
@@ -142,6 +155,7 @@ async function main() {
       embeddingLength: probe.embedding.length,
     }));
   } catch (error) {
+    await recordSystemLog({ level: 'ERROR', category: 'EMBEDDING_ERROR', service: 'media-worker', action: 'clip.readiness_failed', message: 'Embedding service readiness check failed.', error, workerName: 'media-embedding-scheduler', integrationName: 'OpenCLIP' });
     console.error(JSON.stringify({
       worker: 'media-embedding-scheduler',
       event: 'clip_readiness_failed',
@@ -153,6 +167,7 @@ async function main() {
         ? error.cause.errors.map((cause) => ({ code: cause.code, address: cause.address, port: cause.port }))
         : undefined,
     }));
+    if (env.realDeployment) throw error;
   }
   await runCycle();
   if (booleanEnv('MEDIA_WORKER_RUN_ONCE', false)) return;
@@ -160,6 +175,7 @@ async function main() {
   let currentCycle = Promise.resolve();
   const intervalId = setInterval(() => {
     currentCycle = runCycle().catch((error) => {
+      void recordSystemLog({ level: 'ERROR', category: 'WORKER_ERROR', service: 'media-worker', action: 'cycle.failed', message: 'Media worker cycle failed.', error, workerName: 'media-embedding-scheduler' });
       console.error(JSON.stringify({
         worker: 'media-embedding-scheduler',
         event: 'cycle_failed',
@@ -172,6 +188,7 @@ async function main() {
   registerGracefulShutdown({
     name: 'media-embedding-scheduler',
     onShutdown: async () => {
+      clearInterval(heartbeatInterval);
       clearInterval(intervalId);
       await currentCycle;
     }
@@ -179,6 +196,7 @@ async function main() {
 }
 
 main().catch((error) => {
+  void recordSystemLog({ level: 'CRITICAL', category: 'WORKER_ERROR', service: 'media-worker', action: 'worker.crashed', message: 'Media worker crashed.', error, workerName: 'media-embedding-scheduler' });
   console.error(error);
   process.exitCode = 1;
 });

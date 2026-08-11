@@ -62,11 +62,14 @@ import {
   extendAccountManagerPhotographerTaskLink,
   getAccountManagerPhotographerTaskWithAi,
   getAccountManagerPhotographerUpload,
+  getAccountManagerPhotographyMediaThumbnail,
+  getAccountManagerPhotographyTaskMediaSummary,
   getAccountManagerPhotographyUploadActivity,
   getAccountManagerProposal,
   getAccountManagerTeamMember,
   listAccountManagerPhotographerTaskMessages,
   listAccountManagerPhotographerTasks,
+  listAccountManagerPhotographyTaskMedia,
   listAccountManagerPhotographyUploadCategories,
   listAccountManagerProposals,
   listAccountManagerTeam,
@@ -83,6 +86,10 @@ import {
   updateAccountManagerProposal,
   uploadAccountManagerPhotographyEventFileChunk
 } from '../../../shared/backend/services/accountManagerCommercial.service.js';
+import {
+  enqueuePhotographerTaskOrganization,
+  getPhotographerTaskOrganizationStatus
+} from '../../../shared/backend/services/photographerOrganization.service.js';
 import {
   approveAccountManagerPackage,
   approveAccountManagerPackageItem,
@@ -148,6 +155,7 @@ import {
   retryAccountManagerAdminUpload,
   retryAccountManagerAdminPhotographerTask,
   remindAccountManagerPackageReviewer,
+  searchAccountManagerAdminMediaSemantically,
   updateAccountManagerAdminAnnouncement,
   updateAccountManagerAdminClient,
   updateAccountManagerAdminEvent,
@@ -155,11 +163,16 @@ import {
   updateAccountManagerAdminTeamMember,
 } from '../../../shared/backend/services/accountManagerAdmin.service.js';
 import { searchOneDriveMedia } from '../../../shared/backend/services/oneDriveMediaSearch.service.js';
+import { createRateLimiter } from '../../../shared/backend/middleware/rateLimit.middleware.js';
 
 const router = Router();
 const accountManagerRoles = ['account_manager', 'account_manager_admin'];
 const accountManager = requireAnyRole(accountManagerRoles);
-const accountManagerMedia = requireAnyRole(['account_manager']);
+// Account Manager Admin inherits the Account Manager media permissions and
+// supervises all assigned event media. Keep this role gate aligned with the
+// rest of the Account Manager portal so its secure preview URLs do not fail
+// before the permission and resource-scope checks run.
+const accountManagerMedia = requireAnyRole(accountManagerRoles);
 
 router.get('/account-manager/dashboard', accountManager, requirePermission('account_manager.dashboard.view'), asyncHandler((req, res) => {
   data(res, getAccountManagerDashboard(req.user));
@@ -445,6 +458,10 @@ router.post('/account-manager/photo-update-requests', accountManager, requirePer
 
 const accountManagerAdmin = requireAnyRole(['account_manager_admin']);
 const adminGet = (path, permission, handler) => router.get(path, accountManagerAdmin, requirePermission(permission), asyncHandler(async (req, res) => data(res, await handler(req))));
+// CLIP text-embedding + pgvector search is far more expensive than the other
+// admin-portal reads above, so it gets its own bound in addition to the
+// permission check.
+const adminSemanticSearchRateLimiter = createRateLimiter({ scope: 'account-manager-admin-semantic-search', windowMs: 60_000, max: 60 });
 
 adminGet('/account-manager-admin/navigation-summary', 'account_manager_admin.navigation_summary.view', (req) => getAccountManagerAdminNavigationSummary(req.user));
 adminGet('/account-manager-admin/dashboard', 'account_manager_admin.dashboard.view', (req) => getAccountManagerAdminDashboard(req.user));
@@ -498,6 +515,28 @@ adminGet('/account-manager-admin/media/search', 'account_manager_admin.media.vie
   includeDescendants: true,
   imagesOnly: true,
 }));
+router.get(
+  '/account-manager-admin/media/search/semantic',
+  adminSemanticSearchRateLimiter,
+  accountManagerAdmin,
+  requirePermission('account_manager_admin.media.view_department'),
+  asyncHandler(async (req, res) => data(res, await searchAccountManagerAdminMediaSemantically(req.user, {
+    query: req.query.q,
+    limit: req.query.limit,
+    category: req.query.category,
+    location: req.query.location,
+    dateFrom: req.query.dateFrom,
+    dateTo: req.query.dateTo,
+    fileType: req.query.fileType,
+    mediaPhase: req.query.mediaPhase,
+    mediaGroup: req.query.mediaGroup,
+    mediaType: req.query.mediaType,
+    approvalStatus: req.query.approvalStatus,
+    designVersion: req.query.designVersion,
+    year: req.query.year,
+    month: req.query.month,
+  }))),
+);
 adminGet('/account-manager-admin/studio-requests', 'account_manager_admin.studio_requests.view_all', (req) => listAccountManagerAdminStudioRequests(req.user, req.query));
 adminGet('/account-manager-admin/studio-requests/:requestId', 'account_manager_admin.studio_requests.view_all', (req) => getAccountManagerAdminStudioRequest(req.user, req.params.requestId));
 router.post('/account-manager-admin/studio-requests/:requestId/escalate', accountManagerAdmin, requirePermission('account_manager_admin.studio_requests.escalate'), asyncHandler((req, res) => data(res, escalateAccountManagerAdminStudioRequest(req.user, req.params.requestId, req.body || {}))));
@@ -508,7 +547,14 @@ router.post('/account-manager-admin/packages/:packageId/reassign-reviewer', acco
 adminGet('/account-manager-admin/photo-updates', 'account_manager_admin.photo_updates.view_all', (req) => listAccountManagerAdminPhotoUpdates(req.user, req.query));
 adminGet('/account-manager-admin/photo-updates/:requestId', 'account_manager_admin.photo_updates.view_all', (req) => getAccountManagerAdminPhotoUpdate(req.user, req.params.requestId));
 adminGet('/account-manager-admin/photographer-tasks', 'account_manager_admin.photographer_tasks.view_all', (req) => listAccountManagerAdminPhotographerTasks(req.user, req.query));
-adminGet('/account-manager-admin/photographer-tasks/:taskId', 'account_manager_admin.photographer_tasks.view_all', (req) => getAccountManagerAdminPhotographerTask(req.user, req.params.taskId));
+// The detail response intentionally omits the full media[] array — a large
+// event can have thousands of high-resolution photos, and shipping them all
+// in one response is exactly the payload-size problem this route used to
+// have. Use GET .../media (paginated) and GET .../media-summary instead.
+adminGet('/account-manager-admin/photographer-tasks/:taskId', 'account_manager_admin.photographer_tasks.view_all', async (req) => {
+  const { media, ...detail } = await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  return { ...detail, mediaCount: Array.isArray(media) ? media.length : 0 };
+});
 router.post('/account-manager-admin/photographer-tasks/:taskId/media/category', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler(async (req, res) => {
   data(res, await changeAccountManagerPhotographyMediaCategory(req.user, req.params.taskId, req.body || {}));
 }));
@@ -526,6 +572,28 @@ router.get('/account-manager-admin/photographer-tasks/:taskId/media/:mediaId/pre
   const reference = await getAccountManagerMediaAccess(req.user, `raw:${req.params.mediaId}`, 'preview');
   res.setHeader('Cache-Control', 'private, no-store');
   res.redirect(302, reference.url);
+}));
+router.get('/account-manager-admin/photographer-tasks/:taskId/media/:mediaId/thumbnail', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.view_all'), asyncHandler(async (req, res) => {
+  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  const thumbnail = await getAccountManagerPhotographyMediaThumbnail(req.user, req.params.taskId, req.params.mediaId, req.query.size);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.redirect(302, thumbnail.url);
+}));
+router.get('/account-manager-admin/photographer-tasks/:taskId/media', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.view_all'), asyncHandler(async (req, res) => {
+  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  data(res, await listAccountManagerPhotographyTaskMedia(req.user, req.params.taskId, req.query));
+}));
+router.get('/account-manager-admin/photographer-tasks/:taskId/media-summary', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.view_all'), asyncHandler(async (req, res) => {
+  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  data(res, getAccountManagerPhotographyTaskMediaSummary(req.user, req.params.taskId));
+}));
+router.post('/account-manager-admin/photographer-tasks/:taskId/organize', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler(async (req, res) => {
+  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  data(res, await enqueuePhotographerTaskOrganization(req.user, req.params.taskId, req.body || {}), 202);
+}));
+router.get('/account-manager-admin/photographer-tasks/:taskId/organization-status', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.view_all'), asyncHandler(async (req, res) => {
+  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  data(res, await getPhotographerTaskOrganizationStatus(req.user, req.params.taskId));
 }));
 router.post('/account-manager-admin/photographer-tasks/:taskId/link/regenerate', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler(async (req, res) => data(res, await regenerateAccountManagerAdminPhotographerTaskLink(req.user, req.params.taskId))));
 router.post('/account-manager-admin/photographer-tasks/:taskId/link/revoke', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler((req, res) => data(res, revokeAccountManagerAdminPhotographerTaskLink(req.user, req.params.taskId))));

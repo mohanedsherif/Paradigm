@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { resolveApiAssetUrl } from '@shared/services/api.js';
 import { OneDriveMediaLibraryPage } from '@shared/portals/StudioAdminPages.jsx';
 import { accountManagerAdminApi, adminItems } from '../services/accountManagerAdminApi.js';
+import { PhotographerTaskReviewPage } from './PhotographerTaskReviewPage.jsx';
 import { AdminActionMessage, AdminFilters, AdminPage, AdminResourceState, AdminSection, AdminStatus, AdminSummaryCards, AdminTable, humanize, useAdminAction, useAdminResource } from '../components/AccountManagerAdminUi.jsx';
 
 const definitions = {
@@ -86,29 +86,27 @@ function AccountManagerAdminStudioRequestsPage({ resourceId }) {
 }
 
 export function AccountManagerAdminMonitoringPage({ type, resourceId }) {
-  const { t } = useTranslation(); const navigate = useNavigate(); const definition = definitions[type];
   if (type === 'studioRequests') return <AccountManagerAdminStudioRequestsPage resourceId={resourceId} />;
+  if (type === 'photographerTasks' && resourceId) return <PhotographerTaskReviewPage taskId={resourceId} />;
   if (type === 'media') return <OneDriveMediaLibraryPage
     searchMedia={accountManagerAdminApi.searchOneDriveMedia}
-    searchSemantic={null}
+    searchSemantic={accountManagerAdminApi.searchSemanticMedia}
     imagesOnly
     eyebrow="Account Management Admin / OneDrive"
     title="Event Media Library"
-    subtitle="Search and browse the connected OneDrive for media across your department's events."
+    subtitle="Search your department's event photos by description, category, location, or date."
   />;
+  return <AccountManagerAdminStandardMonitoringPage type={type} resourceId={resourceId} />;
+}
+
+function AccountManagerAdminStandardMonitoringPage({ type, resourceId }) {
+  const { t } = useTranslation(); const navigate = useNavigate(); const definition = definitions[type];
   const [search, setSearch] = useState(''); const [query, setQuery] = useState('');
-  const [reassignTo, setReassignTo] = useState('');
-  const [selectedMedia, setSelectedMedia] = useState([]);
-  const [reviewCategory, setReviewCategory] = useState('');
-  const [showOrganizeConfirmation, setShowOrganizeConfirmation] = useState(false);
-  const [openCategory, setOpenCategory] = useState('');
-  const [previewMedia, setPreviewMedia] = useState(null);
-  const [draggedMediaId, setDraggedMediaId] = useState('');
   const resource = useAdminResource(() => resourceId && detailLoaders[type] ? detailLoaders[type](resourceId) : definition.loader({ search: query, pageSize: 100 }), `${type}:${resourceId || query}`);
   const action = useAdminAction();
   const columns = definition.columns.map((key) => ({
     key,
-    label: humanize(key),
+    label: humanize(key.replace(/([a-z\d])([A-Z])/g, '$1 $2')),
     render: ['status', 'priority', 'approvalState', 'oneDriveStatus'].includes(key)
       ? (value) => <AdminStatus value={value} />
       : key === 'progress'
@@ -120,116 +118,6 @@ export function AccountManagerAdminMonitoringPage({ type, resourceId }) {
   const rows = adminItems(resource.data);
   const onOpen = ['clients', 'events', 'studioRequests', 'packages', 'photoUpdates', 'photographerTasks', 'proposals'].includes(type) ? (row) => navigate(`/account-manager-admin/${type === 'studioRequests' ? 'studio-requests' : type === 'photoUpdates' ? 'photo-updates' : type === 'photographerTasks' ? 'photographer-tasks' : type}/${row.id}`) : undefined;
   const extraAction = type === 'uploads' ? (row) => <button className="text-button" type="button" onClick={() => action.run(() => accountManagerAdminApi.retryUpload(row.id), t('accountManagerAdmin.messages.actionCompleted'))}>{t('accountManagerAdmin.actions.retryUpload')}</button> : null;
-  if (resourceId && type === 'photographerTasks') {
-    const task = resource.data || {};
-    const media = task.media || [];
-    const reviewCategories = task.reviewCategories || task.categories || [];
-    const selectedSet = new Set(selectedMedia.map(String));
-    const reviewCounts = {
-      reviewed: media.filter((item) => ['REVIEWED', 'APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length,
-      needsReview: media.filter((item) => String(item.reviewStatus || '').toUpperCase() === 'NEEDS_REVIEW').length,
-      approved: media.filter((item) => ['APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length,
-    };
-    const categoryKeyFor = (item) => String(item.finalCategory || item.reviewedCategory || item.aiSuggestedCategory || item.aiCategory || '').toLowerCase();
-    const categoryNameFor = (category) => String(category.key || category.id || '').toLowerCase();
-    const reviewTray = media.filter((item) => !categoryKeyFor(item));
-    const openFolder = reviewCategories.find((category) => categoryNameFor(category) === String(openCategory).toLowerCase()) || null;
-    const categoryGallery = openFolder ? media.filter((item) => categoryKeyFor(item) === categoryNameFor(openFolder)) : reviewTray;
-    const categoryCount = (category) => media.filter((item) => categoryKeyFor(item) === categoryNameFor(category)).length;
-    const previewIndex = previewMedia ? categoryGallery.findIndex((item) => String(item.id) === String(previewMedia.id)) : -1;
-    const previewItem = (item) => setPreviewMedia({ ...item, preview: item.id ? `/api/account-manager-admin/photographer-tasks/${encodeURIComponent(task.id)}/media/${encodeURIComponent(item.id)}/preview` : null });
-    const refreshReview = async (operation) => { const result = await action.run(operation, 'Media review updated.'); if (result?.task) resource.setData(result.task); else resource.retry(); };
-    const toggleMedia = (id) => setSelectedMedia((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
-    const reviewDroppedMedia = async (mediaItem, category) => {
-      setSelectedMedia([mediaItem.id]);
-      setReviewCategory(category.key || category.id);
-      await refreshReview(() => accountManagerAdminApi.changePhotographyMediaCategory(task.id, {
-        mediaIds: [mediaItem.id], categoryKey: category.key || category.id,
-        aiCategory: mediaItem.aiSuggestedCategory || mediaItem.aiCategory || null, aiConfidence: mediaItem.aiConfidence,
-      }));
-      setOpenCategory(category.key || category.id);
-    };
-    const startMediaDrag = (event, mediaItem) => {
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('application/x-paradigm-media-id', String(mediaItem.id));
-      event.dataTransfer.setData('text/plain', String(mediaItem.id));
-      setDraggedMediaId(String(mediaItem.id));
-    };
-    const dropMediaOnCategory = async (event, category) => {
-      event.preventDefault();
-      const mediaId = event.dataTransfer.getData('application/x-paradigm-media-id') || event.dataTransfer.getData('text/plain');
-      const mediaItem = media.find((item) => String(item.id) === mediaId);
-      setDraggedMediaId('');
-      if (mediaItem) await reviewDroppedMedia(mediaItem, category);
-    };
-    const movePreviewMediaToCategory = (event) => {
-      const category = reviewCategories.find((entry) => categoryNameFor(entry) === String(event.target.value).toLowerCase());
-      if (!category || !previewMedia) return;
-      reviewDroppedMedia(previewMedia, category);
-      setPreviewMedia(null);
-    };
-    const refreshAfter = async (operation) => {
-      const result = await action.run(operation, t('accountManagerAdmin.messages.actionCompleted'));
-      if (result?.taskNumber) resource.setData(result);
-      else if (result) resource.retry();
-    };
-    return <AdminPage title={task.taskNumber || task.title || 'Photographer Task'} description={`${task.clientName || ''}${task.eventName ? ` · ${task.eventName}` : ''}`}>
-      <AdminActionMessage action={action} />
-      <AdminResourceState resource={resource}>
-        <AdminSummaryCards items={[
-          { label: 'Status', value: task.status || '—' },
-          { label: 'Images', value: task.progress?.imageCount || 0 },
-          { label: 'Reviewed', value: reviewCounts.reviewed },
-          { label: 'Needs Review', value: reviewCounts.needsReview },
-          { label: 'Approved', value: reviewCounts.approved },
-          { label: 'Uploaded', value: `${task.progress?.percentage || 0}%` },
-          { label: 'Failed', value: task.progress?.failedFiles || 0 },
-          { label: 'Ready Buckets', value: `${task.progress?.completedRequiredCategoryCount || 0} / ${task.progress?.requiredCategoryCount || 2}` },
-        ]} />
-        <AdminSection title="Review Progress"><strong>{media.length ? Math.round((reviewCounts.reviewed / media.length) * 100) : 0}%</strong><progress max={Math.max(1, media.length)} value={reviewCounts.reviewed} aria-label="Media review progress" /><span>{reviewCounts.reviewed} reviewed of {media.length} uploaded images</span></AdminSection>
-        <AdminSection title="Command Center">
-          {task.currentLink?.publicUrl || task.currentLink?.uploadUrl ? <div className="connection-card"><div className="connection-card__copy"><strong>Copy this regenerated secret now</strong><p>{`${window.location.origin}${task.currentLink.publicUrl || task.currentLink.uploadUrl}`}</p></div><button className="primary-button" type="button" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}${task.currentLink.publicUrl || task.currentLink.uploadUrl}`)}>Copy secure link</button></div> : null}
-          <div className="studio-actions">
-            <button className="secondary-button" type="button" onClick={() => refreshAfter(() => accountManagerAdminApi.regeneratePhotographerTaskLink(resourceId))}>Regenerate secure link</button>
-            <button className="secondary-button" type="button" onClick={() => refreshAfter(() => accountManagerAdminApi.revokePhotographerTaskLink(resourceId))}>Revoke link</button>
-            <button className="secondary-button" type="button" onClick={() => refreshAfter(() => accountManagerAdminApi.retryPhotographerTask(resourceId))}>Retry failed upload</button>
-          </div>
-          <div className="field-grid field-grid--double">
-            <label className="field"><span>Account Manager ID</span><input value={reassignTo} onChange={(event) => setReassignTo(event.target.value)} /></label>
-            <button className="secondary-button" type="button" disabled={!reassignTo} onClick={() => refreshAfter(() => accountManagerAdminApi.reassignPhotographerTask(resourceId, reassignTo))}>Reassign Account Manager</button>
-          </div>
-        </AdminSection>
-        <AdminSection title="Task Overview"><dl className="admin-detail-list">{Object.entries(task).filter(([, value]) => typeof value !== 'object').map(([key, value]) => <div key={key}><dt>{humanize(key)}</dt><dd>{String(value ?? '—')}</dd></div>)}</dl></AdminSection>
-        <AdminSection title="Setup Categories" description="YOLO places images here automatically. Open a folder to review its images, or drag an image to another folder to correct it."><div className="media-category-folders">{reviewCategories.filter((category) => String(category.mediaGroup || 'setup').toLowerCase() !== 'general').map((category) => <button className={`media-category-folder${draggedMediaId ? ' media-category-folder--drop-target' : ''}`} type="button" key={category.key || category.id} onClick={() => setOpenCategory(category.key || category.id)} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }} onDrop={(event) => dropMediaOnCategory(event, category)}><span className="media-category-folder__icon" aria-hidden="true">📁</span><strong>{category.name || humanize(category.key || category.id)}</strong><small>{categoryCount(category)} image{categoryCount(category) === 1 ? '' : 's'}</small></button>)}</div></AdminSection>
-        <AdminSection title="General Pictures" description="YOLO places images here automatically. Open a folder to review its images, or drag an image to another folder to correct it."><div className="media-category-folders">{reviewCategories.filter((category) => String(category.mediaGroup || '').toLowerCase() === 'general').map((category) => <button className={`media-category-folder${draggedMediaId ? ' media-category-folder--drop-target' : ''}`} type="button" key={category.key || category.id} onClick={() => setOpenCategory(category.key || category.id)} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }} onDrop={(event) => dropMediaOnCategory(event, category)}><span className="media-category-folder__icon" aria-hidden="true">📁</span><strong>{category.name || humanize(category.key || category.id)}</strong><small>{categoryCount(category)} image{categoryCount(category) === 1 ? '' : 's'}</small></button>)}</div></AdminSection>
-        <AdminSection title="Images to Review" description={openFolder ? `${openFolder.name || humanize(openFolder.key || openFolder.id)} — review the YOLO-classified images here, then drag any incorrect image to its correct folder.` : 'YOLO-classified images are placed in their suggested folders. Open a folder to review them.'}>
-          <div className="studio-actions"><button className="secondary-button" type="button" disabled={action.pending || ['under_review', 'am_editing'].includes(String(task.status || '').toLowerCase())} onClick={() => refreshAfter(() => accountManagerAdminApi.startPhotographyReview(task.id))}>Start Review</button><label className="field"><span>Change selected to</span><select value={reviewCategory} onChange={(event) => setReviewCategory(event.target.value)}><option value="">Select category</option>{reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{category.name || humanize(category.key || category.id)}</option>)}</select></label><button className="secondary-button" type="button" disabled={!selectedMedia.length || !reviewCategory || action.pending} onClick={() => refreshReview(() => accountManagerAdminApi.changePhotographyMediaCategory(task.id, { mediaIds: selectedMedia, categoryKey: reviewCategory, aiCategoryByMediaId: Object.fromEntries(media.filter((item) => selectedSet.has(String(item.id))).map((item) => [item.id, item.aiSuggestedCategory || item.aiCategory || null])) }))}>Change Category</button><button className="secondary-button" type="button" disabled={!selectedMedia.length || action.pending} onClick={() => refreshReview(() => accountManagerAdminApi.approvePhotographyMedia(task.id, { mediaIds: selectedMedia }))}>Approve Selected</button>{media.some((item) => String(item.reviewStatus || '').toUpperCase() === 'ORGANIZATION_FAILED') ? <button className="secondary-button" type="button" disabled={action.pending} onClick={() => refreshReview(() => accountManagerAdminApi.approveAndOrganizePhotographyMedia(task.id, { approvedOnly: true }))}>Retry Failed</button> : null}<button className="primary-button" type="button" disabled={action.pending} onClick={() => setShowOrganizeConfirmation(true)}>Approve &amp; Organize Event</button></div>
-          {openFolder ? <button className="text-button" type="button" onClick={() => setOpenCategory('')}>← Back to review tray</button> : null}
-          <div className="media-review-tray" aria-label={openFolder ? 'Category media' : 'Images waiting for review'}>{categoryGallery.map((item) => {
-            const category = humanize(item.reviewedCategory || item.finalCategory || item.aiSuggestedCategory || item.aiCategory || item.categoryKey || 'uncategorized');
-            const preview = item.id ? `/api/account-manager-admin/photographer-tasks/${encodeURIComponent(task.id)}/media/${encodeURIComponent(item.id)}/preview` : null;
-            const confidence = Number(item.aiConfidence);
-            const confidenceLabel = Number.isFinite(confidence) ? confidence >= 85 ? 'high' : confidence >= 60 ? 'medium' : 'low' : 'low';
-            return <article className="media-review-tray__item" draggable onDragStart={(event) => startMediaDrag(event, item)} onDragEnd={() => setDraggedMediaId('')} key={item.id}>
-              <button className="media-review-tray__image" type="button" onClick={() => previewItem(item)} aria-label={`Preview ${item.originalFileName || item.fileName || 'image'}`}>
-                {preview ? <img src={resolveApiAssetUrl(preview)} alt={item.originalFileName || item.fileName || ''} loading="lazy" /> : <span>Preview unavailable</span>}
-                <span className={`media-review-tray__confidence media-review-tray__confidence--${confidenceLabel}`}>{Number.isFinite(confidence) ? `${confidence}%` : 'Needs review'}</span>
-              </button>
-              <label className="media-review-tray__select"><input type="checkbox" checked={selectedSet.has(String(item.id))} onChange={() => toggleMedia(item.id)} /> Select</label>
-              <strong>{item.originalFileName || item.fileName || 'Unnamed file'}</strong>
-              <small>AI: {item.aiSuggestedCategory || item.aiCategory || 'No detection'}</small><AdminStatus value={item.reviewStatus || item.processingStatus || item.status} />
-              <label className="media-review-tray__move"><span>Move to folder</span><select value="" disabled={action.pending} onChange={(event) => { const category = reviewCategories.find((entry) => categoryNameFor(entry) === String(event.target.value).toLowerCase()); if (category) reviewDroppedMedia(item, category); }}><option value="">Choose folder</option>{reviewCategories.filter((category) => categoryNameFor(category) !== categoryKeyFor(item)).map((category) => <option key={category.key || category.id} value={category.key || category.id}>{category.name || humanize(category.key || category.id)}</option>)}</select></label>
-              {!['APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase()) ? <button className="secondary-button" type="button" disabled={action.pending} onClick={() => refreshReview(() => accountManagerAdminApi.approvePhotographyMedia(task.id, { mediaIds: [item.id] }))}>Approve</button> : null}
-            </article>;
-          })}{!categoryGallery.length ? <p className="empty-state">{openFolder ? 'No images are in this category yet.' : 'No images are waiting for classification.'}</p> : null}</div>
-          {showOrganizeConfirmation ? <div className="portal-panel"><strong>Approve Event Media</strong><p>{reviewCounts.needsReview} images still need review. Final organization creates only the required category folders and makes approved media searchable.</p><div className="studio-actions"><button className="secondary-button" type="button" onClick={() => setShowOrganizeConfirmation(false)}>Cancel</button><button className="secondary-button" type="button" disabled={action.pending} onClick={() => refreshReview(() => accountManagerAdminApi.approveAndOrganizePhotographyMedia(task.id, { approvedOnly: true }))}>Approve Reviewed Only</button><button className="primary-button" type="button" disabled={action.pending || reviewCounts.needsReview > 0} onClick={() => refreshReview(() => accountManagerAdminApi.approveAndOrganizePhotographyMedia(task.id, { approvedOnly: false }))}>Approve &amp; Organize Event</button></div></div> : null}
-        </AdminSection>
-        {previewMedia ? <div className="studio-media-preview-modal" role="dialog" aria-modal="true" aria-label={previewMedia.originalFileName || previewMedia.fileName}><div className="studio-media-preview-modal__backdrop" onClick={() => setPreviewMedia(null)} /><section className="studio-media-preview-modal__panel"><header><div><h3>{previewMedia.originalFileName || previewMedia.fileName}</h3><p>AI: {previewMedia.aiSuggestedCategory || previewMedia.aiCategory || 'No detection'} · {previewMedia.aiConfidence ?? '—'}%</p></div><div className="studio-media-preview-modal__header-actions"><span className="studio-media-preview-modal__counter">{previewIndex + 1} / {categoryGallery.length}</span><button className="text-button" type="button" onClick={() => setPreviewMedia(null)}>Close</button></div></header><div className="studio-media-preview-modal__image">{previewMedia.preview ? <img src={resolveApiAssetUrl(previewMedia.preview)} alt={previewMedia.originalFileName || previewMedia.fileName} /> : <span>Preview unavailable</span>}<button className="studio-media-preview-modal__nav studio-media-preview-modal__nav--previous" type="button" aria-label="Previous image" disabled={previewIndex <= 0} onClick={() => previewItem(categoryGallery[previewIndex - 1])}>‹</button><button className="studio-media-preview-modal__nav studio-media-preview-modal__nav--next" type="button" aria-label="Next image" disabled={previewIndex < 0 || previewIndex >= categoryGallery.length - 1} onClick={() => previewItem(categoryGallery[previewIndex + 1])}>›</button></div><footer className="studio-media-preview-modal__footer"><dl><div><dt>Status</dt><dd>{humanize(previewMedia.reviewStatus || previewMedia.processingStatus || previewMedia.status)}</dd></div><div><dt>Reviewed category</dt><dd>{humanize(previewMedia.reviewedCategory || 'Not assigned')}</dd></div><div><dt>Final folder</dt><dd>{previewMedia.oneDrivePath || 'Staging until organization'}</dd></div></dl><label className="studio-media-preview-modal__move"><span>Move to folder</span><select value="" disabled={action.pending} onChange={movePreviewMediaToCategory}><option value="">Choose folder</option>{reviewCategories.filter((category) => categoryNameFor(category) !== categoryKeyFor(previewMedia)).map((category) => <option key={category.key || category.id} value={category.key || category.id}>{category.name || humanize(category.key || category.id)}</option>)}</select></label></footer></section></div> : null}
-        <AdminSection title="Processing Queue"><AdminTable rows={task.media || []} columns={['originalFileName', 'categoryKey', 'status', 'processingStatus', 'classificationStatus', 'embeddingStatus'].map((key) => ({ key, label: humanize(key), render: key.toLowerCase().includes('status') ? (value) => <AdminStatus value={value} /> : undefined }))} /></AdminSection>
-        <AdminSection title="Audit History"><AdminTable rows={task.activity || []} columns={['createdAt', 'actorName', 'action', 'detail'].map((key) => ({ key, label: humanize(key) }))} /></AdminSection>
-      </AdminResourceState>
-    </AdminPage>;
-  }
   return <AdminPage title={resourceId && resource.data?.name ? resource.data.name : t(`accountManagerAdmin.pages.${pageKey[type]}`)} description={t(`accountManagerAdmin.descriptions.${pageKey[type]}`)}><AdminActionMessage action={action} />{!resourceId ? <AdminFilters search={search} setSearch={setSearch} onSubmit={() => setQuery(search)} /> : null}<AdminResourceState resource={resource} emptyMessage={type === 'packages' ? t('accountManagerAdmin.states.packageEmpty') : type === 'uploads' ? t('accountManagerAdmin.states.uploadEmpty') : undefined}>{resourceId && resource.data ? <AdminSection title={resource.data.title || resource.data.name || resource.data.requestNumber || humanize(type)}><dl className="admin-detail-list">{Object.entries(resource.data).filter(([, value]) => typeof value !== 'object').map(([key, value]) => <div key={key}><dt>{humanize(key)}</dt><dd>{String(value ?? '—')}</dd></div>)}</dl></AdminSection> : <AdminTable rows={rows} columns={extraAction ? [...columns, { key: '__action', label: '', render: (_value, row) => extraAction(row) }] : columns} onOpen={onOpen} caption={t(`accountManagerAdmin.pages.${pageKey[type]}`)} />}</AdminResourceState></AdminPage>;
 }
 

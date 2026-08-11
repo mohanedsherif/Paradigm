@@ -105,63 +105,13 @@ export async function searchMediaByEmbedding({
   return rows;
 }
 
-export async function searchAuthorizedMediaByEmbedding({
-  actor,
-  embedding,
-  embeddingSpace = DEFAULT_MULTIMODAL_EMBEDDING_SPACE,
-  limit = 50,
-  clientId = null,
-  eventId = null,
-  location = null,
-  accountManagerId = null,
-  dateFrom = null,
-  dateTo = null,
-  fileType = null,
-  category = null,
-  mediaPhase = null,
-  mediaGroup = null,
-  mediaType = null,
-  approvalStatus = null,
-  designVersion = null,
-  year = null,
-  month = null,
-}) {
-  const actorProfileId = actor?.profileId || actor?.id;
-  if (!actorProfileId) throw new Error('Authenticated user is required for semantic media search.');
-  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
-  const requiredPermissions = actor.role === 'manager'
-    ? ['media.view_all_departments']
-    : actor.role === 'studio'
-      ? ['media.view_studio']
-      : actor.role === 'studio_admin'
-        ? ['media.view_studio', 'studio.media.view_all']
-        : actor.role === 'super_admin'
-          ? ['*']
-          : [];
-  const actorPermissions = Array.isArray(actor.permissions) ? actor.permissions : [];
-  if (!requiredPermissions.length || !(actorPermissions.includes('*') || actorPermissions.some((permission) => requiredPermissions.includes(permission)))) {
-    const error = new Error('Semantic media search is not enabled for this role.');
-    error.status = 403;
-    error.code = 'SEMANTIC_MEDIA_SEARCH_ROLE_DISABLED';
-    throw error;
-  }
-
-  const database = requireDatabase();
-  const elevated = ['super_admin', 'manager', 'studio_admin'].includes(actor.role);
-
-  const authorizationClause = elevated
-    ? '$6::uuid is null'
-    : 'media.uploaded_by = $6::uuid';
-  const values = [
-    toVectorLiteral(embedding),
-    embeddingSpace,
-    safeLimit,
-    clientId,
-    eventId,
-    elevated ? null : actorProfileId,
-  ];
-  const { rows } = await database.query(
-    `select
+// Shared by every authorization mode: internal cross-department search scopes
+// by role/own-upload ($6 = a uuid or null), while department-scoped search
+// (e.g. Account Manager Admin) scopes by an explicit event allowlist instead.
+// Every mode still shares the same completeness/status/review-gate/metadata
+// filters below so a new caller cannot accidentally skip one of those checks.
+function buildMediaSemanticSearchSql(authorizationClause) {
+  return `select
        media.id as media_id,
        media.file_name,
        media.extension,
@@ -232,7 +182,7 @@ export async function searchAuthorizedMediaByEmbedding({
        -- Photographer task media is private to the processing/review queue
        -- until the human approval gate has completed. Other established media
        -- keeps its existing library visibility contract.
-       and (media.task_id is null or media.review_status = 'SEARCHABLE' or $16::text is not null)
+       and (media.task_id is null or media.review_status = 'SEARCHABLE')
        and ($4::uuid is null or media.client_id = $4::uuid)
        and ($5::uuid is null or media.event_id = $5::uuid)
        and ($7::text is null or coalesce(events.location, media.metadata->>'location', '') ilike '%' || $7 || '%')
@@ -250,22 +200,139 @@ export async function searchAuthorizedMediaByEmbedding({
        and ($19::int is null or extract(month from coalesce(media.captured_at, events.event_date::timestamptz, media.uploaded_at)) = $19)
        and ${authorizationClause}
      order by embeddings.embedding <=> $1::extensions.vector
-     limit $3`,
+     limit $3`;
+}
+
+function semanticSearchFilterValues({
+  location, accountManagerId, dateFrom, dateTo, fileType, category, mediaPhase,
+  mediaGroup, mediaType, approvalStatus, designVersion, year, month,
+}) {
+  return [
+    location || null,
+    accountManagerId || null,
+    dateFrom || null,
+    dateTo || null,
+    fileType ? String(fileType).replace(/^\./, '').toLowerCase() : null,
+    category || null,
+    mediaPhase || null,
+    mediaGroup || null,
+    mediaType || null,
+    approvalStatus || null,
+    designVersion || null,
+    year ? Number(year) : null,
+    month ? Number(month) : null,
+  ];
+}
+
+export async function searchAuthorizedMediaByEmbedding({
+  actor,
+  embedding,
+  embeddingSpace = DEFAULT_MULTIMODAL_EMBEDDING_SPACE,
+  limit = 50,
+  clientId = null,
+  eventId = null,
+  location = null,
+  accountManagerId = null,
+  dateFrom = null,
+  dateTo = null,
+  fileType = null,
+  category = null,
+  mediaPhase = null,
+  mediaGroup = null,
+  mediaType = null,
+  approvalStatus = null,
+  designVersion = null,
+  year = null,
+  month = null,
+}) {
+  const actorProfileId = actor?.profileId || actor?.id;
+  if (!actorProfileId) throw new Error('Authenticated user is required for semantic media search.');
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const requiredPermissions = actor.role === 'manager'
+    ? ['media.view_all_departments']
+    : actor.role === 'studio'
+      ? ['media.view_studio']
+      : actor.role === 'studio_admin'
+        ? ['media.view_studio', 'studio.media.view_all']
+        : actor.role === 'super_admin'
+          ? ['*']
+          : [];
+  const actorPermissions = Array.isArray(actor.permissions) ? actor.permissions : [];
+  if (!requiredPermissions.length || !(actorPermissions.includes('*') || actorPermissions.some((permission) => requiredPermissions.includes(permission)))) {
+    const error = new Error('Semantic media search is not enabled for this role.');
+    error.status = 403;
+    error.code = 'SEMANTIC_MEDIA_SEARCH_ROLE_DISABLED';
+    throw error;
+  }
+
+  const database = requireDatabase();
+  const elevated = ['super_admin', 'manager', 'studio_admin'].includes(actor.role);
+
+  const authorizationClause = elevated
+    ? '$6::uuid is null'
+    : 'media.uploaded_by = $6::uuid';
+  const { rows } = await database.query(
+    buildMediaSemanticSearchSql(authorizationClause),
     [
-      ...values,
-      location || null,
-      accountManagerId || null,
-      dateFrom || null,
-      dateTo || null,
-      fileType ? String(fileType).replace(/^\./, '').toLowerCase() : null,
-      category || null,
-      mediaPhase || null,
-      mediaGroup || null,
-      mediaType || null,
-      approvalStatus || null,
-      designVersion || null,
-      year ? Number(year) : null,
-      month ? Number(month) : null,
+      toVectorLiteral(embedding),
+      embeddingSpace,
+      safeLimit,
+      clientId,
+      eventId,
+      elevated ? null : actorProfileId,
+      ...semanticSearchFilterValues({
+        location, accountManagerId, dateFrom, dateTo, fileType, category,
+        mediaPhase, mediaGroup, mediaType, approvalStatus, designVersion, year, month,
+      }),
+    ],
+  );
+  return rows;
+}
+
+// Department-scoped search for callers (Account Manager Admin) whose access
+// is defined by an explicit list of events they administer rather than by an
+// internal cross-department role/own-upload rule. An empty allowlist means
+// no accessible events, so it short-circuits instead of running a query that
+// would otherwise match `= any('{}')` (i.e. correctly nothing, but pointless).
+export async function searchMediaByEmbeddingForEventScope({
+  eventIds,
+  embedding,
+  embeddingSpace = DEFAULT_MULTIMODAL_EMBEDDING_SPACE,
+  limit = 50,
+  clientId = null,
+  eventId = null,
+  location = null,
+  accountManagerId = null,
+  dateFrom = null,
+  dateTo = null,
+  fileType = null,
+  category = null,
+  mediaPhase = null,
+  mediaGroup = null,
+  mediaType = null,
+  approvalStatus = null,
+  designVersion = null,
+  year = null,
+  month = null,
+}) {
+  const scopedEventIds = Array.from(new Set((Array.isArray(eventIds) ? eventIds : []).map((value) => String(value || '')).filter(Boolean)));
+  if (!scopedEventIds.length) return [];
+
+  const database = requireDatabase();
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const { rows } = await database.query(
+    buildMediaSemanticSearchSql('media.event_id = any($6::uuid[])'),
+    [
+      toVectorLiteral(embedding),
+      embeddingSpace,
+      safeLimit,
+      clientId,
+      eventId,
+      scopedEventIds,
+      ...semanticSearchFilterValues({
+        location, accountManagerId, dateFrom, dateTo, fileType, category,
+        mediaPhase, mediaGroup, mediaType, approvalStatus, designVersion, year, month,
+      }),
     ],
   );
   return rows;

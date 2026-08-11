@@ -70,6 +70,7 @@ export function canAccessPath(user, path) {
   if (!user || !path) return false;
   if (path === '/' || path === '/login') return true;
   if (path === '/unauthorized') return true;
+  if (path === '/super-admin/system' || path.startsWith('/super-admin/system/')) return user.role === 'super_admin';
 
   const config = Object.values(departmentPortalConfigs)
     .find((portalConfig) => path === `/${portalConfig.prefix}` || path.startsWith(`/${portalConfig.prefix}/`));

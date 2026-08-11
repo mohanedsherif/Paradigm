@@ -29,6 +29,7 @@ const OneDriveMediaLibraryPage = lazyNamed(() => import('./StudioAdminPages.jsx'
 const StudioEmployeeTasksPage = lazyNamed(() => import('./StudioEmployeePages.jsx'), 'StudioEmployeeTasksPage');
 const StudioTicketsPage = lazyNamed(() => import('./StudioCollaborationPages.jsx'), 'StudioTicketsPage');
 const StudioPortalPage = lazyNamed(() => import('./StudioPortalPages.jsx'), 'StudioPortalPage');
+const NotificationsPage = lazyNamed(() => import('../components/shared/NotificationsPage.jsx'), 'NotificationsPage');
 
 function normalizeRows(payload) {
   if (!payload) return [];
@@ -241,6 +242,8 @@ export function PortalPage({ config }) {
   const { t } = useTranslation();
   const { user } = useAuth();
 
+  if (config.key === 'admin' && slug === 'system-logs') return <Navigate to="/super-admin/system/logs" replace />;
+
   if (!canAccessPortal(user, config)) {
     return <Navigate to={getDashboardPath(user)} replace />;
   }
@@ -304,6 +307,10 @@ export function PortalPage({ config }) {
     return <EmailTemplatesPage />;
   }
 
+  if (['studio', 'studioAdmin', 'manager'].includes(config.key) && slug === 'notifications') {
+    return <NotificationsPage />;
+  }
+
   if (slug === 'calendar') {
     return <CalendarPage config={config} title={title} />;
   }
@@ -326,7 +333,7 @@ export function PortalPage({ config }) {
 
   if (
     config.key === 'studio'
-    && ['dashboard', 'media', 'upload-data', 'publish', 'uploads', 'notifications', 'archive'].includes(slug)
+    && ['dashboard', 'media', 'upload-data', 'publish', 'uploads', 'archive'].includes(slug)
   ) {
     return <StudioPortalPage slug={slug} title={title} config={config} />;
   }

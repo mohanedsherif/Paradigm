@@ -27,6 +27,11 @@ import {
 import { retryPhotographerUploadRequest } from './photographerUpload.service.js';
 import { ensureOneDriveFolderPath } from './oneDrive.service.js';
 import { sanitizeOneDriveName } from '../utils/storageNaming.js';
+import { embedText } from './clipEmbedding.service.js';
+import { searchMediaByEmbeddingForEventScope } from '../db/repositories/mediaEmbeddings.repository.js';
+import { hybridRank } from './mediaSearchRanking.service.js';
+import { clampLimit, cleanDate, cleanIntegerFilter, cleanOptional, toResult } from './mediaSemanticSearch.service.js';
+import { env } from '../config/env.js';
 
 const DEPARTMENT = 'account_management';
 const ACTIVE_TASK_STATUSES = new Set(['draft', 'open', 'assigned', 'in_progress', 'waiting_for_client', 'waiting_for_photographer', 'waiting_for_studio', 'waiting_for_review', 'changes_requested', 'blocked', 'overdue']);
@@ -751,6 +756,65 @@ export function listAccountManagerAdminMedia(actor, query = {}) {
       } = item;
       return metadata;
     })
+  };
+}
+
+// Natural-language search over the same raw OneDrive-ingested media library
+// Studio searches (public.media / public.media_embeddings), scoped to events
+// this admin's department administers. This is deliberately a different pool
+// than listAccountManagerAdminMedia (which only shows already-published
+// package deliverables) — the department's full embedded photo library, not
+// just what Studio has finished and sent back yet.
+export async function searchAccountManagerAdminMediaSemantically(actor, input = {}) {
+  assertAdmin(actor, 'account_manager_admin.media.view_department');
+  const trimmedQuery = String(input.query ?? input.q ?? '').replace(/\s+/g, ' ').trim();
+  if (!trimmedQuery) throw adminError('SEMANTIC_QUERY_REQUIRED', 'A semantic search query is required.', 400);
+  if (trimmedQuery.length > 2_000) throw adminError('SEMANTIC_QUERY_TOO_LONG', 'Semantic search query is too long.', 400);
+
+  const { eventIds } = departmentScope();
+  const resultLimit = clampLimit(input.limit);
+  const embedded = await embedText(trimmedQuery);
+  const rows = eventIds.size ? await searchMediaByEmbeddingForEventScope({
+    eventIds: Array.from(eventIds),
+    embedding: embedded.embedding,
+    embeddingSpace: embedded.embeddingSpace,
+    limit: Math.min(100, resultLimit * Math.max(1, env.mediaSearch.candidateMultiplier)),
+    location: cleanOptional(input.location),
+    dateFrom: cleanDate(input.dateFrom),
+    dateTo: cleanDate(input.dateTo),
+    fileType: cleanOptional(input.fileType, 20),
+    category: cleanOptional(input.category),
+    mediaPhase: cleanOptional(input.mediaPhase),
+    mediaGroup: cleanOptional(input.mediaGroup),
+    mediaType: cleanOptional(input.mediaType),
+    approvalStatus: cleanOptional(input.approvalStatus),
+    designVersion: cleanOptional(input.designVersion),
+    year: cleanIntegerFilter(input.year, { min: 1970, max: 2200, label: 'Year' }),
+    month: cleanIntegerFilter(input.month, { min: 1, max: 12, label: 'Month' }),
+  }) : [];
+
+  const items = hybridRank(
+    rows.map((row) => toResult(row, actor)),
+    trimmedQuery,
+    { vector: env.mediaSearch.vectorWeight, metadata: env.mediaSearch.metadataWeight },
+  ).slice(0, resultLimit);
+
+  console.log(JSON.stringify({
+    event: 'account_manager_admin_semantic_media_search_completed',
+    actorId: actor?.profileId || actor?.id,
+    resultCount: items.length,
+    scopedEventCount: eventIds.size,
+    embeddingSpace: embedded.embeddingSpace,
+  }));
+
+  return {
+    query: trimmedQuery,
+    modelName: embedded.modelName,
+    modelVersion: embedded.modelVersion,
+    embeddingSpace: embedded.embeddingSpace,
+    searchMode: 'hybrid_semantic_metadata_text_department_scoped',
+    items,
+    total: items.length,
   };
 }
 

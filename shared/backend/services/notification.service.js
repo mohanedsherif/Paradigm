@@ -1,6 +1,7 @@
 import { deleteRows, insertRows, listRows, updateRows } from './dataStore.service.js';
 import { getDatabasePool } from '../db/client.js';
 import { usingPostgres } from '../config/env.js';
+import { recordSystemLog } from './systemLog.service.js';
 import {
   accountManagerNotificationDestination,
   canAccessAccountManagerPackage
@@ -41,9 +42,11 @@ function toPostgresNotificationDto(row) {
     message: row.message,
     resourceType: row.entity_type,
     resourceId: row.entity_id,
+    actionUrl: row.action_url || null,
+    metadata: row.metadata || {},
     readAt: row.read_at ? new Date(row.read_at).toISOString() : null,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
-    priority: row.type === 'TASK_ASSIGNED' ? 'IMPORTANT' : 'NORMAL',
+    priority: row.priority || (row.type === 'TASK_ASSIGNED' ? 'HIGH' : 'NORMAL'),
     translationKey: row.type === 'TASK_ASSIGNED' ? 'notifications.taskAssigned' : undefined,
     translationParamsJson: row.type === 'TASK_ASSIGNED' ? { taskNumber: row.entity_id, eventName: '' } : {}
   };
@@ -291,6 +294,7 @@ export function createNotification(input) {
   // that crashed the entire process, not just this one notification. Catch and log
   // instead so a broken notification never takes down an unrelated request.
   if (usingPostgres) return createPostgresNotification(input).catch((error) => {
+    void recordSystemLog({ level: 'ERROR', category: 'NOTIFICATION_ERROR', service: 'notifications', action: 'notification.create_failed', message: 'Notification delivery record could not be created.', error, userId: input.userId, metadata: { type: input.type, resourceId: input.resourceId } });
     console.error('Failed to create a notification.', { userId: input.userId, type: input.type, message: error?.message });
     return null;
   });
@@ -373,20 +377,44 @@ export function authorizeNotificationOpen(id, actor) {
   return { ...item, destination };
 }
 
+let lastNotificationRetentionRun = 0;
+
+async function applyNotificationRetention(db) {
+  const now = Date.now();
+  if (now - lastNotificationRetentionRun < 24 * 60 * 60 * 1000) return;
+  lastNotificationRetentionRun = now;
+  const days = Math.max(30, Math.min(3650, Number(process.env.NOTIFICATION_RETENTION_DAYS) || 180));
+  // Only read notifications age out automatically; unread ones are kept regardless of age.
+  await db.query(`delete from public.notifications where read_at is not null and read_at < now() - ($1 * interval '1 day')`, [days]);
+}
+
 async function createPostgresNotification(input) {
-  const { rows } = await database().query(`
-    insert into public.notifications (user_id, type, title, message, entity_type, entity_id)
-    values ($1, $2, $3, $4, $5, $6)
+  const db = database();
+  const userId = profileId(input.userId);
+  const eventKey = input.eventKey || null;
+  const { rows } = await db.query(`
+    insert into public.notifications (user_id, type, title, message, entity_type, entity_id, priority, action_url, metadata, event_key)
+    values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
+    on conflict (user_id, event_key) where event_key is not null do nothing
     returning *
   `, [
-    profileId(input.userId),
+    userId,
     input.type || 'INFO',
     input.title || input.type || 'Notification',
     input.message || '',
     input.resourceType || input.entityType || null,
-    input.resourceId || input.entityId || null
+    input.resourceId || input.entityId || null,
+    input.priority || 'NORMAL',
+    input.actionUrl || null,
+    JSON.stringify(input.metadata || {}),
+    eventKey
   ]);
-  return toPostgresNotificationDto(rows[0]);
+  void applyNotificationRetention(db).catch(() => {});
+  if (rows[0]) return toPostgresNotificationDto(rows[0]);
+  // Conflict on event_key: the same notification was already created (double-submit
+  // or a queued retry) — return the existing row instead of erroring or duplicating.
+  const { rows: existing } = await db.query('select * from public.notifications where user_id = $1 and event_key = $2 limit 1', [userId, eventKey]);
+  return existing[0] ? toPostgresNotificationDto(existing[0]) : null;
 }
 
 async function listPostgresNotifications(userId, { page = 1, pageSize = 20 } = {}) {

@@ -56,6 +56,7 @@ async function requestJson(pathname, options = {}) {
       const isPublicPhotographerUpload = typeof window !== 'undefined'
         && window.location.pathname.startsWith('/photographer-upload/');
       if (typeof window !== 'undefined' && !isPublicPhotographerUpload && window.location.pathname !== '/login') {
+        window.sessionStorage.setItem('paradigm.returnTo', `${window.location.pathname}${window.location.search}${window.location.hash}`);
         window.location.assign('/login');
       }
     }
@@ -132,6 +133,24 @@ export function getPortalResource(pathname, { forceRefresh = false } = {}) {
   portalResponseCache.set(cacheKey, { createdAt: now, promise });
   return promise;
 }
+
+export function getSystemLogs(params = {}) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')).toString();
+  return requestJson(`/api/super-admin/system/logs${query ? `?${query}` : ''}`);
+}
+
+export function getSystemLogSummary() { return requestJson('/api/super-admin/system/logs/summary'); }
+export function getSystemLogDetails(logId) { return requestJson(`/api/super-admin/system/logs/${encodeURIComponent(logId)}`); }
+export function getSystemLogExportUrl(params = {}) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')).toString();
+  return `${API_BASE_URL}/api/super-admin/system/logs/export${query ? `?${query}` : ''}`;
+}
+
+export function getSystemQueue(params = {}) { const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')).toString(); return requestJson(`/api/super-admin/system/queue${query ? `?${query}` : ''}`); }
+export function getSystemQueueSummary() { return requestJson('/api/super-admin/system/queue/summary'); }
+export function getSystemQueueJob(jobId) { return requestJson(`/api/super-admin/system/queue/${encodeURIComponent(jobId)}`); }
+export function retrySystemQueueJob(jobId) { return requestJson(`/api/super-admin/system/queue/${encodeURIComponent(jobId)}/retry`, { method: 'POST' }); }
+export function cancelSystemQueueJob(jobId) { return requestJson(`/api/super-admin/system/queue/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' }); }
 
 function invalidatePortalCache() {
   portalResponseCache.clear();

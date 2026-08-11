@@ -22,7 +22,8 @@ export const adminDepartmentConfigs = {
       ['Notification Settings', '/admin/notifications'],
       ['Email Templates', '/admin/email-templates'],
       ['Microsoft Integration', '/admin/microsoft'],
-      ['System Logs', '/admin/system-logs'],
+      ['System Logs', '/super-admin/system/logs'],
+      ['Processing Queue', '/super-admin/system/queue'],
       ['System Configuration', '/admin/configuration']
     ],
     pages: {
@@ -40,7 +41,6 @@ export const adminDepartmentConfigs = {
       notifications: 'Notification Settings',
       'email-templates': 'Email Templates',
       microsoft: 'Microsoft Integration',
-      'system-logs': 'System Logs',
       configuration: 'System Configuration'
     }
   }
@@ -53,7 +53,6 @@ export const adminResourceEndpoints = {
   'admin:departments': 'admin/departments',
   'admin:security': 'admin/security',
   'admin:microsoft': 'admin/integrations',
-  'admin:system-logs': 'admin/logs'
 };
 
 export const adminPagePermissions = {
@@ -68,6 +67,5 @@ export const adminPagePermissions = {
   notifications: 'notifications.manage',
   'email-templates': 'email_templates.manage',
   microsoft: 'integrations.manage',
-  'system-logs': 'logs.view_all',
   configuration: 'system.configure'
 };

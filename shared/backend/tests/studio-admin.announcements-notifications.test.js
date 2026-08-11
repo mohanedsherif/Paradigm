@@ -75,7 +75,7 @@ test('reassigning a Studio task notifies the new assignee', () => {
     String(item.userId) === String(nextEmployee.id)
     && String(item.resourceId) === String(task.id)
     && item.type === 'TASK_ASSIGNED'
-    && String(item.eventKey || '').startsWith(`task-reassigned:${task.id}:${nextEmployee.id}`)
+    && String(item.eventKey || '').startsWith(`TASK_ASSIGNED:${task.id}:${nextEmployee.id}:`)
   ));
 
   assert.ok(notification);

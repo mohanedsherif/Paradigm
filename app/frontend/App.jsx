@@ -8,11 +8,15 @@ import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { PreferencesProvider } from './providers/PreferencesProvider.jsx';
 import { NotificationProvider } from './providers/NotificationProvider.jsx';
+import { PwaProvider } from './providers/PwaProvider.jsx';
 
 const PortalPage = lazy(() => import('@shared/portals/PortalPage.jsx').then((module) => ({ default: module.PortalPage })));
+const SystemLogsPage = lazy(() => import('@departments/admin/frontend/pages/SystemLogsPage.jsx').then((module) => ({ default: module.SystemLogsPage })));
+const SystemQueuePage = lazy(() => import('@departments/admin/frontend/pages/SystemQueuePage.jsx').then((module) => ({ default: module.SystemQueuePage })));
 const PublicPhotographerUploadPage = lazy(() => import('@departments/account-management/frontend/pages/PublicPhotographerUploadPage.jsx'));
 const AppShell = lazy(() => import('@shared/components/shared/AppShell.jsx').then((module) => ({ default: module.AppShell })));
 const SideRays = lazy(() => import('@shared/components/SideRays.jsx').then((module) => ({ default: module.SideRays })));
+const superAdminSystemConfig = { ...departmentPortalConfigs.admin, key: 'admin' };
 
 function DeferredBackground() {
   const [ready, setReady] = useState(false);
@@ -82,7 +86,12 @@ function LoginRoute() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (loading) return <LoadingState label={t('auth.checking')} />;
-  if (user) return <Navigate to={getDashboardPath(user)} replace />;
+  if (user) {
+    const previousPath = location.state?.from || window.sessionStorage.getItem('paradigm.returnTo');
+    window.sessionStorage.removeItem('paradigm.returnTo');
+    const destination = canAccessPath(user, previousPath) ? previousPath : getDashboardPath(user);
+    return <Navigate to={destination} replace />;
+  }
 
   async function handleLogin(event) {
     event.preventDefault();
@@ -101,10 +110,9 @@ function LoginRoute() {
         return;
       }
       const canonicalDashboard = getDashboardPath(nextUser);
-      const previousPath = location.state?.from;
-      const destination = (
-        nextUser?.role !== 'super_admin' && canAccessPath(nextUser, previousPath)
-      ) ? previousPath : canonicalDashboard;
+      const previousPath = location.state?.from || window.sessionStorage.getItem('paradigm.returnTo');
+      window.sessionStorage.removeItem('paradigm.returnTo');
+      const destination = canAccessPath(nextUser, previousPath) ? previousPath : canonicalDashboard;
       navigate(destination, { replace: true });
     } catch (requestError) {
       setError(t(loginErrorKeys[requestError.code] || loginErrorKeys[requestError.message] || 'apiErrors.generic'));
@@ -183,7 +191,7 @@ export default function App() {
     <div className="app-frame">
       <DeferredBackground />
       <div className="app-content">
-        <BrowserRouter>
+        <PwaProvider><BrowserRouter>
           <AuthProvider>
             <PreferencesProvider><NotificationProvider><Routes>
               <Route path="/" element={<RoleRedirect />} />
@@ -198,10 +206,18 @@ export default function App() {
               <>{PortalRoutes({ configKey: 'accountManager', t })}</>
               <>{PortalRoutes({ configKey: 'accountManagerAdmin', t })}</>
               <>{PortalRoutes({ configKey: 'admin', t })}</>
+              <Route path="/super-admin/system" element={(
+                <ProtectedRoute allowedRoles={['super_admin']}>
+                  <Suspense fallback={<LoadingState label={t('common.loadingWorkspace')} />}><AppShell config={superAdminSystemConfig} /></Suspense>
+                </ProtectedRoute>
+              )}>
+                <Route path="logs" element={<Suspense fallback={<LoadingState label={t('common.loadingWorkspace')} />}><SystemLogsPage /></Suspense>} />
+                <Route path="queue" element={<Suspense fallback={<LoadingState label={t('common.loadingWorkspace')} />}><SystemQueuePage /></Suspense>} />
+              </Route>
               <Route path="*" element={<RoleRedirect />} />
             </Routes></NotificationProvider></PreferencesProvider>
           </AuthProvider>
-        </BrowserRouter>
+        </BrowserRouter></PwaProvider>
       </div>
     </div>
   );

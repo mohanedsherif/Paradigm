@@ -45,6 +45,7 @@ export const productionNavigation = Object.freeze({
     active('studio-admin-announcements', 'Announcements', '/studio-admin/announcements', ['studio_admin']),
     active('studio-admin-uploads', 'Upload Activity', '/studio-admin/uploads', ['studio_admin']),
     active('studio-admin-activity', 'Activity Logs', '/studio-admin/activity', ['studio_admin']),
+    active('studio-admin-notifications', 'Notifications', '/studio-admin/notifications', ['studio_admin']),
   ],
   manager: [
     active('manager-dashboard', 'Dashboard', '/manager/dashboard', ['manager']),
@@ -56,6 +57,7 @@ export const productionNavigation = Object.freeze({
     active('manager-media', 'Media Overview', '/manager/media', ['manager']),
     active('manager-reports', 'Reports', '/manager/reports', ['manager']),
     active('manager-activity', 'Department Activity', '/manager/activity', ['manager']),
+    active('manager-notifications', 'Notifications', '/manager/notifications', ['manager']),
   ],
   accountManager: [
     active('am-dashboard', 'Dashboard', '/account-manager/dashboard', ['account_manager']),
@@ -112,7 +114,8 @@ export const productionNavigation = Object.freeze({
     active('admin-notifications', 'Notification Settings', '/admin/notifications', ['super_admin']),
     active('admin-email-templates', 'Email Templates', '/admin/email-templates', ['super_admin']),
     active('admin-microsoft', 'Microsoft Integration', '/admin/microsoft', ['super_admin']),
-    active('admin-system-logs', 'System Logs', '/admin/system-logs', ['super_admin']),
+    active('admin-system-logs', 'System Logs', '/super-admin/system/logs', ['super_admin']),
+    active('admin-processing-queue', 'Processing Queue', '/super-admin/system/queue', ['super_admin']),
     active('admin-configuration', 'System Configuration', '/admin/configuration', ['super_admin']),
   ],
 });

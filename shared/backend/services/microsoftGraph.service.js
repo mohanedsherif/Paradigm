@@ -117,6 +117,7 @@ export async function graphRequest(pathname, options = {}) {
   const startedAt = Date.now();
   const maxRetries = Number(options.maxRetries ?? config.upload.maxRetries);
   let lastError = null;
+  let authRetried = false;
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     const accessToken = await getGraphAccessToken({ fetchImpl });
@@ -140,6 +141,17 @@ export async function graphRequest(pathname, options = {}) {
       const payload = contentType.includes('application/json') ? await response.json().catch(() => ({})) : await response.text();
 
       if (response.ok) return payload;
+
+      // A cached token can be rejected by Graph before it hits its own expiry
+      // (e.g. the client secret was rotated in Entra). Force exactly one
+      // re-acquisition and retry before giving up, rather than repeatedly
+      // replaying a token Graph has already rejected.
+      if (response.status === 401 && !authRetried) {
+        authRetried = true;
+        cachedToken = null;
+        attempt -= 1;
+        continue;
+      }
 
       const graphRequestId = response.headers.get('request-id') || response.headers.get('client-request-id') || '';
       const message = redactGraphMessage(payload?.error?.message || payload?.error_description || payload || `Graph returned ${response.status}`);

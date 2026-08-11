@@ -1,5 +1,6 @@
 import { deleteRows, insertRows, listRows, updateRows } from './dataStore.service.js';
 import { createNotification } from './notification.service.js';
+import { dispatchTaskAssignmentNotification, dispatchTaskUnassignedNotification } from './notificationDispatch.service.js';
 import {
   isAccountManagerSharedTicket,
   mirrorStudioTicketMessageToAccountManager,
@@ -611,7 +612,7 @@ export function createStudioAdminTask(payload, actor) {
     createdAt: timestamp
   }));
 
-  createNotification({ userId: employee.id, type: 'TASK_ASSIGNED', translationKey: 'notifications.taskAssigned', translationParamsJson: { taskNumber: task.id, eventName: event.eventName || event.name || '' }, resourceType: 'task', resourceId: task.id, priority: 'IMPORTANT', eventKey: `task-assigned:${task.id}:${employee.id}` });
+  void dispatchTaskAssignmentNotification({ task, assignee: employee, actor, mode: 'assigned', event });
 
   createStudioActivityLog(task.id, actor, 'Task assigned', `Task assigned to ${getUserLabel(task.assignedTo)}.`);
   return enrichTask(task);
@@ -672,7 +673,16 @@ export function reassignStudioAdminTask(taskId, payload, actor) {
   const employee = listRows('users', { filters: [{ column: 'id', value: nextAssignedTo }], single: true }).data;
   if (!employee || employee.department !== 'studio' || employee.role !== 'studio' || employee.disabled) throw createError('Select an active Studio Employee.');
 
-  const oldName = getUserLabel(current.assignedTo || current.assigneeUserId);
+  const previousAssignedTo = current.assignedTo || current.assigneeUserId;
+  // A double-submitted reassignment (double-click) resolves to the same
+  // employee already holding the task — skip re-notifying entirely rather
+  // than relying on a timestamp-based idempotency key, since a fresh
+  // updatedAt on every call would otherwise defeat event-key dedup (§12/§13).
+  const assigneeUnchanged = Number(previousAssignedTo) === nextAssignedTo;
+  const previousEmployee = previousAssignedTo && !assigneeUnchanged
+    ? listRows('users', { filters: [{ column: 'id', value: Number(previousAssignedTo) }], single: true }).data
+    : null;
+  const oldName = getUserLabel(previousAssignedTo);
   const nextName = getUserLabel(nextAssignedTo);
   const task = updateRows('tasks', [{ column: 'id', value: taskId }], {
     assignedTo: nextAssignedTo,
@@ -688,16 +698,10 @@ export function reassignStudioAdminTask(taskId, payload, actor) {
     'Task reassigned',
     `Task reassigned from ${oldName} to ${nextName}${payload.reason ? `: ${payload.reason}` : '.'}`
   );
-  createNotification({
-    userId: employee.id,
-    type: 'TASK_ASSIGNED',
-    translationKey: 'notifications.taskAssigned',
-    translationParamsJson: { taskNumber: task.id, eventName: task.eventName || '' },
-    resourceType: 'task',
-    resourceId: task.id,
-    priority: 'IMPORTANT',
-    eventKey: `task-reassigned:${task.id}:${employee.id}:${Date.now()}`
-  });
+  if (!assigneeUnchanged) {
+    void dispatchTaskAssignmentNotification({ task, assignee: employee, actor, mode: 'reassigned' });
+    if (previousEmployee) void dispatchTaskUnassignedNotification({ task, previousAssignee: previousEmployee, actor });
+  }
 
   return enrichTask(task);
 }

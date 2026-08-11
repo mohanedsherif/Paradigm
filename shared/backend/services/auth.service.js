@@ -4,6 +4,7 @@ import { getRoleConfig, getRolePermissions, toSafeUser } from '../config/permiss
 import { verifyPassword } from './password.service.js';
 import { env } from '../config/env.js';
 import { getAdminSetting } from './adminSettings.service.js';
+import { recordSystemLog } from './systemLog.service.js';
 
 const loginAttempts = new Map();
 const twoFactorChallenges = new Map();
@@ -161,11 +162,17 @@ async function loginLocal(identifier, password, ipAddress, rememberMe = false) {
   const user = toLocalApplicationUser(row);
   if (!row || !user || !verifyPassword(password, row.password)) {
     recordLoginFailure(identifier, ipAddress);
+    await recordSystemLog({ level: 'WARN', category: 'AUTHENTICATION', service: 'auth', action: 'login.failed', message: 'Failed login attempt.', statusCode: 401, metadata: { identifier: String(identifier || '').trim().toLowerCase().slice(0, 254), ipAddress: String(ipAddress || '') } });
     throw failure('Invalid email or password.', 401, 'AUTH_INVALID_CREDENTIALS');
   }
-  if (user.disabled) throw failure('This account is disabled. Contact your administrator.', 403, 'AUTH_ACCOUNT_INACTIVE');
+  if (user.disabled) {
+    await recordSystemLog({ level: 'WARN', category: 'SECURITY', service: 'auth', action: 'login.disabled_account', message: 'Login denied for disabled account.', user, statusCode: 403 });
+    throw failure('This account is disabled. Contact your administrator.', 403, 'AUTH_ACCOUNT_INACTIVE');
+  }
   clearLoginFailures(identifier, ipAddress);
-  return createLocalSession(user, ipAddress, rememberMe);
+  const result = await createLocalSession(user, ipAddress, rememberMe);
+  await recordSystemLog({ level: 'INFO', category: 'AUTHENTICATION', service: 'auth', action: 'login.succeeded', message: 'User authenticated.', user, statusCode: 201 });
+  return result;
 }
 
 async function getLocalUserForToken(token) {
@@ -241,13 +248,20 @@ export async function login(identifier, password, ipAddress, rememberMe = false)
   }
   const row = rows[0]; const user = toApplicationUser(row);
   if (!row || !user || !verifyPassword(password, row.password_hash)) {
-    recordLoginFailure(identifier, ipAddress); throw failure('Invalid email or password.', 401, 'AUTH_INVALID_CREDENTIALS');
+    recordLoginFailure(identifier, ipAddress);
+    await recordSystemLog({ level: 'WARN', category: 'AUTHENTICATION', service: 'auth', action: 'login.failed', message: 'Failed login attempt.', statusCode: 401, metadata: { identifier: String(identifier || '').trim().toLowerCase().slice(0, 254), ipAddress: String(ipAddress || '') } });
+    throw failure('Invalid email or password.', 401, 'AUTH_INVALID_CREDENTIALS');
   }
-  if (user.status !== 'ACTIVE') throw failure('This account is disabled. Contact your administrator.', 403, 'AUTH_ACCOUNT_INACTIVE');
+  if (user.status !== 'ACTIVE') {
+    await recordSystemLog({ level: 'WARN', category: 'SECURITY', service: 'auth', action: 'login.disabled_account', message: 'Login denied for disabled account.', user, statusCode: 403 });
+    throw failure('This account is disabled. Contact your administrator.', 403, 'AUTH_ACCOUNT_INACTIVE');
+  }
   clearLoginFailures(identifier, ipAddress);
   const challenge = await createTwoFactorChallenge(user, ipAddress, rememberMe);
   if (challenge) return { requiresTwoFactor: true, ...challenge };
-  return createSession(user, ipAddress, rememberMe);
+  const result = await createSession(user, ipAddress, rememberMe);
+  await recordSystemLog({ level: 'INFO', category: 'AUTHENTICATION', service: 'auth', action: 'login.succeeded', message: 'User authenticated.', user, statusCode: 201 });
+  return result;
 }
 
 export async function verifyTwoFactorChallenge(challengeId, code, ipAddress) {

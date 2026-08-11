@@ -226,7 +226,7 @@ export const roles = {
     label: 'Super Admin / IT',
     portal: 'admin',
     dashboardPath: '/admin/dashboard',
-    permissions: ['*']
+    permissions: ['*', 'system.logs.read', 'system.logs.export', 'system.queue.read', 'system.queue.retry', 'system.queue.cancel', 'system.workers.read']
   }
 };
 

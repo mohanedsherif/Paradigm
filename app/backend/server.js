@@ -1,26 +1,36 @@
 import app from './app.js';
 import { env } from '../../shared/backend/config/env.js';
+import { verifyServiceStartup } from '../../shared/backend/config/startup.js';
 import { registerGracefulShutdown } from '../../shared/backend/utils/gracefulShutdown.js';
 
-const server = app.listen(env.port, env.host, () => {
-  console.log(`Backend running on http://${env.host}:${env.port}`);
-});
+async function main() {
+  await verifyServiceStartup({ service: 'web' });
 
-server.on('error', (error) => {
-  if (error.code === 'EADDRINUSE') {
-    console.error(
-      `Port ${env.port} is already in use on ${env.host}. Stop the existing process or start this server with a different PORT value.`
-    );
-    console.error(`Examples: lsof -nP -iTCP:${env.port} -sTCP:LISTEN, PORT=3001 npm run dev`);
-    process.exit(1);
-  }
+  const server = app.listen(env.port, env.host, () => {
+    console.log(`Backend running on http://${env.host}:${env.port}`);
+  });
 
-  throw error;
-});
+  server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+      console.error(
+        `Port ${env.port} is already in use on ${env.host}. Stop the existing process or start this server with a different PORT value.`
+      );
+      console.error(`Examples: lsof -nP -iTCP:${env.port} -sTCP:LISTEN, PORT=3001 npm run dev`);
+      process.exit(1);
+    }
 
-registerGracefulShutdown({
-  name: 'backend-server',
-  onShutdown: () => new Promise((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  })
+    throw error;
+  });
+
+  registerGracefulShutdown({
+    name: 'backend-server',
+    onShutdown: () => new Promise((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    })
+  });
+}
+
+main().catch((error) => {
+  console.error(error.message || error);
+  process.exitCode = 1;
 });

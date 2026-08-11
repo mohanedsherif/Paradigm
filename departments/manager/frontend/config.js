@@ -16,7 +16,8 @@ export const managerDepartmentConfigs = {
       ['Task Progress', '/manager/progress'],
       ['Media Overview', '/manager/media'],
       ['Reports', '/manager/reports'],
-      ['Department Activity', '/manager/activity']
+      ['Department Activity', '/manager/activity'],
+      ['Notifications', '/manager/notifications']
     ],
     pages: {
       dashboard: 'Manager Dashboard',
@@ -27,7 +28,8 @@ export const managerDepartmentConfigs = {
       progress: 'Task Progress',
       media: 'Media Overview',
       reports: 'Reports',
-      activity: 'Department Activity'
+      activity: 'Department Activity',
+      notifications: 'Notifications'
     }
   }
 };

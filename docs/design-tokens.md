@@ -18,9 +18,11 @@ Paradigm uses semantic CSS variables in `app/frontend/styles.css` so the interfa
 | Borders | `--border`, `--border-strong` |
 | Copy | `--text`, `--muted`, `--muted-strong` |
 | Primary action | `--primary`, `--primary-deep`, `--primary-soft` |
-| Status | `--success`, `--warning`, `--danger` |
+| Status | `--success`, `--warning`, `--danger`, `--status-draft-*`, `--status-upcoming-*` |
 | Elevation | `--shadow-md`, `--shadow-lg`, `--shadow-xl` |
 
 ## Theme behavior
 
 The document receives `data-theme="dark"` or `data-theme="light"`. A `SYSTEM` preference resolves live against `prefers-color-scheme`; it is not a third palette. Theme and language choices are saved to authenticated user preferences, while pre-login choices are local and non-sensitive.
+
+`--status-draft-*` is reserved for work that has not yet started, while `--status-upcoming-*` identifies scheduled future work. Both tokens have light and dark values.

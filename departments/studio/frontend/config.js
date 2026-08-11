@@ -50,7 +50,8 @@ export const studioDepartmentConfigs = {
       ['Requests', '/studio-admin/requests', 'Communication'],
       ['Announcements', '/studio-admin/announcements', 'Communication'],
       ['Upload Activity', '/studio-admin/uploads', 'Operations'],
-      ['Activity Logs', '/studio-admin/activity', 'Operations']
+      ['Activity Logs', '/studio-admin/activity', 'Operations'],
+      ['Notifications', '/studio-admin/notifications', 'Operations']
     ],
     pages: {
       dashboard: 'Studio Manager Dashboard',
@@ -64,7 +65,8 @@ export const studioDepartmentConfigs = {
       progress: 'Studio Progress',
       announcements: 'Studio Announcements',
       uploads: 'Studio Upload Activity',
-      activity: 'Studio Activity Logs'
+      activity: 'Studio Activity Logs',
+      notifications: 'Studio Manager Notifications'
     }
   }
 };

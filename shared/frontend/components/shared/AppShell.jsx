@@ -10,6 +10,7 @@ import { ThemeSwitcher, LanguageSwitcher } from '@app/components/PreferenceSwitc
 import { NotificationBell } from '@app/components/NotificationBell.jsx';
 import { usePreferences } from '@app/providers/PreferencesProvider.jsx';
 import { isProductionFeatureActive } from '@shared/config/productionNavigation.js';
+import { PwaInstallAction } from '@app/providers/PwaProvider.jsx';
 
 function NavIcon({ label, icon: preferredIcon }) {
   const lower = `${preferredIcon || ''} ${label}`.toLowerCase();
@@ -139,9 +140,10 @@ function AccountPanel({ user, collapsed, mobile, navigate, logout, t, config }) 
   const profileTitle = `${user?.name || ''}\n${role}\n${user?.email || ''}`;
 
   if (config.key !== 'accountManager') return (
-    <div className={`portal-account-panel ${mobile ? 'portal-mobile-account' : 'portal-desktop-account'}`} title={collapsed ? profileTitle : undefined}>
+      <div className={`portal-account-panel ${mobile ? 'portal-mobile-account' : 'portal-desktop-account'}`} title={collapsed ? profileTitle : undefined}>
       <div className="avatar" aria-hidden="true">{user?.initials || 'U'}</div>
       <div className="portal-account-copy"><strong>{user?.name}</strong><span className="portal-account-role">{role}</span><span className="portal-account-email" title={user?.email}>{user?.email}</span></div>
+      <PwaInstallAction className="text-button pwa-install-action" />
       <button className="text-button" type="button" onClick={logout}>{t('common.logout')}</button>
     </div>
   );
@@ -162,6 +164,7 @@ function AccountPanel({ user, collapsed, mobile, navigate, logout, t, config }) 
           <div className="portal-profile-menu__preference"><span>{t('common.language')}</span><LanguageSwitcher /></div>
           <div className="portal-profile-menu__preference"><span>{t('common.theme')}</span><ThemeSwitcher /></div>
           <button type="button" onClick={() => navigate(`/${config.prefix}/notifications`)}>{t('accountManager.profile.notificationPreferences')}</button>
+          <PwaInstallAction />
           <button className="portal-profile-menu__logout" type="button" onClick={logout}>{t('common.logout')}</button>
         </div>
       </details>
@@ -438,6 +441,7 @@ export function AppShell({ config }) {
               <span>{user?.email}</span>
             </div>
             <RoleBadge role={user?.role} />
+            <PwaInstallAction className="text-button pwa-install-action" />
             <button className="text-button" type="button" onClick={logout}>
               {t('common.logout')}
             </button>

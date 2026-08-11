@@ -1,5 +1,6 @@
 import { getMicrosoftIntegrationConfig } from './integrationSettings.service.js';
 import { getAdminSetting, getEmailTemplate } from './adminSettings.service.js';
+import { env } from '../config/env.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -86,47 +87,65 @@ function formatDueDate(value) {
   return value ? String(value).slice(0, 10) : 'Not set';
 }
 
-function buildTaskAssignmentMessage({ task, assignee, actor, mode }) {
+function absoluteTaskLink(actionUrl) {
+  if (!actionUrl) return '';
+  if (/^https?:\/\//i.test(actionUrl)) return actionUrl;
+  const base = env.frontendUrl || '';
+  return base ? `${base}${actionUrl}` : actionUrl;
+}
+
+function buildTaskAssignmentMessage({ task, assignee, actor, mode, client, event, actionUrl }) {
   const actorLabel = actor?.name || actor?.email || 'Paradigm Admin';
   const assigneeLabel = assignee?.name || assignee?.email || 'team member';
+  const clientLabel = client?.name || client?.clientName || task.clientName || '';
+  const eventLabel = event?.name || event?.eventName || task.eventName || '';
   const isReassignment = mode === 'reassigned';
   const subject = isReassignment
     ? `Task reassigned: ${task.title}`
-    : `New task assigned: ${task.title}`;
+    : `New Task Assigned - ${eventLabel || task.title}`;
   const intro = isReassignment
     ? `${actorLabel} reassigned a task to you in Paradigm.`
-    : `${actorLabel} assigned a new task to you in Paradigm.`;
+    : `You have been assigned a new task in Paradigm.`;
+  const link = absoluteTaskLink(actionUrl);
+
+  const rows = [
+    ['Task', task.title],
+    ['Assigned by', actorLabel],
+    clientLabel ? ['Client', clientLabel] : null,
+    eventLabel ? ['Event', eventLabel] : null,
+    ['Priority', formatLabel(task.priority)],
+    ['Due Date', formatDueDate(task.dueDate)]
+  ].filter(Boolean);
 
   const text = [
     `Hello ${assigneeLabel},`,
     '',
     intro,
     '',
-    `Task: ${task.title}`,
-    `Department: ${formatLabel(task.department)}`,
-    `Priority: ${formatLabel(task.priority)}`,
-    `Status: ${formatLabel(task.status)}`,
-    `Due date: ${formatDueDate(task.dueDate)}`,
+    ...rows.map(([label, value]) => `${label}: ${value}`),
     '',
     'Description:',
     task.description ? String(task.description) : 'No description provided.',
     '',
-    'Please sign in to Paradigm to review the task details.'
+    link ? `Open Task: ${link}` : 'Please sign in to Paradigm to review the task details.',
+    '',
+    'Regards,',
+    'Paradigm'
   ].join('\n');
 
   const html = `
     <div style="font-family:Segoe UI,Arial,sans-serif;line-height:1.6;color:#0f172a">
+      <p style="font-size:18px;font-weight:600;color:#4338ca;margin:0 0 16px">Paradigm</p>
       <p>Hello ${escapeHtml(assigneeLabel)},</p>
       <p>${escapeHtml(intro)}</p>
       <table style="border-collapse:collapse;margin:16px 0">
-        <tr><td style="padding:4px 12px 4px 0"><strong>Task</strong></td><td>${escapeHtml(task.title)}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0"><strong>Department</strong></td><td>${escapeHtml(formatLabel(task.department))}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0"><strong>Priority</strong></td><td>${escapeHtml(formatLabel(task.priority))}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0"><strong>Status</strong></td><td>${escapeHtml(formatLabel(task.status))}</td></tr>
-        <tr><td style="padding:4px 12px 4px 0"><strong>Due date</strong></td><td>${escapeHtml(formatDueDate(task.dueDate))}</td></tr>
+        ${rows.map(([label, value]) => `<tr><td style="padding:4px 12px 4px 0"><strong>${escapeHtml(label)}</strong></td><td>${escapeHtml(value)}</td></tr>`).join('')}
       </table>
       <p><strong>Description</strong><br />${escapeHtml(task.description || 'No description provided.').replaceAll('\n', '<br />')}</p>
-      <p>Please sign in to Paradigm to review the task details.</p>
+      ${link
+        ? `<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 20px;background:#4338ca;color:#fff;text-decoration:none;border-radius:6px">View Task</a></p>`
+        : '<p>Please sign in to Paradigm to review the task details.</p>'}
+      <p>Regards,<br />Paradigm</p>
     </div>
   `.trim();
 
@@ -198,7 +217,7 @@ export async function sendMicrosoftMail({ to, subject, text, html }) {
   return { queued: true };
 }
 
-export async function sendTaskAssignmentEmail({ task, assignee, actor, mode = 'assigned' }) {
+export async function sendTaskAssignmentEmail({ task, assignee, actor, mode = 'assigned', client, event, actionUrl }) {
   const notificationSettings = await getAdminSetting('notification_settings').catch(() => null);
   if (notificationSettings && (!notificationSettings.emailEnabled || !notificationSettings.taskAssignments)) {
     return { skipped: true, reason: 'email_notifications_disabled' };
@@ -207,13 +226,18 @@ export async function sendTaskAssignmentEmail({ task, assignee, actor, mode = 'a
     return { skipped: true, reason: assignee?.email ? 'mail_not_configured' : 'missing_assignee_email' };
   }
 
-  const fallbackMessage = buildTaskAssignmentMessage({ task, assignee, actor, mode });
+  const fallbackMessage = buildTaskAssignmentMessage({ task, assignee, actor, mode, client, event, actionUrl });
   const message = await buildEmailTemplateMessage('task_assignment', {
     modeLabel: mode === 'reassigned' ? 'Task reassigned' : 'New task assigned',
     taskTitle: task.title,
     taskDescription: task.description || 'No description provided.',
     assigneeName: assignee.name || assignee.email || 'team member',
-    actorName: actor?.name || actor?.email || 'Paradigm Admin'
+    actorName: actor?.name || actor?.email || 'Paradigm Admin',
+    clientName: client?.name || client?.clientName || task.clientName || '',
+    eventName: event?.name || event?.eventName || task.eventName || '',
+    priority: formatLabel(task.priority),
+    dueDate: formatDueDate(task.dueDate),
+    actionUrl: absoluteTaskLink(actionUrl)
   }).catch(() => fallbackMessage);
   await sendMicrosoftMail({
     to: assignee.email,

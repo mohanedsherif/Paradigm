@@ -14,6 +14,8 @@ import storageRoutes from '../../shared/backend/routes/storage.routes.js';
 import workflowRoutes from '../../shared/backend/routes/workflow.routes.js';
 import omiMeetingRoutes from '../../shared/backend/routes/omiMeeting.routes.js';
 import publicReviewRoutes from '../../shared/backend/routes/publicReview.routes.js';
+import systemLogsRoutes from '../../shared/backend/routes/systemLogs.routes.js';
+import systemQueueRoutes from '../../shared/backend/routes/systemQueue.routes.js';
 import { getOneDriveCallback } from '../../shared/backend/controllers/oneDrive.controller.js';
 import { requireAnyRole, requireAuth } from '../../shared/backend/middleware/auth.middleware.js';
 import { errorHandler } from '../../shared/backend/middleware/error.middleware.js';
@@ -25,13 +27,13 @@ import { env, usingPostgres } from '../../shared/backend/config/env.js';
 
 const app = express();
 app.set('trust proxy', 1);
-const allowedOrigins = new Set([
-  env.frontendUrl,
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5174'
-]);
+const allowedOrigins = new Set([env.frontendUrl].filter(Boolean));
+if (!env.realDeployment) {
+  allowedOrigins.add('http://localhost:5173');
+  allowedOrigins.add('http://127.0.0.1:5173');
+  allowedOrigins.add('http://localhost:5174');
+  allowedOrigins.add('http://127.0.0.1:5174');
+}
 
 function isAllowedOrigin(origin, req) {
   if (!origin) return true;
@@ -90,6 +92,10 @@ function asyncHandler(handler) {
 app.use('/api', healthRoutes);
 app.use('/api', messageRoutes);
 app.use('/api', authRoutes);
+// Sensitive operational diagnostics have their own isolated, Super-Admin-only
+// route namespace. It is intentionally not part of any departmental router.
+app.use('/api', requireAuth, systemLogsRoutes);
+app.use('/api', requireAuth, systemQueueRoutes);
 // Capability-signed media links and public review links must be mounted before
 // routers that install a catch-all authentication middleware.
 app.use('/api', mediaPublicRoutes);

@@ -10,11 +10,25 @@ should use Railway private networking; a public domain is not required.
 | `media-worker` | `/` | `/infrastructure/railway/media-worker.railway.json` | Dockerfile `CMD` |
 | `clip-embedding-api` | `/AI_models/embedding-service` | `/AI_models/embedding-service/railway.json` | Dockerfile `CMD` |
 
-Required service variables:
+Required variables for every real service (`web`, `automation-worker`, and
+`media-worker`): `NODE_ENV=production`, `PARADIGM_ENV` (`staging` or
+`production`), `DATABASE_URL`, `STORAGE_ENCRYPTION_KEY`, `FRONTEND_URL`,
+`PUBLIC_API_URL` (including `/api`), and `PARADIGM_ENABLE_DEMO_SEED=false`.
+Staging must use an isolated PostgreSQL database. Set
+`PARADIGM_PRODUCTION_DATABASE_HOSTS` on staging to a comma-separated list of
+known production database hosts for an additional startup guard.
 
-- `automation-worker`: `NODE_ENV=production`, the same `DATABASE_URL` used by
-  the API, and mail provider variables needed by reminder delivery.
-- `media-worker`: `NODE_ENV=production`, the API's `DATABASE_URL`, Microsoft
+Service-specific variables:
+
+- `web`: `CLIP_EMBEDDING_ENDPOINT` and `CLIP_EMBEDDING_API_KEY`. The semantic
+  media search endpoint (`POST /api/media/search/semantic`) runs in the API
+  process and calls the CLIP service directly to embed the query text — it is
+  not proxied through `media-worker`. Without these two variables set on
+  `web` itself, search requests fail with `CLIP_EMBEDDING_NOT_CONFIGURED`
+  even though ingestion/embedding backfill on `media-worker` works normally.
+- `automation-worker`: the same isolated `DATABASE_URL` used by the API, and
+  mail provider variables needed by reminder delivery.
+- `media-worker`: the API's isolated `DATABASE_URL`, Microsoft
   Graph/OneDrive variables, `STORAGE_ENCRYPTION_KEY`,
   `CLIP_EMBEDDING_ENDPOINT`, and `CLIP_EMBEDDING_API_KEY`.
 - `clip-embedding-api`: `EMBEDDING_API_KEY`,
