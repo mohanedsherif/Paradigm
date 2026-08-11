@@ -9,7 +9,7 @@ const repoRoot = path.resolve(frontendDir, '..');
 
 const server = await preview({
   configFile: false,
-  root: repoRoot,
+  root: frontendDir,
   publicDir: path.join(frontendDir, 'public'),
   plugins: [react()],
   resolve: {

@@ -44,7 +44,7 @@ function NavIcon({ label, icon: preferredIcon }) {
     archive: 'inbox',
     trash: 'inbox',
   };
-  const namedIcons = new Set(['grid', 'trend', 'calendar', 'bolt', 'tasks', 'users', 'user-plus', 'briefcase', 'building', 'inbox', 'cube', 'image', 'camera', 'upload', 'clipboard', 'megaphone', 'bars', 'pulse', 'bell', 'shuffle', 'media', 'chart', 'eye', 'list', 'sliders', 'send', 'note', 'user', 'shield', 'lock', 'plug', 'ticket', 'spark', 'circle']);
+  const namedIcons = new Set(['grid', 'trend', 'calendar', 'bolt', 'tasks', 'users', 'user-plus', 'briefcase', 'building', 'inbox', 'cube', 'image', 'camera', 'upload', 'clipboard', 'megaphone', 'bars', 'pulse', 'bell', 'shuffle', 'media', 'chart', 'eye', 'list', 'sliders', 'send', 'note', 'user', 'shield', 'lock', 'plug', 'ticket', 'spark', 'circle', 'mail', 'layers', 'gear', 'key']);
   const preferred = String(preferredIcon || '');
   const explicitIcon = iconAliases[preferred] || iconAliases[preferred.toLowerCase()] || (namedIcons.has(preferred.toLowerCase()) ? preferred.toLowerCase() : '');
   const icon = explicitIcon || (lower.includes('dashboard') ? 'grid'
@@ -74,10 +74,14 @@ function NavIcon({ label, icon: preferredIcon }) {
                                                   : lower.includes('activity') ? 'pulse'
                                                     : lower.includes('note') || lower.includes('feedback') ? 'note'
                                                       : lower.includes('user') ? 'user'
-                                                        : lower.includes('role') || lower.includes('permission') ? 'shield'
+                                                        : lower.includes('permission') ? 'key'
+                                                          : lower.includes('role') ? 'shield'
                                                           : lower.includes('security') || lower.includes('password') || lower.includes('2fa') ? 'lock'
                                                             : lower.includes('integration') || lower.includes('microsoft') || lower.includes('google') ? 'plug'
-                                                              : 'circle');
+                                                              : lower.includes('email') ? 'mail'
+                                                                : lower.includes('queue') ? 'layers'
+                                                                  : lower.includes('configuration') ? 'gear'
+                                                                    : 'circle');
 
   return (
     <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
@@ -115,6 +119,10 @@ function NavIcon({ label, icon: preferredIcon }) {
       {icon === 'send' ? <path d="M4 12 20 4l-4 16-4.5-6L4 12Z" /> : null}
       {icon === 'note' ? <path d="M7 4h10l3 3v13H7zM14 4v4h4M9 12h6M9 16h6" /> : null}
       {icon === 'circle' ? <circle cx="12" cy="12" r="4" /> : null}
+      {icon === 'mail' ? <path d="M4 6h16v12H4zM4 7l8 6 8-6" /> : null}
+      {icon === 'layers' ? <path d="M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5M3 18l9 5 9-5" /> : null}
+      {icon === 'gear' ? <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /> : null}
+      {icon === 'key' ? <path d="M14.5 3a5.5 5.5 0 0 0-5.34 6.84L3 16v3.5A1.5 1.5 0 0 0 4.5 21H7v-2h2v-2h2l2.66-2.66A5.5 5.5 0 1 0 14.5 3ZM17 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" /> : null}
     </svg>
   );
 }
@@ -144,7 +152,10 @@ function AccountPanel({ user, collapsed, mobile, navigate, logout, t, config }) 
       <div className="avatar" aria-hidden="true">{user?.initials || 'U'}</div>
       <div className="portal-account-copy"><strong>{user?.name}</strong><span className="portal-account-role">{role}</span><span className="portal-account-email" title={user?.email}>{user?.email}</span></div>
       <PwaInstallAction className="text-button pwa-install-action" />
-      <button className="text-button" type="button" onClick={logout}>{t('common.logout')}</button>
+      <button className="text-button portal-logout-button" type="button" onClick={logout} title={collapsed ? t('common.logout') : undefined}>
+        <svg aria-hidden="true" className="portal-logout-button__icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
+        <span className="portal-logout-button__label">{t('common.logout')}</span>
+      </button>
     </div>
   );
 
