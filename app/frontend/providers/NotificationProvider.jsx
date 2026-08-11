@@ -1,20 +1,25 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteNotification, getNotifications, getNotificationUnreadCount, postNotificationAction } from '@shared/services/api.js';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 const NotificationContext = createContext(null);
 export function NotificationProvider({ children }) {
   const { user } = useAuth(); const [state, setState] = useState({ items: [], unreadCount: 0, loading: false });
+  const userIdRef = useRef(user?.id);
+  useEffect(() => { userIdRef.current = user?.id; }, [user]);
   const refresh = useCallback(async ({ countOnly = false } = {}) => {
     if (!user || document.hidden) return;
+    const requestUserId = user.id;
     if (!countOnly) setState((old) => ({ ...old, loading: true }));
     try {
       const { data } = countOnly
         ? await getNotificationUnreadCount()
         : await getNotifications({ pageSize: 30 });
+      if (userIdRef.current !== requestUserId) return;
       setState((old) => countOnly
         ? { ...old, unreadCount: data.unreadCount }
         : { items: data.items, unreadCount: data.unreadCount, loading: false });
     } catch {
+      if (userIdRef.current !== requestUserId) return;
       if (!countOnly) setState((old) => ({ ...old, loading: false }));
     }
   }, [user]);

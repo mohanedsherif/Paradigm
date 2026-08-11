@@ -54,6 +54,7 @@ export function AuthProvider({ children }) {
     }
     setAuthToken('');
     setUser(null);
+    window.sessionStorage.removeItem('paradigm.returnTo');
   }
 
   const value = useMemo(() => ({
