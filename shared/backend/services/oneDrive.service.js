@@ -390,6 +390,23 @@ export async function listOneDriveItems({ itemId = '', path = '', search = '' } 
   };
 }
 
+// Photographer review media may be staged before the app-only Microsoft Graph
+// credentials are configured. Reuse the connected OneDrive session for reads
+// when one exists; callers can still fall back to the app-only storage adapter.
+export async function getOneDrivePreviewReference(driveId, itemId) {
+  if (!getOneDriveConnection()) return null;
+  const endpoint = `/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}?select=id,name,@microsoft.graph.downloadUrl`;
+  const item = await graphRequest(endpoint);
+  return item?.['@microsoft.graph.downloadUrl'] || null;
+}
+
+export async function getOneDriveThumbnailSets(driveId, itemId) {
+  if (!getOneDriveConnection()) return [];
+  const endpoint = `/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}/thumbnails`;
+  const payload = await graphRequest(endpoint);
+  return Array.isArray(payload?.value) ? payload.value : [];
+}
+
 export async function uploadOneDriveSmallFile({
   fileName,
   contentBase64,

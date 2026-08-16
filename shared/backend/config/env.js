@@ -348,7 +348,8 @@ export const env = {
   mediaSearch: {
     vectorWeight: Number(process.env.VECTOR_WEIGHT) || 0.6,
     metadataWeight: Number(process.env.METADATA_WEIGHT) || 0.4,
-    candidateMultiplier: Number(process.env.SEARCH_CANDIDATE_MULTIPLIER) || 4
+    candidateMultiplier: Number(process.env.SEARCH_CANDIDATE_MULTIPLIER) || 4,
+    minSimilarityDefault: Number.isFinite(Number(process.env.SEARCH_MIN_SIMILARITY)) ? Number(process.env.SEARCH_MIN_SIMILARITY) : 0
   },
   omi: {
     enabled: process.env.OMI_ENABLED === 'true',

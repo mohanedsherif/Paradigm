@@ -13,8 +13,8 @@
       "assignedClientIds": [],
       "assignedEventIds": [],
       "created_at": "2026-07-08T07:47:54.730Z",
-      "lastLoginAt": "2026-07-30T10:23:29.437Z",
-      "updated_at": "2026-07-30T10:23:29.437Z"
+      "lastLoginAt": "2026-08-16T07:56:31.280Z",
+      "updated_at": "2026-08-16T07:56:31.281Z"
     },
     {
       "id": 2,
@@ -79,7 +79,7 @@
       "username": "account.manager",
       "email": "account.manager@paradigm.accounts",
       "name": "Account Manager",
-      "password": "scrypt$f1267efce84caccbdb08f3a9001a5552$11553e6e493b204c37cd4c1d2687157a79518f2fbda7d4a76e70400d131eeff9fc62a6ac92d2774c58aa86e1489cb34e91bb47956c2156c1f60ab50a8615d5a3",
+      "password": "scrypt$08e44b932a53774fe55a51bafee645d3$f24e9b910bcbcc7278159a7e31acf6d40f4dbaeb3ff97ab880829ad7b8cdaaf4a43a1d3eeb94670929d54d06adbedcefcaf256c0d0932eefabe75b0021f7e8d3",
       "role": "account_manager",
       "department": "account_management",
       "disabled": false,
@@ -92,7 +92,8 @@
         "event-002"
       ],
       "created_at": "2026-07-08T07:47:54.730Z",
-      "updated_at": "2026-07-26T10:00:35.277Z"
+      "updated_at": "2026-08-16T08:00:08.682Z",
+      "lastLoginAt": "2026-08-16T08:00:08.681Z"
     },
     {
       "id": 7,
@@ -364,6 +365,50 @@
       "ipAddress": "127.0.0.1",
       "revokedAt": null,
       "lastSeenAt": "2026-07-30T10:23:29.403Z"
+    },
+    {
+      "id": 94,
+      "created_at": "2026-08-16T07:27:58.935Z",
+      "userId": 1,
+      "profileId": 1,
+      "tokenHash": "c64a957be5a4c6b93e6b46d8370cf86aaf730cf92455c9b324919b0d7f06f213",
+      "expiresAt": "2026-08-16T15:27:58.935Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-08-16T07:27:58.935Z"
+    },
+    {
+      "id": 95,
+      "created_at": "2026-08-16T07:56:10.632Z",
+      "userId": 6,
+      "profileId": 6,
+      "tokenHash": "bf4a3bd935f33ab1f7d558b19438dcd21459a259a791811c4420a90dc6e627dd",
+      "expiresAt": "2026-08-16T15:56:10.632Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-08-16T07:56:10.632Z"
+    },
+    {
+      "id": 96,
+      "created_at": "2026-08-16T07:56:31.243Z",
+      "userId": 1,
+      "profileId": 1,
+      "tokenHash": "7ea43435dee090a33af3542ce1a781e9f8588815d04369dee73428285f181a71",
+      "expiresAt": "2026-08-16T15:56:31.243Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-08-16T07:56:31.243Z"
+    },
+    {
+      "id": 97,
+      "created_at": "2026-08-16T08:00:08.646Z",
+      "userId": 6,
+      "profileId": 6,
+      "tokenHash": "5c6da5a477e320b1dc565589175c49156957a74303f630a7f3bfc2022218e0af",
+      "expiresAt": "2026-08-16T16:00:08.646Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-08-16T08:00:08.646Z"
     }
   ],
   "departments": [
@@ -31919,7 +31964,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 94,
+      "sessions": 98,
       "departments": 1,
       "tasks": 13,
       "comments": 1,
@@ -31934,7 +31979,7 @@
       "documents": 1,
       "catering_services": 1,
       "app_settings": 8,
-      "notifications": 21,
+      "notifications": 23,
       "audit_log": 1757,
       "folders": 1,
       "assets": 1,
@@ -34771,14 +34816,14 @@
       "id": 2,
       "created_at": "2026-07-14T10:18:13.649Z",
       "userId": 6,
-      "themePreference": "DARK",
+      "themePreference": "LIGHT",
       "languagePreference": "en",
       "timezone": "Africa/Cairo",
       "dateFormatPreference": "locale",
       "notificationSoundEnabled": true,
       "createdAt": "2026-07-14T10:18:13.649Z",
-      "updatedAt": "2026-07-22T11:14:04.841Z",
-      "updated_at": "2026-07-22T11:14:04.841Z"
+      "updatedAt": "2026-08-16T07:56:15.745Z",
+      "updated_at": "2026-08-16T07:56:15.746Z"
     },
     {
       "id": 3,
@@ -36057,6 +36102,19 @@
       "isActive": true,
       "createdAt": "2026-07-15T08:13:54.755Z",
       "updatedAt": "2026-07-15T08:13:54.755Z"
+    },
+    {
+      "id": "category-led_screens",
+      "code": "LED_SCREENS",
+      "nameKey": "category.LED_SCREENS",
+      "displayName": "LED Screens",
+      "displayNameAr": "LED Screens",
+      "folderName": "15_LED_Screens",
+      "mediaGroup": "setup",
+      "sortOrder": 15,
+      "isActive": true,
+      "createdAt": "2026-08-16T13:43:33.930Z",
+      "updatedAt": "2026-08-16T13:43:33.930Z"
     }
   ],
   "event_categories": [],

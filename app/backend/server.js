@@ -25,7 +25,14 @@ async function main() {
   registerGracefulShutdown({
     name: 'backend-server',
     onShutdown: () => new Promise((resolve, reject) => {
-      server.close((error) => (error ? reject(error) : resolve()));
+      // Drop idle keep-alive sockets before closing. This prevents Node's
+      // watcher from racing the old process during a hot restart and trying
+      // to bind the development port while it is still draining connections.
+      server.closeIdleConnections?.();
+      server.close((error) => {
+        if (!error || error.code === 'ERR_SERVER_NOT_RUNNING') resolve();
+        else reject(error);
+      });
     })
   });
 }

@@ -57,8 +57,8 @@ export const accountManagerApi = {
   updateEvent: (eventId, payload) => patch(`events/${encodeURIComponent(eventId)}`, payload),
   getEventWorkspace: (eventId) => get(`events/${encodeURIComponent(eventId)}/workspace`),
 
-  listMedia: (params = {}) => get('media', params),
   getMedia: (mediaId) => get(`media/${encodeURIComponent(mediaId)}`),
+  searchMediaSemantically: (payload) => post('media/semantic-search', payload),
 
   listPackages: (params = {}) => get('packages', params),
   getPackage: (packageId) => get(`packages/${encodeURIComponent(packageId)}`),
@@ -112,6 +112,8 @@ export const accountManagerApi = {
   approveAndOrganizePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/approve-and-organize`, payload),
   removePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/remove`, payload),
   redetectPhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/redetect`, payload),
+  photographerTaskThumbnailUrl: (taskId, mediaId, size = 'small') => `/api/${prefix}/photographer-tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}/thumbnail?size=${encodeURIComponent(size)}`,
+  photographerTaskPreviewUrl: (taskId, mediaId) => `/api/${prefix}/photographer-tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}/preview`,
   updatePhotographyMediaMetadata: (taskId, mediaId, payload) => patch(`photographer-tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}`, payload),
   listPhotographyUploadActivity: (params = {}) => get('photography/upload-activity', params),
   listPhotographyUploadCategories: () => get('photography/upload-categories'),

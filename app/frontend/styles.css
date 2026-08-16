@@ -1248,7 +1248,9 @@
 .portal-brand > div {
   display: grid;
   gap: 8px;
+  width: min(100%, calc(100% - 42px));
   min-width: 0;
+  overflow: hidden;
 }
 
 .portal-brand > div > span,
@@ -1267,7 +1269,46 @@
 }
 
 .portal-brand__logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin-bottom: 2px;
+  overflow: hidden;
+}
+
+.portal-brand__logo .logo-lockup__mark {
+  width: 54px;
+  height: 42px;
+}
+
+.portal-brand__logo .logo-lockup__wordmark {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.portal-brand__logo .logo-lockup__wordmark strong {
+  overflow: hidden;
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-brand__logo .logo-lockup__wordmark span {
+  overflow: hidden;
+  font-size: 0.52rem;
+  letter-spacing: 0.07em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-brand > div > strong {
+  display: block;
+  min-width: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .portal-nav {
@@ -4569,7 +4610,7 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
     min-width: 0;
   }
 
-  .studio-media-preview-modal__footer .studio-actions a {
+.studio-media-preview-modal__footer .studio-actions a {
     flex: 1 1 auto;
   }
 }
@@ -6284,6 +6325,11 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
   padding: 24px;
 }
 
+.portal-loading-screen {
+  min-height: 100vh;
+  background: #eff4fc;
+}
+
 .portal-center .empty-state {
   background: #ffffff;
   border-color: #e2e8f0;
@@ -6298,17 +6344,85 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
 }
 
 .loading-state {
-  grid-auto-flow: column;
+  justify-items: center;
   align-items: center;
+  width: min(216px, calc(100vw - 48px));
+  min-height: 93px;
+  padding: 22px 24px;
+  border-color: #dbe4f1;
+  border-radius: 7px;
+  background: #172033;
+  box-shadow: 0 10px 24px rgba(54, 76, 112, 0.1);
   color: #f8fafc;
 }
 
-.loading-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--primary);
-  box-shadow: 0 0 0 8px rgba(0, 229, 163, 0.12);
+/* Account Manager media workspace */
+.media-workspace-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.media-workspace-filters .field { min-width: 0; }
+.media-workspace-filters input, .media-workspace-filters select { width: 100%; min-height: 42px; }
+.media-workspace-filter-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; min-height: 68px; }
+.media-filter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.media-bulk-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--surface-muted) 72%, transparent); }
+.media-bulk-toolbar strong { margin-inline-end: auto; }
+.media-workspace-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.media-review-card { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.media-review-card:hover, .media-review-card.is-selected { border-color: color-mix(in srgb, var(--accent) 65%, var(--border)); box-shadow: 0 10px 24px color-mix(in srgb, var(--text) 10%, transparent); transform: translateY(-1px); }
+.media-review-card__preview { position: relative; display: grid; min-height: 174px; place-items: center; overflow: hidden; background: var(--surface-muted); }
+.media-review-card__preview img, .media-review-card__preview video { width: 100%; height: 174px; object-fit: cover; }
+.media-review-card__preview .authorized-media-placeholder { min-height: 174px; border: 0; border-radius: 0; }
+.media-review-card__check { position: absolute; inset-block-start: 10px; inset-inline-start: 10px; display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; background: rgba(11, 15, 25, .76); color: #fff; cursor: pointer; }
+.media-review-card__check input { width: 16px; height: 16px; accent-color: var(--accent); }
+.media-review-card__type { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; padding: 4px 7px; border-radius: 999px; background: rgba(11, 15, 25, .76); color: #fff; font-size: .65rem; font-weight: 800; letter-spacing: .08em; }
+.media-review-card__body { display: grid; gap: 8px; padding: 13px; }
+.media-review-card__title { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+.media-review-card__title strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-review-card__body p { margin: 0; color: var(--muted-strong); font-size: .8rem; }
+.media-review-card__body p span { color: var(--muted); padding-inline: 4px; }
+.media-review-card__muted { color: var(--muted) !important; }
+.media-review-card__meta { display: grid; gap: 6px; margin: 2px 0 0; }
+.media-review-card__meta div { display: flex; justify-content: space-between; gap: 8px; font-size: .76rem; }
+.media-review-card__meta dt { color: var(--muted); }
+.media-review-card__meta dd { margin: 0; color: var(--text); font-weight: 700; text-align: end; }
+.media-review-card__meta em { color: var(--success); font-style: normal; }
+.media-review-card__actions { display: flex; gap: 8px; align-items: center; padding-top: 4px; }
+.media-review-card__actions .primary-button { min-height: 34px; padding: 8px 10px; font-size: .82rem; box-shadow: none; }
+.media-workspace-pagination { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding-top: 18px; color: var(--muted); font-size: .82rem; }
+.media-workspace-pagination > div { display: flex; gap: 8px; }
+.media-workspace-modal { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(4, 8, 16, .72); }
+.media-workspace-modal__panel { width: min(900px, 100%); max-height: min(90vh, 850px); overflow: auto; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 24px 80px rgba(0, 0, 0, .35); }
+.media-workspace-modal__panel header { display: flex; justify-content: space-between; gap: 16px; align-items: start; margin-bottom: 16px; }
+.media-workspace-modal__panel h3 { margin: 4px 0 0; }
+.media-workspace-modal__image { display: grid; min-height: 360px; place-items: center; overflow: hidden; border-radius: 10px; background: var(--surface-muted); }
+.media-workspace-modal__image img, .media-workspace-modal__image video { max-width: 100%; max-height: 62vh; object-fit: contain; }
+@media (max-width: 900px) { .media-workspace-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .media-workspace-filters { grid-template-columns: 1fr; } .media-workspace-filter-actions { min-height: auto; } .media-workspace-pagination { align-items: start; flex-direction: column; } }
+
+.loading-logo {
+  display: block;
+  width: min(132px, 42vw);
+  height: auto;
+  max-height: 84px;
+  object-fit: contain;
+}
+
+.loading-label {
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* Keep the loading state readable when a portal's light theme overrides cards. */
+:root[data-theme="light"] .portal-shell .portal-loading-screen .loading-state {
+  border-color: #dbe4f1;
+  background: #172033;
+  color: #f8fafc;
+  box-shadow: 0 10px 24px rgba(54, 76, 112, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-logo { animation: none; }
 }
 
 .unauthorized-card {
@@ -8770,6 +8884,25 @@ h1 {
   font-size: 1rem;
 }
 
+:root[data-theme="light"] .portal-shell--accountManager .connection-card {
+  border-color: #dbe3ef;
+  background: #f7f9fd;
+  color: #142b68;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .portal-shell--accountManager .connection-card__copy strong {
+  color: #142b68;
+}
+
+:root[data-theme="light"] .portal-shell--accountManager .connection-card__copy p {
+  color: #71819b;
+}
+
+:root[data-theme="light"] .portal-shell--accountManager .connection-card__copy a {
+  color: #5266c7;
+}
+
 :root[data-theme="light"] .portal-shell--accountManager .account-manager-summary {
   gap: 14px;
   border: 0;
@@ -8879,7 +9012,11 @@ h1 {
 
 :root[data-theme="light"] .portal-shell--accountManager .primary-button:disabled,
 :root[data-theme="light"] .portal-shell--accountManager .secondary-button:disabled {
-  opacity: 0.5;
+  border-color: #e0e6f0;
+  background: #f8faff;
+  color: #9aa7ba;
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 :root[data-theme="light"] .portal-shell--accountManager .text-button {
@@ -15554,7 +15691,7 @@ h1 {
 
 .photography-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 12px;
 }
 
@@ -15662,7 +15799,7 @@ h1 {
   position: relative;
   display: grid;
   width: 100%;
-  min-height: 96px;
+  min-height: 150px;
   place-items: center;
   border: 1px dashed rgba(167, 139, 250, 0.38);
   border-radius: 6px;
@@ -15675,7 +15812,7 @@ h1 {
 
 .photography-thumb__selector img {
   width: 100%;
-  height: 96px;
+  height: 150px;
   object-fit: cover;
   border-radius: 5px;
 }
@@ -15785,6 +15922,46 @@ h1 {
   margin-block-start: 8px;
 }
 
+.photography-gallery-bulk-toolbar {
+  position: sticky;
+  inset-block-end: 14px;
+  z-index: 5;
+  display: grid;
+  gap: 12px;
+  margin-block: 18px 4px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 94%, var(--primary) 6%);
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--text) 16%, transparent);
+}
+
+.photography-gallery-bulk-toolbar__summary {
+  display: grid;
+  gap: 3px;
+}
+
+.photography-gallery-bulk-toolbar__summary span {
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.photography-gallery-bulk-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.photography-gallery-bulk-toolbar__actions .field {
+  min-width: min(260px, 100%);
+}
+
+.photography-gallery-bulk-toolbar__publish {
+  border-color: color-mix(in srgb, var(--success) 52%, var(--border));
+  background: color-mix(in srgb, var(--success) 20%, var(--surface));
+}
+
 .photography-review-modal {
   position: fixed;
   z-index: 1000;
@@ -15815,7 +15992,12 @@ h1 {
   gap: 12px;
 }
 
-.photography-review-modal__content > img {
+.photography-review-modal__stage {
+  position: relative;
+  display: grid;
+}
+
+.photography-review-modal__stage > img {
   display: block;
   width: 100%;
   max-height: 72vh;
@@ -15824,12 +16006,60 @@ h1 {
   background: #0f172a;
 }
 
+.photography-review-modal__nav {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 56px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  font-size: 2.4rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+
+.photography-review-modal__nav:hover:not(:disabled) {
+  background: rgba(2, 6, 23, 0.35);
+}
+
+.photography-review-modal__nav:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.photography-review-modal__nav--prev {
+  inset-inline-start: 0;
+  border-radius: 8px 0 0 8px;
+}
+
+.photography-review-modal__nav--next {
+  inset-inline-end: 0;
+  border-radius: 0 8px 8px 0;
+}
+
 .photography-review-modal__details {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.photography-review-modal__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+.photography-review-modal__footer .field {
+  min-width: min(260px, 100%);
 }
 
 .admin-settings-page {
@@ -15958,6 +16188,10 @@ h1 {
   .photography-gallery-toolbar__selection button,
   .photography-gallery-toolbar__notice button,
   .photography-gallery-toolbar__actions > * {
+    width: 100%;
+  }
+
+  .photography-gallery-bulk-toolbar__actions > * {
     width: 100%;
   }
 }

@@ -15,6 +15,7 @@ import {
   getAccountManagerEventWorkspace,
   getAccountManagerMedia,
   getAccountManagerMediaAccess,
+  getAccountManagerMediaThumbnail,
   getAccountManagerNavigationSummary,
   getAccountManagerTask,
   listAccountManagerClients,
@@ -22,6 +23,7 @@ import {
   listAccountManagerMedia,
   listAccountManagerTasks,
   reopenAccountManagerTask,
+  searchAccountManagerMediaSemantically,
   updateAccountManagerClient,
   updateAccountManagerEvent,
   updateAccountManagerTask
@@ -62,6 +64,7 @@ import {
   extendAccountManagerPhotographerTaskLink,
   getAccountManagerPhotographerTaskWithAi,
   getAccountManagerPhotographerUpload,
+  getAccountManagerPhotographyMediaPreview,
   getAccountManagerPhotographyMediaThumbnail,
   getAccountManagerPhotographyTaskMediaSummary,
   getAccountManagerPhotographyUploadActivity,
@@ -169,6 +172,10 @@ const router = Router();
 const accountManagerRoles = ['account_manager', 'account_manager_admin'];
 const accountManager = requireAnyRole(accountManagerRoles);
 const accountManagerMedia = requireAnyRole(['account_manager']);
+// CLIP text-embedding + pgvector search is far more expensive than other
+// account-manager reads, matching the rate limit already applied to the
+// account-manager-admin semantic search route below.
+const accountManagerMediaSearchLimiter = createRateLimiter({ scope: 'account-manager-media-semantic-search', windowMs: 60_000, max: 60 });
 
 router.get('/account-manager/dashboard', accountManager, requirePermission('account_manager.dashboard.view'), asyncHandler((req, res) => {
   data(res, getAccountManagerDashboard(req.user));
@@ -229,10 +236,19 @@ router.patch('/account-manager/events/:eventId', accountManager, requirePermissi
 router.get('/account-manager/media', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
   data(res, listAccountManagerMedia(req.user, req.query));
 }));
+router.post('/account-manager/media/semantic-search', accountManagerMedia, requirePermission('account_manager.media.view_published'), accountManagerMediaSearchLimiter, asyncHandler(async (req, res) => {
+  data(res, await searchAccountManagerMediaSemantically(req.user, req.body || {}));
+}));
 router.get('/account-manager/media/:mediaId/preview', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => {
   const reference = await getAccountManagerMediaAccess(req.user, req.params.mediaId, 'preview');
   res.setHeader('Cache-Control', 'private, no-store');
   res.redirect(302, reference.url);
+}));
+router.get('/account-manager/media/:mediaId/thumbnail', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => {
+  const url = await getAccountManagerMediaThumbnail(req.user, req.params.mediaId, req.query.size);
+  if (!url) return res.sendStatus(404);
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.redirect(302, url);
 }));
 router.get('/account-manager/media/:mediaId/download', accountManagerMedia, requirePermission('account_manager.media.download'), asyncHandler(async (req, res) => {
   const reference = await getAccountManagerMediaAccess(req.user, req.params.mediaId, 'download');
@@ -378,6 +394,16 @@ router.post('/account-manager/photographer-tasks/:taskId/media/remove', accountM
 }));
 router.post('/account-manager/photographer-tasks/:taskId/media/redetect', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
   data(res, await redetectAccountManagerPhotographyMedia(req.user, req.params.taskId, req.body || {}));
+}));
+router.get('/account-manager/photographer-tasks/:taskId/media/:mediaId/thumbnail', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
+  const thumbnail = await getAccountManagerPhotographyMediaThumbnail(req.user, req.params.taskId, req.params.mediaId, req.query.size);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.redirect(302, thumbnail.url);
+}));
+router.get('/account-manager/photographer-tasks/:taskId/media/:mediaId/preview', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler(async (req, res) => {
+  const preview = await getAccountManagerPhotographyMediaPreview(req.user, req.params.taskId, req.params.mediaId);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.redirect(302, preview.url);
 }));
 router.patch('/account-manager/photographer-tasks/:taskId/media/:mediaId', accountManager, requirePermission('account_manager.photographer_tasks.manage'), asyncHandler((req, res) => {
   data(res, updateAccountManagerPhotographyMediaMetadata(req.user, req.params.taskId, req.params.mediaId, req.body || {}));

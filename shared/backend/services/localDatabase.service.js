@@ -19,9 +19,10 @@ const databaseFile = process.env.PARADIGM_DATABASE_FILE
 let databaseCache = null;
 let databaseCacheMtimeMs = 0;
 let databaseCacheSize = 0;
+let databaseInitialized = false;
 
 function assertLegacyJsonAllowed() {
-  if (process.env.NODE_ENV === 'production' || process.env.DATABASE_URL) {
+  if (process.env.NODE_ENV === 'production' || String(process.env.DATABASE_URL || '').trim()) {
     const error = new Error('Legacy JSON persistence is disabled whenever DATABASE_URL is configured or NODE_ENV=production. Use PostgreSQL/Supabase for this workflow.');
     error.code = 'LEGACY_JSON_DISABLED';
     error.status = 503;
@@ -487,6 +488,8 @@ function defaultDatabase() {
 }
 
 function ensureDatabase() {
+  if (databaseInitialized) return;
+  databaseInitialized = true;
   assertLegacyJsonAllowed();
   fs.mkdirSync(path.dirname(databaseFile), { recursive: true });
 
@@ -625,6 +628,7 @@ function ensureDatabase() {
 function readDatabase() {
   assertLegacyJsonAllowed();
   ensureDataDirOnly();
+  ensureDatabase();
   const stats = fs.statSync(databaseFile);
 
   // Most portal requests read several tables. Re-parsing the full local JSON
@@ -831,7 +835,6 @@ export function removeStorageObjects(bucket, paths) {
   return { data: paths };
 }
 
-// Legacy data is still initialized for development and test fixtures, but an
-// application process running in production must be able to start its
-// PostgreSQL-backed authentication routes without touching the JSON file.
-if (process.env.NODE_ENV !== 'production') ensureDatabase();
+// Legacy data is initialized on the first local request. This avoids parsing
+// and normalizing the multi-megabyte JSON fixture before the HTTP listener is
+// ready, while keeping the existing validation and seeding behavior intact.

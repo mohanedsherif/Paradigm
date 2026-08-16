@@ -1452,6 +1452,22 @@ export function OneDriveMediaLibraryPage({
           approvalStatus: item.approvalStatus || '',
         })),
       }))
+      // Semantic search is optional in local development. If its provider is
+      // not configured, keep the library usable with the indexed metadata
+      // search instead of replacing the whole page with a configuration error.
+      .catch((requestError) => {
+        if (requestError?.code !== 'CLIP_EMBEDDING_NOT_CONFIGURED') throw requestError;
+        return searchMedia({
+          q,
+          folderId: '',
+          category: nextFilters.category,
+          dateFrom: nextFilters.dateFrom,
+          dateTo: nextFilters.dateTo,
+          month: nextFilters.month,
+          cursor: '',
+          limit: 50,
+        });
+      })
       : searchMedia({
       q: folderId ? '' : q,
       folderId,

@@ -1,12 +1,11 @@
-import { useTranslation } from 'react-i18next';
+import logoUrl from '../../../../logo.png';
 
-export function LoadingState({ label }) {
-  const { t } = useTranslation();
+export function LoadingState({ label = 'Loading' }) {
   return (
-    <main className="portal-center">
-      <div className="loading-state">
-        <span className="loading-dot" />
-        <strong>{label || t('common.loading')}</strong>
+    <main className="portal-center portal-loading-screen" aria-busy="true">
+      <div className="loading-state" role="status" aria-live="polite">
+        <img className="loading-logo" src={logoUrl} alt="Paradigm" />
+        <span className="loading-label">{label}</span>
       </div>
     </main>
   );

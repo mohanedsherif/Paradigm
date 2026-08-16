@@ -57,20 +57,20 @@ export function AccountManagerPermissionBoundary({ permission, children }) {
 export function useAccountManagerResource(loader, resourceKey = 'resource') {
   const loaderRef = useRef(loader);
   loaderRef.current = loader;
-  const [state, setState] = useState({ data: null, loading: true, error: '' });
+  const [state, setState] = useState({ data: null, loading: true, error: '', errorCode: '', errorStatus: 0 });
   const [revision, setRevision] = useState(0);
   const retry = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
     let active = true;
-    setState((current) => ({ ...current, loading: true, error: '' }));
+    setState((current) => ({ ...current, loading: true, error: '', errorCode: '', errorStatus: 0 }));
     Promise.resolve(loaderRef.current())
-      .then((data) => active && setState({ data, loading: false, error: '' }))
-      .catch((error) => active && setState({ data: null, loading: false, error: error?.message || String(error) }));
+      .then((data) => active && setState({ data, loading: false, error: '', errorCode: '', errorStatus: 0 }))
+      .catch((error) => active && setState({ data: null, loading: false, error: error?.message || String(error), errorCode: error?.code || '', errorStatus: Number(error?.status) || 0 }));
     return () => { active = false; };
   }, [resourceKey, revision]);
 
-  return { ...state, retry, setData: (data) => setState({ data, loading: false, error: '' }) };
+  return { ...state, retry, setData: (data) => setState({ data, loading: false, error: '', errorCode: '', errorStatus: 0 }) };
 }
 
 export function useAccountManagerAction() {

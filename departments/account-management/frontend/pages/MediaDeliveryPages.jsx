@@ -44,13 +44,103 @@ function mediaVersionIdForAction(media) {
   return media?.mediaVersionId || String(media?.id || '').replace(/^published:/, '');
 }
 
+const mediaCategories = [
+  ['01_People', 'People'], ['02_Podium', 'Podium'], ['03_Stage_Setups', 'Stage setups'],
+  ['04_Backdrop', 'Backdrop'], ['05_Signage', 'Signage'], ['06_Logos', 'Logos'],
+  ['07_Gates', 'Gates'], ['08_Registration_Counter', 'Registration counter'],
+  ['09_Ballroom_Layouts', 'Ballroom layouts'], ['10_Chairs_and_Side_Tables', 'Chairs & side tables'],
+  ['11_Footer_and_Stage_Mask', 'Footer & stage mask'], ['12_Lighting_System', 'Lighting system'],
+  ['13_Exhibition_Booths', 'Exhibition booths'], ['14_Mockups', 'Mockups'],
+  ['15_Giveaways', 'Giveaways'], ['16_Videos', 'Videos'], ['99_Other', 'Other']
+];
+
+function mediaFiltersFromParams(params) {
+  return {
+    q: params.get('q') || '',
+    brandId: params.get('brandId') || '',
+    eventId: params.get('eventId') || '',
+    place: params.get('place') || '',
+    dateFrom: params.get('dateFrom') || '',
+    dateTo: params.get('dateTo') || '',
+    category: params.get('category') || '',
+    page: Number(params.get('page') || 1) || 1,
+  };
+}
+
+function mediaFilterParams(filters) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '' && !(key === 'page' && Number(value) === 1)) params.set(key, String(value));
+  });
+  return params;
+}
+
+const SEMANTIC_SEARCH_EXAMPLES = ['blue podium', 'outdoor stage at night', 'registration counter', 'white exhibition booth'];
+const SEMANTIC_SEARCH_UNAVAILABLE_CODES = new Set([
+  'CLIP_EMBEDDING_NOT_CONFIGURED', 'CLIP_EMBEDDING_TIMEOUT', 'CLIP_EMBEDDING_NETWORK_ERROR',
+  'CLIP_EMBEDDING_REQUEST_FAILED', 'CLIP_HEALTH_FAILED',
+]);
+
+function SemanticResultCard({ item, onPreview }) {
+  return (
+    <article className="media-review-card">
+      <div className="media-review-card__preview">
+        <AuthorizedMediaPreview media={{ ...item, mediaType: 'image' }} />
+        <span className="media-review-card__type">SEMANTIC MATCH</span>
+      </div>
+      <div className="media-review-card__body">
+        <div className="media-review-card__title">
+          <strong title={item.finalPath}>{item.clientName || 'Unassigned client'}</strong>
+          <span className="status-pill status-pill--searchable">Approved</span>
+        </div>
+        <p>{item.eventName || 'Unassigned event'} <span>·</span> {item.eventDate ? formatAccountManagerDate(item.eventDate) : 'Date not set'}</p>
+        <p className="media-review-card__muted">{item.category || 'Uncategorized'} <span>·</span> {item.place || 'Place not set'}</p>
+        <dl className="media-review-card__meta">
+          <div><dt>Semantic match</dt><dd>{Number(item.similarity || 0).toFixed(2)}</dd></div>
+          <div><dt>Final folder</dt><dd>Organized</dd></div>
+        </dl>
+        <div className="media-review-card__actions">
+          <button className="secondary-button" type="button" onClick={() => onPreview(item)}>Preview</button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export function AccountManagerMediaPage({ mediaId }) {
   const { t } = useTranslation();
-  const [filters, setFilters] = useState({ search: '', eventId: '', category: '', mediaType: '' });
-  const [applied, setApplied] = useState(filters);
-  const key = mediaId ? `media:${mediaId}` : `media-list:${JSON.stringify(applied)}`;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryString = searchParams.toString();
+  const applied = useMemo(() => mediaFiltersFromParams(searchParams), [queryString]);
+  const [filters, setFilters] = useState(applied);
+  const [queryDraft, setQueryDraft] = useState(applied.q);
+  const [previewMedia, setPreviewMedia] = useState(null);
+  useEffect(() => setFilters(applied), [queryString]);
+  useEffect(() => setQueryDraft(applied.q), [applied.q]);
+  const isSemanticMode = Boolean(applied.q);
+  const key = mediaId ? `media:${mediaId}` : `media-search:${queryString}`;
   const resource = useAccountManagerResource(
-    () => mediaId ? accountManagerApi.getMedia(mediaId) : accountManagerApi.listMedia(applied),
+    () => {
+      if (mediaId) return accountManagerApi.getMedia(mediaId);
+      const eventsPromise = accountManagerApi.listEvents({ pageSize: 100 });
+      if (!isSemanticMode) return eventsPromise.then((events) => ({ events }));
+      return Promise.all([
+        accountManagerApi.searchMediaSemantically({
+          query: applied.q,
+          filters: {
+            eventId: applied.eventId || undefined,
+            place: applied.place || undefined,
+            dateFrom: applied.dateFrom || undefined,
+            dateTo: applied.dateTo || undefined,
+            categoryId: applied.category || undefined,
+            mediaType: 'IMAGE',
+          },
+          page: applied.page,
+          pageSize: 24,
+        }),
+        eventsPromise,
+      ]).then(([search, events]) => ({ search, events }));
+    },
     key,
   );
 
@@ -83,33 +173,126 @@ export function AccountManagerMediaPage({ mediaId }) {
     );
   }
 
-  const media = asAccountManagerList(resource.data);
+  const searchResults = isSemanticMode && Array.isArray(resource.data?.search?.results) ? resource.data.search.results : [];
+  const searchPagination = resource.data?.search?.pagination || { page: applied.page, pageSize: 24, hasMore: false };
+  // Non-super-admin actors never see the raw CLIP_EMBEDDING_* error code or
+  // message — shared/backend/middleware/error.middleware.js sanitizes any 5xx
+  // response down to a generic { code: 'PROCESSING_FAILED', error: 'Processing
+  // failed...' } payload before it reaches the browser. So "is this the
+  // embedding service being down" has to be inferred from the HTTP status
+  // (503, or any 5xx) rather than matching the original error code, which a
+  // plain Account Manager will never actually receive.
+  const searchUnavailable = isSemanticMode && resource.error && (
+    resource.errorStatus >= 500 || SEMANTIC_SEARCH_UNAVAILABLE_CODES.has(resource.errorCode)
+  );
+  const events = asAccountManagerList(resource.data?.events);
+  const brands = useMemo(() => Array.from(new Map(events.map((event) => [String(event.brandId || event.brandName || event.clientName || 'unassigned'), {
+    id: event.brandId || event.brandName || event.clientName || 'unassigned',
+    name: event.brandName || event.clientName || 'Unassigned brand',
+  }])).values()).sort((left, right) => left.name.localeCompare(right.name)), [events]);
+  const visibleEvents = useMemo(() => events.filter((event) => !filters.brandId || String(event.brandId || event.brandName || event.clientName || 'unassigned') === String(filters.brandId)), [events, filters.brandId]);
+  const places = useMemo(() => Array.from(new Set(visibleEvents.map((event) => event.place || event.venue || event.location).filter(Boolean))).sort(), [visibleEvents]);
+  const activeFilters = Object.entries(applied).filter(([key, value]) => value && key !== 'page' && key !== 'q');
+
+  function applyFilters(event) {
+    event.preventDefault();
+    setSearchParams(mediaFilterParams({ ...filters, page: 1 }));
+  }
+
+  function clearFilters() {
+    setQueryDraft('');
+    setFilters(mediaFiltersFromParams(new URLSearchParams()));
+    setSearchParams({});
+  }
+
+  function submitSearch(event) {
+    event.preventDefault();
+    setSearchParams(mediaFilterParams({ ...applied, q: queryDraft.trim(), page: 1 }));
+  }
+
+  function clearSearch() {
+    setQueryDraft('');
+    setSearchParams(mediaFilterParams({ ...applied, q: '', page: 1 }));
+  }
+
+  function changeSearchPage(nextPage) {
+    setSearchParams(mediaFilterParams({ ...applied, page: Math.max(1, nextPage) }));
+  }
+
+  function updateFilter(key, value) {
+    setFilters((current) => ({ ...current, [key]: value, ...(key === 'brandId' ? { eventId: '', place: '' } : {}), ...(key === 'eventId' ? { place: '' } : {}) }));
+  }
+
   return (
     <AccountManagerPermissionBoundary permission="account_manager.media.view_published">
-      <AccountManagerPage title={t('accountManager.pages.eventMedia')} description={t('accountManager.media.description')}>
-        <AccountManagerSection title={t('accountManager.media.filters')}>
-          <form className="field-grid field-grid--quad" onSubmit={(event) => { event.preventDefault(); setApplied(filters); }}>
-            <AccountManagerField label={t('accountManager.labels.search')}><input value={filters.search} onChange={(event) => setFilters({ ...filters, search: event.target.value })} /></AccountManagerField>
-            <AccountManagerField label={t('accountManager.labels.event')}><input value={filters.eventId} onChange={(event) => setFilters({ ...filters, eventId: event.target.value })} /></AccountManagerField>
-            <AccountManagerField label={t('accountManager.labels.category')}><input value={filters.category} onChange={(event) => setFilters({ ...filters, category: event.target.value })} /></AccountManagerField>
-            <AccountManagerField label={t('accountManager.labels.mediaType')}><select value={filters.mediaType} onChange={(event) => setFilters({ ...filters, mediaType: event.target.value })}><option value="">{t('common.all')}</option><option value="image">{t('accountManager.media.image')}</option><option value="video">{t('accountManager.media.video')}</option></select></AccountManagerField>
-            <button className="secondary-button" type="submit">{t('accountManager.actions.filter')}</button>
+      <AccountManagerPage eyebrow="MEDIA OPERATIONS" title="Event media search" description="Find approved, organized event photos by visual content — no filenames, tags, or captions required.">
+        <AccountManagerSummary items={[
+          { label: 'Results', value: isSemanticMode ? searchResults.length : 0, note: isSemanticMode ? 'This page of matches' : 'Enter a search to see results' },
+          { label: 'Brands', value: brands.length, note: 'Assigned workspace scope' },
+          { label: 'Page', value: isSemanticMode ? searchPagination.page : 1, note: 'Lazy-loaded thumbnails' },
+        ]} />
+        <AccountManagerSection title="Semantic photo search" description="Searching reviewed and approved photos in final Post-Event folders only.">
+          <form className="media-workspace-filters" onSubmit={submitSearch}>
+            <AccountManagerField label="Search approved photos by visual content…">
+              <input
+                type="search"
+                value={queryDraft}
+                onChange={(event) => setQueryDraft(event.target.value)}
+                placeholder="e.g. blue podium with a large LED screen"
+                maxLength={500}
+              />
+            </AccountManagerField>
+            <div className="media-workspace-filter-actions">
+              <button className="primary-button" type="submit" disabled={resource.loading && isSemanticMode || !queryDraft.trim()}>{resource.loading && isSemanticMode ? 'Searching…' : 'Search media'}</button>
+              {isSemanticMode ? <button className="secondary-button" type="button" onClick={clearSearch}>Clear search</button> : null}
+            </div>
           </form>
+          <p className="media-review-card__muted">Try: {SEMANTIC_SEARCH_EXAMPLES.map((example) => `“${example}”`).join(', ')}.</p>
         </AccountManagerSection>
-        <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!media.length} emptyTitle={t('accountManager.states.noMedia')} emptyMessage={t('accountManager.states.noMediaMessage')}>
-          <section className="asset-grid">
-            {media.map((item) => (
-              <article className="asset-card portal-panel" key={item.id}>
-                <div className="asset-card__preview"><AuthorizedMediaPreview media={item} /></div>
-                <div className="asset-card__body">
-                  <div className="asset-card__heading"><strong>{item.fileName || item.name}</strong><AccountManagerStatus value={item.approvalState || item.status} /></div>
-                  <p>{item.eventName || item.clientName}{' \u00b7 '}{item.category || item.mediaType}</p>
-                  <AccountManagerLink to={`/account-manager/media/${encodeURIComponent(item.id)}`}>{t('accountManager.actions.preview')}</AccountManagerLink>
+        <AccountManagerSection title="Filter media" description="Filters narrow semantic search results and are preserved in the URL so a search can be shared or resumed.">
+          <form className="media-workspace-filters" onSubmit={applyFilters}>
+            <AccountManagerField label="Brand"><select value={filters.brandId} onChange={(event) => updateFilter('brandId', event.target.value)}><option value="">All brands</option>{brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></AccountManagerField>
+            <AccountManagerField label="Event"><select value={filters.eventId} onChange={(event) => updateFilter('eventId', event.target.value)}><option value="">All events</option>{visibleEvents.map((event) => <option key={event.id} value={event.id}>{event.name || event.eventName}</option>)}</select></AccountManagerField>
+            <AccountManagerField label="Place"><select value={filters.place} onChange={(event) => updateFilter('place', event.target.value)}><option value="">All places</option>{places.map((place) => <option key={place} value={place}>{place}</option>)}</select></AccountManagerField>
+            <AccountManagerField label="Date from"><input type="date" value={filters.dateFrom} onChange={(event) => updateFilter('dateFrom', event.target.value)} /></AccountManagerField>
+            <AccountManagerField label="Date to"><input type="date" value={filters.dateTo} onChange={(event) => updateFilter('dateTo', event.target.value)} /></AccountManagerField>
+            <AccountManagerField label="Category"><select value={filters.category} onChange={(event) => updateFilter('category', event.target.value)}><option value="">All categories</option>{mediaCategories.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></AccountManagerField>
+            <div className="media-workspace-filter-actions"><button className="primary-button" type="submit">Apply filters</button><button className="secondary-button" type="button" onClick={clearFilters}>Clear filters</button></div>
+          </form>
+          {activeFilters.length ? <div className="media-filter-chips" aria-label="Active filters">{activeFilters.map(([key, value]) => <button type="button" className="filter-chip active" key={key} onClick={() => { updateFilter(key, ''); setSearchParams(mediaFilterParams({ ...applied, [key]: '', page: 1 })); }}>{key}: {value} ×</button>)}</div> : null}
+        </AccountManagerSection>
+        <AccountManagerSection title="Search results" description={isSemanticMode ? `Semantic match for “${applied.q}”. Ranking combines embedding similarity with matching business metadata.` : 'Enter a visual description above and press “Search media” to find approved, organized photos.'}>
+          {isSemanticMode ? (
+            <AccountManagerResourceState
+              loading={resource.loading}
+              error={searchUnavailable ? 'Semantic search is temporarily unavailable. Please try again shortly.' : resource.error}
+              retry={resource.retry}
+              empty={!searchResults.length}
+              emptyTitle="No matches"
+              emptyMessage="Try a different visual description or remove a metadata filter."
+            >
+              <section className="media-workspace-grid">
+                {searchResults.map((item) => (
+                  <SemanticResultCard
+                    key={item.id}
+                    item={item}
+                    onPreview={(selectedItem) => setPreviewMedia({ ...selectedItem, fileName: selectedItem.finalPath?.split('/').pop() || selectedItem.category || 'Photo' })}
+                  />
+                ))}
+              </section>
+              <div className="media-workspace-pagination">
+                <span>Page {searchPagination.page}</span>
+                <div>
+                  <button className="secondary-button" type="button" disabled={searchPagination.page <= 1} onClick={() => changeSearchPage(searchPagination.page - 1)}>Previous</button>
+                  <button className="secondary-button" type="button" disabled={!searchPagination.hasMore} onClick={() => changeSearchPage(searchPagination.page + 1)}>Next</button>
                 </div>
-              </article>
-            ))}
-          </section>
-        </AccountManagerResourceState>
+              </div>
+            </AccountManagerResourceState>
+          ) : (
+            <p className="media-review-card__muted">No search yet — results appear here once you search.</p>
+          )}
+        </AccountManagerSection>
+        {previewMedia ? <div className="media-workspace-modal" role="dialog" aria-modal="true" aria-label={previewMedia.fileName} onClick={(event) => { if (event.target === event.currentTarget) setPreviewMedia(null); }}><section className="media-workspace-modal__panel"><header><div><span className="eyebrow">SECURE PREVIEW</span><h3>{previewMedia.fileName}</h3></div><button className="text-button" type="button" onClick={() => setPreviewMedia(null)}>Close</button></header><div className="media-workspace-modal__image"><AuthorizedMediaPreview media={{ ...previewMedia, previewUrl: previewMedia.thumbnailUrl }} large /></div><dl className="media-review-card__meta"><div><dt>Client / event</dt><dd>{previewMedia.clientName || 'Unassigned'} · {previewMedia.eventName || 'Unassigned event'}</dd></div><div><dt>Category</dt><dd>{previewMedia.category || 'Not assigned'}</dd></div></dl></section></div> : null}
       </AccountManagerPage>
     </AccountManagerPermissionBoundary>
   );

@@ -17,6 +17,8 @@ shared/backend/data/*.test.json
 *.swn
 __pycache__/
 *.py[cod]
+.venv/
+venv/
 AI_models/**/.hf-cache/
 AI_models/**/.pip-cache/
 AI_models/**/.torch/

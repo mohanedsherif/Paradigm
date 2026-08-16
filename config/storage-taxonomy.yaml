@@ -247,6 +247,23 @@ categories:
       - Gifts
       - Merchandise
     description: Giveaway items, gift tables, and branded merchandise
+  led_screens:
+    canonicalKey: led_screen
+    mediaGroup: setup
+    order: 15
+    displayName: LED Screens
+    folderName: 15_LED_Screens
+    photographerUpload: true
+    required: false
+    maxFileCount: 5000
+    synonyms:
+      - LED Screen
+      - LED Screens
+      - Led Screen
+      - LED Wall
+      - LED Video Wall
+      - Video Wall
+    description: LED screens, video walls, and on-stage display panels
   other:
     canonicalKey: other
     mediaGroup: general

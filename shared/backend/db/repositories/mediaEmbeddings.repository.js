@@ -120,6 +120,7 @@ function buildMediaSemanticSearchSql(authorizationClause) {
        media.width,
        media.height,
        media.folder_path,
+       media.onedrive_path,
        media.onedrive_drive_id,
        media.onedrive_item_id,
        media.metadata,

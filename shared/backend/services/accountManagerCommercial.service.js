@@ -26,6 +26,7 @@ import { findActiveMediaByOneDriveLocation, listMediaWithDetectionsByPhotographe
 import { markOneDriveMediaWorkflowDeleted, updateOneDriveMediaReview, updateOneDriveMediaWorkflowLocation } from '../db/repositories/media.repository.js';
 import { runYoloForMedia } from './yoloProcessing.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
+import { getOneDrivePreviewReference, getOneDriveThumbnailSets } from './oneDrive.service.js';
 import { writeStorageAuditLog } from './storageAudit.service.js';
 import { getPhotographerCategories } from '../config/storageTaxonomy.js';
 import { createAccountManagerStudioRequest } from './accountManagerRequests.service.js';
@@ -135,6 +136,14 @@ function mediaDto(file) {
     // use the raw-media access form (keyed by media_files.id) rather than the
     // published-package media route. Only completed uploads are resolvable.
     previewUrl: file.upload_status === 'completed' ? `/api/account-manager/media/${encodeURIComponent(`raw:${String(file.id)}`)}/preview` : null,
+    // Review previews use task-scoped routes so staged photographer media can
+    // be opened before it is published into the general media workspace.
+    taskPreviewUrl: file.upload_status === 'completed' && file.photographer_task_id
+      ? `/api/account-manager/photographer-tasks/${encodeURIComponent(String(file.photographer_task_id))}/media/${encodeURIComponent(String(file.id))}/preview`
+      : null,
+    thumbnailUrl: file.upload_status === 'completed' && file.photographer_task_id
+      ? `/api/account-manager/photographer-tasks/${encodeURIComponent(String(file.photographer_task_id))}/media/${encodeURIComponent(String(file.id))}/thumbnail?size=small`
+      : null,
     // Populated by enrichMediaWithDetections() on the task-detail read path
     // once the AI pipeline has processed this photo; null/empty otherwise.
     aiSuggestedCategory: null,
@@ -951,10 +960,12 @@ function canonicalExtension(file) {
 function proposedCanonicalFilename(task, category, file, sequenceNumber) {
   const group = String(category.mediaGroup || (category.canonicalKey === 'people' ? 'general' : 'setup')).toLowerCase() === 'general' ? 'General' : 'Setup';
   const event = listRows('events', { filters: [{ column: 'id', value: task.eventId }], single: true }).data || {};
+  const client = listRows('clients', { filters: [{ column: 'id', value: task.clientId || event.clientId }], single: true }).data || {};
+  const brand = canonicalPart(client.name, 'Brand');
   const eventName = canonicalPart(event.name || event.eventName || task.title, 'Event');
   const location = canonicalPart(task.location || task.venue || event.location || event.venue, 'Location');
   const eventDate = String(task.eventDate || task.shootDate || event.eventDate || event.startDate || event.date || '').slice(0, 10) || 'Undated';
-  return `${eventName}_${location}_${eventDate}_${group}_${canonicalPart(category.canonicalKey || category.displayName, 'Other')}_${String(sequenceNumber).padStart(4, '0')}${canonicalExtension(file)}`;
+  return `${brand}_${eventName}_${location}_${eventDate}_${group}_${canonicalPart(category.canonicalKey || category.displayName, 'Other')}_${String(sequenceNumber).padStart(4, '0')}${canonicalExtension(file)}`;
 }
 
 function nextCanonicalSequence(taskId, categoryKey, file) {
@@ -984,11 +995,36 @@ export async function getAccountManagerPhotographyMediaThumbnail(actor, taskId, 
   try {
     sets = await storageService.getThumbnail(file.drive_id, file.drive_item_id);
   } catch (error) {
-    throw accountManagerError('THUMBNAIL_UNAVAILABLE', 'OneDrive thumbnail is temporarily unavailable.', 404);
+    if (options.storageService) throw accountManagerError('THUMBNAIL_UNAVAILABLE', 'OneDrive thumbnail is temporarily unavailable.', 404);
+    try {
+      sets = await getOneDriveThumbnailSets(file.drive_id, file.drive_item_id);
+    } catch (fallbackError) {
+      throw accountManagerError('THUMBNAIL_UNAVAILABLE', 'OneDrive thumbnail is temporarily unavailable.', 404);
+    }
   }
   const set = Array.isArray(sets) ? sets[0] : null;
   const url = set?.[requestedSize]?.url || set?.medium?.url || set?.large?.url || set?.small?.url;
   if (!url) throw accountManagerError('THUMBNAIL_UNAVAILABLE', 'No thumbnail is available for this image yet.', 404);
+  return { url };
+}
+
+export async function getAccountManagerPhotographyMediaPreview(actor, taskId, mediaId, options = {}) {
+  const task = assertOwnedPhotographerTask(actor, taskId);
+  const file = findTaskMediaOrThrow(task, mediaId);
+  if (!file.drive_id || !file.drive_item_id) throw accountManagerError('PREVIEW_UNAVAILABLE', 'This image has no OneDrive reference yet.', 404);
+  const storageService = options.storageService || new OneDriveStorageService(options);
+  let url;
+  try {
+    url = await storageService.getPreview(file.drive_id, file.drive_item_id);
+  } catch (error) {
+    if (options.storageService) throw accountManagerError('PREVIEW_UNAVAILABLE', 'The image preview is temporarily unavailable.', 404);
+    try {
+      url = await getOneDrivePreviewReference(file.drive_id, file.drive_item_id);
+    } catch (fallbackError) {
+      throw accountManagerError('PREVIEW_UNAVAILABLE', 'The image preview is temporarily unavailable.', 404);
+    }
+  }
+  if (!url) throw accountManagerError('PREVIEW_UNAVAILABLE', 'No preview is available for this image yet.', 404);
   return { url };
 }
 

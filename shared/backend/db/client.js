@@ -18,6 +18,29 @@ function assertPostgresUrl(connectionString) {
   }
 }
 
+function isTransientConnectionError(error) {
+  return error?.message === 'timeout expired'
+    || error?.message === 'Connection terminated unexpectedly'
+    || error?.message === 'Connection terminated due to connection timeout';
+}
+
+// This project's local dev network intermittently stalls the initial TCP/TLS
+// handshake to the Supabase pooler (observed: ~40% of fresh connection attempts
+// hang until connectionTimeoutMillis, with no pattern tied to a specific resolved
+// IP), while a retry immediately after succeeds in well under a second. Retrying
+// transient connection timeouts here masks that flakiness for every caller
+// instead of requiring each query site to implement its own retry.
+async function withConnectionRetry(fn, attempts = 3, delayMs = 250) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (attempt === attempts || !isTransientConnectionError(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 export function getDatabasePool() {
   if (!process.env.DATABASE_URL) return null;
   assertPostgresUrl(process.env.DATABASE_URL);
@@ -28,6 +51,10 @@ export function getDatabasePool() {
       connectionTimeoutMillis: Number(process.env.DATABASE_CONNECTION_TIMEOUT_MS) || 5_000
     });
     pool.on('error', (error) => console.error('PostgreSQL pool error', error));
+    const rawQuery = pool.query.bind(pool);
+    const rawConnect = pool.connect.bind(pool);
+    pool.query = (...args) => withConnectionRetry(() => rawQuery(...args));
+    pool.connect = (...args) => withConnectionRetry(() => rawConnect(...args));
   }
   return pool;
 }

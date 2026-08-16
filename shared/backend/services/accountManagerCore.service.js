@@ -26,6 +26,11 @@ import {
 import { recordAccountManagerAction } from './accountManagerActivity.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 import { getRoleConfig } from '../config/permissions.js';
+import { env } from '../config/env.js';
+import { embedText } from './clipEmbedding.service.js';
+import { searchMediaByEmbeddingForEventScope } from '../db/repositories/mediaEmbeddings.repository.js';
+import { hybridRank } from './mediaSearchRanking.service.js';
+import { toResult, clampLimit, cleanOptional, cleanDate, cleanIntegerFilter } from './mediaSemanticSearch.service.js';
 
 const REVIEWABLE_PACKAGE_STATUSES = new Set(['published_to_account_manager', 'viewed_by_account_manager', 'republished']);
 
@@ -450,7 +455,10 @@ export function listAccountManagerEvents(actor, query = {}) {
   const clients = listRows('clients').data;
   return paginate(events.map((event) => ({
     ...safeEventDto(event),
-    clientName: clients.find((client) => String(client.id) === String(event.clientId))?.name || ''
+    clientName: clients.find((client) => String(client.id) === String(event.clientId))?.name || '',
+    brandId: event.brandId || event.brand_id || event.brandName || event.brand_name || clients.find((client) => String(client.id) === String(event.clientId))?.name || null,
+    brandName: event.brandName || event.brand_name || event.brand?.name || clients.find((client) => String(client.id) === String(event.clientId))?.name || '',
+    place: event.place || event.venue || event.location || ''
   })), query);
 }
 
@@ -572,26 +580,39 @@ function publishedMediaRows(actor) {
 
 function photographerMediaRows(actor) {
   const allowedEvents = assignedEventIdSet(actor);
-  const submitted = new Set(listRows('photographer_submissions').data.filter((submission) => ['submitted', 'completed'].includes(submission.upload_status)).map((submission) => String(submission.id)));
+  const requests = new Map(listRows('photographer_upload_requests').data.map((request) => [String(request.id), request]));
+  const submissions = new Map(listRows('photographer_submissions').data.map((submission) => [String(submission.id), submission]));
+  const submitted = new Set([...submissions.values()].filter((submission) => ['submitted', 'completed'].includes(submission.upload_status)).map((submission) => String(submission.id)));
   return listRows('media_files').data
     .filter((file) => allowedEvents.has(String(file.event_id)) && submitted.has(String(file.submission_id)) && file.upload_status === 'completed')
-    .map((file) => withAuthorizedMediaActions({
-      id: `raw:${file.id}`,
-      mediaFileId: file.id,
-      eventId: file.event_id,
-      fileName: file.original_filename,
-      storedFileName: file.stored_filename,
-      mediaType: String(file.mime_type || '').startsWith('video/') ? 'video' : 'image',
-      mimeType: file.mime_type,
-      fileSize: file.file_size_bytes,
-      width: file.width || null,
-      height: file.height || null,
-      category: file.category_key,
-      checksum: file.local_sha256 || null,
-      source: 'photographer_original',
-      status: 'submitted',
-      createdAt: file.uploaded_at || file.created_at
-    }));
+    .map((file) => {
+      const submission = submissions.get(String(file.submission_id));
+      const request = requests.get(String(submission?.upload_request_id || ''));
+      return withAuthorizedMediaActions({
+        id: `raw:${file.id}`,
+        mediaFileId: file.id,
+        taskId: file.photographer_task_id || request?.photographer_task_id || null,
+        eventId: file.event_id,
+        fileName: file.original_filename,
+        storedFileName: file.stored_filename,
+        mediaType: String(file.mime_type || '').startsWith('video/') ? 'video' : 'image',
+        mimeType: file.mime_type,
+        fileSize: file.file_size_bytes,
+        width: file.width || null,
+        height: file.height || null,
+        category: file.category_key,
+        aiCategory: file.ai_category || null,
+        aiSuggestedCategory: file.ai_category || null,
+        aiConfidence: file.ai_confidence ?? null,
+        reviewedCategory: file.reviewed_category || null,
+        finalCategory: file.final_category || null,
+        reviewStatus: file.review_status || (file.final_category ? 'SEARCHABLE' : file.reviewed_category ? 'REVIEWED' : 'NEEDS_REVIEW'),
+        checksum: file.local_sha256 || null,
+        source: 'photographer_original',
+        status: 'submitted',
+        createdAt: file.uploaded_at || file.created_at
+      });
+    });
 }
 
 export function listAccountManagerMedia(actor, query = {}, {
@@ -605,17 +626,225 @@ export function listAccountManagerMedia(actor, query = {}, {
   if (allowedEventIds instanceof Set) {
     items = items.filter((item) => allowedEventIds.has(String(item.eventId)));
   }
+  const events = new Map(listRows('events').data.map((event) => [String(event.id), event]));
+  const clients = new Map(listRows('clients').data.map((client) => [String(client.id), client]));
+  items = items.map((item) => {
+    const event = events.get(String(item.eventId || '')) || {};
+    const client = clients.get(String(event.clientId || item.clientId || '')) || {};
+    const eventName = item.eventName || event.name || event.eventName || '';
+    const place = item.place || event.place || event.venue || event.location || '';
+    const eventDate = item.eventDate || event.eventDate || event.date || '';
+    const brandName = item.brandName || event.brandName || event.brand_name || event.brand?.name || client.name || '';
+    const brandId = item.brandId || event.brandId || event.brand_id || brandName || null;
+    const finalCategory = item.finalCategory || item.reviewedCategory || item.category || item.aiCategory || '';
+    const reviewStatus = item.reviewStatus || item.approvalState || item.status || 'NEEDS_REVIEW';
+    const id = item.id;
+    return {
+      ...item,
+      eventName,
+      place,
+      eventDate,
+      clientName: item.clientName || client.name || '',
+      brandId,
+      brandName,
+      aiCategory: item.aiCategory || item.aiSuggestedCategory || null,
+      aiConfidence: item.aiConfidence ?? null,
+      finalCategory,
+      reviewStatus,
+      thumbnailUrl: `/api/account-manager/media/${encodeURIComponent(String(id))}/thumbnail?size=medium`
+    };
+  });
   if (query.eventId) {
     assertAssignedEvent(actor, query.eventId);
     items = items.filter((item) => String(item.eventId) === String(query.eventId));
   }
+  if (query.brandId) items = items.filter((item) => String(item.brandId || '') === String(query.brandId));
+  if (query.place) {
+    const needle = text(query.place).toLowerCase();
+    items = items.filter((item) => String(item.place || '').toLowerCase() === needle);
+  }
+  if (query.dateFrom) items = items.filter((item) => String(item.eventDate || '').slice(0, 10) >= String(query.dateFrom).slice(0, 10));
+  if (query.dateTo) items = items.filter((item) => String(item.eventDate || '').slice(0, 10) <= String(query.dateTo).slice(0, 10));
   if (query.mediaType) items = items.filter((item) => item.mediaType === query.mediaType);
+  if (query.category) {
+    const category = text(query.category).toLowerCase();
+    items = items.filter((item) => String(item.finalCategory || '').toLowerCase() === category);
+  }
+  if (query.reviewStatus) {
+    const reviewStatus = text(query.reviewStatus).toLowerCase();
+    items = items.filter((item) => String(item.reviewStatus || '').toLowerCase() === reviewStatus);
+  }
   if (query.source) items = items.filter((item) => item.source === query.source);
   if (query.search) {
     const needle = text(query.search).toLowerCase();
-    items = items.filter((item) => String(item.fileName || '').toLowerCase().includes(needle));
+    items = items.filter((item) => [item.fileName, item.originalFileName, item.brandName, item.eventName, item.place, item.eventDate, item.finalCategory, item.mediaType]
+      .some((value) => String(value || '').toLowerCase().includes(needle)));
   }
   return paginate(items, query);
+}
+
+const SEMANTIC_SEARCH_MAX_QUERY_LENGTH = 500;
+
+function assertSemanticSearchMediaType(mediaType) {
+  const normalized = String(mediaType || 'IMAGE').toUpperCase();
+  if (normalized !== 'IMAGE') {
+    throw accountManagerError('SEMANTIC_MEDIA_TYPE_UNSUPPORTED', 'Semantic search only supports the Photos media type.', 400);
+  }
+  return normalized;
+}
+
+function cleanSemanticSimilarity(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0 || number > 1) {
+    throw accountManagerError('SEMANTIC_FILTER_INVALID', 'Minimum similarity must be a number between 0 and 1.', 400);
+  }
+  return number;
+}
+
+function cleanSemanticPage(value) {
+  const number = Math.trunc(Number(value));
+  return Number.isFinite(number) && number >= 1 ? number : 1;
+}
+
+// Natural-language visual search over the same OneDrive-ingested, CLIP-embedded
+// photo library Account Manager Admin department search already uses
+// (public.media / public.media_embeddings via mediaEmbeddings.repository.js),
+// scoped instead to this specific Account Manager's own assignedEventIdSet().
+// Embedding-only ranking: never LIKE/ILIKE, filename, caption, or manual-tag
+// matching. Approval/organization gating is enforced inside
+// buildMediaSemanticSearchSql() itself (media.review_status = 'SEARCHABLE' for
+// task-linked media, which photographerOrganization/accountManagerCommercial
+// only ever set after the OneDrive move is confirmed) — so a row can only
+// reach this function if it is a reviewed, approved, moved photo already
+// living in its final 02_Post_Event/Photos folder. Empty query is rejected
+// here (browse mode stays on listAccountManagerMedia and never embeds).
+export async function searchAccountManagerMediaSemantically(actor, input = {}) {
+  const trimmedQuery = String(input.query ?? '').replace(/\s+/g, ' ').trim();
+  if (!trimmedQuery) throw accountManagerError('SEMANTIC_QUERY_REQUIRED', 'A semantic search query is required.', 400);
+  if (trimmedQuery.length > SEMANTIC_SEARCH_MAX_QUERY_LENGTH) {
+    throw accountManagerError('SEMANTIC_QUERY_TOO_LONG', `Search text must be ${SEMANTIC_SEARCH_MAX_QUERY_LENGTH} characters or fewer.`, 400);
+  }
+
+  const filters = input.filters && typeof input.filters === 'object' ? input.filters : {};
+  assertSemanticSearchMediaType(filters.mediaType);
+  if (filters.clientId) assertAssignedClient(actor, filters.clientId);
+  if (filters.eventId) assertAssignedEvent(actor, filters.eventId);
+  const dateFrom = cleanDate(filters.dateFrom);
+  const dateTo = cleanDate(filters.dateTo);
+  if (dateFrom && dateTo && dateFrom > dateTo) {
+    throw accountManagerError('SEMANTIC_FILTER_INVALID', 'Date from must not be after date to.', 400);
+  }
+  const minimumSimilarity = cleanSemanticSimilarity(input.minimumSimilarity) ?? env.mediaSearch.minSimilarityDefault;
+  const page = cleanSemanticPage(input.page);
+  const pageSize = clampLimit(input.pageSize ?? 24);
+
+  // A supervisor's assignedEventIdSet() covers every event; a line Account
+  // Manager's is exactly their own assignments — this is the same function
+  // assertAssignedEvent()/listAccountManagerMedia() already trust, so there is
+  // one authorization rule for "which events can this actor see", not two.
+  const eventIds = assignedEventIdSet(actor);
+  if (!eventIds.size) {
+    return { query: trimmedQuery, model: env.clip.modelVersion, results: [], pagination: { page: 1, pageSize, hasMore: false } };
+  }
+
+  const startedAt = performance.now();
+  const embeddingStartedAt = performance.now();
+  const embedded = await embedText(trimmedQuery);
+  const textEmbeddingMs = performance.now() - embeddingStartedAt;
+
+  const candidatePoolSize = Math.min(100, pageSize * page * Math.max(1, env.mediaSearch.candidateMultiplier));
+  const vectorStartedAt = performance.now();
+  const rows = await searchMediaByEmbeddingForEventScope({
+    eventIds: Array.from(eventIds),
+    embedding: embedded.embedding,
+    embeddingSpace: embedded.embeddingSpace,
+    limit: candidatePoolSize,
+    clientId: cleanOptional(filters.clientId, 200),
+    eventId: cleanOptional(filters.eventId, 200),
+    location: cleanOptional(filters.place),
+    dateFrom,
+    dateTo,
+    category: cleanOptional(filters.categoryId || filters.category),
+    mediaType: 'photo',
+    year: cleanIntegerFilter(filters.year, { min: 1970, max: 2200, label: 'Year' }),
+  });
+  const vectorSearchMs = performance.now() - vectorStartedAt;
+
+  // Ranked by the existing hybrid vector+metadata weighting (env.mediaSearch),
+  // the same scorer every other portal's semantic search already uses — this
+  // keeps ranking behavior consistent across the app rather than introducing a
+  // second, pure-cosine-only order just for this one surface. The minimum-
+  // similarity floor below still filters on raw cosine similarity, not the
+  // blended score, so a low-similarity item can never be forced in by
+  // metadata token overlap alone.
+  const ranked = hybridRank(
+    rows.map((row) => toResult(row, actor)),
+    trimmedQuery,
+    { vector: env.mediaSearch.vectorWeight, metadata: env.mediaSearch.metadataWeight },
+  ).filter((item) => item.similarity >= minimumSimilarity);
+
+  const offset = (page - 1) * pageSize;
+  const pageItems = ranked.slice(offset, offset + pageSize);
+  const hasMore = ranked.length > offset + pageSize;
+
+  console.log(JSON.stringify({
+    event: 'account_manager_semantic_media_search_completed',
+    actorId: actor?.profileId || actor?.id,
+    resultCount: pageItems.length,
+    scopedEventCount: eventIds.size,
+    embeddingSpace: embedded.embeddingSpace,
+    textEmbeddingMs: Math.round(textEmbeddingMs * 100) / 100,
+    vectorSearchMs: Math.round(vectorSearchMs * 100) / 100,
+    totalMs: Math.round((performance.now() - startedAt) * 100) / 100,
+  }));
+
+  return {
+    query: trimmedQuery,
+    model: embedded.modelVersion,
+    modelName: embedded.modelName,
+    embeddingSpace: embedded.embeddingSpace,
+    results: pageItems.map((item) => ({
+      id: item.id,
+      clientId: item.client?.id || null,
+      eventId: item.event?.id || null,
+      clientName: item.client?.name || null,
+      eventName: item.event?.name || null,
+      eventDate: item.event?.date || null,
+      place: item.event?.location || null,
+      category: item.category || null,
+      mediaType: 'IMAGE',
+      thumbnailUrl: item.previewUrl,
+      similarity: Math.round(item.similarity * 10000) / 10000,
+      finalPath: item.finalPath,
+      approvalStatus: item.approvalStatus,
+      reviewStatus: 'SEARCHABLE',
+    })),
+    pagination: { page, pageSize, hasMore },
+  };
+}
+
+export async function getAccountManagerMediaThumbnail(actor, mediaId, size = 'medium', {
+  storageService = new OneDriveStorageService()
+} = {}) {
+  const rawMatch = /^raw:(.+)$/.exec(String(mediaId));
+  const record = rawMatch
+    ? storageRecordForRawMedia(actor, rawMatch[1])
+    : storageRecordForPublishedMedia(actor, String(mediaId).replace(/^published:/, ''));
+  let sets;
+  try {
+    sets = await storageService.getThumbnail(record.driveId, record.itemId);
+  } catch (error) {
+    console.error('OneDrive thumbnail lookup failed.', {
+      mediaId: record.mediaId,
+      status: error?.status,
+      message: error?.message,
+    });
+    throw accountManagerError('THUMBNAIL_UNAVAILABLE', 'The media thumbnail is temporarily unavailable.', 404);
+  }
+  const thumbnail = Array.isArray(sets) ? sets[0] : null;
+  const requested = String(size || 'medium').toLowerCase();
+  return thumbnail?.[requested]?.url || thumbnail?.medium?.url || thumbnail?.small?.url || thumbnail?.large?.url || null;
 }
 
 export function getAccountManagerMedia(actor, mediaId) {

@@ -56,6 +56,12 @@ export function toResult(row, actor) {
     width: row.width,
     height: row.height,
     folderPath: row.folder_path,
+    // onedrive_path is only ever written after runPhotographerTaskOrganizationCore
+    // confirms the OneDrive move (media.repository.js updateOneDriveMediaReview).
+    // folder_path is the pre-organization staging location and is kept as a
+    // fallback only for media never routed through that workflow (e.g. direct
+    // OneDrive sync ingestion of already-organized library content).
+    finalPath: row.onedrive_path || row.folder_path,
     oneDrive: {
       driveId: row.onedrive_drive_id,
       itemId: row.onedrive_item_id,

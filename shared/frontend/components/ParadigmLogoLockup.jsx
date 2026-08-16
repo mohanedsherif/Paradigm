@@ -2,7 +2,7 @@ export function ParadigmLogoLockup({ compact = false, className = '' }) {
   return (
     <div className={`logo-lockup ${compact ? 'logo-lockup--compact' : ''} ${className}`.trim()}>
       <span className="logo-lockup__mark" aria-hidden="true">
-        <img src="/paradigm-logo-3.png" alt="" />
+        <img src="/paradigm-logo.svg" alt="" />
       </span>
 
       <span className="logo-lockup__wordmark">

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { AuthProvider, useAuth } from '@shared/auth/AuthProvider.jsx';
@@ -61,6 +61,7 @@ const loginErrorKeys = {
   AUTH_REQUIRED_FIELDS: 'auth.errors.required',
   AUTH_INVALID_CREDENTIALS: 'auth.errors.invalidCredentials',
   AUTH_RATE_LIMITED: 'auth.errors.tooManyAttempts',
+  RATE_LIMITED: 'auth.errors.tooManyAttempts',
   AUTH_ACCOUNT_INACTIVE: 'auth.errors.disabled',
   AUTH_2FA_EMAIL_UNAVAILABLE: 'auth.errors.twoFactorEmailUnavailable',
   AUTH_2FA_EXPIRED: 'auth.errors.twoFactorExpired',
@@ -84,6 +85,7 @@ function LoginRoute() {
   const [twoFactorChallenge, setTwoFactorChallenge] = useState(null);
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitInFlightRef = useRef(false);
 
   if (loading) return <LoadingState label={t('auth.checking')} />;
   if (user) {
@@ -95,6 +97,8 @@ function LoginRoute() {
 
   async function handleLogin(event) {
     event.preventDefault();
+    if (submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
     setIsSubmitting(true);
     setError('');
 
@@ -117,6 +121,7 @@ function LoginRoute() {
     } catch (requestError) {
       setError(t(loginErrorKeys[requestError.code] || loginErrorKeys[requestError.message] || 'apiErrors.generic'));
     } finally {
+      submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
   }
