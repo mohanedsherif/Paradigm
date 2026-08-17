@@ -13,6 +13,7 @@ import {
   verifyDriveItemBinding
 } from './workflowSecurity.policy.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
+import { ensureFinalDeliveryFolder } from './folderStructure.service.js';
 
 const PACKAGE_TRANSITIONS = {
   draft: ['in_preparation', 'ready_for_studio_review', 'archived', 'cancelled'],
@@ -1689,7 +1690,129 @@ export function recordAccountManagerPackageView(packageId, actor) {
   return accountManagerPackageDetails(updated);
 }
 
-export function approveAccountManagerStudioPackage(packageId, actor) {
+// Only attachments carrying a real OneDrive reference (populated by
+// resolveTaskVersionAttachments, see studioRequestWorkspace.service.js) are
+// publishable. Plain name/size metadata attachments (no underlying file) are
+// silently skipped rather than failing the approval - not every request type
+// has an uploaded document to publish.
+function publishableAttachments(version) {
+  return toArray(version?.attachments).filter((attachment) => (
+    attachment && attachment.oneDriveDriveId && attachment.oneDriveItemId && !attachment.publishedOneDriveItemId
+  ));
+}
+
+async function publishAttachmentToFinalFolder(storageService, driveRoot, event, attachment) {
+  const categoryFolderName = String(attachment.oneDrivePath || '').split('/').filter(Boolean).at(-2) || 'Other';
+  const { categoryFolder } = await ensureFinalDeliveryFolder(storageService, {
+    driveId: attachment.oneDriveDriveId,
+    rootItemId: driveRoot.id,
+    eventName: event?.name || event?.eventName,
+    eventDate: event?.date || event?.eventDate,
+    location: event?.location || 'Location',
+    category: { folderName: categoryFolderName }
+  });
+  const fileName = String(attachment.oneDrivePath || attachment.name || 'file').split('/').filter(Boolean).at(-1) || attachment.name || 'file';
+
+  // Idempotency/reconciliation: a prior attempt may have copied the file into
+  // the Final folder and then failed before this attachment was marked
+  // published (crash, database write failure, etc). Check the destination
+  // before copying again rather than blindly retrying the Graph write.
+  const children = await storageService.getFolderChildren(attachment.oneDriveDriveId, categoryFolder.id);
+  const existing = children.find((child) => !child.folder && child.name === fileName);
+  const item = existing || await storageService.copyItem(attachment.oneDriveDriveId, attachment.oneDriveItemId, categoryFolder.id, fileName);
+  if (!item?.id) throw Object.assign(new Error('OneDrive did not confirm the publish copy.'), { code: 'PUBLISH_VERIFICATION_FAILED' });
+
+  return {
+    ...attachment,
+    publishedOneDriveDriveId: attachment.oneDriveDriveId,
+    publishedOneDriveItemId: item.id,
+    publishedOneDriveParentItemId: categoryFolder.id,
+    publishedOneDrivePath: [categoryFolder.path, fileName].filter(Boolean).join('/'),
+    publishedAt: nowIso()
+  };
+}
+
+// Copies (never moves) each real, OneDrive-backed attachment on the approved
+// version into a stable "Final" folder - separate from the Studio Employee's
+// per-version staging folders - so the original submission history stays
+// intact. Never throws: a Graph outage must not undo an Account Manager's
+// approval decision, which is why callers always complete the status
+// transition regardless of this function's outcome and surface the result
+// (and audit/notify) alongside it instead.
+async function publishApprovedPackageDocuments(prPackage, version, actor, { storageService = new OneDriveStorageService() } = {}) {
+  const pending = publishableAttachments(version);
+  if (!pending.length) return { attempted: 0, published: 0, failed: 0, status: 'skipped' };
+
+  const event = listRows('events', { filters: [{ column: 'id', value: prPackage.eventId }], single: true }).data;
+  let driveRoot;
+  const publishedAttachments = [];
+  const failures = [];
+  try {
+    const inspection = await storageService.testConnection({ dryRun: false });
+    driveRoot = inspection.rootItem;
+    for (const attachment of pending) {
+      try {
+        publishedAttachments.push(await publishAttachmentToFinalFolder(storageService, driveRoot, event, attachment));
+      } catch (error) {
+        failures.push({ attachment, error });
+      }
+    }
+  } catch (error) {
+    failures.push(...pending.map((attachment) => ({ attachment, error })));
+  }
+
+  if (publishedAttachments.length) {
+    const byId = new Map(publishedAttachments.map((item) => [item.sourceMediaFileId || item.name, item]));
+    const mergedAttachments = toArray(version.attachments).map((attachment) => (
+      byId.get(attachment.sourceMediaFileId || attachment.name) || attachment
+    ));
+    updateRows('studio_pr_package_versions', [{ column: 'id', value: version.id }], { attachments: mergedAttachments });
+  }
+
+  const status = failures.length === 0 ? 'completed' : publishedAttachments.length ? 'partial' : 'failed';
+  updateRows('studio_pr_packages', [{ column: 'id', value: prPackage.id }], {
+    publishToOneDriveStatus: status,
+    publishToOneDriveAt: status === 'completed' ? nowIso() : prPackage.publishToOneDriveAt || null
+  });
+
+  if (publishedAttachments.length) {
+    audit(actor, 'account_manager.package.documents_published', 'studio_pr_packages', prPackage.id, `Published ${publishedAttachments.length} approved document(s) to OneDrive.`, { status });
+  }
+  if (failures.length) {
+    // Redact: only the safe error code/message ever reaches audit metadata, never a stack trace or Graph token.
+    audit(actor, 'account_manager.package.documents_publish_failed', 'studio_pr_packages', prPackage.id, `${failures.length} approved document(s) failed to publish to OneDrive.`, {
+      errors: failures.map(({ error }) => ({ code: error.code || 'PUBLISH_FAILED', message: error.expose ? error.message : 'OneDrive publish failed.' }))
+    });
+    if (prPackage.accountManagerId) {
+      createNotification({
+        userId: prPackage.accountManagerId,
+        type: 'PACKAGE_PUBLISH_FAILED',
+        translationKey: 'notifications.packagePublishFailed',
+        translationParamsJson: { packageName: prPackage.name },
+        resourceType: 'package',
+        resourceId: prPackage.id,
+        priority: 'IMPORTANT',
+        eventKey: `package-publish-failed:${prPackage.id}:${version.id}`
+      });
+    }
+  }
+
+  return { attempted: pending.length, published: publishedAttachments.length, failed: failures.length, status };
+}
+
+export async function retryPackagePublishDocuments(packageId, actor, { storageService = new OneDriveStorageService() } = {}) {
+  const prPackage = listRows('studio_pr_packages', { filters: [{ column: 'id', value: packageId }], single: true }).data;
+  if (!prPackage || !packageVisibleTo(actor, prPackage)) throw createError('Package not found.', 404);
+  if (!['approved_by_account_manager', 'delivered'].includes(prPackage.status)) {
+    throw createError('Only an approved package can have its OneDrive publish retried.', 409);
+  }
+  const version = listRows('studio_pr_package_versions', { filters: [{ column: 'id', value: prPackage.currentVersionId }], single: true }).data;
+  if (!version) throw createError('Package version was not found.', 409);
+  const result = await publishApprovedPackageDocuments(prPackage, version, actor, { storageService });
+  return { package: accountManagerPackageDetails(listRows('studio_pr_packages', { filters: [{ column: 'id', value: prPackage.id }], single: true }).data), publish: result };
+}
+
+export async function approveAccountManagerStudioPackage(packageId, actor, { storageService = new OneDriveStorageService() } = {}) {
   const prPackage = listRows('studio_pr_packages', { filters: [{ column: 'id', value: packageId }], single: true }).data;
   if (!prPackage || !accountManagerCanAccessPackage(actor, prPackage)) throw createError('Package not found.', 404);
   assertAccountManagerPackageNotExpired(prPackage);
@@ -1707,7 +1830,8 @@ export function approveAccountManagerStudioPackage(packageId, actor) {
     updatedAt: nowIso()
   }).data[0];
   audit(actor, 'account_manager.package.approve', 'studio_pr_packages', prPackage.id, 'Account Manager approved Studio package.');
-  return accountManagerPackageDetails(updated);
+  await publishApprovedPackageDocuments(updated, publishedVersion, actor, { storageService });
+  return accountManagerPackageDetails(listRows('studio_pr_packages', { filters: [{ column: 'id', value: prPackage.id }], single: true }).data);
 }
 
 export function requestAccountManagerStudioChanges(packageId, payload = {}, actor) {

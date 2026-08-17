@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { resolveApiAssetUrl } from '@shared/services/api.js';
 import { accountManagerApi, asAccountManagerList } from '../services/accountManagerApi.js';
+import { EventPhotoLightbox } from '../components/EventPhotoLightbox.jsx';
 import {
   AccountManagerActionMessage,
   AccountManagerField,
@@ -57,53 +58,133 @@ const mediaCategories = [
 function mediaFiltersFromParams(params) {
   return {
     q: params.get('q') || '',
+    mode: params.get('mode') === 'keyword' ? 'keyword' : 'semantic',
     brandId: params.get('brandId') || '',
     eventId: params.get('eventId') || '',
     place: params.get('place') || '',
     dateFrom: params.get('dateFrom') || '',
     dateTo: params.get('dateTo') || '',
     category: params.get('category') || '',
-    page: Number(params.get('page') || 1) || 1,
   };
 }
 
 function mediaFilterParams(filters) {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '' && !(key === 'page' && Number(value) === 1)) params.set(key, String(value));
+    if (value !== undefined && value !== null && value !== '' && !(key === 'mode' && value === 'semantic')) params.set(key, String(value));
   });
   return params;
 }
 
+// Published package items report approvalStatus 'approved'; organized
+// photographer uploads report review_status 'SEARCHABLE' once moved into
+// their final OneDrive folder. Both mean "ready to show the Account
+// Manager" — see the matching comment on the reviewStatus filter in
+// accountManagerCore.service.js's listAccountManagerMedia.
+const READY_MEDIA_REVIEW_STATUSES = 'APPROVED,SEARCHABLE';
 const SEMANTIC_SEARCH_EXAMPLES = ['blue podium', 'outdoor stage at night', 'registration counter', 'white exhibition booth'];
+const KEYWORD_SEARCH_EXAMPLES = ['Aurora launch', 'Podium', 'registration counter', 'IMG_0231'];
 const SEMANTIC_SEARCH_UNAVAILABLE_CODES = new Set([
   'CLIP_EMBEDDING_NOT_CONFIGURED', 'CLIP_EMBEDDING_TIMEOUT', 'CLIP_EMBEDDING_NETWORK_ERROR',
   'CLIP_EMBEDDING_REQUEST_FAILED', 'CLIP_HEALTH_FAILED',
 ]);
 
-function SemanticResultCard({ item, onPreview }) {
+function MediaResultCard({ item, onPreview }) {
+  const hasSimilarity = item.similarity !== undefined && item.similarity !== null;
   return (
     <article className="media-review-card">
       <div className="media-review-card__preview">
-        <AuthorizedMediaPreview media={{ ...item, mediaType: 'image' }} />
-        <span className="media-review-card__type">SEMANTIC MATCH</span>
+        <AuthorizedMediaPreview media={{ ...item, mediaType: item.mediaType || 'image' }} />
+        <span className="media-review-card__type">{hasSimilarity ? 'SEMANTIC MATCH' : 'APPROVED'}</span>
       </div>
       <div className="media-review-card__body">
         <div className="media-review-card__title">
           <strong title={item.finalPath}>{item.clientName || 'Unassigned client'}</strong>
-          <span className="status-pill status-pill--searchable">Approved</span>
         </div>
         <p>{item.eventName || 'Unassigned event'} <span>·</span> {item.eventDate ? formatAccountManagerDate(item.eventDate) : 'Date not set'}</p>
-        <p className="media-review-card__muted">{item.category || 'Uncategorized'} <span>·</span> {item.place || 'Place not set'}</p>
-        <dl className="media-review-card__meta">
-          <div><dt>Semantic match</dt><dd>{Number(item.similarity || 0).toFixed(2)}</dd></div>
-          <div><dt>Final folder</dt><dd>Organized</dd></div>
-        </dl>
+        <p className="media-review-card__muted">{item.category || item.finalCategory || 'Uncategorized'} <span>·</span> {item.place || 'Place not set'}</p>
+        {hasSimilarity ? (
+          <dl className="media-review-card__meta">
+            <div><dt>Match</dt><dd>{Number(item.similarity || 0).toFixed(2)}</dd></div>
+          </dl>
+        ) : null}
         <div className="media-review-card__actions">
-          <button className="secondary-button" type="button" onClick={() => onPreview(item)}>Preview</button>
+          <button className="secondary-button" type="button" onClick={onPreview}>Preview</button>
         </div>
       </div>
     </article>
+  );
+}
+
+// No shared paginated-list hook exists in this codebase (StudioAdminPages'
+// OneDriveMediaLibraryPage manages its own cursor-based Load More state ad
+// hoc) — this is a small local one covering the three accumulating lists on
+// this page (event folders, semantic search, keyword search). `fetchPage`
+// must resolve to { items, total, hasMore }; `total` may be null when the
+// source can't report an exact count (semantic search is ranked top-K
+// retrieval, not an exhaustively-counted query, so it only ever reports
+// hasMore, never a true total).
+function usePaginatedAccountManagerList(fetchPage, key, pageSize = 24) {
+  const fetchRef = useRef(fetchPage);
+  fetchRef.current = fetchPage;
+  const emptyState = { items: [], total: null, hasMore: false, page: 0, loading: true, loadingMore: false, error: '', errorCode: '', errorStatus: 0 };
+  const [state, setState] = useState(emptyState);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setState({ ...emptyState, loading: true });
+    fetchRef.current(1, pageSize)
+      .then((response) => {
+        if (!active) return;
+        setState({ items: response.items, total: response.total ?? null, hasMore: Boolean(response.hasMore), page: 1, loading: false, loadingMore: false, error: '', errorCode: '', errorStatus: 0 });
+      })
+      .catch((error) => {
+        if (!active) return;
+        setState({ items: [], total: null, hasMore: false, page: 0, loading: false, loadingMore: false, error: error?.message || String(error), errorCode: error?.code || '', errorStatus: Number(error?.status) || 0 });
+      });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, pageSize, revision]);
+
+  function loadMore() {
+    setState((current) => {
+      if (current.loading || current.loadingMore || !current.hasMore) return current;
+      const nextPage = current.page + 1;
+      fetchRef.current(nextPage, pageSize)
+        .then((response) => {
+          setState((latest) => ({
+            items: [...latest.items, ...response.items],
+            total: response.total ?? latest.total,
+            hasMore: Boolean(response.hasMore),
+            page: nextPage,
+            loading: false,
+            loadingMore: false,
+            error: '',
+            errorCode: '',
+            errorStatus: 0,
+          }));
+        })
+        .catch((error) => {
+          setState((latest) => ({ ...latest, loadingMore: false, error: error?.message || String(error), errorCode: error?.code || '', errorStatus: Number(error?.status) || 0 }));
+        });
+      return { ...current, loadingMore: true };
+    });
+  }
+
+  return { ...state, loadMore, retry: () => setRevision((value) => value + 1) };
+}
+
+function MediaLoadMoreRow({ list }) {
+  return (
+    <div className="media-workspace-pagination">
+      <span>{list.items.length}{list.total != null ? ` of ${list.total}` : ''} loaded</span>
+      {list.hasMore ? (
+        <button className="secondary-button" type="button" disabled={list.loadingMore} onClick={list.loadMore}>
+          {list.loadingMore ? 'Loading…' : 'Load more'}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -114,43 +195,72 @@ export function AccountManagerMediaPage({ mediaId }) {
   const applied = useMemo(() => mediaFiltersFromParams(searchParams), [queryString]);
   const [filters, setFilters] = useState(applied);
   const [queryDraft, setQueryDraft] = useState(applied.q);
-  const [previewMedia, setPreviewMedia] = useState(null);
+  const [lightbox, setLightbox] = useState(null); // { source: 'folder' | 'search', index }
+  const [browseEventId, setBrowseEventId] = useState('');
   useEffect(() => setFilters(applied), [queryString]);
   useEffect(() => setQueryDraft(applied.q), [applied.q]);
   const isSemanticMode = Boolean(applied.q);
-  const key = mediaId ? `media:${mediaId}` : `media-search:${queryString}`;
-  const resource = useAccountManagerResource(
-    () => {
-      if (mediaId) return accountManagerApi.getMedia(mediaId);
-      const eventsPromise = accountManagerApi.listEvents({ pageSize: 100 });
-      if (!isSemanticMode) return eventsPromise.then((events) => ({ events }));
-      return Promise.all([
-        accountManagerApi.searchMediaSemantically({
-          query: applied.q,
-          filters: {
-            eventId: applied.eventId || undefined,
-            place: applied.place || undefined,
-            dateFrom: applied.dateFrom || undefined,
-            dateTo: applied.dateTo || undefined,
-            categoryId: applied.category || undefined,
-            mediaType: 'IMAGE',
-          },
-          page: applied.page,
-          pageSize: 24,
-        }),
-        eventsPromise,
-      ]).then(([search, events]) => ({ search, events }));
+  const searchMode = applied.mode;
+
+  const detailResource = useAccountManagerResource(
+    () => (mediaId ? accountManagerApi.getMedia(mediaId) : Promise.resolve(null)),
+    mediaId ? `media:${mediaId}` : 'media-detail:none',
+  );
+  const eventsResource = useAccountManagerResource(() => accountManagerApi.listEvents({ pageSize: 100 }), 'account-manager-media-events');
+
+  const folderList = usePaginatedAccountManagerList(
+    (page, pageSize) => (browseEventId
+      ? accountManagerApi.listMedia({ eventId: browseEventId, reviewStatus: READY_MEDIA_REVIEW_STATUSES, mediaType: 'image', page, pageSize })
+        .then((response) => ({ items: asAccountManagerList(response), total: response.total, hasMore: response.page * response.pageSize < response.total }))
+      : Promise.resolve({ items: [], total: 0, hasMore: false })),
+    `media-folder:${browseEventId}`,
+    60,
+  );
+
+  const searchList = usePaginatedAccountManagerList(
+    (page, pageSize) => {
+      if (!isSemanticMode) return Promise.resolve({ items: [], total: null, hasMore: false });
+      if (searchMode === 'keyword') {
+        return accountManagerApi.listMedia({
+          search: applied.q,
+          eventId: applied.eventId || undefined,
+          place: applied.place || undefined,
+          dateFrom: applied.dateFrom || undefined,
+          dateTo: applied.dateTo || undefined,
+          category: applied.category || undefined,
+          reviewStatus: READY_MEDIA_REVIEW_STATUSES,
+          mediaType: 'image',
+          page,
+          pageSize,
+        }).then((response) => ({ items: asAccountManagerList(response), total: response.total, hasMore: response.page * response.pageSize < response.total }));
+      }
+      // Semantic search is ranked top-K retrieval, not an exhaustively-counted
+      // query — it only ever reports hasMore, never a true total.
+      return accountManagerApi.searchMediaSemantically({
+        query: applied.q,
+        filters: {
+          eventId: applied.eventId || undefined,
+          place: applied.place || undefined,
+          dateFrom: applied.dateFrom || undefined,
+          dateTo: applied.dateTo || undefined,
+          categoryId: applied.category || undefined,
+          mediaType: 'IMAGE',
+        },
+        page,
+        pageSize,
+      }).then((response) => ({ items: response.results || [], total: null, hasMore: Boolean(response.pagination?.hasMore) }));
     },
-    key,
+    `media-search:${searchMode}:${queryString}`,
+    24,
   );
 
   if (mediaId) {
-    const media = resource.data || {};
+    const media = detailResource.data || {};
     const actionMediaVersionId = mediaVersionIdForAction(media);
     return (
       <AccountManagerPermissionBoundary permission="account_manager.media.view_published">
         <AccountManagerPage title={media.fileName || media.name || t('accountManager.pages.mediaDetail')} actions={<AccountManagerLink to="/account-manager/media">{t('accountManager.actions.back')}</AccountManagerLink>}>
-          <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry}>
+          <AccountManagerResourceState loading={detailResource.loading} error={detailResource.error} retry={detailResource.retry}>
             <AccountManagerSection title={t('accountManager.media.preview')}><div className="detail-preview"><AuthorizedMediaPreview media={media} large /></div></AccountManagerSection>
             <AccountManagerSection title={t('accountManager.media.details')}>
               <dl className="detail-metadata">
@@ -173,8 +283,6 @@ export function AccountManagerMediaPage({ mediaId }) {
     );
   }
 
-  const searchResults = isSemanticMode && Array.isArray(resource.data?.search?.results) ? resource.data.search.results : [];
-  const searchPagination = resource.data?.search?.pagination || { page: applied.page, pageSize: 24, hasMore: false };
   // Non-super-admin actors never see the raw CLIP_EMBEDDING_* error code or
   // message — shared/backend/middleware/error.middleware.js sanitizes any 5xx
   // response down to a generic { code: 'PROCESSING_FAILED', error: 'Processing
@@ -182,21 +290,21 @@ export function AccountManagerMediaPage({ mediaId }) {
   // embedding service being down" has to be inferred from the HTTP status
   // (503, or any 5xx) rather than matching the original error code, which a
   // plain Account Manager will never actually receive.
-  const searchUnavailable = isSemanticMode && resource.error && (
-    resource.errorStatus >= 500 || SEMANTIC_SEARCH_UNAVAILABLE_CODES.has(resource.errorCode)
+  const searchUnavailable = isSemanticMode && searchMode === 'semantic' && searchList.error && (
+    searchList.errorStatus >= 500 || SEMANTIC_SEARCH_UNAVAILABLE_CODES.has(searchList.errorCode)
   );
-  const events = asAccountManagerList(resource.data?.events);
+  const events = asAccountManagerList(eventsResource.data);
   const brands = useMemo(() => Array.from(new Map(events.map((event) => [String(event.brandId || event.brandName || event.clientName || 'unassigned'), {
     id: event.brandId || event.brandName || event.clientName || 'unassigned',
     name: event.brandName || event.clientName || 'Unassigned brand',
   }])).values()).sort((left, right) => left.name.localeCompare(right.name)), [events]);
   const visibleEvents = useMemo(() => events.filter((event) => !filters.brandId || String(event.brandId || event.brandName || event.clientName || 'unassigned') === String(filters.brandId)), [events, filters.brandId]);
   const places = useMemo(() => Array.from(new Set(visibleEvents.map((event) => event.place || event.venue || event.location).filter(Boolean))).sort(), [visibleEvents]);
-  const activeFilters = Object.entries(applied).filter(([key, value]) => value && key !== 'page' && key !== 'q');
+  const activeFilters = Object.entries(applied).filter(([key, value]) => value && key !== 'q' && key !== 'mode');
 
   function applyFilters(event) {
     event.preventDefault();
-    setSearchParams(mediaFilterParams({ ...filters, page: 1 }));
+    setSearchParams(mediaFilterParams(filters));
   }
 
   function clearFilters() {
@@ -207,47 +315,54 @@ export function AccountManagerMediaPage({ mediaId }) {
 
   function submitSearch(event) {
     event.preventDefault();
-    setSearchParams(mediaFilterParams({ ...applied, q: queryDraft.trim(), page: 1 }));
+    setSearchParams(mediaFilterParams({ ...applied, q: queryDraft.trim() }));
   }
 
   function clearSearch() {
     setQueryDraft('');
-    setSearchParams(mediaFilterParams({ ...applied, q: '', page: 1 }));
-  }
-
-  function changeSearchPage(nextPage) {
-    setSearchParams(mediaFilterParams({ ...applied, page: Math.max(1, nextPage) }));
+    setSearchParams(mediaFilterParams({ ...applied, q: '' }));
   }
 
   function updateFilter(key, value) {
     setFilters((current) => ({ ...current, [key]: value, ...(key === 'brandId' ? { eventId: '', place: '' } : {}), ...(key === 'eventId' ? { place: '' } : {}) }));
   }
 
+  const activeList = lightbox?.source === 'folder' ? folderList : searchList;
+
   return (
     <AccountManagerPermissionBoundary permission="account_manager.media.view_published">
       <AccountManagerPage eyebrow="MEDIA OPERATIONS" title="Event media search" description="Find approved, organized event photos by visual content — no filenames, tags, or captions required.">
         <AccountManagerSummary items={[
-          { label: 'Results', value: isSemanticMode ? searchResults.length : 0, note: isSemanticMode ? 'This page of matches' : 'Enter a search to see results' },
+          { label: 'Results', value: isSemanticMode ? searchList.items.length : 0, note: isSemanticMode ? 'Loaded so far' : 'Enter a search to see results' },
           { label: 'Brands', value: brands.length, note: 'Assigned workspace scope' },
-          { label: 'Page', value: isSemanticMode ? searchPagination.page : 1, note: 'Lazy-loaded thumbnails' },
+          { label: 'Folders', value: visibleEvents.length, note: 'Events with approved photos' },
         ]} />
-        <AccountManagerSection title="Semantic photo search" description="Searching reviewed and approved photos in final Post-Event folders only.">
+        <AccountManagerSection
+          title={searchMode === 'keyword' ? 'Keyword photo search' : 'Semantic photo search'}
+          description={searchMode === 'keyword'
+            ? 'Plain text match on event, category, and file name — no AI, works even if the AI search service is down.'
+            : 'AI visual search, matched by photo content. Searching reviewed and approved photos in final Post-Event folders only.'}
+        >
+          <div className="chip-row" role="group" aria-label="Search type">
+            <button type="button" className={`filter-chip ${searchMode === 'semantic' ? 'active' : ''}`} onClick={() => setSearchParams(mediaFilterParams({ ...applied, mode: 'semantic' }))}>AI search</button>
+            <button type="button" className={`filter-chip ${searchMode === 'keyword' ? 'active' : ''}`} onClick={() => setSearchParams(mediaFilterParams({ ...applied, mode: 'keyword' }))}>Keyword search (no AI)</button>
+          </div>
           <form className="media-workspace-filters" onSubmit={submitSearch}>
-            <AccountManagerField label="Search approved photos by visual content…">
+            <AccountManagerField label={searchMode === 'keyword' ? 'Search by event, category, or file name…' : 'Search approved photos by visual content…'}>
               <input
                 type="search"
                 value={queryDraft}
                 onChange={(event) => setQueryDraft(event.target.value)}
-                placeholder="e.g. blue podium with a large LED screen"
+                placeholder={searchMode === 'keyword' ? 'e.g. Aurora launch, Podium, IMG_0231' : 'e.g. blue podium with a large LED screen'}
                 maxLength={500}
               />
             </AccountManagerField>
             <div className="media-workspace-filter-actions">
-              <button className="primary-button" type="submit" disabled={resource.loading && isSemanticMode || !queryDraft.trim()}>{resource.loading && isSemanticMode ? 'Searching…' : 'Search media'}</button>
+              <button className="primary-button" type="submit" disabled={searchList.loading && isSemanticMode || !queryDraft.trim()}>{searchList.loading && isSemanticMode ? 'Searching…' : 'Search media'}</button>
               {isSemanticMode ? <button className="secondary-button" type="button" onClick={clearSearch}>Clear search</button> : null}
             </div>
           </form>
-          <p className="media-review-card__muted">Try: {SEMANTIC_SEARCH_EXAMPLES.map((example) => `“${example}”`).join(', ')}.</p>
+          <p className="media-review-card__muted">Try: {(searchMode === 'keyword' ? KEYWORD_SEARCH_EXAMPLES : SEMANTIC_SEARCH_EXAMPLES).map((example) => `“${example}”`).join(', ')}.</p>
         </AccountManagerSection>
         <AccountManagerSection title="Filter media" description="Filters narrow semantic search results and are preserved in the URL so a search can be shared or resumed.">
           <form className="media-workspace-filters" onSubmit={applyFilters}>
@@ -259,40 +374,86 @@ export function AccountManagerMediaPage({ mediaId }) {
             <AccountManagerField label="Category"><select value={filters.category} onChange={(event) => updateFilter('category', event.target.value)}><option value="">All categories</option>{mediaCategories.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></AccountManagerField>
             <div className="media-workspace-filter-actions"><button className="primary-button" type="submit">Apply filters</button><button className="secondary-button" type="button" onClick={clearFilters}>Clear filters</button></div>
           </form>
-          {activeFilters.length ? <div className="media-filter-chips" aria-label="Active filters">{activeFilters.map(([key, value]) => <button type="button" className="filter-chip active" key={key} onClick={() => { updateFilter(key, ''); setSearchParams(mediaFilterParams({ ...applied, [key]: '', page: 1 })); }}>{key}: {value} ×</button>)}</div> : null}
+          {activeFilters.length ? <div className="media-filter-chips" aria-label="Active filters">{activeFilters.map(([key, value]) => <button type="button" className="filter-chip active" key={key} onClick={() => { updateFilter(key, ''); setSearchParams(mediaFilterParams({ ...applied, [key]: '' })); }}>{key}: {value} ×</button>)}</div> : null}
         </AccountManagerSection>
-        <AccountManagerSection title="Search results" description={isSemanticMode ? `Semantic match for “${applied.q}”. Ranking combines embedding similarity with matching business metadata.` : 'Enter a visual description above and press “Search media” to find approved, organized photos.'}>
+        <AccountManagerSection title="Event folders" description={browseEventId ? 'Approved photos in this event’s final folder.' : 'Browse approved photos by event, without typing a search.'}>
+          {browseEventId ? (
+            <>
+              <div className="media-workspace-filter-actions">
+                <button className="secondary-button" type="button" onClick={() => setBrowseEventId('')}>← All event folders</button>
+              </div>
+              <AccountManagerResourceState
+                loading={folderList.loading}
+                error={folderList.error}
+                retry={folderList.retry}
+                empty={!folderList.loading && !folderList.items.length}
+                emptyTitle="No approved photos yet"
+                emptyMessage="This event has no approved, organized photos in its final folder yet."
+              >
+                <section className="media-workspace-grid">
+                  {folderList.items.map((item, itemIndex) => (
+                    <MediaResultCard
+                      key={item.id}
+                      item={item}
+                      onPreview={() => setLightbox({ source: 'folder', index: itemIndex })}
+                    />
+                  ))}
+                </section>
+                <MediaLoadMoreRow list={folderList} />
+              </AccountManagerResourceState>
+            </>
+          ) : (
+            <AccountManagerResourceState loading={eventsResource.loading} error="" empty={!visibleEvents.length} emptyTitle="No events yet" emptyMessage="Assigned events will appear here as folders once created.">
+              <div className="media-workspace-grid media-workspace-grid--folders">
+                {visibleEvents.map((event) => (
+                  <button key={event.id} type="button" className="media-folder-card" onClick={() => setBrowseEventId(String(event.id))}>
+                    <span className="media-folder-card__icon" aria-hidden="true">📁</span>
+                    <strong>{event.name || event.eventName || 'Untitled event'}</strong>
+                    <span className="media-review-card__muted">{event.place || event.venue || event.location || 'Place not set'}</span>
+                    <span className="media-review-card__muted">{event.eventDate || event.date ? formatAccountManagerDate(event.eventDate || event.date) : 'Date not set'}</span>
+                  </button>
+                ))}
+              </div>
+            </AccountManagerResourceState>
+          )}
+        </AccountManagerSection>
+        <AccountManagerSection title="Search results" description={isSemanticMode ? (searchMode === 'keyword' ? `Keyword match for “${applied.q}”.` : `Semantic match for “${applied.q}”. Ranking combines embedding similarity with matching business metadata.`) : 'Enter a search above and press “Search media” to find approved, organized photos.'}>
           {isSemanticMode ? (
             <AccountManagerResourceState
-              loading={resource.loading}
-              error={searchUnavailable ? 'Semantic search is temporarily unavailable. Please try again shortly.' : resource.error}
-              retry={resource.retry}
-              empty={!searchResults.length}
+              loading={searchList.loading}
+              error={searchUnavailable ? 'Semantic search is temporarily unavailable. Please try again shortly.' : searchList.error}
+              retry={searchList.retry}
+              empty={!searchList.items.length}
               emptyTitle="No matches"
-              emptyMessage="Try a different visual description or remove a metadata filter."
+              emptyMessage={searchMode === 'keyword' ? 'Try a different word or remove a metadata filter.' : 'Try a different visual description or remove a metadata filter.'}
             >
               <section className="media-workspace-grid">
-                {searchResults.map((item) => (
-                  <SemanticResultCard
+                {searchList.items.map((item, itemIndex) => (
+                  <MediaResultCard
                     key={item.id}
                     item={item}
-                    onPreview={(selectedItem) => setPreviewMedia({ ...selectedItem, fileName: selectedItem.finalPath?.split('/').pop() || selectedItem.category || 'Photo' })}
+                    onPreview={() => setLightbox({ source: 'search', index: itemIndex })}
                   />
                 ))}
               </section>
-              <div className="media-workspace-pagination">
-                <span>Page {searchPagination.page}</span>
-                <div>
-                  <button className="secondary-button" type="button" disabled={searchPagination.page <= 1} onClick={() => changeSearchPage(searchPagination.page - 1)}>Previous</button>
-                  <button className="secondary-button" type="button" disabled={!searchPagination.hasMore} onClick={() => changeSearchPage(searchPagination.page + 1)}>Next</button>
-                </div>
-              </div>
+              <MediaLoadMoreRow list={searchList} />
             </AccountManagerResourceState>
           ) : (
             <p className="media-review-card__muted">No search yet — results appear here once you search.</p>
           )}
         </AccountManagerSection>
-        {previewMedia ? <div className="media-workspace-modal" role="dialog" aria-modal="true" aria-label={previewMedia.fileName} onClick={(event) => { if (event.target === event.currentTarget) setPreviewMedia(null); }}><section className="media-workspace-modal__panel"><header><div><span className="eyebrow">SECURE PREVIEW</span><h3>{previewMedia.fileName}</h3></div><button className="text-button" type="button" onClick={() => setPreviewMedia(null)}>Close</button></header><div className="media-workspace-modal__image"><AuthorizedMediaPreview media={{ ...previewMedia, previewUrl: previewMedia.thumbnailUrl }} large /></div><dl className="media-review-card__meta"><div><dt>Client / event</dt><dd>{previewMedia.clientName || 'Unassigned'} · {previewMedia.eventName || 'Unassigned event'}</dd></div><div><dt>Category</dt><dd>{previewMedia.category || 'Not assigned'}</dd></div></dl></section></div> : null}
+        {lightbox ? (
+          <EventPhotoLightbox
+            items={activeList.items}
+            index={lightbox.index}
+            total={activeList.total}
+            hasMore={activeList.hasMore}
+            loadingMore={activeList.loadingMore}
+            onLoadMore={activeList.loadMore}
+            onNavigate={(nextIndex) => setLightbox((current) => ({ ...current, index: nextIndex }))}
+            onClose={() => setLightbox(null)}
+          />
+        ) : null}
       </AccountManagerPage>
     </AccountManagerPermissionBoundary>
   );

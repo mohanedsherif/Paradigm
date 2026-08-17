@@ -20,6 +20,19 @@ const legacyEmailAliases = {
 function failure(message, status = 400, code = 'AUTH_FAILED') {
   const error = new Error(message); error.status = status; error.code = code; error.expose = true; return error;
 }
+// The client always receives a generic 401 (by design — a specific reason
+// would let an attacker enumerate accounts). recordSystemLog() is the durable
+// audit trail, but it writes silently to Postgres whenever DATABASE_URL is
+// configured (the normal local setup) — a failed login produces zero visible
+// terminal output. That opacity, not any defect in the auth logic itself, is
+// what makes a real login failure indistinguishable from "no session yet" or
+// a misconfigured environment while developing locally. This is a
+// same-process, stdout-only breadcrumb: it never reaches a client, is never
+// written in a real deployment, and never includes the password.
+function devAuthLog(message, details) {
+  if (env.realDeployment) return;
+  console.warn(`[auth] ${message}`, details || '');
+}
 function localAuthFallbackAllowed() {
   // Only ever fall back to the legacy JSON store when no real database is
   // configured at all. A configured-but-unreachable DATABASE_URL must fail
@@ -163,15 +176,18 @@ async function loginLocal(identifier, password, ipAddress, rememberMe = false) {
   if (!row || !user || !verifyPassword(password, row.password)) {
     recordLoginFailure(identifier, ipAddress);
     await recordSystemLog({ level: 'WARN', category: 'AUTHENTICATION', service: 'auth', action: 'login.failed', message: 'Failed login attempt.', statusCode: 401, metadata: { identifier: String(identifier || '').trim().toLowerCase().slice(0, 254), ipAddress: String(ipAddress || '') } });
+    devAuthLog('login failed (local JSON backend)', { identifier: normalizeIdentifier(identifier), reason: !row ? 'no matching user in database.json' : !user ? 'user has no recognized role' : 'incorrect password' });
     throw failure('Invalid email or password.', 401, 'AUTH_INVALID_CREDENTIALS');
   }
   if (user.disabled) {
     await recordSystemLog({ level: 'WARN', category: 'SECURITY', service: 'auth', action: 'login.disabled_account', message: 'Login denied for disabled account.', user, statusCode: 403 });
+    devAuthLog('login denied — account disabled (local JSON backend)', { identifier: normalizeIdentifier(identifier) });
     throw failure('This account is disabled. Contact your administrator.', 403, 'AUTH_ACCOUNT_INACTIVE');
   }
   clearLoginFailures(identifier, ipAddress);
   const result = await createLocalSession(user, ipAddress, rememberMe);
   await recordSystemLog({ level: 'INFO', category: 'AUTHENTICATION', service: 'auth', action: 'login.succeeded', message: 'User authenticated.', user, statusCode: 201 });
+  devAuthLog('login succeeded (local JSON backend)', { identifier: normalizeIdentifier(identifier), role: user.role });
   return result;
 }
 
@@ -244,16 +260,19 @@ export async function login(identifier, password, ipAddress, rememberMe = false)
     if (error?.code !== 'AUTH_DATABASE_FALLBACK') {
       console.warn('Authentication is using local development fallback because PostgreSQL is unavailable.', { code: error?.code });
     }
+    devAuthLog('DATABASE_URL is not configured — authenticating against the local JSON fallback (database.json), not PostgreSQL', { identifier: normalized });
     return loginLocal(identifier, password, ipAddress, rememberMe);
   }
   const row = rows[0]; const user = toApplicationUser(row);
   if (!row || !user || !verifyPassword(password, row.password_hash)) {
     recordLoginFailure(identifier, ipAddress);
     await recordSystemLog({ level: 'WARN', category: 'AUTHENTICATION', service: 'auth', action: 'login.failed', message: 'Failed login attempt.', statusCode: 401, metadata: { identifier: String(identifier || '').trim().toLowerCase().slice(0, 254), ipAddress: String(ipAddress || '') } });
+    devAuthLog('login failed (PostgreSQL backend)', { identifier: normalized, reason: !row ? 'no matching profiles row for this email/username' : !user ? 'profile has no recognized role' : 'incorrect password' });
     throw failure('Invalid email or password.', 401, 'AUTH_INVALID_CREDENTIALS');
   }
   if (user.status !== 'ACTIVE') {
     await recordSystemLog({ level: 'WARN', category: 'SECURITY', service: 'auth', action: 'login.disabled_account', message: 'Login denied for disabled account.', user, statusCode: 403 });
+    devAuthLog('login denied — account disabled (PostgreSQL backend)', { identifier: normalized, status: user.status });
     throw failure('This account is disabled. Contact your administrator.', 403, 'AUTH_ACCOUNT_INACTIVE');
   }
   clearLoginFailures(identifier, ipAddress);
@@ -261,6 +280,7 @@ export async function login(identifier, password, ipAddress, rememberMe = false)
   if (challenge) return { requiresTwoFactor: true, ...challenge };
   const result = await createSession(user, ipAddress, rememberMe);
   await recordSystemLog({ level: 'INFO', category: 'AUTHENTICATION', service: 'auth', action: 'login.succeeded', message: 'User authenticated.', user, statusCode: 201 });
+  devAuthLog('login succeeded (PostgreSQL backend)', { identifier: normalized, role: user.role });
   return result;
 }
 

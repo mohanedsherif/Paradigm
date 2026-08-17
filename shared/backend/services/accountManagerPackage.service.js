@@ -22,7 +22,7 @@ export function viewAccountManagerPackage(actor, packageId) {
   return withItemReviewState(recordAccountManagerPackageView(packageId, actor), actor);
 }
 
-export function approveAccountManagerPackage(actor, packageId) {
+export async function approveAccountManagerPackage(actor, packageId) {
   return approveAccountManagerStudioPackage(packageId, actor);
 }
 

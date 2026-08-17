@@ -34,6 +34,9 @@ export function registerGracefulShutdown({ name, onShutdown, timeoutMs = 10_000 
 
   process.on('SIGTERM', () => { shutdown('SIGTERM'); });
   process.on('SIGINT', () => { shutdown('SIGINT'); });
+  process.on('message', (message) => {
+    if (message?.type === 'shutdown') shutdown('supervisor');
+  });
 
   return () => shuttingDown;
 }

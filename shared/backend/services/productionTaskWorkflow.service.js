@@ -633,6 +633,24 @@ async function findProfile(client, profileId) {
   return rows[0] || null;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// public.tasks.event_id is a real UUID foreign key into public.events, but
+// callers such as createStudioRequestTask() (see studioRequestWorkspace.service.js)
+// pass through an event id sourced from studio_requests, which - like the
+// source_request_id this table already stores as soft text, see
+// 202608090003_task_request_link.sql - lives in the generic-collection/JSON-shim
+// tier and is not guaranteed to be a public.events UUID. Inserting a non-UUID
+// value here does not silently corrupt data; it throws a raw Postgres
+// "invalid input syntax for type uuid" error before any row is written. Fail
+// soft (event_id null, matching the FK's own on-delete-set-null nullability)
+// instead, mirroring normalizePhotographerWorkflowIds()'s same-shaped guard in
+// oneDriveMediaIngestion.service.js.
+function eventForeignKeyOrNull(value) {
+  const candidate = String(value || '').trim();
+  return UUID_PATTERN.test(candidate) ? candidate : null;
+}
+
 export async function createProductionTask(payload, actor) {
   const assigneeId = payload.assigneeUserId || payload.assignedTo;
   if (!assigneeId) throw workflowError('Please choose an employee for this task.', 400, 'ASSIGNEE_REQUIRED');
@@ -653,7 +671,7 @@ export async function createProductionTask(payload, actor) {
       returning *
     `, [
       taskNumber,
-      payload.eventId || null,
+      eventForeignKeyOrNull(payload.eventId),
       title,
       String(payload.description || payload.brief || '').trim() || null,
       String(payload.instructions || payload.notes || '').trim() || null,

@@ -58,6 +58,7 @@ export const accountManagerApi = {
   getEventWorkspace: (eventId) => get(`events/${encodeURIComponent(eventId)}/workspace`),
 
   getMedia: (mediaId) => get(`media/${encodeURIComponent(mediaId)}`),
+  listMedia: (params = {}) => get('media', params),
   searchMediaSemantically: (payload) => post('media/semantic-search', payload),
 
   listPackages: (params = {}) => get('packages', params),

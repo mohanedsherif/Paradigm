@@ -23,6 +23,7 @@ import { notFound } from '../../shared/backend/middleware/notFound.middleware.js
 import { requestContextMiddleware } from '../../shared/backend/middleware/requestContext.middleware.js';
 import { dataStoreWriteBarrier } from '../../shared/backend/middleware/dataStoreWriteBarrier.middleware.js';
 import { csrfProtection } from '../../shared/backend/middleware/csrf.middleware.js';
+import { buildContentSecurityPolicy } from '../../shared/backend/middleware/securityHeaders.middleware.js';
 import { env, usingPostgres } from '../../shared/backend/config/env.js';
 
 const app = express();
@@ -34,6 +35,9 @@ if (!env.realDeployment) {
   allowedOrigins.add('http://localhost:5174');
   allowedOrigins.add('http://127.0.0.1:5174');
 }
+
+// Built once at boot from static config, not per-request.
+const contentSecurityPolicy = buildContentSecurityPolicy(env, { devOrigins: [...allowedOrigins] });
 
 function isAllowedOrigin(origin, req) {
   if (!origin) return true;
@@ -55,6 +59,10 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', contentSecurityPolicy);
+  if (env.realDeployment) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
 
   if (origin && originAllowed) {
     res.setHeader('Access-Control-Allow-Origin', origin);

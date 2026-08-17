@@ -268,8 +268,8 @@ router.get('/account-manager/packages/:packageId', accountManager, requirePermis
 router.post('/account-manager/packages/:packageId/view', accountManager, requirePermission('account_manager.packages.view'), asyncHandler((req, res) => {
   data(res, viewAccountManagerPackage(req.user, req.params.packageId));
 }));
-router.post('/account-manager/packages/:packageId/approve', accountManager, requirePermission('account_manager.packages.approve'), asyncHandler((req, res) => {
-  data(res, approveAccountManagerPackage(req.user, req.params.packageId));
+router.post('/account-manager/packages/:packageId/approve', accountManager, requirePermission('account_manager.packages.approve'), asyncHandler(async (req, res) => {
+  data(res, await approveAccountManagerPackage(req.user, req.params.packageId));
 }));
 router.post('/account-manager/packages/:packageId/request-changes', accountManager, requirePermission('account_manager.packages.request_changes'), asyncHandler((req, res) => {
   data(res, requestAccountManagerPackageChanges(req.user, req.params.packageId, req.body || {}));
@@ -299,8 +299,8 @@ router.patch('/account-manager/studio-requests/:requestId', accountManager, requ
 router.post('/account-manager/studio-requests/:requestId/submit', accountManager, requirePermission('account_manager.studio_requests.create'), asyncHandler((req, res) => {
   data(res, submitAccountManagerStudioRequest(req.user, req.params.requestId));
 }));
-router.post('/account-manager/studio-requests/:requestId/approve', accountManager, requirePermission('account_manager.studio_requests.review'), asyncHandler((req, res) => {
-  data(res, approveAccountManagerStudioRequest(req.user, req.params.requestId, req.body || {}));
+router.post('/account-manager/studio-requests/:requestId/approve', accountManager, requirePermission('account_manager.studio_requests.review'), asyncHandler(async (req, res) => {
+  data(res, await approveAccountManagerStudioRequest(req.user, req.params.requestId, req.body || {}));
 }));
 router.post('/account-manager/studio-requests/:requestId/request-changes', accountManager, requirePermission('account_manager.studio_requests.review'), asyncHandler((req, res) => {
   data(res, requestAccountManagerStudioRequestChanges(req.user, req.params.requestId, req.body || {}));

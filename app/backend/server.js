@@ -13,9 +13,11 @@ async function main() {
   server.on('error', (error) => {
     if (error.code === 'EADDRINUSE') {
       console.error(
-        `Port ${env.port} is already in use on ${env.host}. Stop the existing process or start this server with a different PORT value.`
+        `Cannot start the Paradigm backend: port ${env.port} is occupied on ${env.host}. `
+        + 'Stop the owning process or start this server with a different PORT value.'
       );
-      console.error(`Examples: lsof -nP -iTCP:${env.port} -sTCP:LISTEN, PORT=3001 npm run dev`);
+      console.error(`Windows diagnostics: netstat -ano | findstr :${env.port}`);
+      console.error('Then stop the owner with: taskkill /PID <pid_from_above> /F');
       process.exit(1);
     }
 

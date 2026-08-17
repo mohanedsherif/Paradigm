@@ -212,8 +212,46 @@ export async function createStudioRequestTask(actor, requestId, payload = {}) {
   return task;
 }
 
+// A version created with only `payload.attachments` (name/size metadata) has no
+// underlying file bytes anywhere - the Account Manager would be "approving" and
+// "publishing" a description, not a document. Resolving a real, OneDrive-backed
+// studio_task_versions row (the actual output of a Studio Employee's work
+// submission upload, see studioSubmission.service.js#createWorkSubmission) is
+// what makes a later OneDrive publish step possible at all.
+function resolveTaskVersionAttachments(request, taskVersionId, actor) {
+  const version = listRows('studio_task_versions', { filters: [{ column: 'id', value: taskVersionId }], single: true }).data;
+  if (!version) throw createError('Task version not found.', 404);
+  const task = listRows('tasks', { filters: [{ column: 'id', value: version.taskId }], single: true }).data;
+  if (!task || String(task.sourceRequestId || '') !== String(request.id)) {
+    throw createError('This version does not belong to a task on the selected request.', 409);
+  }
+  if (!['studio_admin', 'super_admin'].includes(actor?.role) && String(task.assignedTo || task.assigneeUserId) !== String(actor?.id)) {
+    throw createError('You are not assigned to this Studio task.', 403);
+  }
+  const files = listRows('studio_media_files', { filters: [{ column: 'versionId', value: version.id }] }).data;
+  if (!files.length) throw createError('This version has no uploaded files yet.', 409);
+  const incomplete = files.filter((file) => !file.oneDriveItemId || !file.oneDriveDriveId);
+  if (incomplete.length) throw createError('This version has files that have not finished uploading to OneDrive.', 409);
+  return files.map((file) => ({
+    name: file.fileName,
+    mimeType: file.fileType,
+    size: file.fileSize,
+    checksum: file.checksum,
+    categoryId: file.categoryId,
+    oneDriveDriveId: file.oneDriveDriveId,
+    oneDriveItemId: file.oneDriveItemId,
+    oneDriveParentItemId: file.oneDriveParentItemId,
+    oneDrivePath: file.oneDrivePath,
+    sourceTaskVersionId: version.id,
+    sourceMediaFileId: file.id
+  }));
+}
+
 export function createStudioRequestVersion(actor, requestId, payload = {}) {
   const request = getStudioRequestOrThrow(requestId);
+  const attachments = payload.taskVersionId
+    ? resolveTaskVersionAttachments(request, payload.taskVersionId, actor)
+    : (payload.attachments || []);
   return createStudioPackage({
     eventId: request.eventId,
     clientId: request.clientId,
@@ -221,7 +259,7 @@ export function createStudioRequestVersion(actor, requestId, payload = {}) {
     accountManagerId: request.createdBy,
     name: payload.name || `${request.title} - Delivery`,
     description: payload.notes || payload.description || '',
-    attachments: payload.attachments || [],
+    attachments,
     priority: request.priority,
     deadline: request.deadline
   }, actor);

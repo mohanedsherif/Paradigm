@@ -34,6 +34,19 @@ import { toResult, clampLimit, cleanOptional, cleanDate, cleanIntegerFilter } fr
 
 const REVIEWABLE_PACKAGE_STATUSES = new Set(['published_to_account_manager', 'viewed_by_account_manager', 'republished']);
 
+// Published package items report approvalStatus 'approved'; organized
+// photographer uploads report review_status 'SEARCHABLE' once moved into
+// their final OneDrive folder. Both mean "ready to show the Account
+// Manager" — there is no single shared terminal value across the two rows
+// listAccountManagerMedia merges. This is a *listing* filter only (what the
+// gallery/search surfaces to browse) — it is deliberately not enforced as an
+// access-control gate on direct preview/thumbnail/download-by-ID, because
+// the photographer-task review flow legitimately needs to preview raw media
+// before it's reviewed/approved (that preview is how an Account Manager
+// decides whether to approve it in the first place — see
+// photographer.media-ingestion.test.js and the "submitted photographer
+// originals resolve by provider IDs" case in account-manager.media-access.test.js).
+
 function nowIso() { return new Date().toISOString(); }
 function text(value, max = 1000) { return String(value ?? '').trim().slice(0, max); }
 
@@ -637,7 +650,7 @@ export function listAccountManagerMedia(actor, query = {}, {
     const brandName = item.brandName || event.brandName || event.brand_name || event.brand?.name || client.name || '';
     const brandId = item.brandId || event.brandId || event.brand_id || brandName || null;
     const finalCategory = item.finalCategory || item.reviewedCategory || item.category || item.aiCategory || '';
-    const reviewStatus = item.reviewStatus || item.approvalState || item.status || 'NEEDS_REVIEW';
+    const reviewStatus = item.reviewStatus || item.approvalStatus || item.status || 'NEEDS_REVIEW';
     const id = item.id;
     return {
       ...item,
@@ -651,7 +664,8 @@ export function listAccountManagerMedia(actor, query = {}, {
       aiConfidence: item.aiConfidence ?? null,
       finalCategory,
       reviewStatus,
-      thumbnailUrl: `/api/account-manager/media/${encodeURIComponent(String(id))}/thumbnail?size=medium`
+      thumbnailUrl: `/api/account-manager/media/${encodeURIComponent(String(id))}/thumbnail?size=medium`,
+      previewUrl: `/api/account-manager/media/${encodeURIComponent(String(id))}/preview`
     };
   });
   if (query.eventId) {
@@ -671,8 +685,13 @@ export function listAccountManagerMedia(actor, query = {}, {
     items = items.filter((item) => String(item.finalCategory || '').toLowerCase() === category);
   }
   if (query.reviewStatus) {
-    const reviewStatus = text(query.reviewStatus).toLowerCase();
-    items = items.filter((item) => String(item.reviewStatus || '').toLowerCase() === reviewStatus);
+    // Accepts a comma-separated allow-list because "final/ready" is spelled
+    // differently across the two source rows this list merges: published
+    // package items report approvalStatus 'approved', while organized
+    // photographer uploads report review_status 'SEARCHABLE' once moved into
+    // their final OneDrive folder — there is no single shared terminal value.
+    const allowed = new Set(text(query.reviewStatus).toLowerCase().split(',').map((value) => value.trim()).filter(Boolean));
+    items = items.filter((item) => allowed.has(String(item.reviewStatus || '').toLowerCase()));
   }
   if (query.source) items = items.filter((item) => item.source === query.source);
   if (query.search) {

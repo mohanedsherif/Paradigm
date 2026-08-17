@@ -90,6 +90,20 @@ export function previewSubmissionDestinations({ eventName, eventDate, location, 
   }));
 }
 
+// Approved deliverables land in a version-agnostic "Final" folder, separate from
+// the per-version staging folders createWorkSubmission writes to. This is what
+// lets an Account Manager approval publish (copy) a specific version's files
+// into one stable, client-facing location without disturbing submission history.
+export async function ensureFinalDeliveryFolder(storageService, { driveId, rootItemId, eventName, eventDate, location, category, rootFolderName = 'Paradigm-Studio', dryRun = false }) {
+  const eventRoot = sanitizeFolderSegment(eventName, 'Event');
+  const eventFolder = generateEventFolderName({ eventName, eventDate, location });
+  const baseSegments = [rootFolderName, 'Events', eventRoot, eventDate.slice(0, 4), eventFolder, generateVersionFolderName(null, { final: true })];
+  const baseFolders = await storageService.ensureFolderPath(driveId, rootItemId, baseSegments, { dryRun });
+  const finalFolder = baseFolders.at(-1);
+  const categoryFolder = await storageService.ensureFolder(driveId, finalFolder.id, generateCategoryFolderName(category), { dryRun });
+  return { baseFolders, finalFolder, categoryFolder };
+}
+
 export async function ensureSubmissionFolderStructure(storageService, { driveId, rootItemId, eventName, eventDate, location, versionNumber, categories, rootFolderName = 'Paradigm-Studio', dryRun = false }) {
   const eventRoot = sanitizeFolderSegment(eventName, 'Event');
   const eventFolder = generateEventFolderName({ eventName, eventDate, location });

@@ -105,7 +105,7 @@ test('happy path: request -> two tasks -> version -> send -> Account Manager app
     assert.equal(sent.status, 'published_to_account_manager');
     assert.equal(getAccountManagerStudioRequest(accountManager, requestId).status, 'waiting_for_review');
 
-    const approved = approveAccountManagerStudioRequest(accountManager, requestId, {});
+    const approved = await approveAccountManagerStudioRequest(accountManager, requestId, {});
     assert.equal(approved.status, 'completed');
     assert.equal(approved.approvedBy, accountManager.id);
     assert.ok(approved.approvedAt);
@@ -152,7 +152,7 @@ test('changes requested: V1 stays changes_requested while V2 is approved, histor
     const sentV2 = sendStudioRequestVersion(studioAdmin, requestId, v2.id, {});
     assert.equal(sentV2.status, 'published_to_account_manager');
 
-    const approved = approveAccountManagerStudioRequest(accountManager, requestId, {});
+    const approved = await approveAccountManagerStudioRequest(accountManager, requestId, {});
     assert.equal(approved.status, 'completed');
 
     const v1Final = listRows('studio_pr_packages', { filters: [{ column: 'id', value: v1.id }], single: true }).data;
@@ -194,7 +194,7 @@ test('authorization: a non-participant cannot see or approve someone else\'s req
     );
 
     // No version has been sent yet, so approval must be rejected regardless of actor.
-    assert.throws(
+    await assert.rejects(
       () => approveAccountManagerStudioRequest(accountManager, requestId, {}),
       (error) => error.status === 409
     );

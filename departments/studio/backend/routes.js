@@ -83,6 +83,7 @@ import {
   markStudioAnnouncementRead,
   markStudioNotificationRead,
   restoreStudioMedia,
+  retryPackagePublishDocuments,
   reviewStudioPackage,
   transitionStudioPackage,
   updateStudioMediaMetadata,
@@ -622,6 +623,10 @@ router.post('/studio-admin/requests/:id/versions', requireAnyRole(['studio_admin
 
 router.post('/studio-admin/requests/:id/versions/:versionId/send', requireAnyRole(['studio_admin']), requirePermission('studio.package.publish'), asyncHandler((req, res) => {
   data(res, sendStudioRequestVersion(req.user, req.params.id, req.params.versionId, req.body || {}));
+}));
+
+router.post('/studio-admin/requests/:id/versions/:versionId/publish/retry', requireAnyRole(['studio_admin']), requirePermission('studio.package.publish'), asyncHandler(async (req, res) => {
+  data(res, await retryPackagePublishDocuments(req.params.versionId, req.user));
 }));
 
 router.get('/studio-admin/tickets', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {

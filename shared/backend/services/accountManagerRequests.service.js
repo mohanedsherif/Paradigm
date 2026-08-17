@@ -233,7 +233,7 @@ function currentRequestPackage(requestId) {
   return packages.at(-1) || null;
 }
 
-export function approveAccountManagerStudioRequest(actor, requestId, payload = {}) {
+export async function approveAccountManagerStudioRequest(actor, requestId, payload = {}) {
   const current = assertStudioRequestParticipant(actor, requestId);
   assertRequestAwaitingApproval(current);
   const status = assertWorkflowTransition('studio_request', current.status, 'completed');
@@ -241,7 +241,7 @@ export function approveAccountManagerStudioRequest(actor, requestId, payload = {
 
   const prPackage = currentRequestPackage(current.id);
   if (prPackage) {
-    try { approveAccountManagerStudioPackage(prPackage.id, actor); } catch { /* package may already be in a terminal state; the request is the source of truth */ }
+    try { await approveAccountManagerStudioPackage(prPackage.id, actor); } catch { /* package may already be in a terminal state; the request is the source of truth */ }
   }
 
   const updated = updateRows('studio_requests', [{ column: 'id', value: current.id }], {
