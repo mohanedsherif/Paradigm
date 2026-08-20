@@ -8,30 +8,44 @@ import { LoadingState } from './LoadingState.jsx';
 
 const PAGE_SIZE = 20;
 const TABS = ['all', 'unread', 'read'];
+const CATEGORY_OPTIONS = [
+  { value: '', label: 'All categories' },
+  { value: 'PHOTOGRAPHY', label: 'Photography' },
+  { value: 'ANNOUNCEMENT', label: 'Announcements' }
+];
+const PRIORITY_OPTIONS = ['', 'NORMAL', 'IMPORTANT', 'URGENT'];
 
 export function NotificationsPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [tab, setTab] = useState('all');
   const [page, setPage] = useState(1);
+  const [category, setCategory] = useState('');
+  const [priority, setPriority] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
   const [state, setState] = useState({ items: [], total: 0, loading: true, error: '' });
   const locale = i18n.resolvedLanguage || i18n.language || undefined;
 
   const load = useCallback(async () => {
     setState((previous) => ({ ...previous, loading: true, error: '' }));
     try {
-      const { data } = await getNotifications({ page, pageSize: PAGE_SIZE });
+      const { data } = await getNotifications({
+        page,
+        pageSize: PAGE_SIZE,
+        ...(tab === 'unread' ? { unread: true } : tab === 'read' ? { unread: false } : {}),
+        ...(category ? { category } : {}),
+        ...(priority ? { priority } : {}),
+        ...(dateFrom ? { dateFrom } : {})
+      });
       setState({ items: data.items, total: data.total, loading: false, error: '' });
     } catch (error) {
       setState({ items: [], total: 0, loading: false, error: error.message });
     }
-  }, [page]);
+  }, [category, dateFrom, page, priority, tab]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const visible = state.items.filter((item) => (
-    tab === 'unread' ? !item.readAt : tab === 'read' ? Boolean(item.readAt) : true
-  ));
+  const visible = state.items;
 
   async function toggleRead(item) {
     setState((previous) => ({ ...previous, items: previous.items.map((entry) => entry.id === item.id ? { ...entry, readAt: item.readAt ? null : new Date().toISOString() } : entry) }));
@@ -86,13 +100,31 @@ export function NotificationsPage() {
               role="tab"
               aria-selected={tab === value}
               className={`notifications-page__tab ${tab === value ? 'notifications-page__tab--active' : ''}`}
-              onClick={() => setTab(value)}
+              onClick={() => { setTab(value); setPage(1); }}
             >
               {t(`notifications.${value}Tab`)}
             </button>
           ))}
         </div>
         <button type="button" className="secondary-button" onClick={markAll}>{t('common.markAllRead')}</button>
+      </div>
+      <div className="notifications-page__filters" aria-label="Notification filters">
+        <label>
+          <span>Category</span>
+          <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
+            {CATEGORY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        <label>
+          <span>Priority</span>
+          <select value={priority} onChange={(event) => { setPriority(event.target.value); setPage(1); }}>
+            {PRIORITY_OPTIONS.map((value) => <option key={value || 'all'} value={value}>{value || 'All priorities'}</option>)}
+          </select>
+        </label>
+        <label>
+          <span>From date</span>
+          <input type="date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} />
+        </label>
       </div>
 
       {state.loading ? <LoadingState label={t('common.loading')} /> : state.error ? <EmptyState title={t('resource.featureUnavailable', { defaultValue: 'Unable to load notifications' })} message={state.error} /> : !visible.length ? (

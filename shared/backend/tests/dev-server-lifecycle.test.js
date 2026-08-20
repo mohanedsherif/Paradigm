@@ -47,7 +47,7 @@ async function waitForOutput(state, pattern, attempts = 80) {
 }
 
 function listenOwnerPids(port) {
-  if (process.platform !== 'win32') return [];
+  if (process.platform !== 'win32') return null;
   const output = execFileSync('netstat.exe', ['-ano'], { encoding: 'utf8' });
   return [...new Set([...output.matchAll(new RegExp(`TCP\\s+\\S+:${port}\\s+\\S+\\s+LISTENING\\s+(\\d+)`, 'g'))].map((match) => match[1]))];
 }
@@ -102,7 +102,8 @@ test('npm run dev owns one child, restarts cleanly, ignores runtime state, and r
   try {
     await waitForHealth(port);
     await waitForOutput(state, /backend child started \(pid \d+\)/);
-    assert.equal(listenOwnerPids(port).length, 1, 'expected exactly one process to own the scratch port');
+    const initialOwners = listenOwnerPids(port);
+    if (initialOwners) assert.equal(initialOwners.length, 1, 'expected exactly one process to own the scratch port');
     const initialStartCount = (state.output.match(/backend child started/g) || []).length;
     const initialPid = state.output.match(/backend child started \(pid (\d+)\)/)?.[1];
 
@@ -113,14 +114,16 @@ test('npm run dev owns one child, restarts cleanly, ignores runtime state, and r
     assert.ok(afterEditStartCount > initialStartCount, 'expected the source edit to restart the backend');
     const pids = [...state.output.matchAll(/backend child started \(pid (\d+)\)/g)].map((match) => match[1]);
     assert.notEqual(pids.at(-1), initialPid, 'expected a new backend child after the edit');
-    assert.equal(listenOwnerPids(port).length, 1, 'expected exactly one process after restart');
+    const restartOwners = listenOwnerPids(port);
+    if (restartOwners) assert.equal(restartOwners.length, 1, 'expected exactly one process after restart');
 
     for (let edit = 0; edit < 5; edit += 1) {
       fs.writeFileSync(fixture, `export const devWatchFixture = ${edit};\n`);
     }
     await waitForHealth(port, 120);
     await delay(500);
-    assert.equal(listenOwnerPids(port).length, 1, 'rapid edits must not create multiple port owners');
+    const rapidEditOwners = listenOwnerPids(port);
+    if (rapidEditOwners) assert.equal(rapidEditOwners.length, 1, 'rapid edits must not create multiple port owners');
 
     const startsBeforeRuntimeWrite = (state.output.match(/backend child started/g) || []).length;
     fs.writeFileSync(databaseFile, '{"runtimeState":"changed"}\n');

@@ -17,6 +17,7 @@ import publicReviewRoutes from '../../shared/backend/routes/publicReview.routes.
 import systemLogsRoutes from '../../shared/backend/routes/systemLogs.routes.js';
 import systemQueueRoutes from '../../shared/backend/routes/systemQueue.routes.js';
 import requestConversationRoutes from '../../shared/backend/routes/requestConversation.routes.js';
+import announcementRoutes from '../../shared/backend/routes/announcement.routes.js';
 import { getOneDriveCallback } from '../../shared/backend/controllers/oneDrive.controller.js';
 import { requireAnyRole, requireAuth } from '../../shared/backend/middleware/auth.middleware.js';
 import { errorHandler } from '../../shared/backend/middleware/error.middleware.js';
@@ -112,6 +113,7 @@ app.use('/api', publicReviewRoutes);
 app.use('/api', preferencesRoutes);
 app.use('/api', workflowRoutes);
 app.use('/api', requireAuth, requestConversationRoutes);
+app.use('/api', requireAuth, announcementRoutes);
 app.use('/api', omiMeetingRoutes);
 app.get('/api/integrations/onedrive/callback', asyncHandler(getOneDriveCallback));
 app.use('/api', storageRoutes);

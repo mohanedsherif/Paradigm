@@ -234,12 +234,13 @@ function resourceAuthorization(resourceType, resourceId, actor) {
   }
 
   if (type === 'announcement') {
-    const announcement = findResource(['studio_announcements', 'account_manager_announcements'], resourceId);
-    const recipient = announcement
-      ? findResource(['studio_announcement_recipients', 'account_manager_announcement_recipients'], resourceId)
-      : null;
+    const announcement = findResource(['announcements', 'studio_announcements', 'account_manager_announcements'], resourceId);
+    const recipient = announcement ? listRows('announcement_recipients').data.find((item) => (
+      sameId(item.announcementId, announcement.id) && sameId(item.userId, actor?.id)
+    )) : null;
     const allowed = announcement && (
       isSupervisor(actor)
+      || Boolean(recipient)
       || listRows('studio_announcement_recipients').data.some((item) => sameId(item.announcementId, announcement.id) && sameId(item.userId, actor?.id))
       || listRows('account_manager_announcement_recipients').data.some((item) => sameId(item.announcementId, announcement.id) && sameId(item.userId, actor?.id))
     );
@@ -276,12 +277,22 @@ function authorizedDestination(item, actor) {
     : `/studio/requests?request=${id}`;
   if (type === 'upload_batch') return '/studio/uploads';
   if (type === 'announcement') {
-    if (actor?.role === 'studio_admin') return '/studio-admin/announcements';
-    if (actor?.role === 'account_manager_admin') return '/account-manager-admin/announcements';
-    if (actor?.role === 'manager') return '/manager/dashboard';
-    if (actor?.role === 'super_admin') return '/admin/dashboard';
-    if (String(actor?.department || '') === 'account_management') return '/account-manager/notifications';
-    return '/studio/notifications';
+    if (item.type === 'ADMIN_ANNOUNCEMENT') {
+      if (actor?.role === 'studio_admin') return '/studio-admin/announcements';
+      if (actor?.role === 'account_manager_admin') return '/account-manager-admin/announcements';
+      if (actor?.role === 'manager') return '/manager/dashboard';
+      if (actor?.role === 'super_admin') return '/admin/dashboard';
+      return String(actor?.department || '') === 'account_management' ? '/account-manager/notifications' : '/studio/notifications';
+    }
+    const prefix = {
+      studio: '/studio',
+      studio_admin: '/studio-admin',
+      manager: '/manager',
+      account_manager: '/account-manager',
+      account_manager_admin: '/account-manager-admin',
+      super_admin: '/admin'
+    }[actor?.role];
+    return prefix ? `${prefix}/announcements/${id}` : null;
   }
   if (['task', 'photographer_task', 'photographer-task'].includes(type)) return `/studio/tasks/${id}`;
   if (['request', 'studio_request'].includes(type)) {
@@ -326,16 +337,28 @@ export function createNotification(input) {
   }).data[0];
 }
 
-export function listNotifications(userId, { page = 1, pageSize = 20 } = {}) {
-  if (usingPostgres) return listPostgresNotifications(userId, { page, pageSize });
-  const all = listRows('notifications').data
-    .filter((item) => String(item.userId) === String(userId) && !item.dismissedAt)
+export function listNotifications(userId, options = {}) {
+  if (usingPostgres) return listPostgresNotifications(userId, options);
+  const id = profileId(userId);
+  const { page = 1, pageSize = 20 } = options;
+  const ownedItems = listRows('notifications').data
+    .filter((item) => String(item.userId) === String(id) && !item.dismissedAt);
+  let all = ownedItems
     .sort((a, b) => String(b.createdAt || b.created_at).localeCompare(String(a.createdAt || a.created_at)));
+  if (options.unread === true || options.unread === 'true') all = all.filter((item) => !item.readAt);
+  if (options.unread === false || options.unread === 'false') all = all.filter((item) => Boolean(item.readAt));
+  if (options.category) all = all.filter((item) => String(item.category || '').toUpperCase() === String(options.category).toUpperCase());
+  if (options.priority) all = all.filter((item) => String(item.priority || '').toUpperCase() === String(options.priority).toUpperCase());
+  if (options.type) all = all.filter((item) => String(item.type || '').toUpperCase() === String(options.type).toUpperCase());
+  const from = options.dateFrom ? Date.parse(options.dateFrom) : NaN;
+  const to = options.dateTo ? Date.parse(options.dateTo) : NaN;
+  if (!Number.isNaN(from)) all = all.filter((item) => Date.parse(item.createdAt || item.created_at) >= from);
+  if (!Number.isNaN(to)) all = all.filter((item) => Date.parse(item.createdAt || item.created_at) <= to);
   const safePage = Math.max(1, Number(page) || 1);
   const safeSize = Math.min(100, Math.max(1, Number(pageSize) || 20));
   return {
     items: all.slice((safePage - 1) * safeSize, safePage * safeSize),
-    unreadCount: all.filter((item) => !item.readAt).length,
+    unreadCount: ownedItems.filter((item) => !item.readAt).length,
     page: safePage,
     pageSize: safeSize,
     total: all.length
@@ -344,7 +367,7 @@ export function listNotifications(userId, { page = 1, pageSize = 20 } = {}) {
 
 function owned(id, userId) {
   const item = listRows('notifications', { filters: [{ column: 'id', value: id }], single: true }).data;
-  if (!item || String(item.userId) !== String(userId)) throw error('NOTIFICATION_NOT_FOUND', 'Notification not found.');
+  if (!item || String(item.userId) !== String(profileId(userId))) throw error('NOTIFICATION_NOT_FOUND', 'Notification not found.');
   return item;
 }
 
@@ -356,8 +379,9 @@ export function markRead(id, userId, read = true) {
 
 export function markAllRead(userId) {
   if (usingPostgres) return markAllPostgresRead(userId);
+  const id = profileId(userId);
   const items = listRows('notifications').data
-    .filter((item) => String(item.userId) === String(userId) && !item.dismissedAt && !item.readAt);
+    .filter((item) => String(item.userId) === String(id) && !item.dismissedAt && !item.readAt);
   items.forEach((item) => updateRows('notifications', [{ column: 'id', value: item.id }], { readAt: new Date().toISOString() }));
   return { updatedCount: items.length };
 }
@@ -427,27 +451,35 @@ async function createPostgresNotification(input) {
   return existing[0] ? toPostgresNotificationDto(existing[0]) : null;
 }
 
-async function listPostgresNotifications(userId, { page = 1, pageSize = 20 } = {}) {
+async function listPostgresNotifications(userId, options = {}) {
+  const { page = 1, pageSize = 20 } = options;
   const safePage = Math.max(1, Number(page) || 1);
   const safeSize = Math.min(100, Math.max(1, Number(pageSize) || 20));
   const id = profileId(userId);
-  const [items, count] = await Promise.all([
-    database().query(`
-      select *
-      from public.notifications
-      where user_id = $1
-      order by created_at desc
-      limit $2 offset $3
-    `, [id, safeSize, (safePage - 1) * safeSize]),
-    database().query(`
-      select count(*)::int as total, count(*) filter (where read_at is null)::int as unread
-      from public.notifications
-      where user_id = $1
-    `, [id])
+  const params = [id];
+  const clauses = ['user_id = $1'];
+  if (options.unread === true || options.unread === 'true') clauses.push('read_at is null');
+  if (options.unread === false || options.unread === 'false') clauses.push('read_at is not null');
+  for (const [key, column] of [['category', 'category'], ['priority', 'priority'], ['type', 'type']]) {
+    if (!options[key]) continue;
+    params.push(String(options[key]).toUpperCase());
+    clauses.push(`upper(${column}) = $${params.length}`);
+  }
+  for (const [key, operator] of [['dateFrom', '>='], ['dateTo', '<=']]) {
+    if (!options[key] || Number.isNaN(Date.parse(options[key]))) continue;
+    params.push(new Date(options[key]).toISOString());
+    clauses.push(`created_at ${operator} $${params.length}`);
+  }
+  const where = clauses.join(' and ');
+  const pageParams = [...params, safeSize, (safePage - 1) * safeSize];
+  const [items, count, unread] = await Promise.all([
+    database().query(`select * from public.notifications where ${where} order by created_at desc limit $${pageParams.length - 1} offset $${pageParams.length}`, pageParams),
+    database().query(`select count(*)::int as total from public.notifications where ${where}`, params),
+    database().query('select count(*)::int as unread from public.notifications where user_id = $1 and read_at is null', [id])
   ]);
   return {
     items: items.rows.map(toPostgresNotificationDto),
-    unreadCount: count.rows[0]?.unread || 0,
+    unreadCount: unread.rows[0]?.unread || 0,
     page: safePage,
     pageSize: safeSize,
     total: count.rows[0]?.total || 0

@@ -421,7 +421,7 @@ export async function publishAnnouncement(actor, id) {
       if (!listRows('announcement_recipients').data.some((item) => String(item.announcementId) === String(id) && String(item.userId) === String(recipient.id))) {
         insertRows('announcement_recipients', { announcementId: id, userId: recipient.id, deliveredAt: timestamp, viewedAt: null, acknowledgedAt: null, createdAt: timestamp });
       }
-      createNotification({ userId: recipient.id, actorUserId: actor.id, type: NOTIFICATION_TYPES.ANNOUNCEMENT_PUBLISHED, category: 'ANNOUNCEMENT', title: `New ${updated.publisherDepartment ? 'Department ' : ''}Announcement`, message: updated.message.slice(0, 240), resourceType: 'announcement', resourceId: id, priority: updated.priority, actionUrl: `/announcements/${id}`, eventKey: `announcement:${id}:${recipient.id}`, metadata: { announcementId: id } });
+      createNotification({ userId: recipient.id, actorUserId: actor.id, type: NOTIFICATION_TYPES.ANNOUNCEMENT_PUBLISHED, category: 'ANNOUNCEMENT', title: `New ${updated.publisherDepartment ? 'Department ' : ''}Announcement`, message: updated.message.slice(0, 240), resourceType: 'announcement', resourceId: id, priority: updated.priority, actionUrl: announcementActionUrl(recipient, id), eventKey: `announcement:${id}:${recipient.id}`, metadata: { announcementId: id } });
     }
     auditLocal(actor, 'announcement.published', id, `Published announcement "${updated.title}".`, { recipientCount: recipients.length });
     return { ...localAnnouncementDto(updated), recipientCount: recipients.length };

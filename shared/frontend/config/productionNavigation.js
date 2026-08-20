@@ -31,6 +31,7 @@ export const productionNavigation = Object.freeze({
     active('studio-publish', 'Publish', '/studio/publish', ['studio']),
     active('studio-uploads', 'Upload Activity', '/studio/uploads', ['studio']),
     active('studio-notifications', 'Notifications', '/studio/notifications', ['studio']),
+    active('studio-announcements', 'Announcements', '/studio/announcements', ['studio']),
     active('studio-archive', 'Archive', '/studio/archive', ['studio']),
   ],
   studioAdmin: [
@@ -58,6 +59,7 @@ export const productionNavigation = Object.freeze({
     active('manager-reports', 'Reports', '/manager/reports', ['manager']),
     active('manager-activity', 'Department Activity', '/manager/activity', ['manager']),
     active('manager-notifications', 'Notifications', '/manager/notifications', ['manager']),
+    active('manager-announcements', 'Announcements', '/manager/announcements', ['manager']),
   ],
   accountManager: [
     active('am-dashboard', 'Dashboard', '/account-manager/dashboard', ['account_manager']),
@@ -71,6 +73,7 @@ export const productionNavigation = Object.freeze({
     active('am-proposals', 'Studies & Proposals', '/account-manager/proposals', ['account_manager']),
     active('am-requests', 'My Requests', '/account-manager/requests', ['account_manager']),
     active('am-notifications', 'Notifications', '/account-manager/notifications', ['account_manager']),
+    active('am-announcements', 'Announcements', '/account-manager/announcements', ['account_manager']),
     active('am-team', 'Account Manager Team', '/account-manager/team', ['account_manager']),
     ...(omiNavigationEnabled ? [
       active('am-ai-assistant', 'AI Assistant', '/account-manager/ai-assistant', ['account_manager', 'account_manager_admin'])
@@ -109,6 +112,7 @@ export const productionNavigation = Object.freeze({
     active('admin-2fa', '2FA Settings', '/admin/2fa', ['super_admin']),
     active('admin-password-policy', 'Password Policy', '/admin/password-policy', ['super_admin']),
     active('admin-notifications', 'Notification Settings', '/admin/notifications', ['super_admin']),
+    active('admin-announcements', 'Announcements', '/admin/announcements', ['super_admin']),
     active('admin-email-templates', 'Email Templates', '/admin/email-templates', ['super_admin']),
     active('admin-microsoft', 'Microsoft Integration', '/admin/microsoft', ['super_admin']),
     active('admin-system-logs', 'System Logs', '/super-admin/system/logs', ['super_admin']),

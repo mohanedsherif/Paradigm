@@ -112,6 +112,48 @@ export function getNotificationUnreadCount() { return requestJson('/api/notifica
 export function postNotificationAction(pathname) { return requestJson(`/api/notifications/${pathname}`, { method: 'POST' }); }
 export function deleteNotification(id) { return requestJson(`/api/notifications/${id}`, { method: 'DELETE' }); }
 
+export function getAnnouncements(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return requestJson(`/api/announcements${query ? `?${query}` : ''}`);
+}
+
+export function getManagedAnnouncements(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return requestJson(`/api/announcements/manage${query ? `?${query}` : ''}`);
+}
+
+export function getAnnouncementAudienceOptions() {
+  return requestJson('/api/announcements/audience-options');
+}
+
+export function previewAnnouncementAudience(payload) {
+  return requestJson('/api/announcements/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function createAnnouncement(payload) {
+  return requestJson('/api/announcements', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export function getAnnouncement(id) {
+  return requestJson(`/api/announcements/${encodeURIComponent(id)}`);
+}
+
+export function getAnnouncementAnalytics(id, pending = false) {
+  return requestJson(`/api/announcements/${encodeURIComponent(id)}/analytics${pending ? '?pending=true' : ''}`);
+}
+
+export function postAnnouncementAction(id, action) {
+  return requestJson(`/api/announcements/${encodeURIComponent(id)}/${encodeURIComponent(action)}`, { method: 'POST' });
+}
+
 export function getPortalDashboard(portal) {
   return requestJson(`/api/${portal}/dashboard`);
 }

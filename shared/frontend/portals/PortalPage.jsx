@@ -30,6 +30,7 @@ const StudioEmployeeTasksPage = lazyNamed(() => import('./StudioEmployeePages.js
 const StudioTicketsPage = lazyNamed(() => import('./StudioCollaborationPages.jsx'), 'StudioTicketsPage');
 const StudioPortalPage = lazyNamed(() => import('./StudioPortalPages.jsx'), 'StudioPortalPage');
 const NotificationsPage = lazyNamed(() => import('../components/shared/NotificationsPage.jsx'), 'NotificationsPage');
+const AnnouncementsPage = lazyNamed(() => import('../components/shared/AnnouncementsPage.jsx'), 'AnnouncementsPage');
 
 function normalizeRows(payload) {
   if (!payload) return [];
@@ -254,6 +255,10 @@ export function PortalPage({ config }) {
 
   if (!isProductionFeatureActive(config.key, `/${config.prefix}/${slug}`)) {
     return <EmptyState title={t('resource.featureUnavailable')} message={t('resource.featureUnavailableMessage')} />;
+  }
+
+  if (slug === 'announcements' || slug.startsWith('announcements/')) {
+    return <AnnouncementsPage />;
   }
 
   if (config.key === 'accountManager') {
