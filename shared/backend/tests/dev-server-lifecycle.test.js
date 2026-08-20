@@ -62,7 +62,15 @@ function terminateProcessTree(processToStop) {
       // already gone in that case.
     }
   } else {
-    processToStop.kill('SIGINT');
+    try {
+      // The test starts npm as a dedicated process-group leader on POSIX so
+      // cleanup mirrors Ctrl+C in a terminal and reaches npm, the dev
+      // supervisor, and its backend child. Signalling only npm leaves the
+      // backend child listening on the scratch port.
+      process.kill(-processToStop.pid, 'SIGINT');
+    } catch {
+      processToStop.kill('SIGINT');
+    }
   }
 }
 
@@ -73,6 +81,7 @@ function runNpmDev(port, databaseFile) {
     : ['run', 'dev'];
   const child = spawn(npmCommand, npmArguments, {
     cwd: backendRoot,
+    detached: process.platform !== 'win32',
     env: {
       ...process.env,
       NODE_ENV: 'test',
