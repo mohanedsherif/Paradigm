@@ -48,7 +48,7 @@ test('Studio Admin announcements notify active employees across departments', ()
   assert.equal(authorizeNotificationOpen(accountManagerNotification.id, accountManager).destination, '/account-manager/notifications');
 });
 
-test('reassigning a Studio task notifies the new assignee', () => {
+test('reassigning a Studio task notifies the new assignee', async () => {
   const nextEmployee = insertRows('users', {
     username: 'studio.employee.two',
     email: 'studio.employee.two@paradigm.studio',
@@ -70,7 +70,7 @@ test('reassigning a Studio task notifies the new assignee', () => {
     requiredOutputType: 'photos'
   }, studioAdmin);
 
-  reassignStudioAdminTask(task.id, { assignedTo: nextEmployee.id, reason: 'Coverage change.' }, studioAdmin);
+  await reassignStudioAdminTask(task.id, { assignedTo: nextEmployee.id, reason: 'Coverage change.' }, studioAdmin);
   const notification = listRows('notifications').data.find((item) => (
     String(item.userId) === String(nextEmployee.id)
     && String(item.resourceId) === String(task.id)

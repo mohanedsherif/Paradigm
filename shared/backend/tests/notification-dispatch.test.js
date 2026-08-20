@@ -68,7 +68,7 @@ test('re-submitting the same admin task reassignment to the same employee does n
   assert.equal(taskAssignedNotificationsFor(task.id, manager.id).length, 1);
 });
 
-test('a double-submitted Studio task reassignment to the same employee does not duplicate notifications', () => {
+test('a double-submitted Studio task reassignment to the same employee does not duplicate notifications', async () => {
   const studioAdmin = listRows('users', { filters: [{ column: 'username', value: 'studio.admin' }], single: true }).data;
   const nextEmployee = insertRows('users', {
     username: 'studio.employee.duplicate-guard',
@@ -91,8 +91,8 @@ test('a double-submitted Studio task reassignment to the same employee does not 
   }, studioAdmin);
 
   // Simulate a double-click: the same reassignment payload submitted twice.
-  reassignStudioAdminTask(task.id, { assignedTo: nextEmployee.id }, studioAdmin);
-  reassignStudioAdminTask(task.id, { assignedTo: nextEmployee.id }, studioAdmin);
+  await reassignStudioAdminTask(task.id, { assignedTo: nextEmployee.id }, studioAdmin);
+  await reassignStudioAdminTask(task.id, { assignedTo: nextEmployee.id }, studioAdmin);
 
   assert.equal(taskAssignedNotificationsFor(task.id, nextEmployee.id).length, 1);
 });

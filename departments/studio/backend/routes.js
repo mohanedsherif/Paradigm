@@ -144,8 +144,8 @@ function assertLocalTaskAccess(task, actor) {
   }
 }
 
-function listLocalTaskMessages(taskId, actor) {
-  const task = getStudioAdminTask(taskId);
+async function listLocalTaskMessages(taskId, actor) {
+  const task = await getStudioAdminTask(taskId);
   assertLocalTaskAccess(task, actor);
   const users = new Map(listRows('users').data.map((user) => [String(user.id), user]));
   return listRows('task_messages').data
@@ -164,8 +164,8 @@ function listLocalTaskMessages(taskId, actor) {
     });
 }
 
-function createLocalTaskMessage(taskId, payload, actor) {
-  const task = getStudioAdminTask(taskId);
+async function createLocalTaskMessage(taskId, payload, actor) {
+  const task = await getStudioAdminTask(taskId);
   assertLocalTaskAccess(task, actor);
   const content = String(payload.content || '').trim();
   if (!content) {
@@ -240,8 +240,8 @@ router.get('/studio/tasks', requireAnyRole(studioRoles), requirePermission('task
 router.get('/studio/tasks/:taskId', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
   data(res, await taskPersistence(
     () => getProductionTask(req.params.taskId, req.user),
-    () => {
-      const task = getStudioAdminTask(req.params.taskId);
+    async () => {
+      const task = await getStudioAdminTask(req.params.taskId);
       assertLocalTaskAccess(task, req.user);
       return task;
     }
@@ -266,22 +266,22 @@ router.get('/studio/event-area-categories', requireAnyRole(studioRoles), require
   data(res, listEventAreaCategories());
 }));
 
-router.get('/studio/tasks/:taskId/submissions', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
-  const task = getStudioAdminTask(req.params.taskId);
+router.get('/studio/tasks/:taskId/submissions', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
+  const task = await getStudioAdminTask(req.params.taskId);
   if (req.user.role === 'studio' && String(task.assignedTo || task.assigneeUserId) !== String(req.user.id)) throw Object.assign(new Error('You are not assigned to this Studio task.'), { status: 403 });
   data(res, listRows('work_submissions').data.filter((item) => String(item.taskId) === String(task.id)));
 }));
 
-router.get('/studio/tasks/:taskId/submissions/destination-preview', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
-  data(res, previewSubmissionDestination(req.params.taskId, { ...req.query, categoryIds: String(req.query.categoryIds || '').split(',').filter(Boolean) }, req.user));
+router.get('/studio/tasks/:taskId/submissions/destination-preview', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
+  data(res, await previewSubmissionDestination(req.params.taskId, { ...req.query, categoryIds: String(req.query.categoryIds || '').split(',').filter(Boolean) }, req.user));
 }));
 
 router.post('/studio/tasks/:taskId/submissions', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {
   data(res, await createWorkSubmission(req.params.taskId, req.body, req.user), 201);
 }));
 
-router.get('/studio/submissions/:submissionId', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
-  data(res, getWorkSubmission(req.params.submissionId, req.user));
+router.get('/studio/submissions/:submissionId', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
+  data(res, await getWorkSubmission(req.params.submissionId, req.user));
 }));
 
 router.post('/studio/submissions/:submissionId/files/:fileId/retry', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {
@@ -312,8 +312,8 @@ router.patch('/studio/tasks/:taskId/checklist/:itemId', requireAnyRole(studioRol
   ));
 }));
 
-router.post('/studio/tasks/:id/versions', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler((req, res) => {
-  data(res, createStudioTaskVersion(req.params.id, req.body, req.user), 201);
+router.post('/studio/tasks/:id/versions', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {
+  data(res, await createStudioTaskVersion(req.params.id, req.body, req.user), 201);
 }));
 
 router.get('/studio/tickets', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler((req, res) => {
@@ -591,12 +591,12 @@ router.post('/studio-admin/tasks/:taskId/messages', requireAnyRole(['studio_admi
   ), 201);
 }));
 
-router.post('/studio-admin/tasks/:id/versions', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler((req, res) => {
-  data(res, createStudioTaskVersion(req.params.id, req.body, req.user), 201);
+router.post('/studio-admin/tasks/:id/versions', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler(async (req, res) => {
+  data(res, await createStudioTaskVersion(req.params.id, req.body, req.user), 201);
 }));
 
-router.patch('/studio-admin/tasks/:taskId/versions/:versionId/review', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler((req, res) => {
-  data(res, reviewStudioTaskVersion(req.params.taskId, req.params.versionId, req.body, req.user));
+router.patch('/studio-admin/tasks/:taskId/versions/:versionId/review', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler(async (req, res) => {
+  data(res, await reviewStudioTaskVersion(req.params.taskId, req.params.versionId, req.body, req.user));
 }));
 
 router.get('/studio-admin/media-library', requireAnyRole(['studio_admin']), requirePermission('media.view_studio'), asyncHandler((_req, res) => {

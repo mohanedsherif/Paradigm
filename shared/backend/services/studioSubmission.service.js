@@ -1,5 +1,7 @@
 import crypto from 'crypto';
 import { insertRows, listRows, updateRows } from './dataStore.service.js';
+import { getDatabasePool } from '../db/client.js';
+import { findProductionTaskById } from './productionTaskWorkflow.service.js';
 import { createStudioTaskVersion, getStudioAdminTask } from './studioAdmin.service.js';
 import { buildFileStorageName, sanitizeOneDriveName } from '../utils/storageNaming.js';
 import { buildSubmissionFolderPath, ensureSubmissionFolderStructure } from './folderStructure.service.js';
@@ -61,7 +63,15 @@ function assignedToTask(task, actor) {
     || String(task.assignedTo || task.assigneeUserId) === String(actor?.id);
 }
 
-function taskForSubmission(taskId, actor) {
+async function taskForSubmission(taskId, actor) {
+  if (getDatabasePool()) {
+    const task = await findProductionTaskById(taskId);
+    if (task) {
+      if (task.department !== 'studio') throw createError('Studio task not found.', 404);
+      if (!assignedToTask(task, actor)) throw createError('You are not assigned to this Studio task.', 403);
+      return task;
+    }
+  }
   const task = listRows('tasks', { filters: [{ column: 'id', value: taskId }], single: true }).data;
   if (!task || task.department !== 'studio') throw createError('Studio task not found.', 404);
   if (!assignedToTask(task, actor)) throw createError('You are not assigned to this Studio task.', 403);
@@ -129,8 +139,8 @@ function previewDestination(task, category, submission) {
   });
 }
 
-export function previewSubmissionDestination(taskId, payload, actor) {
-  const task = taskForSubmission(taskId, actor);
+export async function previewSubmissionDestination(taskId, payload, actor) {
+  const task = await taskForSubmission(taskId, actor);
   const categories = categoryMap();
   const versionNumber = Number(payload.versionNumber) || listRows('work_submissions').data.filter((item) => String(item.taskId) === String(task.id)).length + 1;
   return (payload.categoryIds || []).map((categoryId) => ({
@@ -141,7 +151,7 @@ export function previewSubmissionDestination(taskId, payload, actor) {
 }
 
 export async function createWorkSubmission(taskId, payload, actor, { storageService = new OneDriveStorageService() } = {}) {
-  const task = taskForSubmission(taskId, actor);
+  const task = await taskForSubmission(taskId, actor);
   if (!SUBMISSION_TYPES.has(payload.submissionType)) throw createError('Select a valid submission type.');
   if (!SUBMISSION_SCOPES.has(payload.submissionScope)) throw createError('Select a valid submission scope.');
   if (!String(payload.versionLabel || '').trim()) throw createError('Version label is required.');
@@ -155,7 +165,7 @@ export async function createWorkSubmission(taskId, payload, actor, { storageServ
   const idempotencyKey = String(payload.idempotencyKey || '').trim();
   if (!idempotencyKey || idempotencyKey.length > 128) throw createError('A valid submission idempotency key is required.');
   const duplicate = listRows('work_submissions').data.find((item) => item.idempotencyKey === idempotencyKey && String(item.submittedBy) === String(actor.id));
-  if (duplicate) return getWorkSubmission(duplicate.id, actor);
+  if (duplicate) return await getWorkSubmission(duplicate.id, actor);
 
   const event = taskEvent(task);
   if (!event || !(event.name || event.eventName) || !event.location) throw createError('The task event needs a valid name and location before OneDrive upload.');
@@ -239,23 +249,23 @@ export async function createWorkSubmission(taskId, payload, actor, { storageServ
       }
     }
 
-    const taskVersion = createStudioTaskVersion(task.id, { versionLabel: `${submission.versionLabel} - V${String(versionNumber).padStart(2, '0')}`, notes: submission.notes, status: 'ready_for_review', files: uploadedFiles }, actor);
+    const taskVersion = await createStudioTaskVersion(task.id, { versionLabel: `${submission.versionLabel} - V${String(versionNumber).padStart(2, '0')}`, notes: submission.notes, status: 'ready_for_review', files: uploadedFiles }, actor);
     for (const row of listRows('work_submission_files').data.filter((item) => String(item.submissionId) === String(submission.id))) updateRows('work_submission_files', [{ column: 'id', value: row.id }], { mediaVersionId: taskVersion.currentVersionId });
     for (const [categoryId, fileCount] of counts) insertRows('work_submission_categories', { submissionId: submission.id, categoryId, fileCount, reviewStatus: 'waiting_for_review', createdAt: timestamp });
     updateRows('work_submissions', [{ column: 'id', value: submission.id }], { status: 'waiting_for_review', storageStatus: 'completed', updatedAt: nowIso() });
     const linkedRequestId = task.sourceRequestId || task.requestId || task.accountManagerRequestId;
     if (linkedRequestId) changeRequestStatus(actor, linkedRequestId, 'ready_for_account_manager_review', `Studio delivery ${submission.versionLabel || versionNumber} was uploaded and is ready for review.`);
-    return getWorkSubmission(submission.id, actor);
+    return await getWorkSubmission(submission.id, actor);
   } catch (error) {
     updateRows('work_submissions', [{ column: 'id', value: submission.id }], { status: 'upload_failed', storageStatus: 'failed', storageErrorCode: error.code || 'UPLOAD_FAILED', storageErrorMessage: 'OneDrive upload did not complete. The task was not submitted for review.', updatedAt: nowIso() });
     throw error;
   }
 }
 
-export function getWorkSubmission(submissionId, actor) {
+export async function getWorkSubmission(submissionId, actor) {
   const submission = listRows('work_submissions', { filters: [{ column: 'id', value: submissionId }], single: true }).data;
   if (!submission) throw createError('Submission not found.', 404);
-  const task = taskForSubmission(submission.taskId, actor);
+  const task = await taskForSubmission(submission.taskId, actor);
   const categories = categoryMap();
   const files = listRows('work_submission_files').data.filter((item) => String(item.submissionId) === String(submission.id));
   return { ...submission, taskTitle: task.title, files, categories: listRows('work_submission_categories').data.filter((item) => String(item.submissionId) === String(submission.id)).map((item) => ({ ...item, category: categories.get(String(item.categoryId)) })) };
@@ -264,10 +274,10 @@ export function getWorkSubmission(submissionId, actor) {
 export async function retryWorkSubmissionFile(submissionId, fileId, payload, actor, { storageService = new OneDriveStorageService() } = {}) {
   const submission = listRows('work_submissions', { filters: [{ column: 'id', value: submissionId }], single: true }).data;
   if (!submission) throw createError('Submission not found.', 404);
-  const task = taskForSubmission(submission.taskId, actor);
+  const task = await taskForSubmission(submission.taskId, actor);
   const file = listRows('work_submission_files', { filters: [{ column: 'id', value: fileId }], single: true }).data;
   if (!file || String(file.submissionId) !== String(submission.id)) throw createError('Submission file not found.', 404);
-  if (file.uploadStatus === 'completed') return getWorkSubmission(submission.id, actor);
+  if (file.uploadStatus === 'completed') return await getWorkSubmission(submission.id, actor);
 
   const decoded = decodeSubmissionFile({ ...payload, fileName: payload.fileName || file.originalFileName });
   if (decoded.checksum !== file.checksum) throw createError('The selected retry file does not match the original file checksum.', 409);
@@ -315,7 +325,7 @@ export async function retryWorkSubmissionFile(submissionId, fileId, payload, act
   const allFiles = listRows('work_submission_files').data.filter((row) => String(row.submissionId) === String(submission.id));
   if (allFiles.every((row) => row.uploadStatus === 'completed')) {
     const storageByFile = new Map(listRows('storage_items').data.map((item) => [String(item.submissionFileId), item]));
-    const taskVersion = createStudioTaskVersion(task.id, {
+    const taskVersion = await createStudioTaskVersion(task.id, {
       versionLabel: `${submission.versionLabel} - V${String(submission.versionNumber).padStart(2, '0')}`,
       notes: submission.notes, status: 'ready_for_review',
       files: allFiles.map((row) => ({ fileName: row.originalFileName, fileType: row.mimeType, fileSize: row.fileSize, fileUrl: storageByFile.get(String(row.id))?.webUrl || '', oneDriveDriveId: row.oneDriveDriveId, oneDriveItemId: row.oneDriveItemId, oneDriveParentItemId: row.oneDriveParentItemId, oneDrivePath: row.oneDrivePath, generatedFileName: row.generatedFileName, checksum: row.checksum }))
@@ -329,5 +339,5 @@ export async function retryWorkSubmissionFile(submissionId, fileId, payload, act
     }
     updateRows('work_submissions', [{ column: 'id', value: submission.id }], { status: 'waiting_for_review', storageStatus: 'completed', storageErrorCode: '', storageErrorMessage: '', updatedAt: nowIso() });
   }
-  return getWorkSubmission(submission.id, actor);
+  return await getWorkSubmission(submission.id, actor);
 }

@@ -1,4 +1,6 @@
 import { deleteRows, insertRows, listRows, updateRows } from './dataStore.service.js';
+import { getDatabasePool } from '../db/client.js';
+import { findProductionTaskById, updateProductionTask } from './productionTaskWorkflow.service.js';
 import { createNotification } from './notification.service.js';
 import { dispatchTaskAssignmentNotification, dispatchTaskUnassignedNotification } from './notificationDispatch.service.js';
 import {
@@ -186,7 +188,14 @@ function toPercent(value) {
   return Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
 }
 
-function getStudioTask(taskId) {
+async function getStudioTask(taskId) {
+  if (getDatabasePool()) {
+    const task = await findProductionTaskById(taskId);
+    if (task) {
+      if (task.department !== 'studio') throw createError('Studio task not found.', 404);
+      return task;
+    }
+  }
   const task = listRows('tasks', { filters: [{ column: 'id', value: taskId }], single: true }).data;
   if (!task || task.department !== 'studio') throw createError('Studio task not found.', 404);
   return task;
@@ -582,8 +591,8 @@ export function listStudioAdminTasks() {
     .sort((a, b) => String(b.createdAt || b.created_at).localeCompare(String(a.createdAt || a.created_at)));
 }
 
-export function getStudioAdminTask(taskId) {
-  return enrichTask(getStudioTask(taskId));
+export async function getStudioAdminTask(taskId) {
+  return enrichTask(await getStudioTask(taskId));
 }
 
 export function createStudioAdminTask(payload, actor) {
@@ -627,8 +636,8 @@ export function createStudioAdminTask(payload, actor) {
   return enrichTask(task);
 }
 
-export function updateStudioAdminTask(taskId, payload, actor) {
-  const current = getStudioTask(taskId);
+export async function updateStudioAdminTask(taskId, payload, actor) {
+  const current = await getStudioTask(taskId);
   const patch = normalizeTaskPayload(payload, actor, current);
   const nextStatus = payload.status || current.status;
   const timestamp = nowIso();
@@ -675,8 +684,8 @@ export function updateStudioAdminTask(taskId, payload, actor) {
   return enrichTask(task);
 }
 
-export function reassignStudioAdminTask(taskId, payload, actor) {
-  const current = getStudioTask(taskId);
+export async function reassignStudioAdminTask(taskId, payload, actor) {
+  const current = await getStudioTask(taskId);
   const nextAssignedTo = Number(payload.assignedTo ?? payload.assigneeUserId ?? 0);
   if (!nextAssignedTo) throw createError('New studio employee is required.');
   const employee = listRows('users', { filters: [{ column: 'id', value: nextAssignedTo }], single: true }).data;
@@ -715,8 +724,8 @@ export function reassignStudioAdminTask(taskId, payload, actor) {
   return enrichTask(task);
 }
 
-export function deleteStudioAdminTask(taskId, actor) {
-  const current = getStudioTask(taskId);
+export async function deleteStudioAdminTask(taskId, actor) {
+  const current = await getStudioTask(taskId);
   const submissions = listRows('work_submissions').data
     .filter((submission) => String(submission.taskId) === String(current.id));
 
@@ -750,8 +759,8 @@ export function listStudioTasksForEmployee(actor) {
     .sort((a, b) => String(a.deadline || '9999-12-31').localeCompare(String(b.deadline || '9999-12-31')));
 }
 
-export function updateStudioTaskWorkflow(taskId, payload, actor) {
-  const current = getStudioTask(taskId);
+export async function updateStudioTaskWorkflow(taskId, payload, actor) {
+  const current = await getStudioTask(taskId);
   assertStudioTaskAccess(current, actor);
 
   const nextStatus = payload.status || current.status;
@@ -817,8 +826,8 @@ export function updateStudioTaskWorkflow(taskId, payload, actor) {
   return enrichTask(updated);
 }
 
-export function createStudioTaskVersion(taskId, payload, actor) {
-  const task = getStudioTask(taskId);
+export async function createStudioTaskVersion(taskId, payload, actor) {
+  const task = await getStudioTask(taskId);
   assertStudioTaskAccess(task, actor);
   const versions = listRows('studio_task_versions').data.filter((version) => String(version.taskId) === String(task.id));
   const versionNumber = versions.length + 1;
@@ -866,19 +875,31 @@ export function createStudioTaskVersion(taskId, payload, actor) {
     });
   }
 
-  updateRows('tasks', [{ column: 'id', value: task.id }], {
-    currentVersionId: version.id,
-    status: status === 'ready_for_review' ? 'ready_for_review' : task.status,
-    progressPercentage: Math.max(Number(task.progressPercentage || 0), status === 'ready_for_review' ? 75 : 25),
-    updatedAt: timestamp
-  });
+  // studio_task_versions/studio_media_files above are always generic-collection and
+  // reference the task by soft taskId string, so those inserts are correct regardless
+  // of where the task itself lives. Only the task's own status/progress write-back
+  // needs branching: a Postgres-backed task has no row in the generic-collection
+  // 'tasks' store, so updateRows below would silently no-op for it.
+  if (getDatabasePool() && (await findProductionTaskById(task.id))) {
+    await updateProductionTask(task.id, {
+      status: status === 'ready_for_review' ? 'ready_for_review' : undefined,
+      progressPercentage: Math.max(Number(task.progressPercentage || 0), status === 'ready_for_review' ? 75 : 25)
+    }, actor, { requireAssigned: true });
+  } else {
+    updateRows('tasks', [{ column: 'id', value: task.id }], {
+      currentVersionId: version.id,
+      status: status === 'ready_for_review' ? 'ready_for_review' : task.status,
+      progressPercentage: Math.max(Number(task.progressPercentage || 0), status === 'ready_for_review' ? 75 : 25),
+      updatedAt: timestamp
+    });
+  }
   createStudioActivityLog(task.id, actor, 'Version submitted', `${version.versionLabel} submitted for review.`);
 
-  return getStudioAdminTask(task.id);
+  return await getStudioAdminTask(task.id);
 }
 
-export function reviewStudioTaskVersion(taskId, versionId, payload, actor) {
-  const task = getStudioTask(taskId);
+export async function reviewStudioTaskVersion(taskId, versionId, payload, actor) {
+  const task = await getStudioTask(taskId);
   const version = listRows('studio_task_versions', { filters: [{ column: 'id', value: versionId }], single: true }).data;
   if (!version || String(version.taskId) !== String(task.id)) throw createError('Task version not found.', 404);
 
@@ -928,7 +949,7 @@ export function reviewStudioTaskVersion(taskId, versionId, payload, actor) {
   updateRows('tasks', [{ column: 'id', value: task.id }], taskPatch);
   createStudioActivityLog(task.id, actor, logAction, logDescription);
 
-  return getStudioAdminTask(task.id);
+  return await getStudioAdminTask(task.id);
 }
 
 export function getStudioMediaLibrary() {

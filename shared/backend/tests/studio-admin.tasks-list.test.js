@@ -20,7 +20,7 @@ function restoreNextIds(nextIds) {
   fs.writeFileSync(databasePath, `${JSON.stringify(database, null, 2)}\n`);
 }
 
-test('Studio Admin task list omits heavy file payloads while detail keeps them', () => {
+test('Studio Admin task list omits heavy file payloads while detail keeps them', async () => {
   const initialNextIds = JSON.parse(fs.readFileSync(databasePath, 'utf8'))._meta?.nextIds || {};
   const taskId = `task-list-slim-${Date.now()}`;
   insertRows('tasks', {
@@ -64,7 +64,7 @@ test('Studio Admin task list omits heavy file payloads while detail keeps them',
     assert.equal(listedTask.mediaFiles[0].fileName, 'large-media.png');
     assert.equal(listedTask.mediaFiles[0].fileUrl, undefined);
 
-    const detailedTask = getStudioAdminTask(taskId);
+    const detailedTask = await getStudioAdminTask(taskId);
     assert.equal(detailedTask.referenceFiles[0].fileUrl, 'data:image/png;base64,heavy');
     assert.equal(detailedTask.mediaFiles[0].fileUrl, 'data:image/png;base64,also-heavy');
   } finally {

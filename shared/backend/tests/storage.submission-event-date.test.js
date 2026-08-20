@@ -16,7 +16,7 @@ after(() => {
   fs.rmSync(databaseFile, { force: true });
 });
 
-test('submissions on later days keep the same event folder', () => {
+test('submissions on later days keep the same event folder', async () => {
   const actor = { id: 3, role: 'studio_admin' };
   const event = insertRows('events', {
     id: 'event-valeo',
@@ -36,12 +36,12 @@ test('submissions on later days keep the same event folder', () => {
     assignedTo: actor.id
   }).data[0];
 
-  const firstDay = previewSubmissionDestination(task.id, {
+  const firstDay = await previewSubmissionDestination(task.id, {
     categoryIds: ['default-podium'],
     versionNumber: 1,
     submittedAt: '2026-11-07T23:55:00.000Z'
   }, actor);
-  const nextDay = previewSubmissionDestination(task.id, {
+  const nextDay = await previewSubmissionDestination(task.id, {
     categoryIds: ['default-podium'],
     versionNumber: 1,
     submittedAt: '2026-11-08T08:00:00.000Z'

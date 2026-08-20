@@ -1,4 +1,5 @@
 import { getDatabasePool, withTransaction } from '../db/client.js';
+import { listRows } from './dataStore.service.js';
 
 const MANAGER_ROLES = new Set(['super_admin', 'manager', 'studio_admin']);
 const STUDIO_ROLES = new Set(['studio', 'studio_admin']);
@@ -200,6 +201,7 @@ function toTaskDto(row) {
     eventName: row.event_name || '',
     clientName: row.client_name || '',
     location: row.event_location || '',
+    eventDate: row.event_date ? String(row.event_date) : null,
     requiredOutputType: 'task',
     brief: row.description || '',
     instructions: row.instructions || '',
@@ -226,6 +228,7 @@ function taskSelect(whereClause = 'true') {
       concat_ws(' ', studio_admin.first_name, studio_admin.last_name) as studio_admin_name,
       e.name as event_name,
       e.location as event_location,
+      e.event_date as event_date,
       c.name as client_name,
       (select count(*) from public.task_messages message_count where message_count.task_id = t.id and message_count.deleted_at is null) as message_count,
       (select count(*) from public.task_attachments attachment_count where attachment_count.task_id = t.id) as attachment_count
@@ -239,6 +242,25 @@ function taskSelect(whereClause = 'true') {
     left join public.clients c on c.id = e.client_id
     where ${whereClause}
   `;
+}
+
+// public.tasks.event_id is null for tasks whose source event lives only in the
+// generic-collection store (see eventForeignKeyOrNull above). source_event_id
+// preserves that original reference so the event's name/location/date can still
+// be resolved here at read time, instead of the task showing blank event info.
+function withFallbackEventData(rows) {
+  return rows.map((row) => {
+    if (row.event_id || !row.source_event_id) return row;
+    const event = listRows('events', { filters: [{ column: 'id', value: row.source_event_id }], single: true }).data;
+    if (!event) return row;
+    return {
+      ...row,
+      event_name: row.event_name || event.name || event.eventName || '',
+      event_location: row.event_location || event.location || '',
+      event_date: row.event_date || event.date || event.eventDate || null,
+      client_name: row.client_name || event.clientName || ''
+    };
+  });
 }
 
 async function addTaskChecklists(client, rows) {
@@ -334,8 +356,19 @@ export async function getProductionTask(taskId, actor) {
   const task = rows[0];
   if (!task) throw workflowError('Task not found.', 404, 'TASK_NOT_FOUND');
   requireTaskAccess(task, actor);
-  const tasksWithChecklists = await addTaskChecklists(client, [task]);
+  const [enrichedTask] = withFallbackEventData([task]);
+  const tasksWithChecklists = await addTaskChecklists(client, [enrichedTask]);
   return toTaskDto((await addUnreadCounts(client, tasksWithChecklists, actor))[0]);
+}
+
+// Lightweight, access-check-free read used by callers (studioSubmission.service.js,
+// studioAdmin.service.js) that already enforce their own authorization and don't need
+// checklist/unread-count enrichment.
+export async function findProductionTaskById(taskId) {
+  const client = database();
+  const { rows } = await client.query(`${taskSelect('t.id = $1')} limit 1`, [taskId]);
+  if (!rows[0]) return null;
+  return toTaskDto(withFallbackEventData(rows)[0]);
 }
 
 export async function listProductionStudioEmployees() {
@@ -666,8 +699,8 @@ export async function createProductionTask(payload, actor) {
     const taskNumber = `TSK-${new Date().getFullYear()}-${String(taskNumberResult.rows[0].value).padStart(5, '0')}`;
 
     const taskResult = await client.query(`
-      insert into public.tasks (task_number, event_id, title, description, instructions, assigned_by, assigned_to, created_by_user_id, account_manager_id, studio_admin_id, status, priority, due_at, task_type, source_request_id)
-      values ($1, $2, $3, $4, $5, $6, $7, $6, $8, $6, $9, $10, $11, $12, $13)
+      insert into public.tasks (task_number, event_id, title, description, instructions, assigned_by, assigned_to, created_by_user_id, account_manager_id, studio_admin_id, status, priority, due_at, task_type, source_request_id, source_event_id)
+      values ($1, $2, $3, $4, $5, $6, $7, $6, $8, $6, $9, $10, $11, $12, $13, $14)
       returning *
     `, [
       taskNumber,
@@ -682,7 +715,8 @@ export async function createProductionTask(payload, actor) {
       normalizeTaskPriority(payload.priority),
       payload.dueAt || payload.dueDate || payload.deadline || null,
       normalizeTaskType(payload.taskType || payload.requestType),
-      payload.sourceRequestId || null
+      payload.sourceRequestId || null,
+      payload.eventId ? String(payload.eventId).trim() || null : null
     ]);
 
     const task = taskResult.rows[0];
