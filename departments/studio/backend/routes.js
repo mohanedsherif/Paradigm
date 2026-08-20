@@ -108,6 +108,7 @@ import {
 import { getStudioAdminDashboardData, getStudioEmployeeDashboardData } from '../../../shared/backend/services/studioDashboard.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 import { bootstrapConnectedStudioFolders, getStudioStorageStatus, reconcileStudioStorage, testStudioStorageConnection } from '../../../shared/backend/services/studioStorageOperations.service.js';
+import { changeRequestStatus } from '../../../shared/backend/services/requestConversation.service.js';
 
 const router = Router();
 const studioRoles = ['studio', 'studio_admin'];
@@ -288,10 +289,15 @@ router.post('/studio/submissions/:submissionId/files/:fileId/retry', requireAnyR
 }));
 
 router.patch('/studio/tasks/:id/status', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {
-  data(res, await taskPersistence(
+  const updated = await taskPersistence(
     () => updateProductionTask(req.params.id, { status: req.body.status || 'in_progress' }, req.user, { requireAssigned: true }),
     () => updateStudioTaskWorkflow(req.params.id, { status: req.body.status || 'in_progress' }, req.user)
-  ));
+  );
+  const linkedRequestId = updated.sourceRequestId || updated.requestId || updated.accountManagerRequestId;
+  const taskStatus = String(updated.status || '').toLowerCase();
+  const requestStatus = ({ in_progress: 'in_progress', waiting_for_account_manager: 'waiting_for_information', waiting_for_information: 'waiting_for_information', ready_for_review: 'ready_for_account_manager_review' })[taskStatus];
+  if (linkedRequestId && requestStatus) changeRequestStatus(req.user, linkedRequestId, requestStatus, `Linked Studio task ${updated.taskNumber || updated.id} moved to ${taskStatus.replaceAll('_', ' ')}.`);
+  data(res, updated);
 }));
 
 router.patch('/studio/tasks/:taskId/checklist/:itemId', requireAnyRole(studioRoles), requirePermission('tasks.update_status'), asyncHandler(async (req, res) => {

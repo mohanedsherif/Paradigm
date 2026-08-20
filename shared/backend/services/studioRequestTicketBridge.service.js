@@ -6,8 +6,9 @@ const SHARED_VISIBILITY = 'shared_with_account_manager';
 const INTERNAL_VISIBILITY = 'studio_internal';
 const STUDIO_ROLES = new Set(['studio', 'studio_admin']);
 const TICKET_ELIGIBLE_REQUEST_STATUSES = new Set([
-  'submitted', 'received_by_studio', 'assigned', 'in_progress',
-  'waiting_for_account_manager', 'waiting_for_review', 'changes_requested', 'completed'
+  'new', 'submitted', 'received_by_studio', 'assigned', 'in_progress',
+  'waiting_for_account_manager', 'waiting_for_information', 'waiting_for_review',
+  'ready_for_account_manager_review', 'changes_requested', 'approved', 'completed', 'closed'
 ]);
 
 function nowIso() { return new Date().toISOString(); }
@@ -72,7 +73,7 @@ function ticketPriority(priority) {
 }
 
 function studioParticipants(request) {
-  const requested = ids([...(request.participantUserIds || []), request.assignedStudioAdminId]);
+  const requested = ids([request.assignedStudioAdminId, request.assignedEmployeeId, ...(request.collaboratorEmployeeIds || [])]);
   let users = requested.map(getUser).filter(isActiveStudioUser);
   if (!users.length) {
     users = listRows('users').data.filter((user) => isActiveStudioUser(user) && user.role === 'studio_admin');

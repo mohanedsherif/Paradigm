@@ -3,6 +3,7 @@ import { verifyServiceStartup } from '../config/startup.js';
 import { claimDueJob, completeJob, failJob, heartbeat, newWorkerId } from '../services/automationQueue.service.js';
 import { deliverCalendarReminder } from '../services/calendarReminder.service.js';
 import { sendNotificationEmailJob } from '../services/notificationEmailJob.service.js';
+import { deliverTaskReminder } from '../services/taskReminderNotification.service.js';
 import { registerGracefulShutdown } from '../utils/gracefulShutdown.js';
 import { recordSystemLog } from '../services/systemLog.service.js';
 
@@ -11,6 +12,8 @@ const handlers = new Map();
 export function registerAutomationHandler(type, handler) { handlers.set(type, handler); }
 registerAutomationHandler('CALENDAR_REMINDER', deliverCalendarReminder);
 registerAutomationHandler('EMAIL_NOTIFICATION', sendNotificationEmailJob);
+registerAutomationHandler('TASK_DUE_REMINDER', deliverTaskReminder);
+registerAutomationHandler('TASK_OVERDUE_REMINDER', deliverTaskReminder);
 export async function runAutomationWorkerOnce() {
   await heartbeat('automation', workerId); const job = await claimDueJob(workerId); if (!job) return false;
   try { const handler = handlers.get(job.job_type); if (!handler) throw new Error(`No handler registered for ${job.job_type}`); await handler(job); await completeJob(job.id); return true; }

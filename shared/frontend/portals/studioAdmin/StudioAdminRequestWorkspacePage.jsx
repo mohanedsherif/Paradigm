@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { getPortalResource, postPortalResource } from '../../services/api.js';
 import { LoadingState } from '../../components/shared/LoadingState.jsx';
 import { ErrorState } from '../../components/shared/ErrorState.jsx';
@@ -9,6 +9,7 @@ import { Avatar } from '../../components/shared/Avatar.jsx';
 import { ProgressBar } from '../../components/shared/ProgressBar.jsx';
 import { PriorityBadge } from '../../components/shared/PriorityBadge.jsx';
 import { TaskStatusBadge } from '../../components/shared/TaskStatusBadge.jsx';
+import { RequestConversation } from '../../components/shared/RequestConversation.jsx';
 
 const TABS = ['overview', 'brief', 'tasks', 'files', 'versions', 'conversation', 'activity'];
 
@@ -22,8 +23,9 @@ function formatDateTime(value, locale) {
 export function StudioAdminRequestWorkspacePage({ requestId }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const locale = i18n.resolvedLanguage?.startsWith('ar') ? 'ar-EG' : 'en';
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(() => TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'overview');
   const [state, setState] = useState({ loading: true, error: null, data: null });
   const [employees, setEmployees] = useState([]);
   const [taskForm, setTaskForm] = useState({ title: '', instructions: '', assignedTo: '', priority: 'normal', deadline: '' });
@@ -294,19 +296,8 @@ export function StudioAdminRequestWorkspacePage({ requestId }) {
       ) : null}
 
       {tab === 'conversation' ? (
-        <div className="sd-grid-2">
-          <section className="portal-panel">
-            <h3>{t('studioDashboard.requests.conversation.shared', 'Shared with Account Manager')}</h3>
-            <div className="activity-list">
-              {request.conversation.map((message) => (
-                <article className="activity-item" key={message.id}>
-                  <span className="activity-dot activity-dot--green" />
-                  <div><p dir="auto">{message.content}</p><small>{formatDateTime(message.createdAt, locale)}</small></div>
-                </article>
-              ))}
-              {!request.conversation.length ? <EmptyState title={t('studioDashboard.requests.conversation.emptyShared', 'No shared messages yet')} message="" /> : null}
-            </div>
-          </section>
+        <div className="studio-request-conversation-tab">
+          <RequestConversation requestId={requestId} employees={employees} />
           <section className="portal-panel">
             <h3>{t('studioDashboard.requests.conversation.internal', 'Internal Studio Notes')}</h3>
             <div className="activity-list">

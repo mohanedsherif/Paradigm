@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { resolveApiAssetUrl } from '@shared/services/api.js';
+import { RequestConversation } from '@shared/components/shared/RequestConversation.jsx';
 import { accountManagerApi, asAccountManagerList } from '../services/accountManagerApi.js';
 import {
   getPhotographyGalleryAccess,
@@ -60,18 +61,16 @@ export function AccountManagerStudioRequestsPage({ requestId, create = false }) 
   const [params] = useSearchParams();
   const action = useAccountManagerAction();
   const [form, setForm] = useState({ clientId: params.get('clientId') || '', eventId: params.get('eventId') || '', title: '', requestType: 'IMAGE_SELECTION', categories: '', instructions: '', priority: 'NORMAL', deadline: '' });
-  const [message, setMessage] = useState('');
   const [changeInstructions, setChangeInstructions] = useState('');
   const [confirmingApprove, setConfirmingApprove] = useState(false);
   const [listFilter, setListFilter] = useState('all');
   const resource = useAccountManagerResource(async () => {
     if (!requestId) return accountManagerApi.listStudioRequests();
-    const [request, messages] = await Promise.all([accountManagerApi.getStudioRequest(requestId), accountManagerApi.listStudioRequestMessages(requestId)]);
-    return { request, messages: asAccountManagerList(messages) };
+    const request = await accountManagerApi.getStudioRequest(requestId);
+    return { request };
   }, requestId ? `studio-request:${requestId}` : 'studio-requests');
   const record = requestId ? resource.data?.request || {} : {};
   const items = requestId ? [] : asAccountManagerList(resource.data);
-  const messages = requestId ? resource.data?.messages || [] : [];
 
   async function createRequest(event) {
     event.preventDefault();
@@ -82,11 +81,6 @@ export function AccountManagerStudioRequestsPage({ requestId, create = false }) 
   async function submitRequest() {
     const updated = await action.run(() => accountManagerApi.submitStudioRequest(requestId), t('accountManager.messages.studioRequestSubmitted'));
     if (updated) resource.retry();
-  }
-  async function sendMessage(event) {
-    event.preventDefault();
-    const created = await action.run(() => accountManagerApi.addStudioRequestMessage(requestId, { content: message }), t('accountManager.messages.messageSent'));
-    if (created) { setMessage(''); resource.retry(); }
   }
   async function approveRequest() {
     const updated = await action.run(() => accountManagerApi.approveStudioRequest(requestId), t('accountManager.messages.studioRequestApproved'));
@@ -142,10 +136,13 @@ export function AccountManagerStudioRequestsPage({ requestId, create = false }) 
               <div><dt>{t('accountManager.labels.event')}</dt><dd>{record.eventName || '—'}</dd></div>
               <div><dt>{t('accountManager.labels.deadline')}</dt><dd>{formatAccountManagerDate(record.deadline)}</dd></div>
               <div><dt>{t('accountManager.labels.status')}</dt><dd><AccountManagerStatus value={record.status} /></dd></div>
+              <div><dt>{t('accountManager.labels.assignedEmployee', 'Assigned Studio Employee')}</dt><dd>{record.assignedEmployeeName || '—'}</dd></div>
             </dl>
             <p dir="auto">{record.instructions}</p>
             {String(record.status).toUpperCase() === 'DRAFT' ? <button className="primary-button" type="button" onClick={submitRequest} disabled={action.pending}>{t('accountManager.actions.submitRequest')}</button> : null}
           </AccountManagerSection>
+
+          {record.statusHistory?.length ? <AccountManagerSection title={t('accountManager.studioRequests.statusHistory', 'Status History')}><div className="activity-list">{record.statusHistory.map((item) => <article className="activity-item" key={item.id}><span className="activity-dot" /><div><strong>{String(item.previousStatus).replaceAll('_', ' ')} → {String(item.newStatus).replaceAll('_', ' ')}</strong><p>{item.changedByName || t('accountManager.labels.system', 'System')}{item.reason ? ` · ${item.reason}` : ''}</p><small>{formatAccountManagerDate(item.createdAt || item.created_at)}</small></div></article>)}</div></AccountManagerSection> : null}
 
           {record.versions?.length ? (
             <AccountManagerSection title={t('accountManager.studioRequests.versions', 'Delivery Versions')}>
@@ -164,14 +161,14 @@ export function AccountManagerStudioRequestsPage({ requestId, create = false }) 
             </AccountManagerSection>
           ) : null}
 
-          {String(record.status) === 'waiting_for_review' ? (
+          {['waiting_for_review', 'ready_for_account_manager_review'].includes(String(record.status)) ? (
             <AccountManagerSection title={t('accountManager.studioRequests.reviewDelivery', 'Review Studio Delivery')} description={t('accountManager.studioRequests.reviewDeliveryNotice', 'Studio has sent a version for your approval.')}>
               {confirmingApprove ? (
                 <div className="stack-form">
-                  <p dir="auto">{t('accountManager.studioRequests.approveConfirm', 'Approving this version will mark the Studio Request as completed and close the request.')}</p>
+                  <p dir="auto">{t('accountManager.studioRequests.approveConfirm', 'Approving this version marks the delivery approved. Studio Admin can then close the request.')}</p>
                   <div className="studio-actions">
                     <button className="secondary-button" type="button" onClick={() => setConfirmingApprove(false)} disabled={action.pending}>{t('accountManager.actions.cancel', 'Cancel')}</button>
-                    <button className="primary-button" type="button" onClick={approveRequest} disabled={action.pending}>{t('accountManager.studioRequests.approveAndClose', 'Approve & Close')}</button>
+                    <button className="primary-button" type="button" onClick={approveRequest} disabled={action.pending}>{t('accountManager.studioRequests.approve', 'Approve')}</button>
                   </div>
                 </div>
               ) : (
@@ -187,18 +184,14 @@ export function AccountManagerStudioRequestsPage({ requestId, create = false }) 
             </AccountManagerSection>
           ) : null}
 
-          <AccountManagerSection title={t('accountManager.studioRequests.sharedConversation')} description={t('accountManager.studioRequests.sharedConversationNotice')}>
-            <div className="activity-list">{messages.map((item) => <article className="activity-item" key={item.id}><span className="activity-dot activity-dot--green" /><div><strong>{item.authorName || item.senderName}</strong><p dir="auto">{item.content}</p><small>{formatAccountManagerDate(item.createdAt)}</small></div></article>)}</div>
-            <form className="stack-form" onSubmit={sendMessage}><AccountManagerField label={t('accountManager.labels.message')}><textarea required dir="auto" value={message} onChange={(event) => setMessage(event.target.value)} /></AccountManagerField><button className="secondary-button" type="submit" disabled={action.pending}>{t('accountManager.actions.send')}</button></form>
-            <AccountManagerActionMessage error={action.error} success={action.success} />
-          </AccountManagerSection>
+          {String(record.status) !== 'draft' ? <RequestConversation requestId={requestId} /> : null}
         </AccountManagerResourceState>
       </AccountManagerPage>
     </AccountManagerPermissionBoundary>
   );
 
-  const waitingForApprovalCount = items.filter((item) => item.status === 'waiting_for_review').length;
-  const visibleItems = listFilter === 'waiting_for_review' ? items.filter((item) => item.status === 'waiting_for_review') : items;
+  const waitingForApprovalCount = items.filter((item) => ['waiting_for_review', 'ready_for_account_manager_review'].includes(item.status)).length;
+  const visibleItems = listFilter === 'waiting_for_review' ? items.filter((item) => ['waiting_for_review', 'ready_for_account_manager_review'].includes(item.status)) : items;
 
   return (
     <AccountManagerPermissionBoundary permission="account_manager.studio_requests.view_own">

@@ -241,6 +241,8 @@ export function safeEventDto(event) {
 }
 
 export function safeStudioRequestDto(request) {
+  const rawStatus = String(request?.status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const status = ({ submitted: 'new', received_by_studio: 'new', waiting_for_account_manager: 'waiting_for_information', waiting_for_review: 'ready_for_account_manager_review', ready_for_review: 'ready_for_account_manager_review', completed: 'closed', archived: 'closed' })[rawStatus] || rawStatus;
   return request && {
     id: request.id,
     requestNumber: request.requestNumber,
@@ -248,12 +250,14 @@ export function safeStudioRequestDto(request) {
     eventId: request.eventId,
     createdBy: request.createdBy,
     assignedStudioAdminId: request.assignedStudioAdminId || null,
+    assignedEmployeeId: request.assignedEmployeeId || null,
+    assignedEmployeeName: request.assignedEmployeeId ? (listRows('users').data.find((user) => String(user.id) === String(request.assignedEmployeeId))?.name || '') : '',
     title: request.title,
     requestType: request.requestType,
     instructions: request.instructions || '',
     priority: request.priority || 'normal',
     deadline: request.deadline || '',
-    status: request.status,
+    status,
     studioTicketId: request.studioTicketId || null,
     selectedMediaVersionIds: Array.isArray(request.selectedMediaVersionIds) ? request.selectedMediaVersionIds : [],
     createdAt: request.createdAt || request.created_at,

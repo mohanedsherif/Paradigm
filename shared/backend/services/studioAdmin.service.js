@@ -498,6 +498,15 @@ export function updateStudioTicket(ticketId, payload, actor) {
   const current = getTicketById(ticketId);
   assertTicketAccess(current, actor);
 
+  if (current.accountManagerRequestId && (
+    (payload.status && payload.status !== current.status)
+    || (payload.assignedEmployeeId !== undefined && Number(payload.assignedEmployeeId || 0) !== Number(current.assignedEmployeeId || 0))
+  )) {
+    const error = createError('Use the linked Studio Request controls to change assignment or lifecycle status.', 409);
+    error.code = 'LINKED_REQUEST_CONTROL_REQUIRED';
+    throw error;
+  }
+
   const patch = {};
   const systemMessages = [];
 
@@ -1260,6 +1269,8 @@ export function getStudioAdminNavigationSummary(actor) {
       && String(message.senderUserId) !== String(actor.id)
       && !(message.readBy || message.readByUserIds || []).map(String).includes(String(actor.id))
   )).length;
+  const requestConversationIds = new Set(listRows('request_conversations').data.map((conversation) => String(conversation.id)));
+  const unreadRequestMessages = listRows('request_messages').data.filter((message) => requestConversationIds.has(String(message.conversationId)) && String(message.senderId || '') !== String(actor.id) && !(message.readBy || []).map(String).includes(String(actor.id))).length;
 
   return {
     activeTasks: activeTasks.length,
@@ -1270,7 +1281,7 @@ export function getStudioAdminNavigationSummary(actor) {
       ['changes_requested_by_account_manager', 'changes_requested_by_studio_manager'].includes(item.status)
     )).length,
     urgentTickets: tickets.filter((ticket) => ticket.priority === 'Urgent' && !['Resolved', 'Closed', 'Cancelled'].includes(ticket.status)).length,
-    unreadTicketMessages,
+    unreadTicketMessages: unreadTicketMessages + unreadRequestMessages,
     failedUploads: uploads.reduce((sum, batch) => sum + Number(batch.failedFiles || 0), 0),
     oneDriveErrors: media.filter((item) => item.oneDriveSyncStatus && !['synced', 'registered', 'queued'].includes(item.oneDriveSyncStatus)).length,
     scheduledAnnouncements: listRows('studio_announcements').data.filter((item) => ['draft', 'scheduled'].includes(item.status)).length

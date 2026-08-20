@@ -9,6 +9,7 @@ import { enqueueAutomationJob } from './automationQueue.service.js';
 import { getNotificationPreferences } from './preferences.service.js';
 import { recordSystemLog } from './systemLog.service.js';
 import { NOTIFICATION_TYPES } from '../constants/notifications.js';
+import { getDatabasePool } from '../db/client.js';
 
 function taskActionUrl(taskId) {
   return `/studio/tasks/${taskId}`;
@@ -110,6 +111,35 @@ export async function dispatchTaskAssignmentNotification({ task, assignee, actor
 
   await enqueueTaskAssignmentEmail({ task, assignee, actor, mode, event, client, eventKey, actionUrl });
   return notification;
+}
+
+export async function dispatchStudioRequestAssignmentEmail({ request, assignee, actor, mode = 'assigned', event, client }) {
+  if (!getDatabasePool() || !assignee?.email) return null;
+  const actionUrl = `/studio/requests?request=${encodeURIComponent(String(request.id))}`;
+  const eventKey = `STUDIO_REQUEST_ASSIGNED_EMAIL:${request.id}:${assignee.id ?? assignee.profileId}:${assignmentVersion(request)}`;
+  return enqueueTaskAssignmentEmail({
+    task: { id: request.id, title: request.title, description: request.instructions || '', priority: request.priority, dueDate: request.deadline },
+    assignee, actor, mode, event, client, eventKey, actionUrl
+  });
+}
+
+export async function scheduleStudioRequestReminders({ request, assignee }) {
+  if (!getDatabasePool() || !request?.deadline || !assignee) return null;
+  const dueAt = new Date(request.deadline);
+  if (Number.isNaN(dueAt.getTime())) return null;
+  const recipientId = assignee.id ?? assignee.profileId;
+  const expectedDueAt = dueAt.toISOString();
+  const actionUrl = `/studio/requests?request=${encodeURIComponent(String(request.id))}`;
+  const jobs = [
+    { jobType: 'TASK_DUE_REMINDER', scheduledFor: new Date(dueAt.getTime() - 24 * 60 * 60 * 1000), window: '24h', priority: 65 },
+    { jobType: 'TASK_OVERDUE_REMINDER', scheduledFor: dueAt, window: 'overdue', priority: 70 }
+  ].filter((job) => job.scheduledFor.getTime() > Date.now());
+  return Promise.all(jobs.map((job) => enqueueAutomationJob({
+    jobType: job.jobType, entityType: 'studio_request', entityId: String(request.id), scheduledFor: job.scheduledFor, priority: job.priority,
+    idempotencyKey: `${job.jobType}:studio-request:${request.id}:${recipientId}:${expectedDueAt}`,
+    correlationId: `studio-request:${request.id}`,
+    payload: { taskId: request.id, recipientUserId: recipientId, assigneeRecordId: assignee.id, expectedDueAt, window: job.window, actionUrl }
+  })));
 }
 
 export async function dispatchTaskUnassignedNotification({ task, previousAssignee, actor }) {

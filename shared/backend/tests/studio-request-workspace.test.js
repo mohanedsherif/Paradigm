@@ -20,16 +20,19 @@ const {
   createStudioRequestVersion,
   sendStudioRequestVersion
 } = await import('../services/studioRequestWorkspace.service.js');
+const { closeRequest } = await import('../services/requestConversation.service.js');
 
 const databasePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../data/database.json');
 const TOUCHED_TABLES = [
   'clients', 'events', 'studio_requests', 'studio_request_categories', 'studio_tickets',
   'studio_ticket_messages', 'tasks', 'studio_pr_packages', 'studio_pr_package_versions',
-  'studio_pr_package_items', 'notifications'
+  'studio_pr_package_items', 'notifications', 'request_conversations',
+  'request_conversation_members', 'request_messages', 'request_message_attachments',
+  'request_status_history'
 ];
 
 const accountManager = { id: 6, role: 'account_manager' };
-const studioAdmin = { id: 3, role: 'studio_admin' };
+const studioAdmin = { id: 3, role: 'studio_admin', department: 'studio' };
 const studioEmployee = { id: 2, role: 'studio' };
 
 function snapshotNextIds() {
@@ -51,6 +54,14 @@ function seedClientAndEvent() {
 }
 
 function cleanupRequest(requestId) {
+  const conversation = listRows('request_conversations').data.find((item) => String(item.requestId) === String(requestId));
+  if (conversation) {
+    deleteRows('request_message_attachments', [{ column: 'conversationId', value: conversation.id }]);
+    deleteRows('request_messages', [{ column: 'conversationId', value: conversation.id }]);
+    deleteRows('request_conversation_members', [{ column: 'conversationId', value: conversation.id }]);
+    deleteRows('request_conversations', [{ column: 'id', value: conversation.id }]);
+  }
+  deleteRows('request_status_history', [{ column: 'requestId', value: requestId }]);
   const tasks = listRows('tasks').data.filter((task) => String(task.sourceRequestId || '') === String(requestId));
   for (const task of tasks) deleteRows('tasks', [{ column: 'id', value: task.id }]);
   const packages = listRows('studio_pr_packages').data.filter((item) => String(item.studioRequestId || '') === String(requestId));
@@ -88,7 +99,7 @@ test('happy path: request -> two tasks -> version -> send -> Account Manager app
       status: 'submitted'
     });
     requestId = created.id;
-    assert.equal(created.status, 'submitted');
+    assert.equal(created.status, 'new');
 
     const taskA = await createStudioRequestTask(studioAdmin, requestId, { title: 'Task A', assignedTo: studioEmployee.id, priority: 'normal' });
     const taskB = await createStudioRequestTask(studioAdmin, requestId, { title: 'Task B', assignedTo: studioEmployee.id, priority: 'normal' });
@@ -103,13 +114,17 @@ test('happy path: request -> two tasks -> version -> send -> Account Manager app
 
     const sent = sendStudioRequestVersion(studioAdmin, requestId, version.id, {});
     assert.equal(sent.status, 'published_to_account_manager');
-    assert.equal(getAccountManagerStudioRequest(accountManager, requestId).status, 'waiting_for_review');
+    assert.equal(getAccountManagerStudioRequest(accountManager, requestId).status, 'ready_for_account_manager_review');
 
     const approved = await approveAccountManagerStudioRequest(accountManager, requestId, {});
-    assert.equal(approved.status, 'completed');
+    assert.equal(approved.status, 'approved');
     assert.equal(approved.approvedBy, accountManager.id);
     assert.ok(approved.approvedAt);
-    assert.ok(approved.completedAt);
+    assert.equal(approved.completedAt, null);
+
+    closeRequest(studioAdmin, requestId, 'Approved work archived.');
+    assert.equal(getAccountManagerStudioRequest(accountManager, requestId).status, 'closed');
+    assert.ok(getAccountManagerStudioRequest(accountManager, requestId).completedAt);
   } finally {
     if (requestId) cleanupRequest(requestId);
     deleteRows('events', [{ column: 'id', value: event.id }]);
@@ -153,7 +168,7 @@ test('changes requested: V1 stays changes_requested while V2 is approved, histor
     assert.equal(sentV2.status, 'published_to_account_manager');
 
     const approved = await approveAccountManagerStudioRequest(accountManager, requestId, {});
-    assert.equal(approved.status, 'completed');
+    assert.equal(approved.status, 'approved');
 
     const v1Final = listRows('studio_pr_packages', { filters: [{ column: 'id', value: v1.id }], single: true }).data;
     const v2Final = listRows('studio_pr_packages', { filters: [{ column: 'id', value: v2.id }], single: true }).data;

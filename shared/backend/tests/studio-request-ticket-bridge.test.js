@@ -23,6 +23,7 @@ const {
   listStudioTickets,
   updateStudioTicket
 } = await import('../services/studioAdmin.service.js');
+const { assignRequestEmployee, changeRequestStatus } = await import('../services/requestConversation.service.js');
 
 const accountManager = listRows('users', { filters: [{ column: 'id', value: 6 }], single: true }).data;
 const studioEmployee = listRows('users', { filters: [{ column: 'id', value: 2 }], single: true }).data;
@@ -32,7 +33,6 @@ const submittedRequest = createAccountManagerStudioRequest(accountManager, {
   clientId: 'client-001',
   eventId: 'event-001',
   assignedStudioAdminId: studioAdmin.id,
-  participantUserIds: [studioEmployee.id],
   title: 'Bridge submitted request',
   requestType: 'image_editing',
   instructions: 'Prepare the approved selects for review.',
@@ -41,6 +41,7 @@ const submittedRequest = createAccountManagerStudioRequest(accountManager, {
   categories: ['highlights'],
   status: 'submitted'
 });
+assignRequestEmployee(studioAdmin, submittedRequest.id, { employeeId: studioEmployee.id });
 
 test('direct submitted request creates a Studio-owned linked ticket and ticket notifications', () => {
   assert.ok(submittedRequest.studioTicketId);
@@ -147,19 +148,19 @@ test('Account Manager shared messages mirror into the linked ticket and notify S
   assert.ok(studioNotifications.every((item) => String(item.userId) !== String(accountManager.id)));
 });
 
-test('safe Studio ticket progress statuses advance the linked request workflow', () => {
-  updateStudioTicket(submittedRequest.studioTicketId, { status: 'In Progress' }, studioEmployee);
+test('linked tickets cannot bypass the role-checked request lifecycle', () => {
+  assert.throws(
+    () => updateStudioTicket(submittedRequest.studioTicketId, { status: 'In Progress' }, studioEmployee),
+    (error) => error.code === 'LINKED_REQUEST_CONTROL_REQUIRED'
+  );
+  changeRequestStatus(studioEmployee, submittedRequest.id, 'in_progress');
   let request = listRows('studio_requests', { filters: [{ column: 'id', value: submittedRequest.id }], single: true }).data;
   assert.equal(request.status, 'in_progress');
 
-  updateStudioTicket(submittedRequest.studioTicketId, { status: 'Waiting for Account Manager' }, studioEmployee);
+  changeRequestStatus(studioEmployee, submittedRequest.id, 'ready_for_account_manager_review');
   request = listRows('studio_requests', { filters: [{ column: 'id', value: submittedRequest.id }], single: true }).data;
-  assert.equal(request.status, 'waiting_for_account_manager');
-
-  updateStudioTicket(submittedRequest.studioTicketId, { status: 'Resolved' }, studioEmployee);
-  request = listRows('studio_requests', { filters: [{ column: 'id', value: submittedRequest.id }], single: true }).data;
-  assert.equal(request.status, 'completed');
-  assert.ok(request.completedAt);
+  assert.equal(request.status, 'ready_for_account_manager_review');
+  assert.throws(() => changeRequestStatus(studioEmployee, submittedRequest.id, 'approved'), (error) => error.status === 403);
 });
 
 test('draft requests stay out of Studio until submission, then link and mirror existing shared context', () => {
@@ -167,7 +168,6 @@ test('draft requests stay out of Studio until submission, then link and mirror e
     clientId: 'client-001',
     eventId: 'event-001',
     assignedStudioAdminId: studioAdmin.id,
-    participantUserIds: [studioEmployee.id],
     title: 'Bridge draft request',
     requestType: 'metadata',
     instructions: 'Normalize captions and keywords.',
@@ -226,6 +226,7 @@ test('pricing, design, and proposal requests use clear Studio categories and saf
     ['PROPOSAL_REQUEST', 'Proposal']
   ];
 
+  let pricingRequest = null;
   for (const [requestType, expectedCategory] of cases) {
     const request = createAccountManagerStudioRequest(accountManager, {
       clientId: 'client-001',
@@ -241,21 +242,23 @@ test('pricing, design, and proposal requests use clear Studio categories and saf
     });
     const ticket = listRows('studio_tickets', { filters: [{ column: 'id', value: request.studioTicketId }], single: true }).data;
     assert.equal(ticket.category, expectedCategory);
+    if (expectedCategory === 'Pricing') pricingRequest = request;
   }
 
   const pricingTicket = listRows('studio_tickets').data.find((ticket) => ticket.category === 'Pricing');
-  const assigned = updateStudioTicket(pricingTicket.id, { assignedEmployeeId: studioEmployee.id, status: 'Assigned' }, studioAdmin);
-  assert.equal(Number(assigned.assignedEmployeeId), Number(studioEmployee.id));
+  assignRequestEmployee(studioAdmin, pricingRequest.id, { employeeId: studioEmployee.id });
+  const assigned = listRows('studio_tickets', { filters: [{ column: 'id', value: pricingTicket.id }], single: true }).data;
+  assert.equal(String(assigned.assignedEmployeeId), String(studioEmployee.id));
   const assignmentNotification = listRows('notifications').data.find((item) => (
-    item.type === 'TASK_ASSIGNED'
-    && item.resourceType === 'ticket'
-    && String(item.resourceId) === String(pricingTicket.id)
+    item.type === 'STUDIO_REQUEST_ASSIGNED'
+    && item.resourceType === 'studio_request'
+    && String(item.resourceId) === String(pricingRequest.id)
     && String(item.userId) === String(studioEmployee.id)
   ));
   assert.ok(assignmentNotification);
-  assert.equal(authorizeNotificationOpen(assignmentNotification.id, studioEmployee).destination, `/studio/requests?request=${pricingTicket.id}`);
+  assert.match(authorizeNotificationOpen(assignmentNotification.id, studioEmployee).destination, new RegExp(`^/studio/requests\\?request=${pricingRequest.id}&message=`));
   assert.throws(
-    () => updateStudioTicket(pricingTicket.id, { assignedEmployeeId: accountManager.id }, studioAdmin),
+    () => assignRequestEmployee(studioAdmin, pricingRequest.id, { employeeId: accountManager.id }, { reassign: true }),
     (error) => error.status === 400
   );
 });

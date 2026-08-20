@@ -1,11 +1,12 @@
 import { getDatabasePool } from '../db/client.js';
 import { insertRows, listRows, updateRows } from './dataStore.service.js';
-import { findWorkflowTransitionPath, normalizeStatusCode } from './accountManagerWorkflow.service.js';
+import { normalizeStatusCode } from './accountManagerWorkflow.service.js';
 import { createNotification } from './notification.service.js';
 import { createStudioAdminTask, listStudioAdminTasks } from './studioAdmin.service.js';
 import { createProductionTask, listProductionTasksByRequest } from './productionTaskWorkflow.service.js';
 import { createStudioPackage, listStudioPackagesForRequest, sendStudioPackageToAccountManager } from './studioPortal.service.js';
 import { ensureStudioRequestTicket } from './studioRequestTicketBridge.service.js';
+import { assignRequestEmployee, changeRequestStatus } from './requestConversation.service.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -14,6 +15,7 @@ function createError(message, status = 400) {
 }
 
 function nowIso() { return new Date().toISOString(); }
+function lifecycleStatus(value) { const status = normalizeStatusCode(value); return ({ draft: 'new', submitted: 'new', received_by_studio: 'new', waiting_for_account_manager: 'waiting_for_information', waiting_for_review: 'ready_for_account_manager_review', ready_for_review: 'ready_for_account_manager_review', completed: 'closed', archived: 'closed' })[status] || status; }
 
 function getStudioRequestOrThrow(requestId) {
   const request = listRows('studio_requests', { filters: [{ column: 'id', value: requestId }], single: true }).data;
@@ -82,7 +84,7 @@ function requestSummary(request, tasks, packages) {
     accountManagerId: request.createdBy,
     accountManagerName: userName(request.createdBy),
     priority: request.priority,
-    status: request.status,
+    status: lifecycleStatus(request.status),
     submittedAt: request.submittedAt,
     createdAt: request.createdAt,
     deadline: request.deadline,
@@ -97,8 +99,8 @@ function requestSummary(request, tasks, packages) {
 }
 
 export async function listStudioAdminRequests(actor, query = {}) {
-  let requests = listRows('studio_requests').data;
-  if (query.status) requests = requests.filter((item) => normalizeStatusCode(item.status) === normalizeStatusCode(query.status));
+  let requests = listRows('studio_requests').data.filter((item) => normalizeStatusCode(item.status) !== 'draft');
+  if (query.status) requests = requests.filter((item) => lifecycleStatus(item.status) === lifecycleStatus(query.status));
   if (query.priority) requests = requests.filter((item) => normalizeStatusCode(item.priority) === normalizeStatusCode(query.priority));
   if (query.clientId) requests = requests.filter((item) => String(item.clientId) === String(query.clientId));
   if (query.eventId) requests = requests.filter((item) => String(item.eventId) === String(query.eventId));
@@ -116,12 +118,12 @@ export async function listStudioAdminRequests(actor, query = {}) {
   rows.sort((a, b) => String(b.submittedAt || b.createdAt || '').localeCompare(String(a.submittedAt || a.createdAt || '')));
 
   const kpis = {
-    new: rows.filter((row) => row.status === 'submitted').length,
-    awaitingAssignment: rows.filter((row) => row.status === 'received_by_studio').length,
+    new: rows.filter((row) => row.status === 'new').length,
+    awaitingAssignment: rows.filter((row) => row.status === 'new').length,
     inProgress: rows.filter((row) => ['assigned', 'in_progress'].includes(row.status)).length,
-    waitingForAccountManager: rows.filter((row) => row.status === 'waiting_for_review').length,
+    waitingForAccountManager: rows.filter((row) => row.status === 'ready_for_account_manager_review').length,
     changesRequested: rows.filter((row) => row.status === 'changes_requested').length,
-    approvedClosed: rows.filter((row) => row.status === 'completed').length,
+    approvedClosed: rows.filter((row) => ['approved', 'closed'].includes(row.status)).length,
     overdue: rows.filter((row) => row.overdue).length
   };
 
@@ -139,7 +141,8 @@ function requestActivity(request, tasks, packages, messages) {
     ...packages.filter((pkg) => pkg.approvedAt).map((pkg) => ({ at: pkg.approvedAt, label: `Account Manager approved version ${pkg.currentVersion?.versionNumber || 1}.` })),
     ...packages.filter((pkg) => pkg.changesRequestedAt).map((pkg) => ({ at: pkg.changesRequestedAt, label: `Account Manager requested changes on version ${pkg.currentVersion?.versionNumber || 1}.` })),
     request.approvedAt ? { at: request.approvedAt, label: 'Account Manager approved and closed the request.' } : null,
-    ...messages.map((message) => ({ at: message.createdAt, label: `${userName(message.senderId) || 'Someone'} sent a message.` }))
+    ...messages.map((message) => ({ at: message.createdAt, label: `${userName(message.senderId) || 'Someone'} sent a message.` })),
+    ...listRows('request_status_history').data.filter((item) => String(item.requestId) === String(request.id)).map((item) => ({ at: item.createdAt || item.created_at, label: `${userName(item.changedBy) || 'A participant'} changed the request from ${String(item.previousStatus).replaceAll('_', ' ')} to ${String(item.newStatus).replaceAll('_', ' ')}${item.reason ? `: ${item.reason}` : ''}.` }))
   ].filter(Boolean);
   return events
     .filter((event) => event.at)
@@ -202,13 +205,8 @@ export async function createStudioRequestTask(actor, requestId, payload = {}) {
     task = createStudioAdminTask(taskPayload, actor);
   }
 
-  if (['submitted', 'received_by_studio'].includes(normalizeStatusCode(request.status))) {
-    const path = findWorkflowTransitionPath('studio_request', request.status, 'assigned');
-    let current = request;
-    for (const nextStatus of path || []) {
-      current = updateRows('studio_requests', [{ column: 'id', value: current.id }], { status: nextStatus, updatedAt: nowIso() }).data[0] || current;
-    }
-  }
+  const assignedEmployeeId = payload.assigneeUserId || payload.assignedTo;
+  if (assignedEmployeeId) assignRequestEmployee(actor, request.id, { employeeId: assignedEmployeeId });
   return task;
 }
 
@@ -272,11 +270,11 @@ export function sendStudioRequestVersion(actor, requestId, packageId, payload = 
     throw createError('This version does not belong to the selected request.', 409);
   }
 
-  const path = findWorkflowTransitionPath('studio_request', request.status, 'waiting_for_review');
-  let current = request;
-  for (const nextStatus of path || []) {
-    current = updateRows('studio_requests', [{ column: 'id', value: current.id }], { status: nextStatus, updatedAt: nowIso() }).data[0] || current;
-  }
+  let current = getStudioRequestOrThrow(request.id);
+  if (['submitted', 'received_by_studio', 'new'].includes(normalizeStatusCode(current.status))) { changeRequestStatus(actor, current.id, 'assigned', 'Studio accepted the request for delivery.'); current = getStudioRequestOrThrow(request.id); }
+  if (['assigned', 'changes_requested', 'waiting_for_information', 'waiting_for_account_manager'].includes(normalizeStatusCode(current.status))) changeRequestStatus(actor, current.id, 'in_progress', 'Studio prepared the delivery.');
+  changeRequestStatus(actor, current.id, 'ready_for_account_manager_review', payload.note || 'A Studio delivery is ready for review.');
+  current = getStudioRequestOrThrow(request.id);
   ensureStudioRequestTicket(current, actor);
 
   if (request.createdBy) {

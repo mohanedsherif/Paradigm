@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
+import { RequestConversation } from '../components/shared/RequestConversation.jsx';
 
 const statusColumns = [
   { key: 'assigned', label: 'Assigned' },
@@ -643,7 +644,7 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
           </dl>
         </aside>
       </div>
-        <TaskConversation task={currentTask} />
+        {currentTask.sourceRequestId || currentTask.requestId || currentTask.accountManagerRequestId ? <RequestConversation requestId={currentTask.sourceRequestId || currentTask.requestId || currentTask.accountManagerRequestId} /> : <TaskConversation task={currentTask} />}
       </div>
     </section>
   );

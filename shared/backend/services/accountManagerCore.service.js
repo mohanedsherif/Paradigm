@@ -986,7 +986,10 @@ export function getAccountManagerNavigationSummary(actor) {
   const feedback = listRows('package_feedback').data.filter((item) => String(item.authorId) === String(actor.id) || isAccountManagerSupervisor(actor));
   const photographerTasks = listRows('photographer_tasks').data.filter((task) => isAccountManagerSupervisor(actor) || String(task.assignedBy ?? task.createdBy) === String(actor.id));
   const requestIds = new Set(requests.map((request) => String(request.id)));
-  const unreadRequestActivity = listRows('shared_request_messages').data.filter((message) => requestIds.has(String(message.requestId)) && message.visibility === 'shared_with_account_manager' && !(message.readBy || []).map(String).includes(String(actor.id))).length;
+  const conversations = listRows('request_conversations').data.filter((conversation) => requestIds.has(String(conversation.requestId)));
+  const conversationIds = new Set(conversations.map((conversation) => String(conversation.id)));
+  const requestsWithConversations = new Set(conversations.map((conversation) => String(conversation.requestId)));
+  const unreadRequestActivity = listRows('request_messages').data.filter((message) => conversationIds.has(String(message.conversationId)) && String(message.senderId || '') !== String(actor.id) && !(message.readBy || []).map(String).includes(String(actor.id))).length + listRows('shared_request_messages').data.filter((message) => requestIds.has(String(message.requestId)) && !requestsWithConversations.has(String(message.requestId)) && message.visibility === 'shared_with_account_manager' && !(message.readBy || []).map(String).includes(String(actor.id))).length;
   const unreadNotifications = listRows('notifications').data.filter((notification) => String(notification.userId) === String(actor.id) && !notification.readAt && !notification.dismissedAt).length;
   const newFeedbackResponses = feedback.filter((item) => (
     normalizeStatusCode(item.status) === 'studio_responded'
@@ -997,8 +1000,8 @@ export function getAccountManagerNavigationSummary(actor) {
     overdueTasks: tasks.filter((task) => ACTIVE_TASK_STATUSES.has(task.status) && task.dueDate && new Date(`${task.dueDate}T23:59:59Z`) < now).length,
     newPublishedPackages: packages.filter((item) => item.status === 'published_to_account_manager' && !item.firstViewedAt).length,
     packagesWaitingReview: packages.filter((item) => REVIEWABLE_PACKAGE_STATUSES.has(item.status) && !packageHasExpired(item)).length,
-    activeStudioRequests: requests.filter((item) => !['completed', 'cancelled', 'archived'].includes(normalizeStatusCode(item.status))).length,
-    studioRequestsNeedInfo: requests.filter((item) => normalizeStatusCode(item.status) === 'waiting_for_account_manager').length,
+    activeStudioRequests: requests.filter((item) => !['completed', 'closed', 'cancelled', 'archived'].includes(normalizeStatusCode(item.status))).length,
+    studioRequestsNeedInfo: requests.filter((item) => ['waiting_for_account_manager', 'waiting_for_information'].includes(normalizeStatusCode(item.status))).length,
     openPhotoUpdates: updates.filter((item) => !['completed', 'cancelled', 'archived'].includes(normalizeStatusCode(item.status))).length,
     photoUpdatesWaitingConfirmation: updates.filter((item) => ['updated_version_ready', 'ready_for_review', 'account_manager_reviewing'].includes(normalizeStatusCode(item.status))).length,
     unresolvedFeedback: feedback.filter((item) => !['resolved', 'cancelled'].includes(normalizeStatusCode(item.status))).length,

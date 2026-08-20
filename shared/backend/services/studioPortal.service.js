@@ -575,6 +575,8 @@ export function getStudioNavigationSummary(actor) {
       && String(message.senderUserId) !== String(actor.id)
       && !toArray(message.readBy || message.readByUserIds).map(String).includes(String(actor.id))
   )).length;
+  const activeConversationIds = new Set(listRows('request_conversation_members').data.filter((member) => String(member.userId) === String(actor.id) && !member.leftAt).map((member) => String(member.conversationId)));
+  const unreadRequestMessages = listRows('request_messages').data.filter((message) => activeConversationIds.has(String(message.conversationId)) && String(message.senderId || '') !== String(actor.id) && !(message.readBy || []).map(String).includes(String(actor.id))).length;
   const activeTasks = tasks.filter((task) => !['completed', 'approved', 'cancelled'].includes(task.status));
 
   return {
@@ -584,7 +586,7 @@ export function getStudioNavigationSummary(actor) {
       return deadline && new Date(deadline) < today;
     }).length,
     reviewRequests: packages.filter((item) => ['changes_requested_by_studio_manager', 'changes_requested_by_account_manager'].includes(item.status)).length,
-    unreadTicketMessages,
+    unreadTicketMessages: unreadTicketMessages + unreadRequestMessages,
     failedUploads: uploads.reduce((total, batch) => total + Number(batch.failedFiles || 0), 0),
     unreadNotifications: notifications.filter((item) => !item.readAt).length
   };

@@ -21,10 +21,12 @@ import {
   getStudioTicketNotificationRecipientIds,
   mirrorAccountManagerSharedMessageToTicket
 } from './studioRequestTicketBridge.service.js';
+import { changeRequestStatus, recordRequestSubmission } from './requestConversation.service.js';
 
 function nowIso() { return new Date().toISOString(); }
 function text(value, max = 4000) { return String(value ?? '').trim().slice(0, max); }
 function code(value) { return normalizeStatusCode(value); }
+function requestLifecycleStatus(value) { const status = code(value); return ({ submitted: 'new', received_by_studio: 'new', waiting_for_account_manager: 'waiting_for_information', waiting_for_review: 'ready_for_account_manager_review', ready_for_review: 'ready_for_account_manager_review', completed: 'closed', archived: 'closed' })[status] || status; }
 function list(value) { return Array.isArray(value) ? [...new Set(value.filter((item) => item !== null && item !== undefined))] : []; }
 function paginate(items, query = {}) {
   const page = Math.max(1, Number(query.page) || 1);
@@ -51,6 +53,7 @@ function requestCategories(requestId) {
 }
 
 function requestDto(request, actor = null) {
+  const statusHistory = listRows('request_status_history').data.filter((item) => String(item.requestId) === String(request.id)).sort((a, b) => String(a.createdAt || a.created_at).localeCompare(String(b.createdAt || b.created_at))).map((item) => ({ ...item, changedByName: listRows('users').data.find((user) => String(user.id) === String(item.changedBy))?.name || '' }));
   return {
     ...safeStudioRequestDto(request),
     categories: requestCategories(request.id),
@@ -58,6 +61,7 @@ function requestDto(request, actor = null) {
     approvedBy: request.approvedBy || null,
     changeInstructions: request.changeInstructions || '',
     changesRequestedAt: request.changesRequestedAt || null,
+    statusHistory,
     versions: actor ? listStudioPackagesForRequest(request.id) : []
   };
 }
@@ -71,7 +75,10 @@ function accessibleStudioRequests(actor) {
 }
 
 function resolveStudioParticipants(payload = {}) {
-  const requestedIds = list([...(payload.participantUserIds || []), payload.assignedStudioAdminId]).filter(Boolean);
+  if (list(payload.participantUserIds).length) {
+    throw accountManagerError('PARTICIPANTS_MANAGED_BY_STUDIO', 'Studio employees and collaborators are managed by the Studio Admin.', 403);
+  }
+  const requestedIds = list([payload.assignedStudioAdminId]).filter(Boolean);
   const users = requestedIds.map((userId) => listRows('users', { filters: [{ column: 'id', value: Number(userId) }], single: true }).data);
   if (users.some((user) => !user || user.disabled || !['studio', 'studio_admin'].includes(user.role))) {
     throw accountManagerError('INVALID_STUDIO_PARTICIPANT', 'Studio request participants must be active Studio users.', 400);
@@ -107,7 +114,7 @@ export function listAccountManagerStudioRequests(actor, query = {}) {
   let requests = accessibleStudioRequests(actor);
   if (query.eventId) { assertAssignedEvent(actor, query.eventId); requests = requests.filter((item) => String(item.eventId) === String(query.eventId)); }
   if (query.clientId) { assertAssignedClient(actor, query.clientId); requests = requests.filter((item) => String(item.clientId) === String(query.clientId)); }
-  if (query.status) requests = requests.filter((item) => item.status === code(query.status));
+  if (query.status) requests = requests.filter((item) => requestLifecycleStatus(item.status) === requestLifecycleStatus(query.status));
   requests.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
   return paginate(requests.map(requestDto), query);
 }
@@ -148,13 +155,14 @@ export function createAccountManagerStudioRequest(actor, payload = {}) {
     referenceDocuments: list(payload.referenceDocuments),
     referenceImages: list(payload.referenceImages),
     outputPresets: list(payload.outputPresets),
-    status: requestedStatus,
+    status: requestedStatus === 'submitted' ? 'new' : requestedStatus,
     submittedAt: requestedStatus === 'submitted' ? timestamp : null,
     createdAt: timestamp,
     updatedAt: timestamp,
     completedAt: null
   }).data[0];
   replaceRequestCategories(request.id, categoryInputs);
+  if (requestedStatus === 'submitted') recordRequestSubmission(request, actor);
   if (requestedStatus === 'submitted') request = notifyStudioRequestParticipants(request, actor, 'STUDIO_REQUEST_SUBMITTED', 'notifications.studioRequestSubmitted');
   recordAccountManagerAction({ actor, action: 'account_manager.studio_request.create', resourceType: 'studio_requests', resourceId: request.id, next: requestDto(request), detail: `Created Studio request ${request.requestNumber}.` });
   return requestDto(request);
@@ -172,6 +180,7 @@ export function updateAccountManagerStudioRequest(actor, requestId, payload = {}
     throw accountManagerError('REQUEST_FIELDS_LOCKED', 'Request details are locked while Studio is processing it.', 409);
   }
   const patch = {};
+  let conversationStatus = null;
   if (payload.title !== undefined) patch.title = text(payload.title, 180);
   if (payload.requestType !== undefined) patch.requestType = code(payload.requestType);
   if (payload.instructions !== undefined) patch.instructions = text(payload.instructions, 8000);
@@ -185,10 +194,12 @@ export function updateAccountManagerStudioRequest(actor, requestId, payload = {}
     const next = assertWorkflowTransition('studio_request', current.status, payload.status);
     const allowedForAccountManager = new Set(['draft', 'submitted', 'cancelled']);
     if (actor.role !== 'super_admin' && !allowedForAccountManager.has(next)) throw accountManagerError('STATUS_MANAGED_BY_STUDIO', 'This request status is managed by Studio.', 403);
-    patch.status = next;
+    if (next === 'cancelled' && current.status !== 'draft') conversationStatus = next;
+    else patch.status = next;
     if (next === 'submitted') patch.submittedAt = nowIso();
   }
-  if (patch.status === 'submitted') {
+  const isSubmitting = patch.status === 'submitted';
+  if (isSubmitting) {
     const submittedCategories = payload.categories !== undefined || payload.requiredCategories !== undefined
       ? list(payload.categories || payload.requiredCategories)
       : requestCategories(current.id);
@@ -196,11 +207,19 @@ export function updateAccountManagerStudioRequest(actor, requestId, payload = {}
       throw accountManagerError('REQUEST_REQUIRED_FIELDS_MISSING', 'Submitted Studio requests require type, categories, instructions, and deadline.', 400);
     }
   }
-  if (!Object.keys(patch).length && payload.categories === undefined && payload.requiredCategories === undefined) throw accountManagerError('VALIDATION_FAILED', 'No supported request changes were provided.', 400);
+  if (!Object.keys(patch).length && !conversationStatus && payload.categories === undefined && payload.requiredCategories === undefined) throw accountManagerError('VALIDATION_FAILED', 'No supported request changes were provided.', 400);
+  if (isSubmitting) patch.status = 'new';
   patch.updatedAt = nowIso();
   let updated = updateRows('studio_requests', [{ column: 'id', value: current.id }], patch).data[0] || current;
   if (payload.categories !== undefined || payload.requiredCategories !== undefined) replaceRequestCategories(current.id, payload.categories || payload.requiredCategories || []);
-  if (patch.status === 'submitted') updated = notifyStudioRequestParticipants(updated, actor, 'STUDIO_REQUEST_SUBMITTED', 'notifications.studioRequestSubmitted');
+  if (conversationStatus) {
+    changeRequestStatus(actor, current.id, conversationStatus, payload.reason || payload.note || 'Request cancelled by Account Manager.');
+    updated = listRows('studio_requests', { filters: [{ column: 'id', value: current.id }], single: true }).data || updated;
+  }
+  if (isSubmitting) {
+    recordRequestSubmission(updated, actor, current.status);
+    updated = notifyStudioRequestParticipants(updated, actor, 'STUDIO_REQUEST_SUBMITTED', 'notifications.studioRequestSubmitted');
+  }
   recordAccountManagerAction({ actor, action: 'account_manager.studio_request.update', resourceType: 'studio_requests', resourceId: current.id, previous: requestDto(current), next: requestDto(updated), detail: 'Updated Studio request.' });
   return requestDto(updated);
 }
@@ -212,7 +231,8 @@ export function submitAccountManagerStudioRequest(actor, requestId) {
     throw accountManagerError('REQUEST_REQUIRED_FIELDS_MISSING', 'Submitted Studio requests require type, categories, instructions, and deadline.', 400);
   }
   const timestamp = nowIso();
-  let updated = updateRows('studio_requests', [{ column: 'id', value: current.id }], { status, submittedAt: timestamp, updatedAt: timestamp }).data[0];
+  let updated = updateRows('studio_requests', [{ column: 'id', value: current.id }], { status: status === 'submitted' ? 'new' : status, submittedAt: timestamp, updatedAt: timestamp }).data[0];
+  recordRequestSubmission(updated, actor, current.status);
   updated = notifyStudioRequestParticipants(updated, actor, 'STUDIO_REQUEST_SUBMITTED', 'notifications.studioRequestSubmitted');
   recordAccountManagerAction({ actor, action: 'account_manager.studio_request.submit', resourceType: 'studio_requests', resourceId: current.id, previous: requestDto(current), next: requestDto(updated), detail: 'Submitted Studio request.' });
   return requestDto(updated);
@@ -220,10 +240,10 @@ export function submitAccountManagerStudioRequest(actor, requestId) {
 
 // "Waiting for review" is the request-level state Studio moves a request into when it
 // sends a delivery version (see studioRequestWorkspace.service.js#sendStudioRequestVersion) -
-// it's the only state that transitions to both 'completed' and 'changes_requested', matching
-// the Account Manager's two decisions here (spec: Approve & Close / Request Changes).
+// It is the only state that transitions to both approved and changes_requested,
+// matching the Account Manager's two review decisions.
 function assertRequestAwaitingApproval(request) {
-  if (normalizeStatusCode(request.status) !== 'waiting_for_review') {
+  if (!['waiting_for_review', 'ready_for_account_manager_review'].includes(normalizeStatusCode(request.status))) {
     throw accountManagerError('REQUEST_NOT_AWAITING_APPROVAL', 'This request has no delivered version waiting for your approval.', 409);
   }
 }
@@ -236,7 +256,6 @@ function currentRequestPackage(requestId) {
 export async function approveAccountManagerStudioRequest(actor, requestId, payload = {}) {
   const current = assertStudioRequestParticipant(actor, requestId);
   assertRequestAwaitingApproval(current);
-  const status = assertWorkflowTransition('studio_request', current.status, 'completed');
   const timestamp = nowIso();
 
   const prPackage = currentRequestPackage(current.id);
@@ -244,16 +263,10 @@ export async function approveAccountManagerStudioRequest(actor, requestId, paylo
     try { await approveAccountManagerStudioPackage(prPackage.id, actor); } catch { /* package may already be in a terminal state; the request is the source of truth */ }
   }
 
-  const updated = updateRows('studio_requests', [{ column: 'id', value: current.id }], {
-    status,
-    completedAt: timestamp,
-    approvedAt: timestamp,
-    approvedBy: actor.id,
-    approvedVersionId: payload.versionId || prPackage?.id || null,
-    updatedAt: timestamp
-  }).data[0];
+  changeRequestStatus(actor, current.id, 'approved', payload.note || 'Final delivery approved.');
+  const updated = updateRows('studio_requests', [{ column: 'id', value: current.id }], { approvedVersionId: payload.versionId || prPackage?.id || null, updatedAt: timestamp }).data[0];
   notifyStudioRequestParticipants(updated, actor, 'STUDIO_REQUEST_APPROVED', 'notifications.studioRequestApproved');
-  recordAccountManagerAction({ actor, action: 'account_manager.studio_request.approve', resourceType: 'studio_requests', resourceId: current.id, previous: requestDto(current), next: requestDto(updated), detail: 'Approved and closed Studio request.' });
+  recordAccountManagerAction({ actor, action: 'account_manager.studio_request.approve', resourceType: 'studio_requests', resourceId: current.id, previous: requestDto(current), next: requestDto(updated), detail: 'Approved Studio request delivery.' });
   return requestDto(updated, actor);
 }
 
@@ -262,7 +275,6 @@ export function requestAccountManagerStudioRequestChanges(actor, requestId, payl
   assertRequestAwaitingApproval(current);
   const instructions = text(payload.instructions || payload.comment, 4000);
   if (!instructions) throw accountManagerError('VALIDATION_FAILED', 'Change instructions are required.', 400);
-  const status = assertWorkflowTransition('studio_request', current.status, 'changes_requested');
   const timestamp = nowIso();
 
   const prPackage = currentRequestPackage(current.id);
@@ -270,8 +282,8 @@ export function requestAccountManagerStudioRequestChanges(actor, requestId, payl
     try { requestAccountManagerStudioChanges(prPackage.id, { comment: instructions }, actor); } catch { /* package may already be in a terminal state; the request is the source of truth */ }
   }
 
+  changeRequestStatus(actor, current.id, 'changes_requested', instructions);
   const updated = updateRows('studio_requests', [{ column: 'id', value: current.id }], {
-    status,
     changeInstructions: instructions,
     changesRequestedAt: timestamp,
     changesRequestedBy: actor.id,

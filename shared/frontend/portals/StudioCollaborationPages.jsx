@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
+import { RequestConversation } from '../components/shared/RequestConversation.jsx';
 
 function formatRole(value) {
   return String(value || '').replaceAll('_', ' ') || 'member';
@@ -223,10 +224,12 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
           : (response.data || []);
         setTickets(visibleTickets);
         const requestedTicketId = searchParams.get('request');
-        setSelectedTicketId((current) => current
-          || visibleTickets.find((ticket) => String(ticket.id) === String(requestedTicketId))?.id
-          || visibleTickets[0]?.id
-          || null);
+        setSelectedTicketId((current) => {
+          const requested = requestedTicketId ? visibleTickets.find((ticket) => String(ticket.id) === String(requestedTicketId) || String(ticket.accountManagerRequestId) === String(requestedTicketId)) : null;
+          if (requested) return requested.id;
+          if (visibleTickets.some((ticket) => String(ticket.id) === String(current))) return current;
+          return visibleTickets[0]?.id || null;
+        });
       })
       .catch((requestError) => {
         if (!cancelled) setError(requestError.message);
@@ -385,7 +388,7 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
               className={`studio-ticket-item ${String(ticket.id) === String(selectedTicketId) ? 'studio-ticket-item--active' : ''}`}
               onClick={() => {
                 setSelectedTicketId(ticket.id);
-                setSearchParams({ request: ticket.id });
+                setSearchParams({ request: ticket.accountManagerRequestId || ticket.id });
                 setShareReplyWithAccountManager(false);
               }}
             >
@@ -404,7 +407,7 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
             <h3>{selectedTicket?.title || 'Select a ticket'}</h3>
             <span className="studio-muted">{selectedTicket?.relatedResourceType || 'General internal work request'} / {selectedTicket?.relatedResourceId || 'No linked resource'}</span>
           </div>
-          {selectedTicket ? (
+          {selectedTicket && !(mode === 'requests' && selectedTicket.accountManagerRequestId) ? (
             <label className="studio-ticket-status">
               <span className="sr-only">Ticket status</span>
               <select value={selectedTicket.status} onChange={(event) => handleStatusChange(event.target.value)}>
@@ -430,7 +433,7 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
           </div>
         ) : null}
 
-        {selectedTicket && mode === 'requests' ? (
+        {selectedTicket && mode === 'requests' && !selectedTicket.accountManagerRequestId ? (
           <div className="studio-request-actions" aria-label="Request ownership">
             <button
               className="secondary-button"
@@ -459,7 +462,9 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
           </div>
         ) : null}
 
-        <div className="studio-ticket-thread">
+        {mode === 'requests' && selectedTicket?.accountManagerRequestId ? (
+          <RequestConversation requestId={selectedTicket.accountManagerRequestId} employees={scope === 'studio-admin' ? employees : []} />
+        ) : <><div className="studio-ticket-thread">
           {messages.length ? messages.map((message) => (
             <article key={message.id} className={`studio-ticket-message ${message.isMine ? 'studio-ticket-message--mine' : ''} ${message.messageType === 'system' ? 'studio-ticket-message--system' : ''}`}>
               <div className="studio-ticket-message__meta">
@@ -515,7 +520,7 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
               {sending ? 'Sending...' : 'Send reply'}
             </button>
           </div>
-        </form>
+        </form></>}
       </section>
     </section>
   );

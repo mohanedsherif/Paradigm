@@ -49,20 +49,25 @@ const WORKFLOWS = {
   studio_request: {
     initial: 'draft',
     statuses: new Set([
-      'draft', 'submitted', 'received_by_studio', 'assigned', 'in_progress',
-      'waiting_for_account_manager', 'waiting_for_review', 'changes_requested',
-      'completed', 'cancelled', 'archived'
+      'draft', 'new', 'submitted', 'received_by_studio', 'assigned', 'in_progress',
+      'waiting_for_account_manager', 'waiting_for_information', 'waiting_for_review', 'ready_for_account_manager_review',
+      'changes_requested', 'approved', 'completed', 'closed', 'cancelled', 'archived'
     ]),
     transitions: {
-      draft: ['submitted', 'cancelled'],
+      draft: ['new', 'submitted', 'cancelled'],
+      new: ['assigned', 'cancelled'],
       submitted: ['received_by_studio', 'cancelled'],
       received_by_studio: ['assigned', 'in_progress', 'waiting_for_account_manager', 'cancelled'],
-      assigned: ['in_progress', 'waiting_for_account_manager', 'cancelled'],
-      in_progress: ['waiting_for_account_manager', 'waiting_for_review', 'completed', 'cancelled'],
+      assigned: ['in_progress', 'waiting_for_account_manager', 'waiting_for_information', 'cancelled'],
+      in_progress: ['waiting_for_account_manager', 'waiting_for_information', 'waiting_for_review', 'ready_for_account_manager_review', 'completed', 'cancelled'],
       waiting_for_account_manager: ['in_progress', 'cancelled'],
+      waiting_for_information: ['in_progress', 'cancelled'],
       waiting_for_review: ['changes_requested', 'completed', 'cancelled'],
-      changes_requested: ['in_progress', 'waiting_for_review', 'cancelled'],
+      ready_for_account_manager_review: ['changes_requested', 'approved', 'cancelled'],
+      changes_requested: ['in_progress', 'waiting_for_review', 'ready_for_account_manager_review', 'cancelled'],
+      approved: ['closed'],
       completed: ['archived'],
+      closed: ['approved', 'in_progress', 'archived'],
       cancelled: ['draft', 'archived'],
       archived: []
     }
