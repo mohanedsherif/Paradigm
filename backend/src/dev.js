@@ -56,14 +56,32 @@ function scheduleRestart(changedPath) {
   }, restartDebounceMs);
 }
 
+function isRenamedIntoDirectory(changedPath) {
+  // TOCTOU: changedPath can be deleted by another process between these two
+  // calls (e.g. an editor's atomic save, a git checkout). Treat that as "not
+  // a directory" instead of letting statSync's ENOENT crash the supervisor
+  // and orphan the already-running backend child.
+  try {
+    return fs.existsSync(changedPath) && fs.statSync(changedPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function watchDirectory(directory) {
   try {
     const watcher = fs.watch(directory, (eventType, filename) => {
-      const changedPath = path.resolve(directory, filename?.toString() || '');
-      if (eventType === 'rename' && fs.existsSync(changedPath) && fs.statSync(changedPath).isDirectory()) {
-        installWatchers();
+      try {
+        const changedPath = path.resolve(directory, filename?.toString() || '');
+        if (eventType === 'rename' && isRenamedIntoDirectory(changedPath)) {
+          installWatchers();
+        }
+        scheduleRestart(changedPath);
+      } catch {
+        // Never let a watcher callback throw: an uncaught exception here
+        // would kill the supervisor without stopping its backend child,
+        // orphaning it on the port for every future dev startup.
       }
-      scheduleRestart(changedPath);
     });
     watcher.on('error', () => {});
     watchers.push(watcher);
@@ -130,6 +148,15 @@ function startChild() {
   });
   child = nextChild;
   console.log(`[dev] backend child started (pid ${nextChild.pid})`);
+  nextChild.once('error', (error) => {
+    // A spawn failure (e.g. ENOENT/EACCES) emits 'error' instead of 'exit'.
+    // Without this handler it becomes an uncaught exception that kills the
+    // supervisor while leaving no child behind to worry about here, but also
+    // skips the normal shutdown path — handle it explicitly instead.
+    console.error(`[dev] failed to start backend child: ${error.message}`);
+    if (child === nextChild) child = undefined;
+    if (!stopping && !restarting) shutdown(1);
+  });
   nextChild.once('exit', (code, signal) => {
     if (child === nextChild) child = undefined;
     if (!stopping && !restarting && code !== 0) {
@@ -172,5 +199,33 @@ process.on('message', (message) => {
   if (message?.type === 'shutdown') shutdown();
 });
 
-installWatchers();
-startChild();
+// Defense-in-depth: any bug in the supervisor itself (watcher callback,
+// restart scheduling, etc.) must not silently orphan the backend child on
+// the port. Route unexpected crashes through the same graceful shutdown so
+// the child is asked to exit before this process does.
+process.on('uncaughtException', (error) => {
+  console.error('[dev] uncaught exception in supervisor:', error);
+  shutdown(1);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[dev] unhandled rejection in supervisor:', reason);
+  shutdown(1);
+});
+// Last-resort synchronous safety net: if the process is exiting for any
+// reason (including a path that skipped shutdown()) and the child is still
+// alive, force-kill it rather than leaving it bound to the port.
+process.on('exit', () => {
+  if (child && child.exitCode === null && child.signalCode === null) {
+    try { child.kill(); } catch { /* already gone */ }
+  }
+});
+
+export { isRenamedIntoDirectory };
+
+// Guard so this module can be imported by a unit test (to exercise
+// isRenamedIntoDirectory in isolation) without spawning a real watcher tree
+// and backend child as a side effect of import.
+if (process.env.PARADIGM_DEV_SUPERVISOR_AUTOSTART !== 'false') {
+  installWatchers();
+  startChild();
+}

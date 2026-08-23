@@ -61,3 +61,29 @@ test('web and worker entrypoints fail before work when production DATABASE_URL i
     assert.match(`${result.stderr}\n${result.stdout}`, /FATAL: DATABASE_URL is required/);
   }
 });
+
+test('web entrypoint fails with a clean FATAL message, not a raw uncaught-exception crash, when the initial PostgreSQL connection cannot be established', () => {
+  // dataStore.service.js loads the Postgres row snapshot via a top-level
+  // await during module import — before server.js's own verifyServiceStartup()
+  // check ever runs. A rejection there used to propagate as an unhandled
+  // top-level-await rejection (a raw pg-pool stack trace and a bare process
+  // crash) instead of the same readable FATAL message every other startup
+  // failure produces.
+  const childEnv = {
+    ...process.env,
+    NODE_ENV: 'test',
+    // Port 1 refuses immediately (not a timeout), so this fails fast without
+    // waiting out the connection retry/backoff.
+    DATABASE_URL: 'postgresql://paradigm:password@127.0.0.1:1/paradigm_unreachable_test'
+  };
+  delete childEnv.PARADIGM_ENV;
+  const result = spawnSync(process.execPath, ['app/backend/server.js'], {
+    cwd: process.cwd(),
+    env: childEnv,
+    encoding: 'utf8',
+    timeout: 10_000
+  });
+  assert.notEqual(result.status, 0, 'server unexpectedly started against an unreachable database');
+  assert.match(result.stderr, /FATAL: PostgreSQL row-snapshot initialization failed/);
+  assert.doesNotMatch(result.stderr, /Error\.captureStackTrace/, 'expected the clean FATAL path, not a raw uncaught-exception crash');
+});

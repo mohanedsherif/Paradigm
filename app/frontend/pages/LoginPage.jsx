@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ParadigmLogoLockup } from '@shared/components/ParadigmLogoLockup.jsx';
 import { LanguageSwitcher } from '../components/PreferenceSwitchers.jsx';
 
 export function LoginPage({
@@ -22,6 +23,7 @@ export function LoginPage({
     <main className="auth-shell">
       <section className="auth-hero">
         <div className="auth-preferences"><LanguageSwitcher /></div>
+        <ParadigmLogoLockup className="auth-hero__logo" />
         <p className="eyebrow">{t('auth.access')}</p>
         <h1>{t('auth.headline')}</h1>
         <p className="lead">

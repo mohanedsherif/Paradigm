@@ -58,7 +58,9 @@ const mediaCategories = [
 function mediaFiltersFromParams(params) {
   return {
     q: params.get('q') || '',
-    mode: params.get('mode') === 'keyword' ? 'keyword' : 'semantic',
+    // AI (semantic) search is not yet available to Account Managers — always
+    // fall back to keyword search regardless of what's in the URL.
+    mode: 'keyword',
     brandId: params.get('brandId') || '',
     eventId: params.get('eventId') || '',
     place: params.get('place') || '',
@@ -331,7 +333,7 @@ export function AccountManagerMediaPage({ mediaId }) {
 
   return (
     <AccountManagerPermissionBoundary permission="account_manager.media.view_published">
-      <AccountManagerPage eyebrow="MEDIA OPERATIONS" title="Event media search" description="Find approved, organized event photos by visual content — no filenames, tags, or captions required.">
+      <AccountManagerPage eyebrow="MEDIA OPERATIONS" title="Event media search" description="Find approved, organized event photos by event, category, or file name.">
         <AccountManagerSummary items={[
           { label: 'Results', value: isSemanticMode ? searchList.items.length : 0, note: isSemanticMode ? 'Loaded so far' : 'Enter a search to see results' },
           { label: 'Brands', value: brands.length, note: 'Assigned workspace scope' },
@@ -344,7 +346,7 @@ export function AccountManagerMediaPage({ mediaId }) {
             : 'AI visual search, matched by photo content. Searching reviewed and approved photos in final Post-Event folders only.'}
         >
           <div className="chip-row" role="group" aria-label="Search type">
-            <button type="button" className={`filter-chip ${searchMode === 'semantic' ? 'active' : ''}`} onClick={() => setSearchParams(mediaFilterParams({ ...applied, mode: 'semantic' }))}>AI search</button>
+            <button type="button" className="filter-chip filter-chip--disabled" disabled title="AI search is coming soon">AI search <span className="filter-chip__badge">Coming soon</span></button>
             <button type="button" className={`filter-chip ${searchMode === 'keyword' ? 'active' : ''}`} onClick={() => setSearchParams(mediaFilterParams({ ...applied, mode: 'keyword' }))}>Keyword search (no AI)</button>
           </div>
           <form className="media-workspace-filters" onSubmit={submitSearch}>

@@ -1279,29 +1279,8 @@
   overflow: hidden;
 }
 
-.portal-brand__logo .logo-lockup__mark {
-  width: 54px;
-  height: 42px;
-}
-
-.portal-brand__logo .logo-lockup__wordmark {
-  min-width: 0;
-  overflow: hidden;
-}
-
-.portal-brand__logo .logo-lockup__wordmark strong {
-  overflow: hidden;
-  font-size: 0.86rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.portal-brand__logo .logo-lockup__wordmark span {
-  overflow: hidden;
-  font-size: 0.52rem;
-  letter-spacing: 0.07em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.portal-brand__logo .logo-lockup__image {
+  width: min(170px, 100%);
 }
 
 .portal-brand > div > strong {
@@ -6327,7 +6306,7 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
 
 .portal-loading-screen {
   min-height: 100vh;
-  background: #eff4fc;
+  background: transparent;
 }
 
 .portal-center .empty-state {
@@ -6344,16 +6323,41 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
 }
 
 .loading-state {
+  position: relative;
+  isolation: isolate;
   justify-items: center;
   align-items: center;
-  width: min(216px, calc(100vw - 48px));
-  min-height: 93px;
-  padding: 22px 24px;
-  border-color: #dbe4f1;
-  border-radius: 7px;
-  background: #172033;
-  box-shadow: 0 10px 24px rgba(54, 76, 112, 0.1);
-  color: #f8fafc;
+  gap: 14px;
+  width: min(320px, calc(100vw - 48px));
+  min-height: 0;
+  padding: 18px 20px !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text);
+}
+
+.loading-state::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 16%, transparent), transparent 68%);
+  filter: blur(12px);
+  animation: loading-glow 2.4s ease-in-out infinite;
+}
+
+.loading-state::after {
+  content: "";
+  width: 128px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, var(--primary) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: loading-sweep 1.25s linear infinite;
 }
 
 /* Account Manager media workspace */
@@ -6520,30 +6524,62 @@ html[dir="rtl"] { font-family:"Noto Sans Arabic",Tahoma,Arial,sans-serif; } html
 
 .loading-logo {
   display: block;
-  width: min(132px, 42vw);
+  width: min(240px, 60vw);
   height: auto;
-  max-height: 84px;
+  max-height: 170px;
   object-fit: contain;
+  transform-origin: center;
+  animation: loading-logo-float 2.4s ease-in-out infinite;
 }
 
 .loading-label {
-  color: inherit;
+  color: var(--text);
   font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
+  animation: loading-label-pulse 1.6s ease-in-out infinite;
 }
 
-/* Keep the loading state readable when a portal's light theme overrides cards. */
+/* Preserve the transparent loader when portal-specific light-theme card rules apply. */
 :root[data-theme="light"] .portal-shell .portal-loading-screen .loading-state {
-  border-color: #dbe4f1;
-  background: #172033;
-  color: #f8fafc;
-  box-shadow: 0 10px 24px rgba(54, 76, 112, 0.1);
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--text);
+  box-shadow: none !important;
+}
+
+:root:not([data-theme="light"]) .loading-logo {
+  filter: brightness(0) invert(1);
+}
+
+@keyframes loading-logo-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-8px) scale(1.025); }
+}
+
+@keyframes loading-glow {
+  0%, 100% { opacity: 0.35; transform: scale(0.88); }
+  50% { opacity: 0.8; transform: scale(1.08); }
+}
+
+@keyframes loading-sweep {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@keyframes loading-label-pulse {
+  0%, 100% { opacity: 0.58; }
+  50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-logo { animation: none; }
+  .loading-logo,
+  .loading-label,
+  .loading-state::before,
+  .loading-state::after {
+    animation: none;
+  }
 }
 
 .unauthorized-card {
@@ -7150,65 +7186,18 @@ h2,
 .logo-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
-  color: var(--text);
+  max-width: 100%;
 }
 
-.logo-lockup__mark {
-  width: 92px;
-  height: 72px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-}
-
-.logo-lockup__mark img {
-  width: 100%;
-  height: 100%;
+.logo-lockup__image {
   display: block;
+  width: min(270px, 100%);
+  height: auto;
   object-fit: contain;
 }
 
-.logo-lockup__wordmark {
-  display: grid;
-  gap: 3px;
-}
-
-.logo-lockup__wordmark strong,
-.logo-lockup__wordmark span {
-  display: block;
-  line-height: 1;
-}
-
-.logo-lockup__wordmark strong {
-  font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  font-size: 1.34rem;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-}
-
-.logo-lockup__wordmark span {
-  color: rgba(248, 250, 252, 0.9);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-
-.logo-lockup--compact {
-  gap: 12px;
-}
-
-.logo-lockup--compact .logo-lockup__mark {
-  width: 68px;
-  height: 52px;
-}
-
-.logo-lockup--compact .logo-lockup__wordmark strong {
-  font-size: 1.04rem;
-}
-
-.logo-lockup--compact .logo-lockup__wordmark span {
-  font-size: 0.64rem;
+.logo-lockup--compact .logo-lockup__image {
+  width: min(190px, 100%);
 }
 
 .auth-hero__logo {
@@ -7794,6 +7783,25 @@ h1 {
   background: rgba(0, 229, 163, 0.12);
   color: var(--text);
   box-shadow: inset 0 0 0 1px rgba(0, 229, 163, 0.14);
+}
+
+.filter-chip--disabled {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.filter-chip__badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  color: var(--muted-strong);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .content-grid {
@@ -8453,17 +8461,8 @@ h1 {
     grid-template-columns: 1fr;
   }
 
-  .auth-hero__logo .logo-lockup__mark {
-    width: 62px;
-    height: 72px;
-  }
-
-  .auth-hero__logo .logo-lockup__wordmark strong {
-    font-size: 1.05rem;
-  }
-
-  .auth-hero__logo .logo-lockup__wordmark span {
-    font-size: 0.7rem;
+  .auth-hero__logo .logo-lockup__image {
+    width: min(230px, 100%);
   }
 
   .topbar {
@@ -8510,25 +8509,12 @@ h1 {
     font-size: clamp(2.2rem, 10vw, 3.5rem);
   }
 
-  .logo-lockup,
-  .logo-lockup--compact {
-    gap: 10px;
+  .logo-lockup__image {
+    width: min(220px, 100%);
   }
 
-  .logo-lockup__mark,
-  .logo-lockup--compact .logo-lockup__mark {
-    width: 46px;
-    height: 54px;
-  }
-
-  .logo-lockup__wordmark strong,
-  .logo-lockup--compact .logo-lockup__wordmark strong {
-    font-size: 0.96rem;
-  }
-
-  .logo-lockup__wordmark span,
-  .logo-lockup--compact .logo-lockup__wordmark span {
-    font-size: 0.62rem;
+  .logo-lockup--compact .logo-lockup__image {
+    width: min(175px, 100%);
   }
 
   .summary-grid,

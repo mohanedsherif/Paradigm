@@ -88,6 +88,14 @@ function actorProfileId(actor) {
   return actor?.profileId || actor?.id;
 }
 
+function hasStoredDeliveryFile(taskId) {
+  return listRows('studio_media_files').data.some((file) => (
+    String(file.taskId) === String(taskId)
+    && Boolean(String(file.fileName || '').trim())
+    && Boolean(file.oneDriveItemId)
+  ));
+}
+
 function canAccessTask(row, actor) {
   if (!row || !actor) return false;
   if (isElevated(actor)) return true;
@@ -766,6 +774,13 @@ export async function updateProductionTask(taskId, payload, actor, options = {})
 
     const nextStatus = payload.status ? normalizeTaskStatus(payload.status, existing.status) : null;
     if (nextStatus) requireTaskTransition(existing, nextStatus, actor);
+    if (nextStatus === 'SUBMITTED' && !hasStoredDeliveryFile(existing.id)) {
+      throw workflowError(
+        'Attach at least one completed file before submitting this task for review.',
+        409,
+        'TASK_SUBMISSION_FILES_REQUIRED'
+      );
+    }
     const nextPriority = payload.priority ? normalizeTaskPriority(payload.priority, existing.priority) : null;
     const nextDueAt = payload.dueAt ?? payload.dueDate ?? payload.deadline;
     let nextAssigneeId = payload.assigneeUserId || payload.assignedTo || null;

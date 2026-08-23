@@ -58,9 +58,13 @@ function decodeSubmissionFile(file) {
   return { body, mimeType, checksum: crypto.createHash('sha256').update(body).digest('hex') };
 }
 
+function actorProfileId(actor) {
+  return actor?.profileId || actor?.id;
+}
+
 function assignedToTask(task, actor) {
   return ['super_admin', 'studio_admin'].includes(actor?.role)
-    || String(task.assignedTo || task.assigneeUserId) === String(actor?.id);
+    || String(task.assignedTo || task.assigneeUserId) === String(actorProfileId(actor));
 }
 
 async function taskForSubmission(taskId, actor) {

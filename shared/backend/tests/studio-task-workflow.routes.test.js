@@ -111,12 +111,41 @@ test('Studio Employee cannot open or message an unrelated task', async () => {
   assert.equal(message.status, 403);
 });
 
-test('Studio Employee can submit work but cannot approve it', async () => {
-  const submitted = await request('/api/studio/tasks/task-001/status', {
+test('Studio Employee must attach delivery files before review and cannot approve their own submission', async () => {
+  const statusOnlySubmission = await request('/api/studio/tasks/task-001/status', {
     method: 'PATCH',
     body: JSON.stringify({ status: 'ready_for_review' })
   });
-  assert.equal(submitted.status, 200);
+  assert.equal(statusOnlySubmission.status, 409);
+  const statusOnlyPayload = await statusOnlySubmission.json();
+  assert.equal(statusOnlyPayload.code, 'TASK_SUBMISSION_FILES_REQUIRED');
+
+  const emptyVersion = await request('/api/studio/tasks/task-001/versions', {
+    method: 'POST',
+    body: JSON.stringify({ versionLabel: 'Empty review version', status: 'ready_for_review', files: [] })
+  });
+  assert.equal(emptyVersion.status, 409);
+
+  const submitted = await request('/api/studio/tasks/task-001/versions', {
+    method: 'POST',
+    body: JSON.stringify({
+      versionLabel: 'Review version with delivery',
+      status: 'ready_for_review',
+      files: [{
+        fileName: 'nile-heights-launch-teaser.pdf',
+        fileUrl: 'https://storage.example.test/nile-heights-launch-teaser.pdf',
+        fileType: 'application/pdf',
+        fileSize: 1024
+      }]
+    })
+  });
+  assert.equal(submitted.status, 201);
+
+  const detail = await request('/api/studio/tasks/task-001');
+  assert.equal(detail.status, 200);
+  const detailPayload = await detail.json();
+  assert.equal(detailPayload.data.status, 'ready_for_review');
+  assert.equal(detailPayload.data.mediaFiles.at(-1).fileName, 'nile-heights-launch-teaser.pdf');
 
   const approved = await request('/api/studio/tasks/task-001/status', {
     method: 'PATCH',

@@ -1,8 +1,8 @@
 /* Application-shell cache only. Never cache API, upload, signed-media, or user data. */
 const CACHE_PREFIX = 'paradigm-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const APP_SHELL = ['/', '/index.html', '/offline.html', '/manifest.webmanifest'];
-const STATIC_ASSET_PATH = /^\/(?:assets\/.*\.(?:js|css|woff2?|ttf|svg)|(?:pwa-\d+|pwa-maskable-\d+)\.png|favicon\.svg|paradigm-logo\.svg)$/i;
+const STATIC_ASSET_PATH = /^\/(?:assets\/.*\.(?:js|css|woff2?|ttf|svg)|(?:pwa-\d+|pwa-maskable-\d+|paradigm-logo(?:-\d+)?)\.png|favicon\.svg|paradigm-logo\.svg)$/i;
 
 async function cacheApplicationShell() {
   const cache = await caches.open(CACHE_NAME);

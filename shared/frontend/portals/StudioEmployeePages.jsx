@@ -385,6 +385,9 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
   const currentTask = detail || task;
   const progress = Math.min(Math.max(Number(currentTask.progressPercentage || 0), 0), 100);
   const canSubmitFiles = !completeStatuses.has(currentTask.status);
+  const referenceFiles = Array.isArray(currentTask.referenceFiles) ? currentTask.referenceFiles : [];
+  const deliveryFiles = Array.isArray(currentTask.mediaFiles) ? currentTask.mediaFiles : [];
+  const readyWithoutDeliveryFiles = currentTask.status === 'ready_for_review' && deliveryFiles.length === 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -524,7 +527,15 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
           {activeTab === 'files' ? (
             <section>
               <h3>Task Files</h3>
-              {currentTask.referenceFiles?.length ? <div className="studio-version-list">{currentTask.referenceFiles.map((file) => <a key={file.id || file.fileUrl} href={file.fileUrl} target="_blank" rel="noreferrer">{file.fileName}</a>)}</div> : <p className="studio-empty-note">No reference files are attached.</p>}
+              <h4>Submitted delivery files</h4>
+              {deliveryFiles.length ? (
+                <div className="studio-version-list">
+                  {deliveryFiles.map((file) => file.fileUrl ? <a key={file.id || file.oneDriveItemId || file.fileName} href={file.fileUrl} target="_blank" rel="noreferrer">{file.fileName}</a> : <span key={file.id || file.oneDriveItemId || file.fileName}>{file.fileName}</span>)}
+                </div>
+              ) : <p className="studio-empty-note">No completed delivery files have been submitted.</p>}
+              {readyWithoutDeliveryFiles ? <p className="studio-feedback studio-feedback--error">This task was marked ready for review without a delivery file. Open the Submission tab and submit at least one completed file.</p> : null}
+              <h4>Reference files</h4>
+              {referenceFiles.length ? <div className="studio-version-list">{referenceFiles.map((file) => file.fileUrl ? <a key={file.id || file.fileUrl || file.fileName} href={file.fileUrl} target="_blank" rel="noreferrer">{file.fileName}</a> : <span key={file.id || file.fileName}>{file.fileName}</span>)}</div> : <p className="studio-empty-note">No reference files were attached to the assignment.</p>}
               {currentTask.oneDriveFolderUrl ? <a className="secondary-button" href={currentTask.oneDriveFolderUrl} target="_blank" rel="noreferrer">Open task folder</a> : null}
             </section>
           ) : null}
@@ -532,7 +543,7 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
             <section>
               <h3>Submission</h3>
               <StatusBadge value={currentTask.status} />
-              <p>{currentTask.status === 'ready_for_review' ? 'This task is marked ready for review. You can still attach the missing delivery files below.' : currentTask.status === 'changes_requested' ? 'Review the requested changes in the conversation, attach the revised files, then resubmit.' : 'Attach the completed work before submitting it for review.'}</p>
+              <p>{readyWithoutDeliveryFiles ? 'This task was marked ready without a delivery file. Attach the completed work below to create a valid review submission.' : currentTask.status === 'ready_for_review' ? 'This task has delivery files awaiting Studio Admin review.' : currentTask.status === 'changes_requested' ? 'Review the requested changes in the conversation, attach the revised files, then resubmit.' : 'Attach the completed work before submitting it for review.'}</p>
               {canSubmitFiles ? (
                 <form className="studio-form studio-form--compact studio-employee-submission" onSubmit={submitFiles}>
                   <div className="studio-form__grid">

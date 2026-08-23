@@ -1,14 +1,11 @@
 export function ParadigmLogoLockup({ compact = false, className = '' }) {
   return (
     <div className={`logo-lockup ${compact ? 'logo-lockup--compact' : ''} ${className}`.trim()}>
-      <span className="logo-lockup__mark" aria-hidden="true">
-        <img src="/paradigm-logo.svg" alt="" />
-      </span>
-
-      <span className="logo-lockup__wordmark">
-        <strong>PARADIGM</strong>
-        <span>CAPITAL GROUP</span>
-      </span>
+      <img
+        className="logo-lockup__image"
+        src="/paradigm-logo-2.png"
+        alt="Paradigm Capital Group"
+      />
     </div>
   );
 }

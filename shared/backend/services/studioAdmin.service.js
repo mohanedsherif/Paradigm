@@ -69,6 +69,21 @@ function createError(message, status = 400) {
   return error;
 }
 
+function hasStoredDeliveryFile(taskId) {
+  return listRows('studio_media_files').data.some((file) => (
+    String(file.taskId) === String(taskId)
+    && Boolean(String(file.fileName || '').trim())
+    && Boolean(file.oneDriveItemId || (!getDatabasePool() && (file.fileUrl || file.url)))
+  ));
+}
+
+function requireStoredDeliveryFile(taskId) {
+  if (hasStoredDeliveryFile(taskId)) return;
+  const error = createError('Attach at least one completed file before submitting this task for review.', 409);
+  error.code = 'TASK_SUBMISSION_FILES_REQUIRED';
+  throw error;
+}
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -653,6 +668,7 @@ export async function updateStudioAdminTask(taskId, payload, actor) {
     description = `${current.title} was marked complete.`;
     action = 'Task completed';
   } else if (nextStatus === 'ready_for_review') {
+    requireStoredDeliveryFile(current.id);
     patch.status = 'ready_for_review';
     patch.timerStartedAt = null;
     patch.trackedSeconds = toNumber(current.trackedSeconds || 0) + getElapsedSeconds(current.timerStartedAt, timestamp);
@@ -794,6 +810,7 @@ export async function updateStudioTaskWorkflow(taskId, payload, actor) {
     action = current.timerStartedAt ? 'Task resumed' : 'Task started';
     description = `${current.title} is now in progress.`;
   } else if (nextStatus === 'ready_for_review') {
+    requireStoredDeliveryFile(current.id);
     patch.status = 'ready_for_review';
     patch.timerStartedAt = null;
     patch.trackedSeconds = toNumber(current.trackedSeconds || 0) + getElapsedSeconds(current.timerStartedAt, timestamp);
@@ -840,6 +857,16 @@ export async function createStudioTaskVersion(taskId, payload, actor) {
   const status = payload.status || 'ready_for_review';
   if (!VERSION_STATUSES.has(status)) throw createError('Invalid version status.');
 
+  const files = Array.isArray(payload.files) ? payload.files : [];
+  if (status === 'ready_for_review' && !files.some((file) => (
+    Boolean(String(file?.fileName || file?.name || '').trim())
+    && Boolean(file?.oneDriveItemId || (!getDatabasePool() && (file?.fileUrl || file?.url)))
+  ))) {
+    const error = createError('Attach at least one completed file before submitting this version for review.', 409);
+    error.code = 'TASK_SUBMISSION_FILES_REQUIRED';
+    throw error;
+  }
+
   const version = insertRows('studio_task_versions', {
     taskId: task.id,
     versionNumber,
@@ -854,7 +881,6 @@ export async function createStudioTaskVersion(taskId, payload, actor) {
     updatedAt: timestamp
   }).data[0];
 
-  const files = Array.isArray(payload.files) ? payload.files : [];
   for (const file of files) {
     insertRows('studio_media_files', {
       taskId: task.id,

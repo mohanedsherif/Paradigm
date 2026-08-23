@@ -95,23 +95,23 @@ router.get('/admin/departments', requireAnyRole(['super_admin']), requirePermiss
   data(res, listDepartments());
 }));
 
-router.post('/admin/departments', requireAnyRole(['super_admin']), requirePermission('departments.manage'), asyncHandler((req, res) => {
-  data(res, {
-    id: req.body.id,
-    name: req.body.name,
-    key: req.body.key,
-    lead: req.body.lead || '',
-    status: req.body.status || 'active'
-  }, 201);
-}));
+// Departments are a fixed, structural part of this application (each one maps
+// to its own router, portal config, and RBAC department key throughout the
+// codebase - see departments/registry.js) and are not a dynamic, persisted
+// table. These endpoints used to echo the request body back with a 200/201 as
+// if the change had been saved, which silently misled an operator into
+// believing a create/edit/delete had persisted when nothing was ever written.
+// Fail honestly instead until real dynamic departments are actually built.
+function departmentsNotSupported(_req, res) {
+  res.status(501).json({
+    code: 'DEPARTMENTS_NOT_EDITABLE',
+    error: 'Departments are fixed by this application\'s design and cannot be created, edited, or removed.'
+  });
+}
 
-router.patch('/admin/departments/:id', requireAnyRole(['super_admin']), requirePermission('departments.manage'), asyncHandler((req, res) => {
-  data(res, { id: req.params.id, ...req.body });
-}));
-
-router.delete('/admin/departments/:id', requireAnyRole(['super_admin']), requirePermission('departments.manage'), asyncHandler((req, res) => {
-  data(res, { id: req.params.id, deleted: true });
-}));
+router.post('/admin/departments', requireAnyRole(['super_admin']), requirePermission('departments.manage'), departmentsNotSupported);
+router.patch('/admin/departments/:id', requireAnyRole(['super_admin']), requirePermission('departments.manage'), departmentsNotSupported);
+router.delete('/admin/departments/:id', requireAnyRole(['super_admin']), requirePermission('departments.manage'), departmentsNotSupported);
 
 router.get('/admin/security', requireAnyRole(['super_admin']), requirePermission('security.manage'), asyncHandler(async (_req, res) => {
   data(res, await getSecurityOverview());

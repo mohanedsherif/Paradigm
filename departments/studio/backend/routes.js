@@ -239,7 +239,10 @@ router.get('/studio/tasks', requireAnyRole(studioRoles), requirePermission('task
 
 router.get('/studio/tasks/:taskId', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
   data(res, await taskPersistence(
-    () => getProductionTask(req.params.taskId, req.user),
+    async () => {
+      const authorizedTask = await getProductionTask(req.params.taskId, req.user);
+      return getStudioAdminTask(authorizedTask.id);
+    },
     async () => {
       const task = await getStudioAdminTask(req.params.taskId);
       assertLocalTaskAccess(task, req.user);
@@ -268,7 +271,7 @@ router.get('/studio/event-area-categories', requireAnyRole(studioRoles), require
 
 router.get('/studio/tasks/:taskId/submissions', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
   const task = await getStudioAdminTask(req.params.taskId);
-  if (req.user.role === 'studio' && String(task.assignedTo || task.assigneeUserId) !== String(req.user.id)) throw Object.assign(new Error('You are not assigned to this Studio task.'), { status: 403 });
+  if (req.user.role === 'studio' && String(task.assignedTo || task.assigneeUserId) !== String(req.user.profileId || req.user.id)) throw Object.assign(new Error('You are not assigned to this Studio task.'), { status: 403 });
   data(res, listRows('work_submissions').data.filter((item) => String(item.taskId) === String(task.id)));
 }));
 

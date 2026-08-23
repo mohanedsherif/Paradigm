@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -154,6 +155,34 @@ test('npm run dev owns one child, restarts cleanly, ignores runtime state, and r
     probe.listen(port, '127.0.0.1', resolve);
   });
   await new Promise((resolve) => probe.close(resolve));
+});
+
+test('isRenamedIntoDirectory does not throw when the path is deleted before stat (TOCTOU)', async () => {
+  // Scoped to this process's env only for the duration of the dynamic
+  // import; must not leak into child processes spawned by other tests in
+  // this file (e.g. runNpmDev inherits process.env).
+  const previousAutostart = process.env.PARADIGM_DEV_SUPERVISOR_AUTOSTART;
+  process.env.PARADIGM_DEV_SUPERVISOR_AUTOSTART = 'false';
+  let isRenamedIntoDirectory;
+  try {
+    ({ isRenamedIntoDirectory } = await import(
+      `${pathToFileURL(path.join(backendRoot, 'src', 'dev.js')).href}?bust=${Date.now()}`
+    ));
+  } finally {
+    if (previousAutostart === undefined) delete process.env.PARADIGM_DEV_SUPERVISOR_AUTOSTART;
+    else process.env.PARADIGM_DEV_SUPERVISOR_AUTOSTART = previousAutostart;
+  }
+
+  const missingPath = path.join(os.tmpdir(), `paradigm-dev-toctou-${process.pid}-${Date.now()}`);
+  assert.doesNotThrow(() => isRenamedIntoDirectory(missingPath));
+  assert.equal(isRenamedIntoDirectory(missingPath), false);
+
+  const realDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'paradigm-dev-real-'));
+  try {
+    assert.equal(isRenamedIntoDirectory(realDirectory), true);
+  } finally {
+    fs.rmSync(realDirectory, { recursive: true, force: true });
+  }
 });
 
 test('npm run dev fails clearly with Windows diagnostics for a foreign port owner', async () => {

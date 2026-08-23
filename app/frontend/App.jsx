@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from '@shared/auth/AuthProvider.jsx';
 import { ProtectedRoute, RoleRedirect } from '@shared/auth/ProtectedRoute.jsx';
 import { canAccessPath, departmentPortalConfigs, getDashboardPath } from '@departments/registry.js';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
+import { ParadigmLogoLockup } from '@shared/components/ParadigmLogoLockup.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { PreferencesProvider } from './providers/PreferencesProvider.jsx';
 import { NotificationProvider } from './providers/NotificationProvider.jsx';
@@ -153,6 +154,7 @@ function UnauthorizedPage() {
   return (
     <main className="portal-center">
       <section className="unauthorized-card">
+        <ParadigmLogoLockup compact />
         <p className="eyebrow">{t('access.unauthorized')}</p>
         <h1>{t('access.unauthorizedMessage')}</h1>
         <button className="primary-button" type="button" onClick={() => navigate(getDashboardPath(user), { replace: true })}>
