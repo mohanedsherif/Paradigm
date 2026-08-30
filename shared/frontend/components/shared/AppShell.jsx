@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import {
+  LayoutGrid, TrendingUp, Calendar, Zap, ListChecks, Users, UserPlus,
+  Briefcase, Building2, Inbox, Box, Image, Camera, Upload, Clipboard,
+  Megaphone, BarChart3, Activity, Bell, Shuffle, Images, PieChart, Eye,
+  List, SlidersHorizontal, Send, StickyNote, Circle, User, Shield, Lock,
+  Plug, Ticket, Sparkles, Mail, Layers, Settings, Key,
+} from 'lucide-react';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { getPortalResource } from '@shared/services/api.js';
 import { canAccessPortal, getDashboardPath } from '@departments/registry.js';
@@ -11,6 +18,47 @@ import { NotificationBell } from '@app/components/NotificationBell.jsx';
 import { usePreferences } from '@app/providers/PreferencesProvider.jsx';
 import { isProductionFeatureActive } from '@shared/config/productionNavigation.js';
 import { PwaInstallAction } from '@app/providers/PwaProvider.jsx';
+
+const NAV_ICON_COMPONENTS = {
+  grid: LayoutGrid,
+  trend: TrendingUp,
+  calendar: Calendar,
+  bolt: Zap,
+  tasks: ListChecks,
+  users: Users,
+  'user-plus': UserPlus,
+  briefcase: Briefcase,
+  building: Building2,
+  inbox: Inbox,
+  cube: Box,
+  image: Image,
+  camera: Camera,
+  upload: Upload,
+  clipboard: Clipboard,
+  megaphone: Megaphone,
+  bars: BarChart3,
+  pulse: Activity,
+  bell: Bell,
+  shuffle: Shuffle,
+  media: Images,
+  chart: PieChart,
+  eye: Eye,
+  list: List,
+  sliders: SlidersHorizontal,
+  send: Send,
+  note: StickyNote,
+  circle: Circle,
+  user: User,
+  shield: Shield,
+  lock: Lock,
+  plug: Plug,
+  ticket: Ticket,
+  spark: Sparkles,
+  mail: Mail,
+  layers: Layers,
+  gear: Settings,
+  key: Key,
+};
 
 function NavIcon({ label, icon: preferredIcon }) {
   const lower = `${preferredIcon || ''} ${label}`.toLowerCase();
@@ -83,48 +131,8 @@ function NavIcon({ label, icon: preferredIcon }) {
                                                                   : lower.includes('configuration') ? 'gear'
                                                                     : 'circle');
 
-  return (
-    <svg aria-hidden="true" className="portal-nav-icon" viewBox="0 0 24 24">
-      {icon === 'grid' ? <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /> : null}
-      {icon === 'trend' ? <path d="M4 16l4-4 3 3 6-7h3M17 8h3v3" /> : null}
-      {icon === 'bolt' ? <path d="M13 2 4 14h7l-1 8 10-13h-7l0-7Z" /> : null}
-      {icon === 'tasks' ? <path d="M9 6h11M9 12h11M9 18h11M4 6l1.5 1.5L7.5 5M4 12l1.5 1.5L7.5 11M4 18l1.5 1.5L7.5 17" /> : null}
-      {icon === 'calendar' ? <path d="M7 3v4M17 3v4M4 8h16M6 5h12a2 2 0 0 1 2 2v12H4V7a2 2 0 0 1 2-2ZM8 12h2M12 12h2M16 12h2M8 16h2M12 16h2" /> : null}
-      {icon === 'users' ? <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M17 14a5 5 0 0 1 5 5" /> : null}
-      {icon === 'user-plus' ? <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" /> : null}
-      {icon === 'briefcase' ? <path d="M9 6V4h6v2M4 8h16v11H4zM4 12h16M10 12v2h4v-2" /> : null}
-      {icon === 'building' ? <path d="M4 21h16M6 21V5h8v16M14 9h4v12M8 9h2M8 13h2M8 17h2M16 13h1M16 17h1" /> : null}
-      {icon === 'inbox' ? <path d="M4 9h16l-2 10H6L4 9ZM8 9V5h8v4M8 14h3l1 2h4" /> : null}
-      {icon === 'cube' ? <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5M12 12v9" /> : null}
-      {icon === 'image' ? <path d="M4 5h16v14H4zM8 10a2 2 0 1 0 0 .01ZM20 16l-5-5-7 8" /> : null}
-      {icon === 'camera' ? <path d="M4 8h4l2-3h4l2 3h4v11H4zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" /> : null}
-      {icon === 'clipboard' ? <path d="M9 4h6l1 2h3v15H5V6h3l1-2ZM9 11h6M9 15h6" /> : null}
-      {icon === 'megaphone' ? <path d="M4 13h3l9 4V5L7 9H4v4ZM7 13l2 6h3" /> : null}
-      {icon === 'bars' ? <path d="M5 19V9M12 19V5M19 19v-7" /> : null}
-      {icon === 'pulse' ? <path d="M3 12h4l2-7 4 14 2-7h6" /> : null}
-      {icon === 'bell' ? <path d="M18 9a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /> : null}
-      {icon === 'ticket' ? <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7ZM9 9h6M9 15h6" /> : null}
-      {icon === 'spark' ? <path d="M12 4l1.6 3.9L17 9.5l-3.4 1.6L12 15l-1.6-3.9L7 9.5l3.4-1.6L12 4ZM19 16l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9ZM6 15l1 2.5L9.5 18 7 19l-1 2.5L5 19l-2.5-1 2.5-.5L6 15Z" /> : null}
-      {icon === 'shuffle' ? <path d="M16 4h4v4M20 4l-6 6M4 7h5l3 3M20 20h-4v-4M20 20l-6-6M4 17h5l3-3" /> : null}
-      {icon === 'media' ? <path d="M4 6h16v12H4zM8 10a1.5 1.5 0 1 0 0 .01ZM20 15l-4.5-4.5L9 17" /> : null}
-      {icon === 'chart' ? <path d="M4 19h16M7 15l3-3 3 2 4-6" /> : null}
-      {icon === 'eye' ? <path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12ZM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" /> : null}
-      {icon === 'user' ? <path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm-7 8a7 7 0 0 1 14 0" /> : null}
-      {icon === 'shield' ? <path d="M12 3 5 6v5c0 4.4 2.8 8.4 7 10 4.2-1.6 7-5.6 7-10V6z" /> : null}
-      {icon === 'lock' ? <path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" /> : null}
-      {icon === 'plug' ? <path d="M8 3v5M16 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4" /> : null}
-      {icon === 'list' ? <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /> : null}
-      {icon === 'upload' ? <path d="M12 16V5M8 9l4-4 4 4M5 19h14" /> : null}
-      {icon === 'sliders' ? <path d="M4 6h6M14 6h6M10 6a2 2 0 1 0 0 .01ZM4 12h10M18 12h2M14 12a2 2 0 1 0 0 .01ZM4 18h2M10 18h10M8 18a2 2 0 1 0 0 .01Z" /> : null}
-      {icon === 'send' ? <path d="M4 12 20 4l-4 16-4.5-6L4 12Z" /> : null}
-      {icon === 'note' ? <path d="M7 4h10l3 3v13H7zM14 4v4h4M9 12h6M9 16h6" /> : null}
-      {icon === 'circle' ? <circle cx="12" cy="12" r="4" /> : null}
-      {icon === 'mail' ? <path d="M4 6h16v12H4zM4 7l8 6 8-6" /> : null}
-      {icon === 'layers' ? <path d="M12 3 3 8l9 5 9-5-9-5ZM3 13l9 5 9-5M3 18l9 5 9-5" /> : null}
-      {icon === 'gear' ? <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /> : null}
-      {icon === 'key' ? <path d="M14.5 3a5.5 5.5 0 0 0-5.34 6.84L3 16v3.5A1.5 1.5 0 0 0 4.5 21H7v-2h2v-2h2l2.66-2.66A5.5 5.5 0 1 0 14.5 3ZM17 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" /> : null}
-    </svg>
-  );
+  const LucideIcon = NAV_ICON_COMPONENTS[icon] || Circle;
+  return <LucideIcon aria-hidden="true" className="portal-nav-icon" size={20} strokeWidth={1.75} />;
 }
 
 function normalizeNavigation(nav) {
