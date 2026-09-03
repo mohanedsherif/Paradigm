@@ -195,14 +195,18 @@ function buildRootPath(rootFolderName) {
     : '/root';
 }
 
-function buildSearchEndpoint({ driveId, searchText, limit }) {
+function buildSearchEndpoint({ driveId, folderId, searchText, limit }) {
   const params = new URLSearchParams({
     '$top': String(limit),
     '$select': itemSelect,
     '$expand': 'thumbnails'
   });
 
-  return `/drives/${encodeURIComponent(driveId)}/root/search(q='${encodeODataSearchText(searchText || '*')}')?${params}`;
+  // Scoping the search to /items/{folderId}/search instead of /root/search
+  // keeps results inside the current event folder instead of matching
+  // across the whole drive.
+  const scope = folderId ? `/items/${encodeURIComponent(folderId)}` : '/root';
+  return `/drives/${encodeURIComponent(driveId)}${scope}/search(q='${encodeODataSearchText(searchText || '*')}')?${params}`;
 }
 
 function buildChildrenEndpoint({ driveId, folderId, limit = 100 }) {
@@ -331,31 +335,69 @@ async function listFolderChildren({ driveId, folderId, limit = 100 }) {
   return Array.isArray(payload?.value) ? payload.value : [];
 }
 
-async function collectDescendantMedia({ driveId, folders, filters, limit, maxDepth = 6, maxFolders = 40 }) {
+const descendantScanConcurrency = 10;
+
+async function mapWithConcurrency(items, concurrency, fn) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      results[index] = await fn(items[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  return results;
+}
+
+// Real event trees can be several folders deep (event/version/category) and
+// wide (unrelated top-level folders like client records sit next to the
+// actual media). A serial, narrowly-budgeted walk can exhaust its folder
+// budget on shallow, image-free branches before ever reaching photos, so
+// this scans one depth level at a time with folders within a level fetched
+// concurrently, keeping wall-clock time reasonable at a larger fan-out.
+async function collectDescendantMedia({ driveId, folders, filters, limit, maxDepth = 6, maxFolders = 300 }) {
   const collected = [];
-  const queue = folders.map((folder) => ({ folder, depth: 0 }));
   const visited = new Set();
+  let level = folders.filter((folder) => folder?.id);
+  let depth = 0;
 
-  while (queue.length && collected.length < limit && visited.size < maxFolders) {
-    const { folder, depth } = queue.shift();
-    if (!folder?.id || visited.has(folder.id) || depth > maxDepth) continue;
-    visited.add(folder.id);
+  while (level.length && collected.length < limit && visited.size < maxFolders && depth <= maxDepth) {
+    const batch = level
+      .filter((folder) => !visited.has(folder.id))
+      .slice(0, maxFolders - visited.size);
+    if (!batch.length) break;
+    batch.forEach((folder) => visited.add(folder.id));
 
-    const children = await listFolderChildren({ driveId, folderId: folder.id, limit: 100 });
-    for (const child of children) {
-      if (isSupportedImage(child) && itemMatchesFilters(child, filters)) {
-        collected.push(child);
-        if (collected.length >= limit) break;
-      }
+    const childrenByFolder = await mapWithConcurrency(batch, descendantScanConcurrency, (folder) => (
+      listFolderChildren({ driveId, folderId: folder.id, limit: 100 }).catch(() => [])
+    ));
 
-      if (isFolder(child) && depth < maxDepth) {
-        const childMatches = itemMatchesFilters(child, filters);
-        const parentMatches = itemMatchesFilters(folder, filters);
-        if (childMatches || parentMatches || filters.category || filters.date || filters.dateFrom || filters.dateTo || filters.month) {
-          queue.push({ folder: child, depth: depth + 1 });
+    const nextLevel = [];
+    const seenNext = new Set();
+    for (let i = 0; i < batch.length && collected.length < limit; i += 1) {
+      const folder = batch[i];
+      const parentMatches = itemMatchesFilters(folder, filters);
+      for (const child of childrenByFolder[i] || []) {
+        if (isSupportedImage(child) && itemMatchesFilters(child, filters)) {
+          collected.push(child);
+          if (collected.length >= limit) break;
+          continue;
+        }
+
+        if (isFolder(child) && depth < maxDepth && !visited.has(child.id) && !seenNext.has(child.id)) {
+          const childMatches = itemMatchesFilters(child, filters);
+          if (childMatches || parentMatches || filters.category || filters.date || filters.dateFrom || filters.dateTo || filters.month) {
+            seenNext.add(child.id);
+            nextLevel.push(child);
+          }
         }
       }
     }
+
+    level = nextLevel;
+    depth += 1;
   }
 
   return collected;
@@ -384,14 +426,14 @@ export async function searchOneDriveMedia({
   const searchText = buildSearchText({ q, category, date });
   const endpoint = nextLink || (
     searchText
-      ? buildSearchEndpoint({ driveId: drive.id, searchText, limit: resolvedLimit })
+      ? buildSearchEndpoint({ driveId: drive.id, folderId, searchText, limit: resolvedLimit })
       : buildBrowseEndpoint({ driveId: drive.id, folderId, limit: resolvedLimit })
   );
   const payload = await graphRequest(endpoint);
   const rawItems = Array.isArray(payload?.value) ? payload.value : [];
   const hasDateFilter = Boolean(clean(date) || clean(dateFrom) || clean(dateTo) || clean(month));
   let resultItems = rawItems
-    .filter((item) => (imagesOnly ? isSupportedImage(item) : filterSearchResults([item]).length)
+    .filter((item) => (isFolder(item) || (imagesOnly ? isSupportedImage(item) : filterSearchResults([item]).length))
       && itemMatchesFilters(item, { q, category, date, dateFrom, dateTo, month }))
     .map(toMediaSearchItem);
 

@@ -130,11 +130,11 @@ test('dashboard quick actions and deep links stay contextual and permission-gate
   const table = read('departments/account-management/frontend/components/dashboard/ActiveWorkTable.jsx');
   const shell = read('shared/frontend/components/shared/AppShell.jsx');
   for (const permission of [
-    'account_manager.events.create',
     'account_manager.studio_requests.create',
     'account_manager.photographer_uploads.create',
     'account_manager.packages.view'
   ]) assert.match(cards, new RegExp(permission.replaceAll('.', '\\.')));
+  assert.doesNotMatch(cards, /account_manager\.events\.create/);
   for (const route of [
     '/account-manager/studio-requests/new',
     '/account-manager/photographer-uploads',

@@ -122,10 +122,12 @@ const tableNames = [
   'photography_change_requests',
   'photography_change_items',
   'proposals',
-  'proposal_media_items'
+  'proposal_media_items',
+  'task_attachments'
   ,'omi_connections','omi_sync_runs','meeting_sessions','meeting_transcript_segments','meeting_summaries'
   ,'extracted_requirements','extracted_action_items','meeting_reviews','meeting_recordings','meeting_reports'
   ,'proposed_calendar_items','client_knowledge','integration_audit_logs','omi_webhook_events'
+  ,'account_manager_admin_dashboard_snapshots','account_manager_team_performance_snapshots'
 ];
 
 function defaultDatabase() {
@@ -397,6 +399,7 @@ function defaultDatabase() {
     photography_change_items: [],
     proposals: [],
     proposal_media_items: [],
+    task_attachments: [],
     omi_connections: [],
     omi_sync_runs: [],
     meeting_sessions: [],
@@ -505,7 +508,8 @@ function defaultDatabase() {
         photography_change_requests: 1,
         photography_change_items: 1,
         proposals: 1,
-        proposal_media_items: 1
+        proposal_media_items: 1,
+        task_attachments: 1
       }
     }
   };

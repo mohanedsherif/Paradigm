@@ -13,7 +13,6 @@ const legacyPermissionAliases = {
   'account_manager.clients.view_assigned': 'clients.view_assigned',
   'account_manager.clients.manage_assigned': 'clients.view_assigned',
   'account_manager.events.view_assigned': 'events.view_assigned',
-  'account_manager.events.create': 'events.view_assigned',
   'account_manager.events.update': 'events.view_assigned',
   'account_manager.media.view_published': 'media.view_assigned',
   'account_manager.packages.view': 'media.view_assigned',

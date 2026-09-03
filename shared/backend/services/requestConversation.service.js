@@ -66,6 +66,10 @@ function statusLabel(value) {
 function userById(userId) {
   return listRows('users').data.find((user) => same(user.id, userId)) || null;
 }
+function actorLabel(actor) {
+  const user = actor?.name || actor?.email || actor?.username ? actor : userById(actor?.id);
+  return user?.name || user?.email || user?.username || 'System';
+}
 function safeUser(user, memberRole = '') {
   if (!user) return null;
   return {
@@ -172,7 +176,7 @@ export function recordRequestSubmission(requestOrId, actor, previousStatus = 'dr
   if (existing) return { request, conversation, message: existing };
   const timestamp = request.submittedAt || nowIso();
   insertRows('request_status_history', { requestId: request.id, previousStatus: canonicalStatus(previousStatus) === 'new' ? 'draft' : canonicalStatus(previousStatus), newStatus: 'new', changedBy: actor.id, reason: 'Studio request submitted.', createdAt: timestamp });
-  const message = insertRows('request_messages', { conversationId: conversation.id, senderId: null, messageType: 'status_change', body: `${actor.name || actor.email} submitted the request. Status changed from Draft to New at ${new Date(timestamp).toLocaleString('en')}.`, replyToMessageId: null, clientMessageId: eventKey, readBy: [actor.id], metadata: { previousStatus: 'draft', newStatus: 'new', changedBy: actor.id, at: timestamp }, createdAt: timestamp, editedAt: null, deletedAt: null }).data[0];
+  const message = insertRows('request_messages', { conversationId: conversation.id, senderId: null, messageType: 'status_change', body: `${actorLabel(actor)} submitted the request. Status changed from Draft to New at ${new Date(timestamp).toLocaleString('en')}.`, replyToMessageId: null, clientMessageId: eventKey, readBy: [actor.id], metadata: { previousStatus: 'draft', newStatus: 'new', changedBy: actor.id, at: timestamp }, createdAt: timestamp, editedAt: null, deletedAt: null }).data[0];
   publishRequestConversationEvent(request.id, 'request.status_changed', { message: messageDto(message, request.id, actor), metadata: message.metadata });
   return { request, conversation, message };
 }
@@ -342,12 +346,12 @@ export function assignRequestEmployee(actor, requestId, payload = {}, { reassign
   syncLinkedTicketAssignment(updated, employee.id, previousId);
   if (previousStatus !== nextStatus) {
     insertRows('request_status_history', { requestId: request.id, previousStatus, newStatus: nextStatus, changedBy: actor.id, reason: `Assigned to ${employee.name || employee.email}.`, createdAt: timestamp });
-    insertSystemMessage(updated, conversation, actor, 'status_change', `${actor.name || actor.email} changed the request status from ${statusLabel(previousStatus)} to ${statusLabel(nextStatus)} at ${new Date(timestamp).toLocaleString('en')}.`, { previousStatus, newStatus: nextStatus, changedBy: actor.id, at: timestamp });
+    insertSystemMessage(updated, conversation, actor, 'status_change', `${actorLabel(actor)} changed the request status from ${statusLabel(previousStatus)} to ${statusLabel(nextStatus)} at ${new Date(timestamp).toLocaleString('en')}.`, { previousStatus, newStatus: nextStatus, changedBy: actor.id, at: timestamp });
   }
   const previous = previousId ? userById(previousId) : null;
   const body = previous
-    ? `${previous?.name || 'The previous employee'} was replaced by ${employee.name || employee.email}. Reassigned by ${actor.name || actor.email} at ${new Date(timestamp).toLocaleString('en')}.`
-    : `Request assigned to ${employee.name || employee.email} by ${actor.name || actor.email} at ${new Date(timestamp).toLocaleString('en')}.`;
+    ? `${previous?.name || 'The previous employee'} was replaced by ${employee.name || employee.email}. Reassigned by ${actorLabel(actor)} at ${new Date(timestamp).toLocaleString('en')}.`
+    : `Request assigned to ${employee.name || employee.email} by ${actorLabel(actor)} at ${new Date(timestamp).toLocaleString('en')}.`;
   const system = insertSystemMessage(updated, conversation, actor, 'assignment', body, { previousEmployeeId: previousId, employeeId: employee.id, assignedBy: actor.id, at: timestamp });
   notifyMembers(updated, conversation, actor, previousId ? 'STUDIO_REQUEST_REASSIGNED' : 'STUDIO_REQUEST_ASSIGNED', previousId ? 'Studio request reassigned' : 'Studio request assigned', body, system.id);
   if (previousId && !same(previousId, actor.id)) createNotification({ userId: previousId, actorUserId: actor.id, type: 'STUDIO_REQUEST_REASSIGNED', title: 'Studio request reassigned', message: body, resourceType: 'studio_request', resourceId: request.id, actionUrl: `/studio/tasks`, metadata: { messageId: system.id }, eventKey: `STUDIO_REQUEST_REASSIGNED:${request.id}:${system.id}:${previousId}` });
@@ -381,7 +385,7 @@ export function changeRequestStatus(actor, requestId, nextValue, note = '') {
   const updated = updateRows('studio_requests', [{ column: 'id', value: request.id }], { status: next, updatedAt: timestamp, ...(next === 'approved' ? { approvedAt: timestamp, approvedBy: actor.id } : {}), ...(next === 'closed' ? { completedAt: timestamp } : {}) }).data[0];
   updateRows('request_conversations', [{ column: 'id', value: conversation.id }], { updatedAt: timestamp, closedAt: TERMINAL_STATUSES.has(next) ? timestamp : null });
   insertRows('request_status_history', { requestId: request.id, previousStatus: previous, newStatus: next, changedBy: actor.id, reason, createdAt: timestamp });
-  const body = `${actor.name || actor.email} changed the request status from ${statusLabel(previous)} to ${statusLabel(next)} at ${new Date(timestamp).toLocaleString('en')}.${reason ? ` Note: ${reason}` : ''}`;
+  const body = `${actorLabel(actor)} changed the request status from ${statusLabel(previous)} to ${statusLabel(next)} at ${new Date(timestamp).toLocaleString('en')}.${reason ? ` Note: ${reason}` : ''}`;
   const system = insertSystemMessage(updated, conversation, actor, 'status_change', body, { previousStatus: previous, newStatus: next, changedBy: actor.id, reason, at: timestamp });
   if (next === 'closed') publishRequestConversationEvent(request.id, 'request.closed', { messageId: system.id, closedAt: timestamp });
   if (previous === 'closed' && next !== 'closed') publishRequestConversationEvent(request.id, 'request.reopened', { messageId: system.id, reopenedAt: timestamp });

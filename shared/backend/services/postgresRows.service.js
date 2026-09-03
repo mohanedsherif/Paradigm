@@ -23,10 +23,11 @@ const tableNames = new Set([
   'request_conversation_members', 'request_messages', 'request_message_attachments', 'request_status_history', 'package_feedback',
   'photo_update_items', 'photographer_tasks', 'photographer_task_messages', 'photography_categories',
   'photography_deliveries', 'photography_change_requests', 'photography_change_items', 'proposals',
-  'proposal_media_items', 'omi_connections', 'omi_sync_runs', 'meeting_sessions',
+  'proposal_media_items', 'task_attachments', 'omi_connections', 'omi_sync_runs', 'meeting_sessions',
   'meeting_transcript_segments', 'meeting_summaries', 'extracted_requirements',
   'extracted_action_items', 'meeting_reviews', 'meeting_recordings', 'meeting_reports',
-  'proposed_calendar_items', 'client_knowledge', 'integration_audit_logs', 'omi_webhook_events'
+  'proposed_calendar_items', 'client_knowledge', 'integration_audit_logs', 'omi_webhook_events',
+  'account_manager_admin_dashboard_snapshots', 'account_manager_team_performance_snapshots'
 ]);
 
 const rowsByTable = new Map([...tableNames].map((name) => [name, []]));

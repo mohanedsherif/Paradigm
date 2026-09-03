@@ -38,7 +38,7 @@ async function taskAssignmentEmailAllowed(userId) {
   }
 }
 
-async function enqueueTaskAssignmentEmail({ task, assignee, actor, mode, event, client, eventKey, actionUrl }) {
+export async function enqueueTaskAssignmentEmail({ task, assignee, actor, mode, event, client, eventKey, actionUrl }) {
   const recipientId = assignee.id ?? assignee.profileId;
   if (!assignee?.email || !recipientId) return;
   const allowed = await taskAssignmentEmailAllowed(recipientId);
@@ -86,11 +86,11 @@ async function enqueueTaskAssignmentEmail({ task, assignee, actor, mode, event, 
   }
 }
 
-export async function dispatchTaskAssignmentNotification({ task, assignee, actor, mode = 'assigned', event, client }) {
+export async function dispatchTaskAssignmentNotification({ task, assignee, actor, mode = 'assigned', event, client, actionUrl: actionUrlOverride }) {
   if (!assignee) return null;
   const version = assignmentVersion(task);
   const eventKey = `TASK_ASSIGNED:${task.id}:${assignee.id}:${version}`;
-  const actionUrl = taskActionUrl(task.id);
+  const actionUrl = actionUrlOverride || taskActionUrl(task.id);
   const dueDate = formatDueDate(task.dueDate || task.dueAt);
   const actorLabel = actor?.name || actor?.email || 'An admin';
   const title = mode === 'reassigned' ? 'Task Reassigned To You' : 'New Task Assigned';

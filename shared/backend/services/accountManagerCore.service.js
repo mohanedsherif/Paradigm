@@ -1,4 +1,5 @@
-import { insertRows, listRows, updateRows } from './dataStore.service.js';
+import { randomUUID } from 'crypto';
+import { deleteRows, getStorageObject, insertRows, listRows, removeStorageObjects, saveStorageObject, updateRows } from './dataStore.service.js';
 import {
   ACTIVE_TASK_STATUSES,
   COMPLETED_TASK_STATUSES,
@@ -31,6 +32,7 @@ import { embedText } from './clipEmbedding.service.js';
 import { searchMediaByEmbeddingForEventScope } from '../db/repositories/mediaEmbeddings.repository.js';
 import { hybridRank } from './mediaSearchRanking.service.js';
 import { toResult, clampLimit, cleanOptional, cleanDate, cleanIntegerFilter } from './mediaSemanticSearch.service.js';
+import { normalizeStoredImage } from '../utils/storedImage.js';
 
 const REVIEWABLE_PACKAGE_STATUSES = new Set(['published_to_account_manager', 'viewed_by_account_manager', 'republished']);
 
@@ -49,6 +51,9 @@ const REVIEWABLE_PACKAGE_STATUSES = new Set(['published_to_account_manager', 'vi
 
 function nowIso() { return new Date().toISOString(); }
 function text(value, max = 1000) { return String(value ?? '').trim().slice(0, max); }
+function categoryKey(value) {
+  return String(value || '').trim().toLowerCase().replace(/^\d+_/, '').replace(/[_-]+/g, ' ');
+}
 
 function assertAssignableAccountManager(userId) {
   const user = listRows('users', { filters: [{ column: 'id', value: userId }], single: true }).data;
@@ -375,6 +380,95 @@ export function reopenAccountManagerTask(actor, taskId) {
   return safeTaskDto(updated);
 }
 
+const MAX_TASK_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const TASK_ATTACHMENT_MIME_BY_EXTENSION = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint', '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.csv': 'text/csv', '.txt': 'text/plain', '.zip': 'application/zip'
+};
+const TASK_ATTACHMENT_STORAGE_BUCKET = 'account-manager-tasks';
+
+function taskAttachmentExtension(name) {
+  return String(name || '').toLowerCase().match(/\.[^.]+$/)?.[0] || '';
+}
+function safeAttachmentFileName(name) {
+  return text(name, 180).replace(/[\\/:*?"<>|]+/g, '_') || 'attachment';
+}
+function decodeAttachmentBase64(value) {
+  const source = String(value || '');
+  const encoded = source.includes(',') ? source.slice(source.indexOf(',') + 1) : source;
+  if (!encoded || !/^[A-Za-z0-9+/=\r\n]+$/.test(encoded)) throw accountManagerError('INVALID_FILE_CONTENT', 'Attachment content is invalid.', 400);
+  return Buffer.from(encoded, 'base64');
+}
+function taskAttachmentDto(attachment) {
+  return {
+    id: attachment.id,
+    taskId: attachment.taskId,
+    fileName: attachment.fileName,
+    mimeType: attachment.mimeType,
+    sizeBytes: Number(attachment.sizeBytes || 0),
+    uploadedBy: attachment.uploadedBy || null,
+    previewUrl: `/api/account-manager/tasks/${encodeURIComponent(attachment.taskId)}/attachments/${encodeURIComponent(attachment.id)}/preview`,
+    downloadUrl: `/api/account-manager/tasks/${encodeURIComponent(attachment.taskId)}/attachments/${encodeURIComponent(attachment.id)}/download`,
+    createdAt: attachment.createdAt || attachment.created_at
+  };
+}
+
+export function listAccountManagerTaskAttachments(actor, taskId) {
+  const task = assertOwnedTask(actor, taskId);
+  return listRows('task_attachments').data
+    .filter((item) => String(item.taskId) === String(task.id))
+    .sort((left, right) => String(left.createdAt || '').localeCompare(String(right.createdAt || '')))
+    .map(taskAttachmentDto);
+}
+
+export function uploadAccountManagerTaskAttachment(actor, taskId, payload = {}) {
+  const task = assertOwnedTask(actor, taskId);
+  const originalName = safeAttachmentFileName(payload.fileName || payload.name);
+  const ext = taskAttachmentExtension(originalName);
+  const mimeType = TASK_ATTACHMENT_MIME_BY_EXTENSION[ext];
+  if (!mimeType) throw accountManagerError('FILE_TYPE_NOT_ALLOWED', 'This file type is not allowed.', 400);
+  const body = decodeAttachmentBase64(payload.contentBase64 || payload.dataUrl);
+  if (!body.byteLength) throw accountManagerError('FILE_SIZE_INVALID', 'Attachment content is empty.', 400);
+  if (body.byteLength > MAX_TASK_ATTACHMENT_BYTES) throw accountManagerError('FILE_SIZE_INVALID', `Attachments must be no larger than ${MAX_TASK_ATTACHMENT_BYTES / 1024 / 1024} MB.`, 400);
+  const id = randomUUID();
+  saveStorageObject(TASK_ATTACHMENT_STORAGE_BUCKET, id, { dataUrl: `data:${mimeType};base64,${body.toString('base64')}`, contentType: mimeType, name: originalName });
+  const attachment = insertRows('task_attachments', {
+    id,
+    taskId: task.id,
+    uploadedBy: actor.id,
+    fileName: originalName,
+    mimeType,
+    sizeBytes: body.byteLength,
+    createdAt: nowIso()
+  }).data[0];
+  recordAccountManagerAction({ actor, action: 'account_manager.task.attachment_upload', resourceType: 'tasks', resourceId: task.id, next: { attachmentId: id, fileName: originalName }, detail: `Uploaded ${originalName} to task ${task.taskNumber || task.id}.` });
+  return taskAttachmentDto(attachment);
+}
+
+export function getAccountManagerTaskAttachmentContent(actor, taskId, attachmentId) {
+  const task = assertOwnedTask(actor, taskId);
+  const attachment = listRows('task_attachments').data.find((item) => String(item.id) === String(attachmentId) && String(item.taskId) === String(task.id));
+  if (!attachment) throw accountManagerError('ATTACHMENT_NOT_FOUND', 'Attachment not found.', 404);
+  const object = getStorageObject(TASK_ATTACHMENT_STORAGE_BUCKET, attachment.id);
+  const match = /^data:(.+);base64,(.+)$/.exec(object?.dataUrl || '');
+  if (!match) throw accountManagerError('ATTACHMENT_UNAVAILABLE', 'Attachment content is unavailable.', 409);
+  return { body: Buffer.from(match[2], 'base64'), contentType: attachment.mimeType || match[1], fileName: attachment.fileName };
+}
+
+export function deleteAccountManagerTaskAttachment(actor, taskId, attachmentId) {
+  const task = assertOwnedTask(actor, taskId);
+  const attachment = listRows('task_attachments').data.find((item) => String(item.id) === String(attachmentId) && String(item.taskId) === String(task.id));
+  if (!attachment) throw accountManagerError('ATTACHMENT_NOT_FOUND', 'Attachment not found.', 404);
+  removeStorageObjects(TASK_ATTACHMENT_STORAGE_BUCKET, [attachment.id]);
+  deleteRows('task_attachments', [{ column: 'id', value: attachment.id }]);
+  recordAccountManagerAction({ actor, action: 'account_manager.task.attachment_delete', resourceType: 'tasks', resourceId: task.id, previous: { attachmentId: attachment.id, fileName: attachment.fileName }, detail: `Removed ${attachment.fileName} from task ${task.taskNumber || task.id}.` });
+  return { id: attachment.id };
+}
+
 export function listAccountManagerClients(actor, query = {}) {
   const allowed = assignedClientIdSet(actor);
   let clients = listRows('clients').data.filter((client) => allowed.has(String(client.id)));
@@ -392,6 +486,7 @@ export function listAccountManagerClients(actor, query = {}) {
 }
 
 export function createAccountManagerClient(actor, payload = {}) {
+  if (!isAccountManagerSupervisor(actor)) throw accountManagerError('PERMISSION_DENIED', 'Only Account Manager Admins can create clients.', 403);
   const name = text(payload.name, 180);
   if (!name) throw accountManagerError('VALIDATION_FAILED', 'Client name is required.', 400);
   const code = text(payload.clientCode || payload.code || sequence('CL', 'clients', 'clientCode'), 40).toUpperCase();
@@ -401,10 +496,14 @@ export function createAccountManagerClient(actor, payload = {}) {
   const timestamp = nowIso();
   const managerId = isAccountManagerSupervisor(actor) && payload.accountManagerUserId ? payload.accountManagerUserId : actor.id;
   assertAssignableAccountManager(managerId);
+  const logoUrl = normalizeStoredImage(payload.logoUrl ?? payload.logo ?? payload.imageUrl, 'Client image', {
+    createError: (message, status) => accountManagerError('VALIDATION_FAILED', message, status),
+  });
   const client = insertRows('clients', {
     name,
     clientCode: code,
-    logo: text(payload.logo, 500),
+    logoUrl,
+    logo: logoUrl,
     primaryContact: text(payload.primaryContact, 180),
     contactEmail: text(payload.contactEmail, 254).toLowerCase(),
     contactPhone: text(payload.contactPhone, 60),
@@ -428,8 +527,15 @@ export function getAccountManagerClient(actor, clientId) {
 export function updateAccountManagerClient(actor, clientId, payload = {}) {
   const current = assertAssignedClient(actor, clientId);
   const patch = {};
-  for (const [field, max] of [['name', 180], ['logo', 500], ['primaryContact', 180], ['contactEmail', 254], ['contactPhone', 60]]) {
+  for (const [field, max] of [['name', 180], ['primaryContact', 180], ['contactEmail', 254], ['contactPhone', 60]]) {
     if (payload[field] !== undefined) patch[field] = text(payload[field], max);
+  }
+  if (payload.logoUrl !== undefined || payload.logo !== undefined || payload.imageUrl !== undefined) {
+    const logoUrl = normalizeStoredImage(payload.logoUrl ?? payload.logo ?? payload.imageUrl, 'Client image', {
+      createError: (message, status) => accountManagerError('VALIDATION_FAILED', message, status),
+    });
+    patch.logoUrl = logoUrl;
+    patch.logo = logoUrl;
   }
   if (payload.status !== undefined) patch.status = normalizeStatusCode(payload.status);
   if (isAccountManagerSupervisor(actor) && payload.accountManagerUserId !== undefined) {
@@ -476,6 +582,7 @@ export function listAccountManagerEvents(actor, query = {}) {
 }
 
 export function createAccountManagerEvent(actor, payload = {}) {
+  if (!isAccountManagerSupervisor(actor)) throw accountManagerError('PERMISSION_DENIED', 'Only Account Manager Admins can create events.', 403);
   const client = assertAssignedClient(actor, payload.clientId);
   const name = text(payload.name || payload.eventName, 180);
   if (!name) throw accountManagerError('VALIDATION_FAILED', 'Event name is required.', 400);
@@ -664,6 +771,7 @@ export function listAccountManagerMedia(actor, query = {}, {
       aiConfidence: item.aiConfidence ?? null,
       finalCategory,
       reviewStatus,
+      oneDriveFolderUrl: item.oneDriveFolderUrl || event.oneDriveFolderUrl || '',
       thumbnailUrl: `/api/account-manager/media/${encodeURIComponent(String(id))}/thumbnail?size=medium`,
       previewUrl: `/api/account-manager/media/${encodeURIComponent(String(id))}/preview`
     };
@@ -681,8 +789,8 @@ export function listAccountManagerMedia(actor, query = {}, {
   if (query.dateTo) items = items.filter((item) => String(item.eventDate || '').slice(0, 10) <= String(query.dateTo).slice(0, 10));
   if (query.mediaType) items = items.filter((item) => item.mediaType === query.mediaType);
   if (query.category) {
-    const category = text(query.category).toLowerCase();
-    items = items.filter((item) => String(item.finalCategory || '').toLowerCase() === category);
+    const category = categoryKey(text(query.category));
+    items = items.filter((item) => categoryKey(item.finalCategory || '') === category);
   }
   if (query.reviewStatus) {
     // Accepts a comma-separated allow-list because "final/ready" is spelled

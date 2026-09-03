@@ -1,23 +1,17 @@
-import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { ArrowDownRight, ArrowUpRight, Bell, Calendar, CheckCircle2, FilePlus, FileText, MessageCircle, Plus, RefreshCw, Send, UploadCloud, UserPlus } from 'lucide-react';
+import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { accountManagerAdminApi } from '../services/accountManagerAdminApi.js';
-import { AdminPage, AdminResourceState, AdminSection, AdminStatus, AdminSummaryCards, humanize, useAdminResource } from '../components/AccountManagerAdminUi.jsx';
+import { AdminPage, AdminResourceState, AdminSection, humanize, useAdminResource } from '../components/AccountManagerAdminUi.jsx';
 
-const summaryItems = (t, summary = {}) => [
-  ['activeAccountManagers', summary.accountManagers],
-  ['activeClients', summary.activeClients],
-  ['activeEvents', summary.activeEvents],
-  ['activeTasks', summary.activeTasks],
-  ['overdueTasks', summary.overdueTasks, true],
-  ['openStudioRequests', summary.openStudioRequests],
-  ['packagesWaitingReview', summary.packagesWaitingReview],
-  ['openPhotoUpdates', summary.openPhotoUpdates],
-  ['failedUploads', summary.failedUploads, true],
-  ['proposalsInProgress', summary.proposalsInProgress],
-  ['unresolvedFeedback', summary.unresolvedFeedback],
-  ['completedTasks', summary.completedTasks],
-].map(([key, value, urgent]) => ({ label: t(`accountManagerAdmin.labels.${key}`), value, urgent }));
+function RefreshButton({ onRefresh, loading, label = 'Refresh' }) {
+  return (
+    <button type="button" className="icon-button" onClick={onRefresh} disabled={loading} aria-label={label} title={label}>
+      <RefreshCw size={18} strokeWidth={1.75} className={loading ? 'is-spinning' : ''} />
+    </button>
+  );
+}
 
 const fallbackLabels = {
   commandCenter: 'Command center',
@@ -44,50 +38,122 @@ const fallbackLabels = {
   action: 'Action',
   details: 'Details',
   accountManager: 'Account Manager',
+  greetingMorning: 'Good morning',
+  greetingAfternoon: 'Good afternoon',
+  greetingEvening: 'Good evening',
+  dashboardSubtitle: "Here's what needs your attention today.",
+  createRequest: 'Create Request',
+  addEvent: 'Add Event',
+  upcomingEvents: 'Upcoming Events',
+  activeTasks: 'Account Manager Tasks',
+  activeEvents: 'Active Events',
+  activeClients: 'Clients',
+  completedEvents: 'Finished Events',
+  mediaAwaitingReview: 'Media Awaiting Review',
+  pendingApprovals: 'Pending Approvals',
+  fromLastSevenDays: 'from last 7 days',
+  needsYourAttention: 'Needs Your Attention',
+  attentionSubtitle: 'Blockers, overdue items, and capacity issues',
+  requestEventColumn: 'Request / Event',
+  dueColumn: 'Due',
+  reviewNow: 'Review Now',
+  viewRequest: 'View Request',
+  checkProgress: 'Check Progress',
+  openTask: 'Open Task',
+  rebalanceWorkload: 'Rebalance Workload',
+  taskEventOverview: 'Tasks & Events Overview',
+  totalItems: 'Total',
+  overdueTasks: 'Overdue',
+  eventsComingSoon: 'Events Coming Soon',
+  studioTurnaround: 'Account Manager Turnaround (7 Days)',
+  average: 'Average',
+  days: 'days',
+  venue: 'Venue',
+  mediaStatus: 'Media Status',
+  onTrack: 'On Track',
+  atRisk: 'At Risk',
+  planning: 'Planning',
+  activeRequests: 'Active Requests',
+  viewAll: 'View All',
+  noUpcomingEvents: 'No upcoming events in the next 30 days.',
+  noActivity: 'No recent activity yet.',
+  collectingData: 'Collecting data',
+  newTrend: 'New',
+  noChange: 'No change',
+  upcomingEventsTooltip: 'Events in the next 30 days that are not cancelled, archived, or completed.',
+  activeTasksTooltip: 'Active Account Manager department tasks assigned to the team.',
+  activeEventsTooltip: 'Events in the Account Management department that are not completed, cancelled, or archived.',
+  activeClientsTooltip: 'Active clients in the Account Management department scope.',
+  completedEventsTooltip: 'Events in the Account Management department marked completed, approved, or delivered.',
+  openStudioRequestsTooltip: 'Studio requests that are not yet completed, cancelled, or archived.',
+  mediaAwaitingReviewTooltip: 'Uploaded media files not yet approved or marked searchable.',
+  pendingApprovalsTooltip: 'Requests, packages, photo updates, feedback, and proposals waiting on an Account Manager decision.',
+  noTaskEventOverview: 'No tasks or events to show yet.',
+  turnaroundHours: '{{hours}}h',
+  turnaroundDays: '{{days}} days',
+  noCompletedRequests: 'No completed tasks yet.',
+  turnaroundWillAppear: 'Turnaround will appear after the first completed task.',
 };
-
-const fallbackWorkTypes = {
-  activeTasks: 'Tasks',
-  studioRequests: 'Studio',
-  packagesWaitingReview: 'Packages',
-  photoUpdates: 'Photo updates',
-  photographerTasks: 'Photography',
-  proposals: 'Proposals',
-  task: 'Task',
-  studioRequest: 'Studio request',
-  package: 'Package review',
-  photoUpdate: 'Photo update',
-  feedback: 'Feedback',
-  photographerTask: 'Photographer task',
-  upload: 'Upload',
-  proposal: 'Proposal',
-};
-
-const accountManagerProgressColumns = [
-  { key: 'open', title: 'Open', status: 'open', statuses: ['draft', 'open'] },
-  { key: 'assigned', title: 'Assigned', status: 'assigned', statuses: ['assigned'] },
-  { key: 'in_progress', title: 'In Progress', status: 'in_progress', statuses: ['in_progress', 'waiting_for_client', 'waiting_for_photographer', 'waiting_for_studio'] },
-  { key: 'review', title: 'Review', status: 'waiting_for_review', statuses: ['waiting_for_review', 'changes_requested'] },
-  { key: 'blocked', title: 'Blocked', status: 'blocked', statuses: ['blocked', 'overdue'] },
-  { key: 'done', title: 'Done', status: 'completed', statuses: ['completed', 'approved', 'delivered'] },
-];
 
 const adminLabel = (t, key) => t(`accountManagerAdmin.labels.${key}`, { defaultValue: fallbackLabels[key] || key });
-const workTypeLabel = (t, key) => t(`accountManagerAdmin.workTypes.${key}`, { defaultValue: fallbackWorkTypes[key] || key });
 
 function initials(name = '') {
   return String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'AM';
 }
 
-function attentionLabel(type) {
-  return humanize(String(type || 'attention').replace(/^overdue_/, 'overdue '));
+const AVATAR_TONES = ['blue', 'purple', 'green', 'orange', 'red', 'teal'];
+function toneForKey(key = '') {
+  let hash = 0;
+  for (const character of String(key)) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  return AVATAR_TONES[hash % AVATAR_TONES.length];
 }
 
-function attentionAction(type) {
-  const value = String(type || '');
-  if (value.includes('upload')) return 'Retry upload';
-  if (value.includes('manager')) return 'Reassign tasks';
-  return 'Review now';
+const TASK_EVENT_OVERVIEW_ICONS = { activeTasks: FileText, overdueTasks: Bell, eventsComingSoon: Calendar, completedEvents: CheckCircle2 };
+
+function activityVisual(action = '') {
+  const value = String(action).toLowerCase();
+  if (value.includes('upload')) return { Icon: UploadCloud, tone: 'blue' };
+  if (value.includes('comment') || value.includes('feedback') || value.includes('preview')) return { Icon: MessageCircle, tone: 'purple' };
+  if (value.includes('approve') || value.includes('complete')) return { Icon: CheckCircle2, tone: 'green' };
+  if (value.includes('disable') || value.includes('cancel') || value.includes('reject') || value.includes('block')) return { Icon: Bell, tone: 'orange' };
+  if (value.includes('request') || value.includes('create') || value.includes('new')) return { Icon: FilePlus, tone: 'orange' };
+  return { Icon: Bell, tone: 'blue' };
+}
+
+function formatActivityAction(action = '') {
+  const text = String(action).toLowerCase().replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+}
+
+function greetingKey() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'greetingMorning';
+  if (hour < 18) return 'greetingAfternoon';
+  return 'greetingEvening';
+}
+
+function firstName(name = '') {
+  return String(name).trim().split(/\s+/)[0] || '';
+}
+
+function relativeTime(value, t) {
+  const timestamp = Date.parse(value || '');
+  if (!Number.isFinite(timestamp)) return '';
+  const minutes = Math.max(0, Math.round((Date.now() - timestamp) / 60000));
+  if (minutes < 1) return t('accountManagerAdmin.relativeTime.justNow', { defaultValue: 'Just now' });
+  if (minutes < 60) return t('accountManagerAdmin.relativeTime.minutesAgo', { count: minutes, defaultValue: `${minutes} min ago` });
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return t('accountManagerAdmin.relativeTime.hoursAgo', { count: hours, defaultValue: `${hours} hr${hours === 1 ? '' : 's'} ago` });
+  const days = Math.round(hours / 24);
+  return t('accountManagerAdmin.relativeTime.daysAgo', { count: days, defaultValue: `${days} day${days === 1 ? '' : 's'} ago` });
+}
+
+function attentionActionLabel(t, item) {
+  if (item.type === 'overloaded_manager') return adminLabel(t, 'rebalanceWorkload');
+  if (item.priority === 'overdue') return adminLabel(t, 'reviewNow');
+  if (item.type === 'studio_request') return adminLabel(t, 'viewRequest');
+  if (item.type === 'photo_update' || item.type === 'package_review') return adminLabel(t, 'checkProgress');
+  return adminLabel(t, 'openTask');
 }
 
 function formatAdminDate(value, language) {
@@ -101,118 +167,140 @@ function formatAdminNumber(value, language) {
   return new Intl.NumberFormat(language).format(Number(value || 0));
 }
 
-function progressLabel(key) {
-  return humanize(String(key || '').replace(/([a-z])([A-Z])/g, '$1 $2'));
+function Sparkline({ data = [], tone = 'default' }) {
+  // Callers only ever pass 0 or 2+ points (the backend omits history until
+  // there's genuine day-over-day variation to plot) — a single point can't
+  // draw a <polyline>, and we don't fabricate a second one to fake a line.
+  if (data.length < 2) return null;
+  const max = Math.max(...data, 1);
+  const min = Math.min(...data, 0);
+  const range = Math.max(1, max - min);
+  const points = data.map((value, index) => {
+    const x = (index / (data.length - 1)) * 100;
+    const y = 26 - ((value - min) / range) * 22;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  return (
+    <svg className={`admin-sparkline admin-sparkline--${tone}`} viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={points} fill="none" />
+    </svg>
+  );
 }
 
-function progressSignal(key, value) {
-  const score = Number(value || 0);
-  const lowerIsBetter = String(key || '').toLowerCase().includes('overdue');
-  if (lowerIsBetter) {
-    if (score <= 10) return 'healthy';
-    if (score <= 25) return 'watch';
-    return 'risk';
-  }
-  if (score >= 80) return 'healthy';
-  if (score >= 50) return 'watch';
-  return 'risk';
+// Never claims a percentage change that isn't backed by real history:
+// 'collecting' (fewer than 2 snapshots yet), 'new' (was zero, now isn't),
+// 'no_change' (equal), or 'ok' (a real, computed percent).
+function TrendTag({ status, percent }) {
+  const { t } = useTranslation();
+  if (status === 'collecting') return <span className="admin-trend-tag admin-trend-tag--muted">{adminLabel(t, 'collectingData')}</span>;
+  if (status === 'new') return <span className="admin-trend-tag admin-trend-tag--up"><ArrowUpRight size={13} strokeWidth={2.25} aria-hidden="true" /> {adminLabel(t, 'newTrend')}</span>;
+  if (status === 'no_change') return <span className="admin-trend-tag admin-trend-tag--muted">{adminLabel(t, 'noChange')}</span>;
+  const value = Number(percent || 0);
+  const up = value >= 0;
+  const Icon = up ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={`admin-trend-tag admin-trend-tag--${up ? 'up' : 'down'}`}>
+      <Icon size={13} strokeWidth={2.25} aria-hidden="true" /> {Math.abs(value)}% {adminLabel(t, 'fromLastSevenDays')}
+    </span>
+  );
 }
 
-function workloadTone(item = {}) {
-  const state = String(item.state || '').toLowerCase();
-  if (item.overloaded || state.includes('capacity') || Number(item.percent || 0) >= 90) return 'at_capacity';
-  if (state.includes('high') || Number(item.percent || 0) >= 70) return 'high';
-  if (state.includes('normal') || Number(item.percent || 0) >= 35) return 'normal';
-  return 'available';
-}
+const STAT_CARD_DEFS = [
+  { key: 'activeTasks', icon: FileText, tone: 'requests', href: '/account-manager-admin/tasks', tooltipKey: 'activeTasksTooltip' },
+  { key: 'activeEvents', icon: Calendar, tone: 'events', href: '/account-manager-admin/events', tooltipKey: 'activeEventsTooltip' },
+  { key: 'activeClients', icon: UserPlus, tone: 'media', href: '/account-manager-admin/clients', tooltipKey: 'activeClientsTooltip' },
+  { key: 'completedEvents', icon: CheckCircle2, tone: 'approvals', href: '/account-manager-admin/events?status=completed', tooltipKey: 'completedEventsTooltip' },
+];
 
-function taskLane(task = {}) {
-  const status = String(task.status || 'open');
-  return accountManagerProgressColumns.find((column) => column.statuses.includes(status))?.key || 'open';
-}
-
-function boardFromTasks(tasks = []) {
-  const board = Object.fromEntries(accountManagerProgressColumns.map((column) => [column.key, []]));
-  tasks.forEach((task) => {
-    board[taskLane(task)].push(task);
-  });
-  return board;
-}
-
-function CommandStat({ label, value, detail, tone = 'default' }) {
-  return <article className={`admin-command-stat admin-command-stat--${tone}`}><i aria-hidden="true" /><span>{label}</span><strong>{value ?? 0}</strong>{detail ? <small>{detail}</small> : null}</article>;
-}
-
-function BrandOperationsBoard({ brands = [] }) {
+function StatCardsRow({ stats = {} }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  if (!brands.length) {
-    return <section className="admin-brand-section"><header><div><h3>{adminLabel(t, 'brandOperations')}</h3><p>{adminLabel(t, 'noBrandOperations')}</p></div></header></section>;
-  }
   return (
-    <section className="admin-brand-section">
-      <header>
-        <div><h3>{adminLabel(t, 'brandOperations')}</h3><p>{adminLabel(t, 'brandOperationsDescription')}</p></div>
-        <button type="button" className="secondary-button" onClick={() => navigate('/account-manager-admin/clients')}>{adminLabel(t, 'viewAllBrands')}</button>
-      </header>
-      <div className="admin-brand-grid">
-        {brands.slice(0, 8).map((brand) => (
-          <article className={`admin-brand-card admin-brand-card--${brand.riskLevel}`} key={brand.id}>
-            <header>
-              <div>
-                <span className="eyebrow">{adminLabel(t, 'brand')}</span>
-                <h3>{brand.name}</h3>
-              </div>
-              <button type="button" className="text-button" onClick={() => navigate(brand.href)}>{t('accountManagerAdmin.actions.view')}</button>
-            </header>
-            <div className="admin-brand-card__status">
-              <AdminStatus value={brand.riskLevel} />
-              <span>{adminLabel(t, 'nextDeadline')}: {formatAdminDate(brand.nextDeadline, i18n.language)}</span>
+    <section className="admin-stat-grid" aria-label={adminLabel(t, 'commandCenter')}>
+      {STAT_CARD_DEFS.map((def) => {
+        const stat = stats[def.key] || {};
+        const Icon = def.icon;
+        return (
+          <button type="button" className={`admin-stat-card admin-stat-card--${def.tone}`} key={def.key} onClick={() => navigate(def.href)} title={adminLabel(t, def.tooltipKey)}>
+            <div className="admin-stat-card__head">
+              <span className="admin-stat-card__icon"><Icon size={18} strokeWidth={1.9} aria-hidden="true" /></span>
+              <span className="admin-stat-card__label">{adminLabel(t, def.key)}</span>
             </div>
-            <div className="admin-brand-card__owner">
-              <span>{brand.owner?.initials || 'AM'}</span>
-              <div><strong>{brand.owner?.name || adminLabel(t, 'unassigned')}</strong><small>{adminLabel(t, 'owner')}</small></div>
+            <strong className="admin-stat-card__value">{formatAdminNumber(stat.value, i18n.language)}</strong>
+            <div className="admin-stat-card__foot">
+              <TrendTag status={stat.status} percent={stat.percent} />
+              <Sparkline data={stat.history} tone={def.tone} />
             </div>
-            <dl className="admin-brand-card__metrics">
-              <div><dt>{t('accountManagerAdmin.labels.activeEvents')}</dt><dd>{brand.activeEvents}</dd></div>
-              <div><dt>{adminLabel(t, 'openWork')}</dt><dd>{brand.openWorkCount}</dd></div>
-              <div><dt>{adminLabel(t, 'blockers')}</dt><dd>{(brand.counts?.overdueTasks || 0) + (brand.counts?.failedUploads || 0) + (brand.counts?.unresolvedFeedback || 0)}</dd></div>
-            </dl>
-            <div className="admin-brand-card__chips" aria-label={adminLabel(t, 'workTypes')}>
-              {['activeTasks', 'studioRequests', 'packagesWaitingReview', 'photoUpdates', 'photographerTasks', 'proposals'].map((key) => brand.counts?.[key] ? <span key={key}>{workTypeLabel(t, key)} <strong>{brand.counts[key]}</strong></span> : null)}
-            </div>
-            <ul className="admin-brand-card__work">
-              {(brand.currentWork || []).slice(0, 3).map((item) => (
-                <li key={`${item.type}-${item.id}`}>
-                  <button type="button" onClick={() => navigate(item.href)}>
-                    <strong>{item.title}</strong>
-                    <span>{workTypeLabel(t, item.type)} · {formatAdminDate(item.deadline, i18n.language)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </article>
-        ))}
-      </div>
+          </button>
+        );
+      })}
     </section>
   );
 }
 
-function AttentionBoard({ items = [] }) {
+function DashboardHeader({ onRefresh, loading }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const navigate = useNavigate();
   return (
+    <header className="admin-dash-header">
+      <div className="admin-dash-header__greeting">
+        <h2>{adminLabel(t, greetingKey())}{firstName(user?.name) ? `, ${firstName(user.name)}` : ''}</h2>
+        <p>{adminLabel(t, 'dashboardSubtitle')}</p>
+      </div>
+      <div className="admin-dash-header__actions">
+        <RefreshButton onRefresh={onRefresh} loading={loading} label="Refresh dashboard" />
+        <button type="button" className="secondary-button" onClick={() => navigate('/account-manager-admin/assignments')}><Plus size={16} strokeWidth={2.25} aria-hidden="true" /> {adminLabel(t, 'addEvent')}</button>
+        <button type="button" className="primary-button" onClick={() => navigate('/account-manager-admin/studio-requests')}><Plus size={16} strokeWidth={2.25} aria-hidden="true" /> {adminLabel(t, 'createRequest')}</button>
+      </div>
+    </header>
+  );
+}
+
+function PriorityPill({ priority }) {
+  return <span className={`admin-priority-pill admin-priority-pill--${priority || 'normal'}`}>{humanize(priority)}</span>;
+}
+
+function MediaStatusPill({ value }) {
+  const { t } = useTranslation();
+  const key = { on_track: 'onTrack', at_risk: 'atRisk', planning: 'planning' }[value] || 'onTrack';
+  return <span className={`admin-media-status-pill admin-media-status-pill--${value || 'on_track'}`}>{adminLabel(t, key)}</span>;
+}
+
+const ATTENTION_PREVIEW_LIMIT = 7;
+
+function AttentionBoard({ items = [] }) {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const visible = items.slice(0, ATTENTION_PREVIEW_LIMIT);
+  return (
     <section className="admin-dashboard-panel admin-attention-panel">
-      <header><div><h3>{t('accountManagerAdmin.labels.attention')}</h3><p>Blockers, overdue items, and capacity issues</p></div></header>
+      <header>
+        <div>
+          <h3>{adminLabel(t, 'needsYourAttention')}{items.length ? <span className="admin-panel-count">{items.length}</span> : null}</h3>
+          <p>{adminLabel(t, 'attentionSubtitle')}</p>
+        </div>
+        {items.length > ATTENTION_PREVIEW_LIMIT ? <button type="button" className="text-button" onClick={() => navigate('/account-manager-admin/team-performance')}>{adminLabel(t, 'viewAll')}</button> : null}
+      </header>
       {!items.length ? <p className="admin-panel-empty">{t('accountManagerAdmin.labels.noAttention')}</p> : (
-        <div className="admin-attention-table">
-          <div className="admin-attention-row admin-attention-row--head"><span>{t('accountManagerAdmin.labels.priority')}</span><span>{t('accountManagerAdmin.labels.title')}</span><span>{adminLabel(t, 'action')}</span></div>
-          {items.slice(0, 5).map((item, index) => (
-            <button className="admin-attention-row" type="button" key={`${item.type}-${item.title}-${index}`} onClick={() => navigate(item.href)}>
-              <span><em className={`admin-risk-token admin-risk-token--${String(item.type).includes('upload') ? 'danger' : String(item.type).includes('manager') ? 'warn' : 'danger'}`}>{attentionLabel(item.type)}</em></span>
-              <strong>{item.title}</strong>
-              <span>{attentionAction(item.type)} {'->'}</span>
-            </button>
+        <div className="admin-attention-table admin-attention-table--detailed">
+          <div className="admin-attention-row admin-attention-row--head admin-attention-row--detailed">
+            <span>{t('accountManagerAdmin.labels.priority')}</span>
+            <span>{adminLabel(t, 'requestEventColumn')}</span>
+            <span>{t('accountManagerAdmin.labels.client')}</span>
+            <span>{t('accountManagerAdmin.labels.assignee')}</span>
+            <span>{adminLabel(t, 'dueColumn')}</span>
+            <span />
+          </div>
+          {visible.map((item, index) => (
+            <div className="admin-attention-row admin-attention-row--detailed" key={`${item.type}-${item.href}-${index}`}>
+              <span><PriorityPill priority={item.priority} /></span>
+              <span className="admin-attention-row__title"><strong>{item.title}</strong><small>{item.reason || humanize(item.type)}</small></span>
+              <span className="admin-attention-row__person">{item.clientName && item.clientName !== '—' ? <span className={`admin-client-dot admin-client-dot--${toneForKey(item.clientName)}`}>{initials(item.clientName)}</span> : null}{item.clientName || '—'}</span>
+              <span className="admin-attention-row__person">{item.assigneeName && item.assigneeName !== '—' ? <span className={`admin-person-dot admin-person-dot--${toneForKey(item.assigneeName)}`}>{initials(item.assigneeName)}</span> : null}{item.assigneeName || '—'}</span>
+              <span className={item.priority === 'overdue' ? 'admin-attention-row__due--overdue' : ''}>{formatAdminDate(item.due, i18n.language)}</span>
+              <span><button type="button" className={`admin-attention-row__action admin-attention-row__action--${item.priority === 'overdue' ? 'overdue' : 'default'}`} onClick={() => navigate(item.href)}>{attentionActionLabel(t, item)}</button></span>
+            </div>
           ))}
         </div>
       )}
@@ -225,17 +313,25 @@ function TeamWorkloadBoard({ team = [] }) {
   const navigate = useNavigate();
   return (
     <section className="admin-dashboard-panel admin-team-load-panel">
-      <header><div><h3>{t('accountManagerAdmin.labels.teamWorkload')}</h3><p>Current capacity and task distribution</p></div></header>
-      <div className="admin-team-load-list">
-        {team.slice(0, 4).map((member) => (
+      <header>
+        <div><h3>{t('accountManagerAdmin.labels.teamWorkload')}</h3><p>{adminLabel(t, 'activeRequests')} and capacity</p></div>
+        <button type="button" className="text-button" onClick={() => navigate('/account-manager-admin/team-performance')}>{adminLabel(t, 'viewAll')}</button>
+      </header>
+      <div className="admin-team-load-list admin-team-load-list--metrics">
+        <div className="admin-team-load-list__head">
+          <span />
+          <span>{adminLabel(t, 'activeRequests')}</span>
+          <span>{t('accountManagerAdmin.labels.capacity')}</span>
+        </div>
+        {team.slice(0, 5).map((member) => (
           <button className={`admin-team-load-row admin-team-load-row--${member.state}`} type="button" key={member.id} onClick={() => navigate(`/account-manager-admin/team/${member.id}`)}>
             <div className="admin-team-load-row__top">
-              <span className="admin-person-dot">{member.initials || initials(member.name)}</span>
+              <span className={`admin-person-dot admin-person-dot--${toneForKey(member.name)}`}>{member.initials || initials(member.name)}</span>
               <div><strong>{member.name}</strong><small>{adminLabel(t, 'accountManager')}</small></div>
-              <em>{t(`accountManagerAdmin.workload.${member.state}`)}</em>
+              <span className="admin-team-load-row__requests">{member.activeTasks ?? 0}</span>
+              <span className="admin-team-load-row__percent">{member.capacityConfigured ? `${member.percent}%` : '—'}</span>
             </div>
             <div className="admin-load-bar"><i style={{ width: `${Math.min(100, member.percent || 0)}%` }} /></div>
-            <div className="admin-team-load-row__meta"><span><strong>{member.activeTasks}</strong> active</span><span><strong>{member.overdueTasks}</strong> overdue</span><span>{member.percent || 0}%</span></div>
           </button>
         ))}
       </div>
@@ -244,322 +340,215 @@ function TeamWorkloadBoard({ team = [] }) {
 }
 
 function RecentActivityBoard({ rows = [] }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
   return (
-    <section className="admin-dashboard-panel admin-recent-panel">
-        <header><div><h3>{adminLabel(t, 'recentActivity')}</h3><p>{adminLabel(t, 'recentActivityDescription')}</p></div><a href="/account-manager-admin/activity">View all logs {'->'}</a></header>
-      <div className="admin-recent-table">
-        <div className="admin-recent-row admin-recent-row--head"><span>{adminLabel(t, 'accountManager')}</span><span>{adminLabel(t, 'action')}</span><span>{adminLabel(t, 'details')}</span><span>Date</span></div>
-        {rows.slice(0, 6).map((item, index) => (
-          <div className="admin-recent-row" key={item.id || index}>
-            <span><i className="admin-person-dot">{initials(item.actorName)}</i><strong>{item.actorName || 'System'}</strong></span>
-            <span><em>{humanize(item.action)}</em></span>
-            <span>{item.detail || item.resource || '-'}</span>
-            <span>{formatAdminDate(item.createdAt, i18n.language)}</span>
+    <section className="admin-dashboard-panel admin-recent-panel admin-recent-panel--feed">
+      <header>
+        <div><h3>{adminLabel(t, 'recentActivity')}</h3></div>
+        <button type="button" className="text-button" onClick={() => navigate('/account-manager-admin/activity')}>{adminLabel(t, 'viewAll')}</button>
+      </header>
+      {!rows.length ? <p className="admin-panel-empty">{adminLabel(t, 'noActivity')}</p> : (
+        <ul className="admin-recent-feed">
+          {rows.slice(0, 7).map((item, index) => {
+            const { Icon, tone } = activityVisual(item.action);
+            return (
+              <li key={item.id || index}>
+                <span className={`admin-activity-dot admin-activity-dot--${tone}`}><Icon size={15} strokeWidth={2} aria-hidden="true" /></span>
+                <div>
+                  <p><strong>{item.actorName || 'System'}</strong> {formatActivityAction(item.action)}{item.detail ? <span className="admin-recent-feed__detail"> — {item.detail}</span> : null}</p>
+                  <time>{relativeTime(item.createdAt, t)}</time>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const TASK_EVENT_OVERVIEW_HREFS = {
+  activeTasks: '/account-manager-admin/tasks',
+  overdueTasks: '/account-manager-admin/tasks?status=overdue',
+  eventsComingSoon: '/account-manager-admin/events?status=upcoming',
+  completedEvents: '/account-manager-admin/events?status=completed',
+};
+
+function TaskEventOverviewBoard({ overview }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const stages = overview?.stages || [];
+  const total = overview?.total ?? 0;
+  return (
+    <section className="admin-dashboard-panel admin-pipeline-panel">
+      <header><div><h3>{adminLabel(t, 'taskEventOverview')}</h3></div></header>
+      {!total ? <p className="admin-panel-empty">{adminLabel(t, 'noTaskEventOverview')}</p> : (
+        <>
+          <div className="admin-pipeline admin-pipeline--quad">
+            {stages.map((stage) => {
+              const Icon = TASK_EVENT_OVERVIEW_ICONS[stage.key] || Send;
+              return (
+                <button
+                  type="button"
+                  className={`admin-pipeline__stage admin-pipeline__stage--${stage.key}`}
+                  key={stage.key}
+                  onClick={() => navigate(TASK_EVENT_OVERVIEW_HREFS[stage.key] || '/account-manager-admin/tasks')}
+                >
+                  <span className="admin-pipeline__stage-icon"><Icon size={16} strokeWidth={2} aria-hidden="true" /></span>
+                  <strong>{stage.count}</strong>
+                  <span>{adminLabel(t, stage.key)}</span>
+                  <small>{stage.percent}%</small>
+                </button>
+              );
+            })}
           </div>
-        ))}
+          <footer className="admin-pipeline__footer">
+            <span>{adminLabel(t, 'totalItems')}: <strong>{total}</strong></span>
+            <TrendTag status={overview?.status} percent={overview?.percent} />
+          </footer>
+        </>
+      )}
+    </section>
+  );
+}
+
+function formatTurnaroundDuration(averageDays, t) {
+  const hours = averageDays * 24;
+  return hours < 48
+    ? adminLabel(t, 'turnaroundHours').replace('{{hours}}', Math.round(hours))
+    : adminLabel(t, 'turnaroundDays').replace('{{days}}', Math.round(averageDays * 10) / 10);
+}
+
+function TurnaroundChart({ turnaround }) {
+  const { t, i18n } = useTranslation();
+  const days = turnaround?.days || [];
+  const hasData = Boolean(turnaround?.hasData);
+  const rawMax = Math.max(1, ...days.map((day) => day.averageDays ?? 0));
+  const axisMax = Math.max(1, Math.ceil(rawMax + 1));
+  const points = days.map((day, index) => ({
+    x: days.length > 1 ? (index / (days.length - 1)) * 100 : 50,
+    y: 100 - ((day.averageDays ?? 0) / axisMax) * 100,
+    hasValue: day.averageDays !== null,
+  }));
+  const knownPoints = points.filter((point) => point.hasValue);
+  const linePoints = knownPoints.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
+  const areaPoints = knownPoints.length ? `0,100 ${linePoints} 100,100` : '';
+  // Capped tick count so a large axisMax (e.g. a 40+ day turnaround) doesn't
+  // render one label per integer day and blow out the chart's height. Never
+  // exceeds axisMax so evenly-spaced ticks can't round to duplicate values.
+  const axisTickCount = Math.max(1, Math.min(5, axisMax));
+  const axisTicks = Array.from({ length: axisTickCount + 1 }, (_, index) => Math.round((axisMax * (axisTickCount - index)) / axisTickCount));
+  return (
+    <section className="admin-dashboard-panel admin-turnaround-panel">
+      <header>
+        <div><h3>{adminLabel(t, 'studioTurnaround')}</h3></div>
+        {hasData ? (
+          <div className="admin-turnaround-panel__average" title={t('accountManagerAdmin.labels.turnaroundTooltip', { count: turnaround.completedCount, defaultValue: `${turnaround.completedCount} completed requests` })}>
+            <span>{adminLabel(t, 'average')}</span><strong>{formatTurnaroundDuration(turnaround.averageDays, t)}</strong>
+          </div>
+        ) : null}
+      </header>
+      {!hasData ? (
+        <div className="admin-panel-empty admin-turnaround-empty">
+          <p>{adminLabel(t, 'noCompletedRequests')}</p>
+          <small>{adminLabel(t, 'turnaroundWillAppear')}</small>
+        </div>
+      ) : (
+      <div className="admin-turnaround-chart">
+        <div className="admin-turnaround-chart__body">
+          <div className="admin-turnaround-chart__axis">
+            {axisTicks.map((tick) => <span key={tick}>{tick}</span>)}
+          </div>
+          <div className="admin-turnaround-chart__plot">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              {axisTicks.map((tick) => (
+                <line key={tick} className="admin-turnaround-chart__grid" x1="0" x2="100" y1={100 - (tick / axisMax) * 100} y2={100 - (tick / axisMax) * 100} />
+              ))}
+              {areaPoints ? <polygon className="admin-turnaround-chart__area" points={areaPoints} /> : null}
+              {linePoints ? <polyline className="admin-turnaround-chart__line" points={linePoints} fill="none" /> : null}
+            </svg>
+            <div className="admin-turnaround-chart__dots">
+              {knownPoints.map((point, index) => <span key={index} className="admin-turnaround-chart__dot" style={{ left: `${point.x}%`, top: `${point.y}%` }} />)}
+            </div>
+          </div>
+        </div>
+        <div className="admin-turnaround-chart__labels">
+          <span className="admin-turnaround-chart__axis-spacer" aria-hidden="true" />
+          {days.map((day) => <span key={day.date}>{new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric' }).format(new Date(day.date))}</span>)}
+        </div>
       </div>
+      )}
+    </section>
+  );
+}
+
+function UpcomingEventsBoard({ events = [] }) {
+  const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <section className="admin-dashboard-panel admin-events-panel">
+      <header>
+        <div><h3>{adminLabel(t, 'upcomingEvents')}</h3></div>
+        <button type="button" className="text-button" onClick={() => navigate('/account-manager-admin/events')}>{adminLabel(t, 'viewAll')}</button>
+      </header>
+      {!events.length ? <p className="admin-panel-empty">{adminLabel(t, 'noUpcomingEvents')}</p> : (
+        <div className="portal-table-wrap admin-events-table-wrap">
+          <table className="portal-table admin-events-table">
+            <thead>
+              <tr>
+                <th>{t('accountManagerAdmin.labels.client')}</th>
+                <th>{t('accountManagerAdmin.labels.event')}</th>
+                <th>Date</th>
+                <th>{adminLabel(t, 'venue')}</th>
+                <th>{adminLabel(t, 'owner')}</th>
+                <th>{adminLabel(t, 'mediaStatus')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {events.map((event) => (
+                <tr key={event.id} onClick={() => navigate(`/account-manager-admin/events/${event.id}`)}>
+                  <td><span className="admin-attention-row__person">{event.clientName ? <span className={`admin-client-dot admin-client-dot--${toneForKey(event.clientName)}`}>{initials(event.clientName)}</span> : null}{event.clientName || '—'}</span></td>
+                  <td><strong>{event.name}</strong></td>
+                  <td>{formatAdminDate(event.startDate, i18n.language)}</td>
+                  <td>{event.venue || event.location || '—'}</td>
+                  <td><span className="admin-attention-row__person">{event.accountManagerName ? <span className={`admin-person-dot admin-person-dot--${toneForKey(event.accountManagerName)}`}>{initials(event.accountManagerName)}</span> : null}{event.accountManagerName || adminLabel(t, 'unassigned')}</span></td>
+                  <td><MediaStatusPill value={event.mediaStatus} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
 
 export function AccountManagerAdminDashboardPage() {
-  const { t } = useTranslation();
   const resource = useAdminResource(() => accountManagerAdminApi.dashboard({ forceRefresh: true }), 'admin-dashboard');
-  const cockpit = useMemo(() => {
-    const brands = resource.data?.brandOperations || [];
-    const atRiskBrands = brands.filter((brand) => ['critical', 'watch'].includes(brand.riskLevel)).length;
-    const openBrandWork = brands.reduce((sum, brand) => sum + Number(brand.openWorkCount || 0), 0);
-    const loadedTeam = (resource.data?.teamWorkload || []).filter((member) => ['high', 'at_capacity'].includes(member.state)).length;
-    return { brands, atRiskBrands, openBrandWork, loadedTeam };
-  }, [resource.data]);
-
   return (
-    <AdminPage title={t('accountManagerAdmin.pages.dashboard')} description={t('accountManagerAdmin.descriptions.dashboard')}>
-      <AdminResourceState resource={resource}>
-        {resource.data ? <>
-          <section className="admin-command-grid" aria-label={adminLabel(t, 'commandCenter')}>
-            <CommandStat label={adminLabel(t, 'brandsWorking')} value={cockpit.brands.length} detail={t('accountManagerAdmin.labels.openWorkDetail', { count: cockpit.openBrandWork, defaultValue: `${cockpit.openBrandWork} open work items` })} tone="brand" />
-            <CommandStat label={adminLabel(t, 'brandsAtRisk')} value={cockpit.atRiskBrands} detail={adminLabel(t, 'needsDecision')} tone={cockpit.atRiskBrands ? 'risk' : 'good'} />
-            <CommandStat label={adminLabel(t, 'loadedManagers')} value={cockpit.loadedTeam} detail={adminLabel(t, 'capacityWatch')} tone={cockpit.loadedTeam ? 'watch' : 'good'} />
-            <CommandStat label={adminLabel(t, 'deliveryBlockers')} value={(resource.data.summary.overdueTasks || 0) + (resource.data.summary.failedUploads || 0) + (resource.data.summary.unresolvedFeedback || 0)} detail={adminLabel(t, 'overdueUploadsFeedback')} tone="risk" />
-          </section>
-          <AdminSummaryCards items={summaryItems(t, resource.data.summary)} />
-          <BrandOperationsBoard brands={cockpit.brands} />
-          <div className="admin-dashboard-grid">
-            <AttentionBoard items={resource.data.attention || []} />
-            <TeamWorkloadBoard team={resource.data.teamWorkload || []} />
-          </div>
-          <RecentActivityBoard rows={resource.data.recentActivity || []} />
-        </> : null}
-      </AdminResourceState>
-    </AdminPage>
-  );
-}
-
-export function AccountManagerAdminProgressPage() {
-  const { t, i18n } = useTranslation();
-  const [operationsView, setOperationsView] = useState('board');
-  const [draggingTaskId, setDraggingTaskId] = useState(null);
-  const [moveError, setMoveError] = useState('');
-  const resource = useAdminResource(() => accountManagerAdminApi.progress({}), 'admin-progress');
-  const taskResource = useAdminResource(() => accountManagerAdminApi.tasks({ view: 'all', pageSize: 100 }), 'admin-progress-tasks');
-  const data = resource.data || {};
-  const summary = data.summary || {};
-  const performance = data.performance || {};
-  const teamWorkload = Array.isArray(data.teamWorkload) ? data.teamWorkload : [];
-  const tasks = Array.isArray(taskResource.data?.items) ? taskResource.data.items : [];
-  const taskBoard = useMemo(() => boardFromTasks(tasks), [tasks]);
-  const totalTasks = Number(summary.activeTasks || 0) + Number(summary.completedTasks || 0);
-  const busiestManager = [...teamWorkload].sort((a, b) => Number(b.activeTasks || 0) - Number(a.activeTasks || 0))[0];
-  const needsAttention = [...teamWorkload].sort((a, b) => Number(b.overdueTasks || 0) - Number(a.overdueTasks || 0))[0];
-
-  async function moveTaskToColumn(taskId, column) {
-    const task = tasks.find((item) => String(item.id) === String(taskId));
-    if (!task || task.status === column.status) return;
-    setMoveError('');
-    const result = await accountManagerAdminApi.updateTask(task.id, {
-      status: column.status,
-      progress: column.status === 'completed' ? 100 : task.progress,
-      reason: `Moved to ${column.title} from progress board.`,
-    }).catch((error) => {
-      setMoveError(error?.message || String(error));
-      return null;
-    });
-    if (result) {
-      resource.retry();
-      taskResource.retry();
-    }
-  }
-
-  return (
-    <AdminPage title={t('accountManagerAdmin.pages.progress')} description={t('accountManagerAdmin.descriptions.progress')}>
+    <section className="portal-page account-manager-admin-page admin-dash">
+      <DashboardHeader onRefresh={resource.retry} loading={resource.loading} />
       <AdminResourceState resource={resource}>
         {resource.data ? (
-          <div className="studio-workspace account-manager-admin-progress-studio">
-            <section className="portal-panel studio-progress-hero">
-              <div>
-                <p className="eyebrow">Department Progress</p>
-                <h3>{t('accountManagerAdmin.pages.progress')}</h3>
-                <p className="studio-muted">{t('accountManagerAdmin.descriptions.progress')}</p>
-              </div>
-              <div className="studio-progress-hero__stats">
-                <article className="portal-card">
-                  <span>Most Active</span>
-                  <strong>{busiestManager?.name || 'No activity yet'}</strong>
-                  <p>{busiestManager ? `${formatAdminNumber(busiestManager.activeTasks, i18n.language)} active tasks / ${busiestManager.percent}% capacity` : 'No active manager workload.'}</p>
-                </article>
-                <article className="portal-card">
-                  <span>Completion Rate</span>
-                  <strong>{performance.taskCompletionRate ?? 0}%</strong>
-                  <p>{formatAdminNumber(summary.completedTasks, i18n.language)} completed of {formatAdminNumber(totalTasks, i18n.language)} tracked tasks.</p>
-                </article>
-                <article className="portal-card">
-                  <span>Needs Attention</span>
-                  <strong>{Number(summary.overdueTasks || 0) ? needsAttention?.name || 'Delivery risk' : 'No blockers'}</strong>
-                  <p>{formatAdminNumber(summary.overdueTasks, i18n.language)} overdue tasks and {formatAdminNumber(summary.failedUploads, i18n.language)} failed uploads.</p>
-                </article>
-              </div>
-            </section>
-
-            <AdminSummaryCards items={summaryItems(t, summary)} />
-
-            <div className="portal-card-grid studio-progress-split">
-              <article className="portal-panel">
-                <div className="studio-drawer__header">
-                  <div>
-                    <p className="eyebrow">Team</p>
-                    <h3>{t('accountManagerAdmin.labels.teamWorkload')}</h3>
-                  </div>
-                </div>
-                <div className="admin-team-load-list">
-                  {teamWorkload.map((member) => {
-                    const tone = workloadTone(member);
-                    return (
-                      <article className={`admin-team-load-row admin-team-load-row--${tone}`} key={member.id || member.name}>
-                        <div className="admin-team-load-row__top">
-                          <span className="admin-person-dot">{initials(member.name)}</span>
-                          <div><strong>{member.name}</strong><small>{humanize(member.state)}</small></div>
-                          <em>{member.percent ?? 0}%</em>
-                        </div>
-                        <div className="admin-load-bar"><i style={{ width: `${Math.max(0, Math.min(100, Number(member.percent || 0)))}%` }} /></div>
-                        <div className="admin-team-load-row__meta">
-                          <span><strong>{formatAdminNumber(member.activeTasks, i18n.language)}</strong> active</span>
-                          <span><strong>{formatAdminNumber(member.overdueTasks, i18n.language)}</strong> overdue</span>
-                          <span>{formatAdminNumber(member.activeClients, i18n.language)} clients</span>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </article>
-
-              <article className="portal-panel">
-                <div className="studio-drawer__header">
-                  <div>
-                    <p className="eyebrow">Delivery Tracking</p>
-                    <h3>Performance Health</h3>
-                  </div>
-                </div>
-                <div className="portal-card-grid studio-progress-cards">
-                  {Object.entries(performance).map(([key, value]) => (
-                    <article className="portal-card" key={key}>
-                      <span>{progressLabel(key)}</span>
-                      <strong>{value}%</strong>
-                    </article>
-                  ))}
-                  <article className="portal-card">
-                    <span>Open studio requests</span>
-                    <strong>{formatAdminNumber(summary.openStudioRequests, i18n.language)}</strong>
-                  </article>
-                </div>
-                <div className="studio-progress-deadline-list">
-                  {[
-                    ['Overdue tasks', summary.overdueTasks, 'overdue'],
-                    ['Packages waiting review', summary.packagesWaitingReview, 'waiting_for_review'],
-                    ['Photo-update requests', summary.openPhotoUpdates, 'open'],
-                    ['Upload failures', summary.failedUploads, 'failed'],
-                  ].map(([label, value, state]) => (
-                    <div className="studio-progress-deadline-list__item" key={label}>
-                      <div>
-                        <strong>{label}</strong>
-                        <span>{formatAdminNumber(value, i18n.language)} current items</span>
-                      </div>
-                      <AdminStatus value={state} />
-                    </div>
-                  ))}
-                </div>
-              </article>
+          <div className="admin-dash-body">
+            <StatCardsRow stats={resource.data.stats || {}} />
+            <div className="admin-dash-grid">
+              <AttentionBoard items={resource.data.attention || []} />
+              <RecentActivityBoard rows={resource.data.recentActivity || []} />
             </div>
-
-            <section className="portal-panel">
-              <div className="studio-drawer__header">
-                <div>
-                  <p className="eyebrow">Operations Board</p>
-                  <h3>Task Workflow</h3>
-                  <span className="studio-muted">Drag account-manager tasks between lanes to update status.</span>
-                </div>
-                <div className="studio-view-toggle" role="tablist" aria-label="Progress view">
-                  <button type="button" className={operationsView === 'board' ? 'primary-button' : ''} onClick={() => setOperationsView('board')}>Board</button>
-                  <button type="button" className={operationsView === 'table' ? 'primary-button' : ''} onClick={() => setOperationsView('table')}>Table</button>
-                </div>
-              </div>
-              {moveError ? <p className="message--warning" role="status">{moveError}</p> : null}
-              {taskResource.loading ? <p className="studio-muted">Loading tasks...</p> : null}
-              {taskResource.error ? <p className="message--warning" role="status">{taskResource.error}</p> : null}
-
-              {operationsView === 'board' ? (
-                <div className="studio-kanban account-manager-admin-progress-board">
-                  {accountManagerProgressColumns.map((column) => (
-                    <section
-                      className="studio-kanban__column"
-                      key={column.key}
-                      onDragOver={(event) => event.preventDefault()}
-                      onDrop={async (event) => {
-                        event.preventDefault();
-                        const taskId = event.dataTransfer.getData('text/plain') || draggingTaskId;
-                        setDraggingTaskId(null);
-                        if (taskId) await moveTaskToColumn(taskId, column);
-                      }}
-                    >
-                      <header className="studio-kanban__column-header">
-                        <div><span>{column.title}</span><strong>{taskBoard[column.key]?.length || 0}</strong></div>
-                      </header>
-                      <div className="studio-kanban__cards">
-                        {(taskBoard[column.key] || []).map((task) => (
-                          <article
-                            className="studio-kanban-card"
-                            draggable
-                            key={task.id}
-                            onDragStart={(event) => {
-                              setDraggingTaskId(String(task.id));
-                              event.dataTransfer.setData('text/plain', String(task.id));
-                            }}
-                            onDragEnd={() => setDraggingTaskId(null)}
-                          >
-                            <div className="studio-kanban-card__header">
-                              <strong>{task.title}</strong>
-                              <AdminStatus value={task.status} />
-                            </div>
-                            <div className="studio-kanban-card__meta">
-                              <span>{task.assigneeName || 'Unassigned'}</span>
-                              <span>{formatAdminDate(task.dueDate, i18n.language)}</span>
-                            </div>
-                            <div className="studio-kanban-card__footer">
-                              <AdminStatus value={task.priority || 'normal'} />
-                              <span>{task.taskNumber}</span>
-                            </div>
-                            <div className="studio-progress-bar">
-                              <span style={{ width: `${Math.max(0, Math.min(100, Number(task.progress || 0)))}%` }} />
-                            </div>
-                          </article>
-                        ))}
-                        {!(taskBoard[column.key] || []).length ? <p className="studio-muted">No tasks in this lane.</p> : null}
-                      </div>
-                    </section>
-                  ))}
-                </div>
-              ) : (
-                <div className="portal-table-wrap">
-                  <table className="portal-table studio-table">
-                    <thead><tr><th>Task</th><th>Assignee</th><th>Status</th><th>Priority</th><th>Due Date</th><th>Progress</th></tr></thead>
-                    <tbody>
-                      {tasks.map((task) => (
-                        <tr key={task.id}>
-                          <td><strong>{task.title}</strong></td>
-                          <td>{task.assigneeName || 'Unassigned'}</td>
-                          <td><AdminStatus value={task.status} /></td>
-                          <td><AdminStatus value={task.priority || 'normal'} /></td>
-                          <td>{formatAdminDate(task.dueDate, i18n.language)}</td>
-                          <td>{task.progress ?? 0}%</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-
-            <div className="portal-card-grid studio-progress-split">
-              <AdminSection title="Manager Capacity">
-                <div className="portal-table-wrap">
-                  <table className="portal-table studio-table">
-                    <thead><tr><th>{t('accountManagerAdmin.labels.assignee')}</th><th>{t('accountManagerAdmin.labels.workload')}</th><th>%</th><th>{t('accountManagerAdmin.labels.activeTasks')}</th><th>{t('accountManagerAdmin.labels.overdueTasks')}</th></tr></thead>
-                    <tbody>
-                      {teamWorkload.map((member) => (
-                        <tr key={member.id || member.name}>
-                          <td><strong>{member.name}</strong></td>
-                          <td><AdminStatus value={member.state} /></td>
-                          <td>{member.percent ?? 0}%</td>
-                          <td>{formatAdminNumber(member.activeTasks, i18n.language)}</td>
-                          <td>{formatAdminNumber(member.overdueTasks, i18n.language)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </AdminSection>
-
-              <AdminSection title="Progress Signals">
-                <div className="portal-table-wrap">
-                  <table className="portal-table studio-table">
-                    <thead><tr><th>Metric</th><th>Value</th><th>Signal</th></tr></thead>
-                    <tbody>
-                      {Object.entries(performance).map(([key, value]) => (
-                        <tr key={key}>
-                          <td><strong>{progressLabel(key)}</strong></td>
-                          <td>{value}%</td>
-                          <td><AdminStatus value={progressSignal(key, value)} /></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </AdminSection>
+            <div className="admin-dash-split">
+              <TaskEventOverviewBoard overview={resource.data.taskEventOverview} />
+              <TurnaroundChart turnaround={resource.data.turnaround} />
+            </div>
+            <div className="admin-dash-grid admin-dash-grid--events">
+              <UpcomingEventsBoard events={resource.data.upcomingEvents || []} />
+              <TeamWorkloadBoard team={resource.data.teamWorkload || []} />
             </div>
           </div>
         ) : null}
       </AdminResourceState>
-    </AdminPage>
+    </section>
   );
 }
+

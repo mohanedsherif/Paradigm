@@ -37,9 +37,9 @@ export function AdminPermissionBoundary({ permission, children }) {
   return <AdminPage title={t('accountManagerAdmin.states.accessDenied')}><EmptyState title={t('accountManagerAdmin.states.accessDenied')} message={permission} /></AdminPage>;
 }
 
-export function AdminPage({ title, description, actions, children }) {
+export function AdminPage({ title, description, actions, children, className = '' }) {
   const { t } = useTranslation();
-  return <section className="portal-page account-manager-admin-page"><div className="portal-page__intro portal-page__intro--glass"><p className="eyebrow">{t('accountManagerAdmin.portalTitle')}</p><h2>{title}</h2>{description ? <p>{description}</p> : null}{actions ? <div className="studio-actions">{actions}</div> : null}</div>{children}</section>;
+  return <section className={`portal-page account-manager-admin-page ${className}`.trim()}><div className="portal-page__intro portal-page__intro--glass"><p className="eyebrow">{t('accountManagerAdmin.portalTitle')}</p><h2>{title}</h2>{description ? <p>{description}</p> : null}{actions ? <div className="studio-actions">{actions}</div> : null}</div>{children}</section>;
 }
 
 export function AdminResourceState({ resource, emptyMessage, children }) {

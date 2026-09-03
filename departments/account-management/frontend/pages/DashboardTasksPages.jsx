@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RefreshCw } from 'lucide-react';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
+import { resolveApiAssetUrl } from '@shared/services/api.js';
 import { accountManagerApi, asAccountManagerList } from '../services/accountManagerApi.js';
 import {
   AccountManagerActionMessage,
@@ -29,6 +31,14 @@ import {
 } from '../components/dashboard/DashboardCards.jsx';
 import { OperationalTrendsChart, WorkflowDistributionChart } from '../components/dashboard/DashboardCharts.jsx';
 import { ActiveWorkTable } from '../components/dashboard/ActiveWorkTable.jsx';
+
+function RefreshButton({ onRefresh, loading, label = 'Refresh' }) {
+  return (
+    <button type="button" className="icon-button" onClick={onRefresh} disabled={loading} aria-label={label} title={label}>
+      <RefreshCw size={18} strokeWidth={1.75} className={loading ? 'is-spinning' : ''} />
+    </button>
+  );
+}
 
 const dashboardFilterDefaults = { range: '6m', search: '', clientId: '', eventId: '' };
 const dashboardRangeDays = { '7d': 7, '30d': 30, '3m': 90, '6m': 180, year: 365 };
@@ -85,7 +95,11 @@ export function AccountManagerDashboardPage() {
 
   return (
     <AccountManagerPermissionBoundary permission="account_manager.dashboard.view">
-      <AccountManagerPage title={t('accountManager.pages.dashboard')} description={t('accountManager.dashboard.description')}>
+      <AccountManagerPage
+        title={t('accountManager.pages.dashboard')}
+        description={t('accountManager.dashboard.description')}
+        actions={<RefreshButton onRefresh={resource.retry} loading={resource.loading} label="Refresh dashboard" />}
+      >
         {resource.loading ? <DashboardSkeleton /> : resource.error ? <DashboardErrorState message={resource.error} retry={resource.retry} /> : <div className="am-dashboard" aria-live="polite">
           <div className="am-dashboard-welcome"><div><span>{t('accountManager.dashboard.welcomeBack', { name: profile.name?.split(' ')[0] || profile.name })}</span><p>{t('accountManager.dashboard.welcomeDescription')}</p></div><time dateTime={new Date().toISOString().slice(0, 10)}>{dateFormatter.format(new Date())}</time></div>
           <DashboardFilters filters={filters} options={options} onChange={patchFilters} onReset={resetFilters} />
@@ -149,6 +163,21 @@ function taskProgress(task) {
   return 12;
 }
 
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+    reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatAttachmentSize(bytes) {
+  const size = Number(bytes) || 0;
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
 function isTaskOverdue(task) {
   const value = task.dueDate || task.deadline;
   if (!value) return false;
@@ -167,6 +196,9 @@ export function AccountManagerTasksPage() {
   const [status, setStatus] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [taskUpdate, setTaskUpdate] = useState({ status: 'in_progress', progress: '', notes: '' });
+  const [taskAttachments, setTaskAttachments] = useState([]);
+  const [attachmentUploading, setAttachmentUploading] = useState(false);
+  const [attachmentError, setAttachmentError] = useState('');
   const action = useAccountManagerAction();
   const resource = useAccountManagerResource(() => accountManagerApi.listTasks(), 'tasks');
   const tasks = asAccountManagerList(resource.data);
@@ -199,6 +231,41 @@ export function AccountManagerTasksPage() {
       notes: task?.notes || '',
     });
     action.clear();
+    setAttachmentError('');
+    setTaskAttachments([]);
+    accountManagerApi.listTaskAttachments(taskId).then((items) => setTaskAttachments(asAccountManagerList(items))).catch(() => {});
+  }
+
+  async function uploadTaskAttachments(fileList) {
+    if (!selectedTask || !fileList?.length) return;
+    setAttachmentError('');
+    setAttachmentUploading(true);
+    try {
+      for (const file of Array.from(fileList)) {
+        const contentBase64 = await readFileAsBase64(file);
+        const attachment = await accountManagerApi.uploadTaskAttachment(selectedTask.id, {
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          contentBase64,
+        });
+        setTaskAttachments((current) => [...current, attachment]);
+      }
+    } catch (error) {
+      setAttachmentError(error?.message || t('accountManager.tasks.attachmentUploadFailed', { defaultValue: 'Unable to upload the file.' }));
+    } finally {
+      setAttachmentUploading(false);
+    }
+  }
+
+  async function removeTaskAttachment(attachmentId) {
+    if (!selectedTask) return;
+    setAttachmentError('');
+    try {
+      await accountManagerApi.deleteTaskAttachment(selectedTask.id, attachmentId);
+      setTaskAttachments((current) => current.filter((item) => String(item.id) !== String(attachmentId)));
+    } catch (error) {
+      setAttachmentError(error?.message || t('accountManager.tasks.attachmentUploadFailed', { defaultValue: 'Unable to remove the file.' }));
+    }
   }
 
   function syncUpdatedTask(updated) {
@@ -221,7 +288,14 @@ export function AccountManagerTasksPage() {
           ...(progressValue !== '' && progressValue !== undefined ? { progressPercentage: Number(progressValue) } : {})
         });
     const updated = await action.run(updater, t('accountManager.messages.taskUpdated'));
-    if (updated) syncUpdatedTask(updated);
+    if (!updated) return;
+    if (normalizedNextStatus === 'completed') {
+      const nextTasks = tasks.map((task) => String(task.id) === String(updated.id) ? updated : task);
+      resource.setData(Array.isArray(resource.data) ? nextTasks : { ...(resource.data || {}), items: nextTasks });
+      setSelectedTaskId(null);
+      return;
+    }
+    syncUpdatedTask(updated);
   }
 
   async function submitTaskUpdate(event) {
@@ -325,22 +399,42 @@ export function AccountManagerTasksPage() {
                   <h3>{t('accountManager.tasks.submitTitle')}</h3>
                   <p>{t('accountManager.tasks.submitDescription')}</p>
                 </div>
-                <div className="studio-form__grid">
-                  <label>
-                    <span>{t('accountManager.labels.status')}</span>
-                    <select value={taskUpdate.status} onChange={(event) => setTaskUpdate((current) => ({ ...current, status: event.target.value }))}>
-                      {taskStatusOptions.filter((code) => !['archived', 'cancelled'].includes(code)).map((code) => <option key={code} value={code}>{t(`accountManager.status.${taskStatusLabelKey(code)}`, { defaultValue: code })}</option>)}
-                    </select>
-                  </label>
-                  <label>
-                    <span>{t('accountManager.dashboard.progress')}</span>
-                    <input type="number" min="0" max="100" value={taskUpdate.progress} onChange={(event) => setTaskUpdate((current) => ({ ...current, progress: event.target.value }))} placeholder="0-100" />
-                  </label>
-                </div>
+                <label>
+                  <span>{t('accountManager.labels.status')}</span>
+                  <select value={taskUpdate.status} onChange={(event) => setTaskUpdate((current) => ({ ...current, status: event.target.value }))}>
+                    {taskStatusOptions.filter((code) => !['archived', 'cancelled'].includes(code)).map((code) => <option key={code} value={code}>{t(`accountManager.status.${taskStatusLabelKey(code)}`, { defaultValue: code })}</option>)}
+                  </select>
+                </label>
                 <label>
                   <span>{t('accountManager.labels.message')}</span>
                   <textarea value={taskUpdate.notes} onChange={(event) => setTaskUpdate((current) => ({ ...current, notes: event.target.value }))} placeholder={t('accountManager.tasks.submitNotesPlaceholder')} />
                 </label>
+                <div className="task-attachments">
+                  <label>
+                    <span>{t('accountManager.tasks.attachments')}</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip"
+                      disabled={attachmentUploading}
+                      onChange={(event) => { uploadTaskAttachments(event.target.files); event.target.value = ''; }}
+                    />
+                  </label>
+                  <p className="studio-muted">{t('accountManager.tasks.attachmentsHint')}</p>
+                  {attachmentUploading ? <p className="studio-muted">{t('accountManager.tasks.uploadingAttachment')}</p> : null}
+                  {attachmentError ? <p className="message--warning" role="status">{attachmentError}</p> : null}
+                  {taskAttachments.length ? (
+                    <ul className="task-attachments__list">
+                      {taskAttachments.map((attachment) => (
+                        <li key={attachment.id}>
+                          <a href={resolveApiAssetUrl(attachment.downloadUrl)} target="_blank" rel="noreferrer">{attachment.fileName}</a>
+                          <span className="studio-muted">{formatAttachmentSize(attachment.sizeBytes)}</span>
+                          <button type="button" className="text-button" onClick={() => removeTaskAttachment(attachment.id)}>{t('accountManager.tasks.removeAttachment')}</button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="studio-muted">{t('accountManager.tasks.noAttachments')}</p>}
+                </div>
                 <div className="studio-actions">
                   <button className="secondary-button" type="button" disabled={action.pending} onClick={() => updateSelectedTask('in_progress')}>{t('accountManager.actions.continue')}</button>
                   <button className="primary-button" type="submit" disabled={action.pending}>{t('accountManager.tasks.submitUpdate')}</button>

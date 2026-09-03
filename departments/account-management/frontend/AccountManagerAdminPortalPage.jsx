@@ -10,13 +10,11 @@ const eventPages = () => import('./pages/AccountManagerAdminEventsPage.jsx');
 const teamPages = () => import('./pages/AccountManagerAdminTeamPages.jsx');
 const monitoringPages = () => import('./pages/AccountManagerAdminMonitoringPages.jsx');
 const AccountManagerAdminDashboardPage = lazyNamed(dashboardPages, 'AccountManagerAdminDashboardPage');
-const AccountManagerAdminProgressPage = lazyNamed(dashboardPages, 'AccountManagerAdminProgressPage');
 const AccountManagerAdminEventDetailPage = lazyNamed(eventPages, 'AccountManagerAdminEventDetailPage');
 const AccountManagerAdminEventsPage = lazyNamed(eventPages, 'AccountManagerAdminEventsPage');
 const AccountManagerAdminAssignTaskPage = lazyNamed(teamPages, 'AccountManagerAdminAssignTaskPage');
 const AccountManagerAdminTaskDetailPage = lazyNamed(teamPages, 'AccountManagerAdminTaskDetailPage');
-const AccountManagerAdminTasksPage = lazyNamed(teamPages, 'AccountManagerAdminTasksPage');
-const AccountManagerAdminTeamPage = lazyNamed(teamPages, 'AccountManagerAdminTeamPage');
+const AccountManagerAdminTeamPerformancePage = lazyNamed(() => import('./pages/AccountManagerAdminTeamPerformancePage.jsx'), 'AccountManagerAdminTeamPerformancePage');
 const AccountManagerAdminAssignmentsPage = lazyNamed(() => import('./pages/AccountManagerAdminAssignmentsPage.jsx'), 'AccountManagerAdminAssignmentsPage');
 const AccountManagerAdminAnnouncementsPage = lazyNamed(monitoringPages, 'AccountManagerAdminAnnouncementsPage');
 const AccountManagerAdminMonitoringPage = lazyNamed(monitoringPages, 'AccountManagerAdminMonitoringPage');
@@ -31,10 +29,10 @@ export function AccountManagerAdminPortalPage() {
   if (extra || segments.length > 2) return <EmptyState title={t('accountManagerAdmin.states.notFound')} message={t('accountManagerAdmin.states.notFound')} />;
   switch (section) {
     case 'dashboard': return <AccountManagerAdminDashboardPage />;
-    case 'progress': return <AccountManagerAdminProgressPage />;
     case 'calendar': return <CalendarPage config={{ ...departmentPortalConfigs.accountManagerAdmin, key: 'accountManagerAdmin' }} title={departmentPortalConfigs.accountManagerAdmin.pages.calendar} />;
-    case 'tasks': return resourceId === 'assign' ? <AccountManagerAdminAssignTaskPage /> : resourceId ? <AccountManagerAdminTaskDetailPage taskId={resourceId} /> : <AccountManagerAdminTasksPage />;
-    case 'team': return <AccountManagerAdminTeamPage userId={resourceId} />;
+    case 'tasks': return resourceId === 'assign' ? <AccountManagerAdminAssignTaskPage /> : resourceId ? <AccountManagerAdminTaskDetailPage taskId={resourceId} /> : <EmptyState title={t('accountManagerAdmin.states.notFound')} message={t('accountManagerAdmin.states.notFound')} />;
+    case 'team': return <AccountManagerAdminTeamPerformancePage userId={resourceId} />;
+    case 'team-performance': return <AccountManagerAdminTeamPerformancePage />;
     case 'assignments': return <AccountManagerAdminAssignmentsPage />;
     case 'clients': return <AccountManagerAdminMonitoringPage type="clients" resourceId={resourceId} />;
     case 'events': return resourceId ? <AccountManagerAdminEventDetailPage eventId={resourceId} /> : <AccountManagerAdminEventsPage />;

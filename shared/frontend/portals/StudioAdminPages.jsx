@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia, searchSemanticMedia } from '../services/api.js';
+import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import Folder from '../components/Folder.jsx';
+import { StudioMediaLightbox } from '../components/StudioMediaLightbox.jsx';
 import { StudioTeamManagementPage } from './StudioCollaborationPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
@@ -1301,7 +1302,6 @@ function ReassignTasksPage({ tasks, employees, refresh }) {
 
 export function OneDriveMediaLibraryPage({
   searchMedia = searchOneDriveMedia,
-  searchSemantic = searchSemanticMedia,
   imagesOnly = false,
   eyebrow,
   title,
@@ -1346,16 +1346,11 @@ export function OneDriveMediaLibraryPage({
   const categories = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
   const folderTrail = parseFolderTrail(searchParams.get('folderTrail'), currentFolder);
   const visibleItems = imagesOnly
-    ? items.filter((item) => item.type === 'image' || String(item.mimeType || '').toLowerCase().startsWith('image/'))
+    ? items.filter((item) => item.type === 'folder' || item.type === 'image' || String(item.mimeType || '').toLowerCase().startsWith('image/'))
     : items;
-  const previewableItems = visibleItems.filter((item) => item.type !== 'folder');
+  const previewableItems = visibleItems.filter((item) => item.type !== 'folder')
+    .map((item) => ({ ...item, formattedSize: formatFileSize(item.size, locale) }));
   const previewIndex = previewableItems.findIndex((item) => item.id === previewItem?.id);
-
-  function changePreview(direction) {
-    if (previewIndex < 0) return;
-    const nextItem = previewableItems[previewIndex + direction];
-    if (nextItem) setPreviewItem(nextItem);
-  }
 
   function folderFullPath(item) {
     return [item.folderPath, item.name]
@@ -1384,12 +1379,11 @@ export function OneDriveMediaLibraryPage({
       nextParams.set('folderId', folder.id);
       nextParams.set('folderPath', folder.path);
       nextParams.set('folderTrail', JSON.stringify(trail));
-    } else {
-      if (q.trim()) nextParams.set('q', q.trim());
-      Object.entries(nextFilters).forEach(([key, value]) => {
-        if (value) nextParams.set(key, value);
-      });
     }
+    if (q.trim()) nextParams.set('q', q.trim());
+    Object.entries(nextFilters).forEach(([key, value]) => {
+      if (value) nextParams.set(key, value);
+    });
     setSearchParams(nextParams, { replace: true });
   }
 
@@ -1417,67 +1411,16 @@ export function OneDriveMediaLibraryPage({
       });
     }
 
-    const searchRequest = !folderId && q.trim() && searchSemantic
-      ? searchSemantic({
-        query: q,
-        category: nextFilters.category,
-        mediaPhase: nextFilters.phase,
-        mediaGroup: nextFilters.mediaGroup,
-        mediaType: nextFilters.mediaType,
-        approvalStatus: nextFilters.approvalStatus,
-        dateFrom: nextFilters.dateFrom,
-        dateTo: nextFilters.dateTo,
-        year: nextFilters.month ? nextFilters.month.split('-')[0] : '',
-        month: nextFilters.month ? nextFilters.month.split('-')[1] : '',
-        limit: 50,
-      }).then((response) => ({
-        ...response,
-        nextCursor: '',
-        items: (response.items || []).map((item) => ({
-          id: item.id,
-          type: 'image',
-          name: item.name,
-          size: item.size || 0,
-          mimeType: item.mimeType,
-          folderPath: item.folderPath || '',
-          driveId: item.oneDrive?.driveId || '',
-          webUrl: item.oneDrive?.webUrl || '',
-          downloadUrl: item.previewUrl || item.downloadUrl || '',
-          thumbnailUrl: item.metadata?.thumbnailUrl || item.previewUrl || '',
-          event: item.event?.name || '',
-          category: item.category || item.primaryCategory || '',
-          location: item.event?.location || '',
-          date: item.event?.date || item.capturedAt || item.uploadedAt || '',
-          modifiedAt: item.uploadedAt || '',
-          approvalStatus: item.approvalStatus || '',
-        })),
-      }))
-      // Semantic search is optional in local development. If its provider is
-      // not configured, keep the library usable with the indexed metadata
-      // search instead of replacing the whole page with a configuration error.
-      .catch((requestError) => {
-        if (requestError?.code !== 'CLIP_EMBEDDING_NOT_CONFIGURED') throw requestError;
-        return searchMedia({
-          q,
-          folderId: '',
-          category: nextFilters.category,
-          dateFrom: nextFilters.dateFrom,
-          dateTo: nextFilters.dateTo,
-          month: nextFilters.month,
-          cursor: '',
-          limit: 50,
-        });
-      })
-      : searchMedia({
-      q: folderId ? '' : q,
+    const searchRequest = searchMedia({
+      q,
       folderId,
-      category: folderId ? '' : nextFilters.category,
-      dateFrom: folderId ? '' : nextFilters.dateFrom,
-      dateTo: folderId ? '' : nextFilters.dateTo,
-      month: folderId ? '' : nextFilters.month,
+      category: nextFilters.category,
+      dateFrom: nextFilters.dateFrom,
+      dateTo: nextFilters.dateTo,
+      month: nextFilters.month,
       cursor,
       limit: 50
-      });
+    });
 
     return searchRequest
       .then((response) => {
@@ -1503,12 +1446,14 @@ export function OneDriveMediaLibraryPage({
   useEffect(() => {
     const folderId = searchParams.get('folderId') || '';
     const folderPath = searchParams.get('folderPath') || '';
+    const initialQuery = searchParams.get('q') || '';
     if (folderId) {
       setCurrentFolder({ id: folderId, path: folderPath });
-      runSearch({ folderId, syncUrl: false });
+      setQuery(initialQuery);
+      runSearch({ folderId, q: initialQuery, nextFilters: initialFilters, syncUrl: false });
       return;
     }
-    runSearch({ q: searchParams.get('q') || '', nextFilters: initialFilters, syncUrl: false });
+    runSearch({ q: initialQuery, nextFilters: initialFilters, syncUrl: false });
   }, []);
 
   useEffect(() => {
@@ -1523,25 +1468,10 @@ export function OneDriveMediaLibraryPage({
     return () => { cancelled = true; };
   }, [user?.role]);
 
-  useEffect(() => {
-    if (!previewItem) return undefined;
-    const previousOverflow = document.body.style.overflow;
-    const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setPreviewItem(null);
-      if (event.key === 'ArrowLeft') changePreview(-1);
-      if (event.key === 'ArrowRight') changePreview(1);
-    };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [previewItem]);
 
   function submit(event) {
     event.preventDefault();
-    runSearch();
+    runSearch({ folderId: currentFolder.id });
   }
 
   function resetSearch() {
@@ -1555,21 +1485,25 @@ export function OneDriveMediaLibraryPage({
   }
 
   function openFolder(item) {
+    const emptyFilters = { category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' };
     setQuery('');
-    setFilters({ category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' });
+    setFilters(emptyFilters);
     const nextFolder = { id: item.id, path: folderFullPath(item) };
     const nextTrail = [...folderTrail, { id: item.id, name: item.name, path: nextFolder.path }];
     setCurrentFolder(nextFolder);
-    updateUrl({ folder: nextFolder, trail: nextTrail });
-    runSearch({ folderId: item.id, syncUrl: false });
+    updateUrl({ folder: nextFolder, trail: nextTrail, q: '', nextFilters: emptyFilters });
+    runSearch({ folderId: item.id, q: '', nextFilters: emptyFilters, syncUrl: false });
   }
 
   function openFolderTrailItem(trailItem, index) {
+    const emptyFilters = { category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' };
+    setQuery('');
+    setFilters(emptyFilters);
     const nextFolder = { id: trailItem.id, path: trailItem.path };
     const nextTrail = folderTrail.slice(0, index + 1);
     setCurrentFolder(nextFolder);
-    updateUrl({ folder: nextFolder, trail: nextTrail });
-    runSearch({ folderId: trailItem.id, syncUrl: false });
+    updateUrl({ folder: nextFolder, trail: nextTrail, q: '', nextFilters: emptyFilters });
+    runSearch({ folderId: trailItem.id, q: '', nextFilters: emptyFilters, syncUrl: false });
   }
 
   function changeViewMode(nextMode) {
@@ -1685,7 +1619,7 @@ export function OneDriveMediaLibraryPage({
         </div>
       </form>
 
-      {!imagesOnly && currentFolder.id ? (
+      {currentFolder.id ? (
         <nav className="studio-folder-url" aria-label="Current OneDrive folder">
           <button type="button" onClick={resetSearch}>Media Library</button>
           {folderTrail.map((trailItem, index) => (
@@ -1707,7 +1641,7 @@ export function OneDriveMediaLibraryPage({
         <>
           <div className="studio-media-results-toolbar">
             <div className="studio-media-results-meta" aria-live="polite">
-              <strong>{currentFolder.id ? 'Folder contents' : query || Object.values(filters).some(Boolean) ? 'Search results' : 'Recent media'}</strong>
+              <strong>{currentFolder.id ? (query || Object.values(filters).some(Boolean) ? 'Search results in this folder' : 'Folder contents') : query || Object.values(filters).some(Boolean) ? 'Search results' : 'Recent media'}</strong>
               <span>{t('studioAdmin.media.resultsCount', { count: imagesOnly ? visibleItems.length : resultTotal || items.length })}{nextCursor ? '+' : ''}</span>
               {selectedIds.size ? <span>{t('studioAdmin.media.selectedCount', { count: selectedIds.size })}</span> : null}
             </div>
@@ -1738,20 +1672,18 @@ export function OneDriveMediaLibraryPage({
                       />
                     )
                     : item.downloadUrl || item.thumbnailUrl ? <img src={item.downloadUrl || item.thumbnailUrl} alt="" loading="lazy" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
+                  <span className="studio-onedrive-status">{t('studioAdmin.media.oneDriveAvailable')}</span>
                 </button>
                 <div className="studio-onedrive-card__body">
                   <div className="studio-onedrive-card__heading">
                     <strong title={item.name}>{item.name}</strong>
                     <span>{item.type === 'folder' ? t('studioAdmin.media.folder') : item.category || t('studioAdmin.media.image')}</span>
                   </div>
-                  <dl className="studio-onedrive-meta">
-                    <div><dt>{t('studioAdmin.media.event')}</dt><dd>{item.event || '-'}</dd></div>
-                    <div><dt>{t('studioAdmin.media.category')}</dt><dd>{item.category || '-'}</dd></div>
-                    <div><dt>{t('studioAdmin.media.location')}</dt><dd>{item.location || '-'}</dd></div>
-                    <div><dt>{t('studioAdmin.media.size')}</dt><dd>{item.type === 'folder' ? '-' : formatFileSize(item.size, locale)}</dd></div>
-                    <div><dt>{t('studioAdmin.media.date')}</dt><dd>{formatDate(item.date || item.modifiedAt, t, locale, 'noDate')}</dd></div>
-                  </dl>
-                  <span className="studio-onedrive-status">{t('studioAdmin.media.oneDriveAvailable')}</span>
+                  <div className="studio-onedrive-meta">
+                    <p><span>{item.event || '-'}</span> <i>·</i> <span>{formatDate(item.date || item.modifiedAt, t, locale, 'noDate')}</span></p>
+                    <p className="studio-onedrive-meta__muted"><span>{item.category || '-'}</span> <i>·</i> <span>{item.location || '-'}</span></p>
+                    <p className="studio-onedrive-meta__muted">{item.type === 'folder' ? '-' : formatFileSize(item.size, locale)}</p>
+                  </div>
                 </div>
                 <div className="studio-onedrive-actions">
                   {item.type === 'folder'
@@ -1765,43 +1697,22 @@ export function OneDriveMediaLibraryPage({
               </article>
             ))}
           </div>
-          {nextCursor ? <button className="secondary-button studio-media-load-more" type="button" disabled={loadingMore} onClick={() => runSearch({ cursor: nextCursor, append: true })}>{loadingMore ? t('studioAdmin.media.loading') : t('studioAdmin.media.loadMore')}</button> : null}
+          {nextCursor ? <button className="secondary-button studio-media-load-more" type="button" disabled={loadingMore} onClick={() => runSearch({ cursor: nextCursor, append: true, folderId: currentFolder.id })}>{loadingMore ? t('studioAdmin.media.loading') : t('studioAdmin.media.loadMore')}</button> : null}
         </>
       ) : null}
 
       {previewItem ? (
-        <div className="studio-media-preview-modal" role="dialog" aria-modal="true" aria-label={previewItem.name}>
-          <div className="studio-media-preview-modal__backdrop" onClick={() => setPreviewItem(null)} />
-          <section className="studio-media-preview-modal__panel" tabIndex="-1">
-            <header>
-              <div>
-                <h3>{previewItem.name}</h3>
-                <p>{previewItem.event || previewItem.category || previewItem.folderPath}</p>
-              </div>
-              <div className="studio-media-preview-modal__header-actions">
-                <span className="studio-media-preview-modal__counter" aria-live="polite">{previewIndex + 1} / {previewableItems.length}</span>
-                <button type="button" className="text-button" onClick={() => setPreviewItem(null)}>{t('studioAdmin.common.close')}</button>
-              </div>
-            </header>
-            <div className="studio-media-preview-modal__image">
-              {previewItem.downloadUrl || previewItem.thumbnailUrl ? <img src={previewItem.downloadUrl || previewItem.thumbnailUrl} alt={previewItem.name} /> : <span>{t('studioAdmin.media.noPreview')}</span>}
-              <button type="button" className="studio-media-preview-modal__nav studio-media-preview-modal__nav--previous" aria-label="Previous image" onClick={() => changePreview(-1)} disabled={previewIndex <= 0}><span aria-hidden="true">‹</span></button>
-              <button type="button" className="studio-media-preview-modal__nav studio-media-preview-modal__nav--next" aria-label="Next image" onClick={() => changePreview(1)} disabled={previewIndex < 0 || previewIndex >= previewableItems.length - 1}><span aria-hidden="true">›</span></button>
-            </div>
-            <footer className="studio-media-preview-modal__footer">
-              <dl>
-                <div><dt>{t('studioAdmin.media.event')}</dt><dd>{previewItem.event || '-'}</dd></div>
-                <div><dt>{t('studioAdmin.media.category')}</dt><dd>{previewItem.category || '-'}</dd></div>
-                <div><dt>{t('studioAdmin.media.location')}</dt><dd>{previewItem.location || '-'}</dd></div>
-                <div><dt>{t('studioAdmin.media.size')}</dt><dd>{formatFileSize(previewItem.size, locale)}</dd></div>
-              </dl>
-              <div className="studio-actions">
-                {previewItem.webUrl ? <a className="secondary-button" href={previewItem.webUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.open')}</a> : null}
-                {previewItem.downloadUrl ? <a className="primary-button" href={previewItem.downloadUrl} download={previewItem.name}>{t('studioAdmin.media.downloadFile')}</a> : null}
-              </div>
-            </footer>
-          </section>
-        </div>
+        <StudioMediaLightbox
+          items={previewableItems}
+          index={previewIndex}
+          total={previewableItems.length}
+          hasMore={false}
+          loadingMore={false}
+          onLoadMore={() => {}}
+          onNavigate={(nextIndex) => setPreviewItem(previewableItems[nextIndex] || null)}
+          onClose={() => setPreviewItem(null)}
+          t={t}
+        />
       ) : null}
     </section>
   );

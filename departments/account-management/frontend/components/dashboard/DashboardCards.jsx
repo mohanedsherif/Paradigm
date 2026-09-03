@@ -54,7 +54,6 @@ export function DashboardMetricRow({ metrics }) {
 export function DashboardQuickActions({ user }) {
   const { t } = useTranslation();
   const actions = [
-    { permission: 'account_manager.events.create', label: 'createEvent', icon: 'events', path: '/account-manager/clients?create=event' },
     { permission: 'account_manager.studio_requests.create', label: 'createStudioRequest', icon: 'studio', path: '/account-manager/studio-requests/new' },
     { permission: 'account_manager.photographer_uploads.create', label: 'uploadPhotographerImages', icon: 'upload', path: '/account-manager/photographer-uploads' },
     { permission: 'account_manager.packages.view', label: 'reviewPublishedPackage', icon: 'packages', path: '/account-manager/packages' },

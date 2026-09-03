@@ -149,21 +149,21 @@ test('unrelated Account Manager event returns a non-enumerating 404', () => {
   assert.throws(() => getAccountManagerEvent(actor, otherEvent.id), (error) => error.status === 404 && error.code === 'EVENT_NOT_FOUND');
 });
 
-test('Account Manager creates events only for an assigned client', () => {
-  const created = createAccountManagerEvent(actor, {
-    clientId: 'client-001',
-    eventName: 'Assigned Client Launch',
-    eventDate: '2026-10-01',
-    location: 'New Cairo',
-    venue: 'Paradigm Hall',
-    deliveryDeadline: '2026-10-05'
-  });
-  assert.equal(created.clientId, 'client-001');
-  assert.equal(String(created.accountManagerUserId), String(actor.id));
-  assert.equal(created.oneDriveFolderProvisionStatus, 'pending');
+test('normal Account Manager cannot create events - Account Manager Admin only', () => {
+  assert.throws(
+    () => createAccountManagerEvent(actor, {
+      clientId: 'client-001',
+      eventName: 'Assigned Client Launch',
+      eventDate: '2026-10-01',
+      location: 'New Cairo',
+      venue: 'Paradigm Hall',
+      deliveryDeadline: '2026-10-05'
+    }),
+    (error) => error.status === 403 && error.code === 'PERMISSION_DENIED'
+  );
   assert.throws(
     () => createAccountManagerEvent(actor, { clientId: otherClient.id, eventName: 'Forbidden Event', eventDate: '2026-10-02' }),
-    (error) => error.status === 404 && error.code === 'CLIENT_NOT_FOUND'
+    (error) => error.status === 403 && error.code === 'PERMISSION_DENIED'
   );
 });
 

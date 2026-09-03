@@ -2,6 +2,7 @@ import { getDatabasePool, withTransaction } from '../db/client.js';
 import { getManagedRoles, getRolePermissions, roles, toSafeUser } from '../config/permissions.js';
 import { hashPassword } from './password.service.js';
 import { getAdminSetting, validatePasswordAgainstPolicy } from './adminSettings.service.js';
+import { normalizeStoredImage } from '../utils/storedImage.js';
 
 const SYSTEM_ROLE_KEYS = new Set(Object.keys(roles));
 const CUSTOM_ROLES_KEY = 'custom_roles';
@@ -67,6 +68,7 @@ function toUserDto(row) {
     disabled: row.status !== 'ACTIVE',
     status: row.status,
     initials: initialsFor(firstName, lastName),
+    avatarUrl: row.avatar_url || '',
     assignedClientIds: [],
     assignedEventIds: [],
     created_at: row.created_at ? new Date(row.created_at).toISOString() : null,
@@ -205,6 +207,7 @@ export async function createAdminUser(payload, actor) {
   const password = payload.password || 'ChangeMe123!';
   const policyResult = validatePasswordAgainstPolicy(password, await getAdminSetting('password_policy'), { email, username });
   if (!policyResult.valid) throw createError(`Password policy failed: ${policyResult.failures.join(' ')}`, 422);
+  const avatarUrl = normalizeStoredImage(payload.avatarUrl ?? payload.avatar ?? payload.imageUrl, 'Profile image', { createError });
 
   return withTransaction(async (client) => {
     const duplicate = await client.query(
@@ -218,8 +221,8 @@ export async function createAdminUser(payload, actor) {
 
     const roleId = await getRoleId(client, payload.role || 'studio');
     const { rows } = await client.query(`
-      insert into public.profiles (username, password_hash, first_name, last_name, email, role_id, department, status)
-      values ($1, $2, $3, $4, $5, $6, $7, $8)
+      insert into public.profiles (username, password_hash, first_name, last_name, email, role_id, department, status, avatar_url)
+      values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       returning *
     `, [
       username,
@@ -229,7 +232,8 @@ export async function createAdminUser(payload, actor) {
       email,
       roleId,
       payload.department || 'studio',
-      normalizeStatus(Boolean(payload.disabled))
+      normalizeStatus(Boolean(payload.disabled)),
+      avatarUrl || null
     ]);
     await writeAdminAudit(client, actor, 'users.create', 'profile', rows[0].id, null, { email });
     const users = await client.query(`select p.*, r.key as role from public.profiles p left join public.roles r on r.id = p.role_id where p.id = $1`, [rows[0].id]);
@@ -270,6 +274,10 @@ export async function updateAdminUser(userId, payload, actor) {
       });
       if (!policyResult.valid) throw createError(`Password policy failed: ${policyResult.failures.join(' ')}`, 422);
     }
+    const hasAvatarChange = payload.avatarUrl !== undefined || payload.avatar !== undefined || payload.imageUrl !== undefined;
+    const avatarUrl = hasAvatarChange
+      ? normalizeStoredImage(payload.avatarUrl ?? payload.avatar ?? payload.imageUrl, 'Profile image', { createError })
+      : null;
 
     await client.query(`
       update public.profiles set
@@ -281,6 +289,7 @@ export async function updateAdminUser(userId, payload, actor) {
         department = coalesce($7, department),
         status = coalesce($8::public.user_status, status),
         password_hash = coalesce($9, password_hash),
+        avatar_url = case when $10::boolean then $11 else avatar_url end,
         updated_at = now()
       where id = $1
     `, [
@@ -292,7 +301,9 @@ export async function updateAdminUser(userId, payload, actor) {
       roleId,
       payload.department || null,
       payload.disabled === undefined ? null : normalizeStatus(Boolean(payload.disabled)),
-      payload.password ? hashPassword(payload.password) : null
+      payload.password ? hashPassword(payload.password) : null,
+      hasAvatarChange,
+      avatarUrl || null
     ]);
     // Revoke active sessions whenever the credential changes OR the account
     // is disabled — a disabled account must not keep working for up to the

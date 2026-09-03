@@ -7,6 +7,7 @@ const MIN_SCALE = 1;
 const MAX_SCALE = 4;
 const ZOOM_STEP = 0.5;
 const SWIPE_THRESHOLD = 50;
+const IMAGE_LOAD_TIMEOUT_MS = 15000;
 
 function clampScale(value) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
@@ -95,6 +96,11 @@ export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, 
   // and a flash of a broken image before the mount effect below corrects it.
   const [imageState, setImageState] = useState(() => ({ status: 'loading', retried: false }));
   const [displaySrc, setDisplaySrc] = useState(() => previewUrl);
+  // Tracked so the panel can hug a portrait photo's proportions instead of
+  // leaving it stranded in the middle of the wide default panel width with
+  // deep black bars on either side — a landscape photo already fills that
+  // width, so it only ever narrows for a taller-than-wide image.
+  const [isPortrait, setIsPortrait] = useState(false);
   const [scale, setScale] = useState(MIN_SCALE);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -117,6 +123,7 @@ export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, 
     resetView();
     setImageState({ status: 'loading', retried: false });
     setDisplaySrc(previewUrl);
+    setIsPortrait(false);
   }, [previewUrl, resetView]);
 
   useEffect(() => {
@@ -137,7 +144,9 @@ export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, 
     onNavigate(nextIndex);
   }
 
-  function handleImageLoad() {
+  function handleImageLoad(event) {
+    const { naturalWidth, naturalHeight } = event.target;
+    setIsPortrait(Boolean(naturalWidth && naturalHeight && naturalHeight > naturalWidth));
     setImageState((current) => nextLightboxImageState(current, { type: 'loaded' }));
   }
 
@@ -159,6 +168,19 @@ export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, 
     setImageState({ status: 'loading', retried: false });
     setDisplaySrc(`${previewUrl}${previewUrl.includes('?') ? '&' : '?'}retry=${Date.now()}`);
   }
+
+  // A stalled network request (a hung OneDrive redirect, a dropped
+  // connection) never fires the <img> load or error event on its own, which
+  // would otherwise leave the blurred placeholder on screen forever with no
+  // way out. This mirrors handleImageError's retry-once-then-fail state
+  // machine so a stall gets the same one silent retry before surfacing the
+  // permanent error UI.
+  useEffect(() => {
+    if (imageState.status !== 'loading') return undefined;
+    const timer = window.setTimeout(() => handleImageError(), IMAGE_LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageState.status, displaySrc]);
 
   function zoomBy(delta) {
     setScale((current) => clampScale(current + delta));
@@ -224,7 +246,7 @@ export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, 
 
   return (
     <div
-      className={`event-lightbox${isFullscreen ? ' event-lightbox--fullscreen' : ''}`}
+      className={`event-lightbox${isFullscreen ? ' event-lightbox--fullscreen' : ''}${isPortrait ? ' event-lightbox--portrait' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label="Event photo preview"
@@ -242,6 +264,8 @@ export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, 
             <button type="button" className="event-lightbox__chip event-lightbox__chip--wide" aria-label="Reset zoom" onClick={resetView} disabled={scale === MIN_SCALE}>{Math.round(scale * 100)}%</button>
             <button type="button" className="event-lightbox__chip" aria-label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)} disabled={scale >= MAX_SCALE}>+</button>
             <button type="button" className="event-lightbox__chip" aria-label={isFullscreen ? 'Exit fullscreen' : 'View fullscreen'} aria-pressed={isFullscreen} onClick={toggleFullscreen}>⛶</button>
+            {item.oneDriveFolderUrl ? <a className="event-lightbox__chip" aria-label="Open in OneDrive" href={item.oneDriveFolderUrl} target="_blank" rel="noreferrer">☁︎</a> : null}
+            {item.downloadUrl ? <a className="event-lightbox__chip" aria-label="Download photo" href={item.downloadUrl} rel="noreferrer">⤓</a> : null}
             <button type="button" className="event-lightbox__chip event-lightbox__close" aria-label="Close" onClick={onClose}>×</button>
           </div>
         </header>

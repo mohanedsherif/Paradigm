@@ -24,9 +24,86 @@ const pageKey = { clients: 'clients', events: 'events', media: 'media', studioRe
 const detailLoaders = { clients: accountManagerAdminApi.client, events: accountManagerAdminApi.event, studioRequests: accountManagerAdminApi.studioRequest, packages: accountManagerAdminApi.package, photoUpdates: accountManagerAdminApi.photoUpdate, photographerTasks: accountManagerAdminApi.photographerTask, proposals: accountManagerAdminApi.proposal };
 
 const proposalStatuses = ['submitted', 'awaiting_studio_review', 'accepted', 'assigned', 'in_progress', 'studio_internal_review', 'proposal_ready', 'delivered_to_account_manager', 'revision_requested', 'approved', 'completed', 'rejected'];
+const ACCEPTED_PHOTOGRAPHER_MEDIA_STATUSES = 'APPROVED,SEARCHABLE';
+const ACCEPTED_PHOTOGRAPHER_MEDIA_PAGE_SIZE = 10;
 
 function requestLabel(t, key, fallback) {
   return t(`accountManagerAdmin.studioRequests.${key}`, { defaultValue: fallback });
+}
+
+function categoryLabel(value) {
+  return humanize(String(value || '').replace(/^\d+_/, ''));
+}
+
+function toAcceptedPhotographerGalleryItem(item) {
+  const name = item.fileName || item.originalFileName || item.name || 'Event photo';
+  return {
+    ...item,
+    id: item.id,
+    type: 'image',
+    name,
+    event: item.eventName || item.eventId || '',
+    category: categoryLabel(item.finalCategory || item.reviewedCategory || item.category),
+    location: item.place || '',
+    date: item.eventDate || item.createdAt || '',
+    size: item.fileSize || item.size || 0,
+    thumbnailUrl: item.thumbnailUrl,
+    downloadUrl: item.previewUrl,
+    webUrl: item.oneDriveFolderUrl || ''
+  };
+}
+
+function toEventFolderItem(event) {
+  const name = event.name || event.eventName || 'Untitled event';
+  return {
+    id: event.id,
+    type: 'folder',
+    name,
+    event: name,
+    category: event.clientName || '',
+    date: event.startDate || event.eventDate || '',
+    folderPath: '',
+  };
+}
+
+// With no folder open and no search/filters active, browse events as
+// folders (mirrors the non-admin Event Media page's folder browsing) rather
+// than showing a flat, ungrouped list of every approved photo. Opening a
+// folder (or entering a search/filter) switches to the flat media list,
+// scoped to that event via eventId.
+function searchAcceptedPhotographerMedia(params = {}) {
+  const hasSearchOrFilters = Boolean(String(params.q || '').trim()) || Boolean(params.category) || Boolean(params.dateFrom) || Boolean(params.dateTo) || Boolean(params.month);
+  if (!params.folderId && !hasSearchOrFilters) {
+    return accountManagerAdminApi.events({ pageSize: 200 }).then((response) => {
+      const items = adminItems(response).map(toEventFolderItem);
+      return { items, nextCursor: '', total: items.length };
+    });
+  }
+  // OneDriveMediaLibraryPage always calls searchMedia with a hardcoded
+  // limit: 50 — ignore it and keep this page's own display size (10 per
+  // page) rather than inheriting that.
+  const pageSize = ACCEPTED_PHOTOGRAPHER_MEDIA_PAGE_SIZE;
+  const page = Number(params.cursor) || 1;
+  return accountManagerAdminApi.media({
+    q: params.q,
+    eventId: params.folderId || undefined,
+    category: params.category,
+    dateFrom: params.dateFrom,
+    dateTo: params.dateTo,
+    month: params.month,
+    page,
+    pageSize,
+    reviewStatus: ACCEPTED_PHOTOGRAPHER_MEDIA_STATUSES,
+    source: 'photographer_original',
+    mediaType: 'image',
+  }).then((response) => {
+    const total = response.total || 0;
+    return {
+      items: adminItems(response).map(toAcceptedPhotographerGalleryItem),
+      nextCursor: page * pageSize < total ? String(page + 1) : '',
+      total,
+    };
+  });
 }
 
 function isOverdue(request) {
@@ -89,12 +166,11 @@ export function AccountManagerAdminMonitoringPage({ type, resourceId }) {
   if (type === 'studioRequests') return <AccountManagerAdminStudioRequestsPage resourceId={resourceId} />;
   if (type === 'photographerTasks' && resourceId) return <PhotographerTaskReviewPage taskId={resourceId} />;
   if (type === 'media') return <OneDriveMediaLibraryPage
-    searchMedia={accountManagerAdminApi.searchOneDriveMedia}
-    searchSemantic={accountManagerAdminApi.searchSemanticMedia}
+    searchMedia={searchAcceptedPhotographerMedia}
     imagesOnly
-    eyebrow="Account Management Admin / OneDrive"
-    title="Event Media Library"
-    subtitle="Search your department's event photos by description, category, location, or date."
+    eyebrow="Account Management Admin / Approved Photos"
+    title="Accepted Photographer Photos"
+    subtitle="Search photos approved by Account Managers after photographer review."
   />;
   return <AccountManagerAdminStandardMonitoringPage type={type} resourceId={resourceId} />;
 }
@@ -118,7 +194,10 @@ function AccountManagerAdminStandardMonitoringPage({ type, resourceId }) {
   const rows = adminItems(resource.data);
   const onOpen = ['clients', 'events', 'studioRequests', 'packages', 'photoUpdates', 'photographerTasks', 'proposals'].includes(type) ? (row) => navigate(`/account-manager-admin/${type === 'studioRequests' ? 'studio-requests' : type === 'photoUpdates' ? 'photo-updates' : type === 'photographerTasks' ? 'photographer-tasks' : type}/${row.id}`) : undefined;
   const extraAction = type === 'uploads' ? (row) => <button className="text-button" type="button" onClick={() => action.run(() => accountManagerAdminApi.retryUpload(row.id), t('accountManagerAdmin.messages.actionCompleted'))}>{t('accountManagerAdmin.actions.retryUpload')}</button> : null;
-  return <AdminPage title={resourceId && resource.data?.name ? resource.data.name : t(`accountManagerAdmin.pages.${pageKey[type]}`)} description={t(`accountManagerAdmin.descriptions.${pageKey[type]}`)}><AdminActionMessage action={action} />{!resourceId ? <AdminFilters search={search} setSearch={setSearch} onSubmit={() => setQuery(search)} /> : null}<AdminResourceState resource={resource} emptyMessage={type === 'packages' ? t('accountManagerAdmin.states.packageEmpty') : type === 'uploads' ? t('accountManagerAdmin.states.uploadEmpty') : undefined}>{resourceId && resource.data ? <AdminSection title={resource.data.title || resource.data.name || resource.data.requestNumber || humanize(type)}><dl className="admin-detail-list">{Object.entries(resource.data).filter(([, value]) => typeof value !== 'object').map(([key, value]) => <div key={key}><dt>{humanize(key)}</dt><dd>{String(value ?? '—')}</dd></div>)}</dl></AdminSection> : <AdminTable rows={rows} columns={extraAction ? [...columns, { key: '__action', label: '', render: (_value, row) => extraAction(row) }] : columns} onOpen={onOpen} caption={t(`accountManagerAdmin.pages.${pageKey[type]}`)} />}</AdminResourceState></AdminPage>;
+  const actions = type === 'photographerTasks' && !resourceId
+    ? <button className="primary-button" type="button" onClick={() => navigate('/account-manager/photography/tasks?create=1')}>{t('accountManager.photographerTasks.create', { defaultValue: 'Create photographer task' })}</button>
+    : null;
+  return <AdminPage title={resourceId && resource.data?.name ? resource.data.name : t(`accountManagerAdmin.pages.${pageKey[type]}`)} description={t(`accountManagerAdmin.descriptions.${pageKey[type]}`)} actions={actions}><AdminActionMessage action={action} />{!resourceId ? <AdminFilters search={search} setSearch={setSearch} onSubmit={() => setQuery(search)} /> : null}<AdminResourceState resource={resource} emptyMessage={type === 'packages' ? t('accountManagerAdmin.states.packageEmpty') : type === 'uploads' ? t('accountManagerAdmin.states.uploadEmpty') : undefined}>{resourceId && resource.data ? <AdminSection title={resource.data.title || resource.data.name || resource.data.requestNumber || humanize(type)}><dl className="admin-detail-list">{Object.entries(resource.data).filter(([, value]) => typeof value !== 'object').map(([key, value]) => <div key={key}><dt>{humanize(key)}</dt><dd>{String(value ?? '—')}</dd></div>)}</dl></AdminSection> : <AdminTable rows={rows} columns={extraAction ? [...columns, { key: '__action', label: '', render: (_value, row) => extraAction(row) }] : columns} onOpen={onOpen} caption={t(`accountManagerAdmin.pages.${pageKey[type]}`)} />}</AdminResourceState></AdminPage>;
 }
 
 export function AccountManagerAdminAnnouncementsPage() {

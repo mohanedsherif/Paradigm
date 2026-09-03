@@ -50,11 +50,6 @@ export const accountManagerNavigation = [
     ]
   },
   {
-    id: 'commercial', label: 'Commercial', labelKey: 'accountManager.groups.commercial', items: [
-      item('proposals', 'Studies & Proposals', '/account-manager/proposals', 'account_manager.proposals.manage', { icon: 'proposals' }),
-    ]
-  },
-  {
     id: 'tracking', label: 'Tracking', labelKey: 'accountManager.groups.tracking', items: [
       item('requests', 'My Requests', '/account-manager/requests', 'account_manager.studio_requests.view_own', { icon: 'requests', badge: { keys: ['unreadRequestActivity'], labelKey: 'accountManager.badges.requests' } }),
       item('notifications', 'Notifications', '/account-manager/notifications', null, { icon: 'notifications', badge: { keys: ['unreadNotifications'], labelKey: 'accountManager.badges.notifications' } }),
@@ -104,11 +99,10 @@ const adminItem = (id, label, route, permission, options = {}) => ({
 export const accountManagerAdminNavigation = [
   { id: 'overview', label: 'Overview', labelKey: 'accountManagerAdmin.groups.overview', items: [
     adminItem('dashboard', 'Dashboard', '/account-manager-admin/dashboard', 'account_manager_admin.dashboard.view', { icon: 'dashboard' }),
-    adminItem('progress', 'Department Progress', '/account-manager-admin/progress', 'account_manager_admin.progress.view', { icon: 'trend' }),
+    adminItem('calendar', 'Calendar', '/account-manager-admin/calendar', 'account_manager_admin.tasks.view_all', { icon: 'calendar' }),
   ] },
   { id: 'team', label: 'Team', labelKey: 'accountManagerAdmin.groups.team', items: [
-    adminItem('tasks', 'Team Tasks', '/account-manager-admin/tasks', 'account_manager_admin.tasks.view_all', { icon: 'tasks', badge: { keys: ['activeTeamTasks'], urgentKeys: ['overdueTeamTasks'], labelKey: 'accountManagerAdmin.badges.teamTasks' } }),
-    adminItem('team', 'Team Management', '/account-manager-admin/team', 'account_manager_admin.team.view', { icon: 'users' }),
+    adminItem('team', 'Account Manager Team', '/account-manager-admin/team', 'account_manager_admin.team.view', { icon: 'users' }),
     adminItem('assignTask', 'Assign Task', '/account-manager-admin/tasks/assign', 'account_manager_admin.tasks.create', { icon: 'user-plus' }),
     adminItem('assignments', 'Client & Event Assignments', '/account-manager-admin/assignments', 'account_manager_admin.clients.assign', { icon: 'briefcase' }),
   ] },
@@ -127,12 +121,7 @@ export const accountManagerAdminNavigation = [
     adminItem('photographerTasks', 'Photographer Tasks', '/account-manager-admin/photographer-tasks', 'account_manager_admin.photographer_tasks.view_all', { icon: 'camera', badge: { keys: ['overduePhotographerTasks', 'failedPhotographerSubmissions'], urgentKeys: ['failedPhotographerSubmissions'], labelKey: 'accountManagerAdmin.badges.photographerTasks' } }),
     adminItem('uploads', 'Upload Activity', '/account-manager-admin/uploads', 'account_manager_admin.uploads.manage', { icon: 'upload', badge: { keys: ['failedUploads'], urgentKeys: ['failedUploads'], labelKey: 'accountManagerAdmin.badges.uploads' } }),
   ] },
-  { id: 'commercial', label: 'Commercial', labelKey: 'accountManagerAdmin.groups.commercial', items: [
-    adminItem('proposals', 'Studies & Proposals', '/account-manager-admin/proposals', 'account_manager_admin.proposals.view_all', { icon: 'clipboard' }),
-  ] },
   { id: 'management', label: 'Management', labelKey: 'accountManagerAdmin.groups.management', items: [
-    adminItem('announcements', 'Announcements', '/account-manager-admin/announcements', 'account_manager_admin.announcements.create', { icon: 'megaphone', badge: { keys: ['scheduledAnnouncements'], labelKey: 'accountManagerAdmin.badges.announcements' } }),
-    adminItem('reports', 'Reports', '/account-manager-admin/reports', 'account_manager_admin.reports.view', { icon: 'bars' }),
     adminItem('activity', 'Activity Logs', '/account-manager-admin/activity', 'account_manager_admin.activity.view', { icon: 'pulse' }),
     adminItem('notifications', 'Notifications', '/account-manager-admin/notifications', 'account_manager_admin.notifications.view', { icon: 'bell', badge: { keys: ['unreadNotifications'], labelKey: 'accountManagerAdmin.badges.notifications' } }),
   ] },
@@ -144,7 +133,7 @@ export const accountManagementDepartmentConfigs = {
     role: 'account_manager',
     departmentKey: 'account_management',
     allowedDepartments: ['account_management'],
-    allowedRoles: ['account_manager', 'account_manager_admin'],
+    allowedRoles: ['account_manager'],
     title: 'Account Manager Portal',
     titleKey: 'accountManager.portalTitle',
     accent: '#a78bfa',
@@ -184,10 +173,9 @@ export const accountManagementDepartmentConfigs = {
     nav: accountManagerAdminNavigation,
     pages: {
       dashboard: 'Account Manager Admin Dashboard',
-      progress: 'Account Management Department Progress',
       calendar: 'Calendar',
-      team: 'Team Management',
-      tasks: 'Team Tasks',
+      team: 'Account Manager Team',
+      'team-performance': 'Account Manager Team',
       'tasks/assign': 'Assign Account Manager Task',
       assignments: 'Assign Clients and Events to Account Managers',
       clients: 'All Account Management Clients',
@@ -228,7 +216,6 @@ export const accountManagementResourceEndpoints = {
   'accountManagerAdmin:team': 'account-manager-admin/team',
   'accountManagerAdmin:tasks': 'account-manager-admin/tasks',
   'accountManagerAdmin:calendar': 'account-manager-admin/tasks',
-  'accountManagerAdmin:progress': 'account-manager-admin/progress',
   'accountManagerAdmin:assignments': 'account-manager-admin/assignments',
   'accountManagerAdmin:clients': 'account-manager-admin/clients',
   'accountManagerAdmin:events': 'account-manager-admin/events',
@@ -270,7 +257,6 @@ export const accountManagementPagePermissions = {
   'accountManager:ai-assistant': 'account_manager.meetings.view',
   'accountManagerAdmin:assign-task': 'tasks.assign_account_manager',
   'accountManagerAdmin:dashboard': 'account_manager_admin.dashboard.view',
-  'accountManagerAdmin:progress': 'account_manager_admin.progress.view',
   'accountManagerAdmin:tasks': 'account_manager_admin.tasks.view_all',
   'accountManagerAdmin:calendar': 'account_manager_admin.tasks.view_all',
   'accountManagerAdmin:tasks/assign': 'account_manager_admin.tasks.create',

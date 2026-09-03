@@ -1,4 +1,5 @@
 import {
+  deletePortalResource,
   getNotifications,
   getPortalResource,
   patchPortalResource,
@@ -38,6 +39,10 @@ async function put(path, payload) {
   return unwrap(await putPortalResource(`${prefix}/${path}`, payload));
 }
 
+async function del(path) {
+  return unwrap(await deletePortalResource(`${prefix}/${path}`));
+}
+
 export const accountManagerApi = {
   getDashboard: (options = {}) => get('dashboard', {}, options),
   getNavigationSummary: (options = {}) => get('navigation-summary', {}, options),
@@ -47,6 +52,9 @@ export const accountManagerApi = {
   updateTask: (taskId, payload) => patch(`tasks/${encodeURIComponent(taskId)}`, payload),
   completeTask: (taskId) => post(`tasks/${encodeURIComponent(taskId)}/complete`, {}),
   reopenTask: (taskId) => post(`tasks/${encodeURIComponent(taskId)}/reopen`, {}),
+  listTaskAttachments: (taskId) => get(`tasks/${encodeURIComponent(taskId)}/attachments`),
+  uploadTaskAttachment: (taskId, payload) => post(`tasks/${encodeURIComponent(taskId)}/attachments`, payload),
+  deleteTaskAttachment: (taskId, attachmentId) => del(`tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`),
 
   listClients: (params = {}) => get('clients', params),
   createClient: (payload) => post('clients', payload),

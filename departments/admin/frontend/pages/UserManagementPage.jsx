@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@shared/auth/AuthProvider.jsx';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource } from '@shared/services/api.js';
+import { readStoredImageFile } from '@shared/utils/imageUpload.js';
 
 const systemRoleKeys = ['studio', 'studio_admin', 'manager', 'account_manager', 'account_manager_admin', 'super_admin'];
 
@@ -25,6 +26,7 @@ function createEmptyForm() {
     department: 'account_management',
     disabled: false,
     initials: '',
+    avatarUrl: '',
     assignedClientIds: [],
     assignedEventIds: []
   };
@@ -257,7 +259,7 @@ function UserTable({ users, roles, loading, error, onRetry, onEdit, onDisable, o
             <tr key={user.id}>
               <td>
                 <div className="user-cell">
-                  <span>{user.initials || initialsFromName(user.name)}</span>
+                  <span className="user-avatar">{user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : user.initials || initialsFromName(user.name)}</span>
                   <div>
                     <strong><bdi dir="auto">{user.name}</bdi></strong>
                     <code dir="ltr">{user.username}</code>
@@ -296,6 +298,7 @@ function AccountFormModal({ user, roles, clients, events, error, onClearError, o
   const [emailTouched, setEmailTouched] = useState(editing);
   const [usernameTouched, setUsernameTouched] = useState(editing);
   const [showPassword, setShowPassword] = useState(false);
+  const [imageError, setImageError] = useState('');
   const roleOptions = useMemo(() => [...new Set([...systemRoleKeys, ...Object.keys(roles)])], [roles]);
   const needsClientScope = ['account_manager', 'account_manager_admin'].includes(form.role);
   const fullName = [form.firstName, form.lastName].map((part) => part.trim()).filter(Boolean).join(' ');
@@ -346,6 +349,15 @@ function AccountFormModal({ user, roles, clients, events, error, onClearError, o
         ? current[field].filter((item) => item !== value)
         : [...current[field], value]
     }));
+  }
+
+  async function updateImage(file) {
+    setImageError('');
+    try {
+      updateField('avatarUrl', await readStoredImageFile(file, t('admin.users.form.profileImage')));
+    } catch (fileError) {
+      setImageError(fileError.message);
+    }
   }
 
   return (
@@ -409,6 +421,19 @@ function AccountFormModal({ user, roles, clients, events, error, onClearError, o
           </label>
           <label><span>{t('admin.users.form.initials')}</span><input value={form.initials} onChange={(event) => updateField('initials', event.target.value.toUpperCase())} maxLength={3} dir="auto" /></label>
           <label className="role-toggle"><input type="checkbox" checked={form.disabled} onChange={(event) => updateField('disabled', event.target.checked)} /><span>{t('admin.users.form.disabled')}</span></label>
+          <div className="image-upload-field role-form-grid__wide">
+            <span>{t('admin.users.form.profileImage')}</span>
+            <div className="image-upload-field__row">
+              <div className="image-upload-field__preview image-upload-field__preview--avatar">
+                {form.avatarUrl ? <img src={form.avatarUrl} alt="" /> : <span>{form.initials || initialsFromName(fullName)}</span>}
+              </div>
+              <div>
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => updateImage(event.target.files?.[0])} />
+                {form.avatarUrl ? <button type="button" className="text-button" onClick={() => updateField('avatarUrl', '')}>{t('admin.users.form.removeImage')}</button> : null}
+                {imageError ? <small className="message--warning">{imageError}</small> : <small>{t('admin.users.form.imageHint')}</small>}
+              </div>
+            </div>
+          </div>
         </div>
 
         {needsClientScope ? (

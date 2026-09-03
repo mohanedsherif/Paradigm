@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { resolveApiAssetUrl } from '@shared/services/api.js';
+import { OneDriveMediaLibraryPage } from '@shared/portals/StudioAdminPages.jsx';
 import { accountManagerApi, asAccountManagerList } from '../services/accountManagerApi.js';
 import { EventPhotoLightbox } from '../components/EventPhotoLightbox.jsx';
 import {
@@ -190,6 +191,76 @@ function MediaLoadMoreRow({ list }) {
   );
 }
 
+const ACCOUNT_MANAGER_ACCEPTED_MEDIA_PAGE_SIZE = 10;
+
+function categoryLabel(value) {
+  return String(value || '').replace(/^\d+_/, '').replace(/[_-]+/g, ' ').trim() || 'Uncategorized';
+}
+
+function toAccountManagerGalleryItem(item) {
+  const name = item.fileName || item.originalFileName || item.name || 'Event photo';
+  return {
+    ...item,
+    id: item.id,
+    type: 'image',
+    name,
+    event: item.eventName || item.eventId || '',
+    category: categoryLabel(item.finalCategory || item.reviewedCategory || item.category),
+    location: item.place || '',
+    date: item.eventDate || item.createdAt || '',
+    size: item.fileSize || item.size || 0,
+    thumbnailUrl: item.thumbnailUrl,
+    downloadUrl: item.previewUrl,
+    webUrl: item.oneDriveFolderUrl || ''
+  };
+}
+
+function toAccountManagerEventFolderItem(event) {
+  const name = event.name || event.eventName || 'Untitled event';
+  return {
+    id: event.id,
+    type: 'folder',
+    name,
+    event: name,
+    category: event.clientName || event.brandName || '',
+    date: event.startDate || event.eventDate || event.date || '',
+    folderPath: '',
+  };
+}
+
+function searchAccountManagerAcceptedMedia(params = {}) {
+  const hasSearchOrFilters = Boolean(String(params.q || '').trim()) || Boolean(params.category) || Boolean(params.dateFrom) || Boolean(params.dateTo) || Boolean(params.month);
+  if (!params.folderId && !hasSearchOrFilters) {
+    return accountManagerApi.listEvents({ pageSize: 200 }).then((response) => {
+      const items = asAccountManagerList(response).map(toAccountManagerEventFolderItem);
+      return { items, nextCursor: '', total: items.length };
+    });
+  }
+
+  const pageSize = ACCOUNT_MANAGER_ACCEPTED_MEDIA_PAGE_SIZE;
+  const page = Number(params.cursor) || 1;
+  return accountManagerApi.listMedia({
+    search: params.q,
+    eventId: params.folderId || undefined,
+    category: params.category,
+    dateFrom: params.dateFrom,
+    dateTo: params.dateTo,
+    month: params.month,
+    page,
+    pageSize,
+    reviewStatus: READY_MEDIA_REVIEW_STATUSES,
+    source: 'photographer_original',
+    mediaType: 'image',
+  }).then((response) => {
+    const total = response.total || 0;
+    return {
+      items: asAccountManagerList(response).map(toAccountManagerGalleryItem),
+      nextCursor: page * pageSize < total ? String(page + 1) : '',
+      total,
+    };
+  });
+}
+
 export function AccountManagerMediaPage({ mediaId }) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -284,6 +355,18 @@ export function AccountManagerMediaPage({ mediaId }) {
       </AccountManagerPermissionBoundary>
     );
   }
+
+  return (
+    <AccountManagerPermissionBoundary permission="account_manager.media.view_published">
+      <OneDriveMediaLibraryPage
+        searchMedia={searchAccountManagerAcceptedMedia}
+        imagesOnly
+        eyebrow="Account Management Admin / Approved Photos"
+        title="Accepted Photographer Photos"
+        subtitle="Search photos approved by Account Managers after photographer review."
+      />
+    </AccountManagerPermissionBoundary>
+  );
 
   // Non-super-admin actors never see the raw CLIP_EMBEDDING_* error code or
   // message — shared/backend/middleware/error.middleware.js sanitizes any 5xx

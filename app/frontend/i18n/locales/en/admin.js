@@ -342,6 +342,7 @@ export default {
         firstName: 'First Name', lastName: 'Last Name', email: 'Email', username: 'Username', newPassword: 'New Password',
         temporaryPassword: 'Temporary Password', keepPasswordPlaceholder: 'Leave blank to keep the current password', role: 'Role',
         department: 'Department', initials: 'Initials', disabled: 'Account disabled', clientAccess: 'Client access', eventAccess: 'Event access',
+        profileImage: 'Profile image', removeImage: 'Remove image', imageHint: 'PNG, JPG, WEBP, or GIF under 1 MB.',
         noClients: 'Client options are unavailable. You can save the account without scoped clients.',
         noEvents: 'Event options are unavailable. You can save the account without scoped events.',
         securityTitle: 'Security note', securityMessage: 'Created accounts can sign in immediately. Disable an account to block login without deleting audit history.',

@@ -9,6 +9,7 @@ import {
   completeAccountManagerTask,
   createAccountManagerClient,
   createAccountManagerEvent,
+  deleteAccountManagerTaskAttachment,
   getAccountManagerClient,
   getAccountManagerDashboard,
   getAccountManagerEvent,
@@ -18,15 +19,18 @@ import {
   getAccountManagerMediaThumbnail,
   getAccountManagerNavigationSummary,
   getAccountManagerTask,
+  getAccountManagerTaskAttachmentContent,
   listAccountManagerClients,
   listAccountManagerEvents,
   listAccountManagerMedia,
+  listAccountManagerTaskAttachments,
   listAccountManagerTasks,
   reopenAccountManagerTask,
   searchAccountManagerMediaSemantically,
   updateAccountManagerClient,
   updateAccountManagerEvent,
-  updateAccountManagerTask
+  updateAccountManagerTask,
+  uploadAccountManagerTaskAttachment
 } from '../../../shared/backend/services/accountManagerCore.service.js';
 import {
   createAccountManagerFeedback,
@@ -120,6 +124,8 @@ import {
   getAccountManagerAdminClient,
   getAccountManagerAdminDashboard,
   getAccountManagerAdminEventWorkspace,
+  getAccountManagerAdminMediaAccess,
+  getAccountManagerAdminMediaThumbnail,
   getAccountManagerAdminNavigationSummary,
   getAccountManagerAdminProgress,
   getAccountManagerAdminPackage,
@@ -130,6 +136,8 @@ import {
   exportAccountManagerAdminReport,
   getAccountManagerAdminTask,
   getAccountManagerAdminTeam,
+  getAccountManagerAdminTeamPerformance,
+  exportAccountManagerAdminTeamPerformance,
   getAccountManagerAdminTeamMember,
   getAccountManagerAdminStudioRequest,
   listAccountManagerAdminAnnouncements,
@@ -146,6 +154,7 @@ import {
   listAccountManagerAdminTasks,
   listAccountManagerAdminUploads,
   publishAccountManagerAdminAnnouncement,
+  rebalanceAccountManagerAdminWorkload,
   reassignAccountManagerAdminProposal,
   reassignAccountManagerPackageReviewer,
   reassignAccountManagerAdminClient,
@@ -199,6 +208,21 @@ router.post('/account-manager/tasks/:taskId/complete', accountManager, requirePe
 }));
 router.post('/account-manager/tasks/:taskId/reopen', accountManager, requirePermission('account_manager.tasks.update'), asyncHandler((req, res) => {
   data(res, reopenAccountManagerTask(req.user, req.params.taskId));
+}));
+router.get('/account-manager/tasks/:taskId/attachments', accountManager, requirePermission('account_manager.tasks.view'), asyncHandler((req, res) => {
+  data(res, listAccountManagerTaskAttachments(req.user, req.params.taskId));
+}));
+router.post('/account-manager/tasks/:taskId/attachments', accountManager, requirePermission('account_manager.tasks.update'), asyncHandler((req, res) => {
+  data(res, uploadAccountManagerTaskAttachment(req.user, req.params.taskId, req.body || {}), 201);
+}));
+router.get('/account-manager/tasks/:taskId/attachments/:attachmentId/:mode(preview|download)', accountManager, requirePermission('account_manager.tasks.view'), asyncHandler((req, res) => {
+  const file = getAccountManagerTaskAttachmentContent(req.user, req.params.taskId, req.params.attachmentId);
+  res.set('Content-Type', file.contentType || 'application/octet-stream');
+  res.set('Content-Disposition', `${req.params.mode === 'preview' ? 'inline' : 'attachment'}; filename="${encodeURIComponent(file.fileName)}"`);
+  res.send(file.body);
+}));
+router.delete('/account-manager/tasks/:taskId/attachments/:attachmentId', accountManager, requirePermission('account_manager.tasks.update'), asyncHandler((req, res) => {
+  data(res, deleteAccountManagerTaskAttachment(req.user, req.params.taskId, req.params.attachmentId));
 }));
 
 router.get('/account-manager/clients', accountManager, requirePermission('account_manager.clients.view_assigned'), asyncHandler((req, res) => {
@@ -500,9 +524,11 @@ router.post('/account-manager-admin/tasks/:taskId/reopen', accountManagerAdmin, 
 router.post('/account-manager-admin/tasks/:taskId/archive', accountManagerAdmin, requirePermission('account_manager_admin.tasks.archive'), asyncHandler((req, res) => data(res, archiveAccountManagerAdminTask(req.user, req.params.taskId))));
 
 adminGet('/account-manager-admin/team', 'account_manager_admin.team.view', (req) => getAccountManagerAdminTeam(req.user, req.query));
-adminGet('/account-manager-admin/team/:userId', 'account_manager_admin.team.view', (req) => getAccountManagerAdminTeamMember(req.user, req.params.userId));
-adminGet('/account-manager-admin/team/:userId/workload', 'account_manager_admin.team.workload', (req) => getAccountManagerAdminTeamMember(req.user, req.params.userId));
+adminGet('/account-manager-admin/team-performance', 'account_manager_admin.team.view', (req) => getAccountManagerAdminTeamPerformance(req.user, req.query));
+adminGet('/account-manager-admin/team/:userId', 'account_manager_admin.team.view', (req) => getAccountManagerAdminTeamMember(req.user, req.params.userId, req.query));
+adminGet('/account-manager-admin/team/:userId/workload', 'account_manager_admin.team.workload', (req) => getAccountManagerAdminTeamMember(req.user, req.params.userId, req.query));
 router.patch('/account-manager-admin/team/:userId/availability', accountManagerAdmin, requirePermission('account_manager_admin.team.manage'), asyncHandler((req, res) => data(res, updateAccountManagerAdminTeamMember(req.user, req.params.userId, req.body || {}))));
+router.post('/account-manager-admin/team/:userId/rebalance', accountManagerAdmin, requirePermission('account_manager_admin.tasks.reassign'), asyncHandler(async (req, res) => data(res, await rebalanceAccountManagerAdminWorkload(req.user, req.params.userId, req.body || {}))));
 
 adminGet('/account-manager-admin/assignments', 'account_manager_admin.clients.view_all', (req) => listAccountManagerAdminAssignments(req.user, req.query));
 router.post('/account-manager-admin/clients/:clientId/assign', accountManagerAdmin, requirePermission('account_manager_admin.clients.assign'), asyncHandler((req, res) => data(res, assignAccountManagerAdminClient(req.user, req.params.clientId, req.body || {}))));
@@ -534,7 +560,6 @@ adminGet('/account-manager-admin/media/search', 'account_manager_admin.media.vie
   page: req.query.page,
   limit: req.query.limit,
   cursor: req.query.cursor,
-  includeDescendants: true,
   imagesOnly: true,
 }));
 router.get(
@@ -559,6 +584,17 @@ router.get(
     month: req.query.month,
   }))),
 );
+router.get('/account-manager-admin/media/:mediaId/preview', accountManagerAdmin, requirePermission('account_manager_admin.media.view_department'), asyncHandler(async (req, res) => {
+  const reference = await getAccountManagerAdminMediaAccess(req.user, req.params.mediaId, 'preview');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.redirect(302, reference.url);
+}));
+router.get('/account-manager-admin/media/:mediaId/thumbnail', accountManagerAdmin, requirePermission('account_manager_admin.media.view_department'), asyncHandler(async (req, res) => {
+  const url = await getAccountManagerAdminMediaThumbnail(req.user, req.params.mediaId, req.query.size);
+  if (!url) return res.sendStatus(404);
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.redirect(302, url);
+}));
 adminGet('/account-manager-admin/studio-requests', 'account_manager_admin.studio_requests.view_all', (req) => listAccountManagerAdminStudioRequests(req.user, req.query));
 adminGet('/account-manager-admin/studio-requests/:requestId', 'account_manager_admin.studio_requests.view_all', (req) => getAccountManagerAdminStudioRequest(req.user, req.params.requestId));
 router.post('/account-manager-admin/studio-requests/:requestId/escalate', accountManagerAdmin, requirePermission('account_manager_admin.studio_requests.escalate'), asyncHandler((req, res) => data(res, escalateAccountManagerAdminStudioRequest(req.user, req.params.requestId, req.body || {}))));
@@ -634,6 +670,7 @@ router.post('/account-manager-admin/announcements/:announcementId/publish', acco
 router.post('/account-manager-admin/announcements/:announcementId/archive', accountManagerAdmin, requirePermission('account_manager_admin.announcements.create'), asyncHandler((req, res) => data(res, archiveAccountManagerAdminAnnouncement(req.user, req.params.announcementId))));
 adminGet('/account-manager-admin/reports', 'account_manager_admin.reports.view', (req) => getAccountManagerAdminReports(req.user, req.query));
 adminGet('/account-manager-admin/reports/export', 'account_manager_admin.reports.export', (req) => exportAccountManagerAdminReport(req.user, req.query));
+adminGet('/account-manager-admin/team-performance/export', 'account_manager_admin.reports.export', (req) => exportAccountManagerAdminTeamPerformance(req.user, req.query));
 adminGet('/account-manager-admin/activity', 'account_manager_admin.activity.view', (req) => getAccountManagerAdminActivity(req.user, req.query));
 adminGet('/account-manager-admin/notifications', 'account_manager_admin.notifications.view', (req) => listAccountManagerAdminNotifications(req.user, req.query));
 

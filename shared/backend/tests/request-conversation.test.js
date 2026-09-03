@@ -82,6 +82,29 @@ test('role-checked lifecycle creates system history and closing makes chat read-
   assert.ok(listRequestMessages(accountManager, request.id, { limit: 50 }).items.filter((message) => message.messageType === 'status_change').length >= 5);
 });
 
+test('status activity resolves slim actor records to real user names', () => {
+  const isolated = insertRows('studio_requests', {
+    requestNumber: 'SR-CONV-SLIM-ACTOR',
+    createdBy: accountManager.id,
+    assignedStudioAdminId: studioAdmin.id,
+    title: 'Slim actor audit probe',
+    priority: 'normal',
+    status: 'ready_for_account_manager_review',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  }).data[0];
+  ensureRequestConversation(isolated, accountManager);
+
+  changeRequestStatus({ id: accountManager.id, role: accountManager.role }, isolated.id, 'approved', 'Approved from a slim actor.');
+
+  const messages = listRequestMessages(accountManager, isolated.id, { limit: 10 }).items;
+  assert.ok(messages.some((message) => message.body.includes(accountManager.name) && !message.body.includes('undefined')));
+  const audit = listRows('audit_log').data.find((item) => item.resource === `studio_requests/${isolated.id}` && item.action === 'studio_request.status.change');
+  assert.ok(audit);
+  assert.match(audit.detail, new RegExp(accountManager.name));
+  assert.doesNotMatch(audit.detail, /undefined/);
+});
+
 test('message history uses bounded cursor pagination', () => {
   for (let index = 0; index < 7; index += 1) createRequestMessage(accountManager, request.id, { body: `Paged message ${index}`, clientMessageId: `page-${index}` });
   const first = listRequestMessages(accountManager, request.id, { limit: 3 });
