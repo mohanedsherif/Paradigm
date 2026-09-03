@@ -50,6 +50,11 @@ export const accountManagerNavigation = [
     ]
   },
   {
+    id: 'commercial', label: 'Commercial', labelKey: 'accountManager.groups.commercial', items: [
+      item('proposals', 'Studies & Proposals', '/account-manager/proposals', 'account_manager.proposals.manage', { icon: 'proposals' }),
+    ]
+  },
+  {
     id: 'tracking', label: 'Tracking', labelKey: 'accountManager.groups.tracking', items: [
       item('requests', 'My Requests', '/account-manager/requests', 'account_manager.studio_requests.view_own', { icon: 'requests', badge: { keys: ['unreadRequestActivity'], labelKey: 'accountManager.badges.requests' } }),
       item('notifications', 'Notifications', '/account-manager/notifications', null, { icon: 'notifications', badge: { keys: ['unreadNotifications'], labelKey: 'accountManager.badges.notifications' } }),
@@ -120,6 +125,9 @@ export const accountManagerAdminNavigation = [
   { id: 'photography', label: 'Photography', labelKey: 'accountManagerAdmin.groups.photography', items: [
     adminItem('photographerTasks', 'Photographer Tasks', '/account-manager-admin/photographer-tasks', 'account_manager_admin.photographer_tasks.view_all', { icon: 'camera', badge: { keys: ['overduePhotographerTasks', 'failedPhotographerSubmissions'], urgentKeys: ['failedPhotographerSubmissions'], labelKey: 'accountManagerAdmin.badges.photographerTasks' } }),
     adminItem('uploads', 'Upload Activity', '/account-manager-admin/uploads', 'account_manager_admin.uploads.manage', { icon: 'upload', badge: { keys: ['failedUploads'], urgentKeys: ['failedUploads'], labelKey: 'accountManagerAdmin.badges.uploads' } }),
+  ] },
+  { id: 'commercial', label: 'Commercial', labelKey: 'accountManagerAdmin.groups.commercial', items: [
+    adminItem('proposals', 'Studies & Proposals', '/account-manager-admin/proposals', 'account_manager_admin.proposals.view_all', { icon: 'proposals' }),
   ] },
   { id: 'management', label: 'Management', labelKey: 'accountManagerAdmin.groups.management', items: [
     adminItem('activity', 'Activity Logs', '/account-manager-admin/activity', 'account_manager_admin.activity.view', { icon: 'pulse' }),
