@@ -339,6 +339,7 @@ export default {
         firstName: 'الاسم الأول', lastName: 'اسم العائلة', email: 'البريد الإلكتروني', username: 'اسم المستخدم', newPassword: 'كلمة مرور جديدة',
         temporaryPassword: 'كلمة مرور مؤقتة', keepPasswordPlaceholder: 'اترك الحقل فارغًا للاحتفاظ بكلمة المرور الحالية', role: 'الدور',
         department: 'القسم', initials: 'الأحرف الأولى', disabled: 'الحساب معطّل', clientAccess: 'الوصول إلى العملاء', eventAccess: 'الوصول إلى الفعاليات',
+        profileImage: 'صورة الملف الشخصي', removeImage: 'إزالة الصورة', imageHint: 'PNG أو JPG أو WEBP أو GIF بحجم أقل من 1 ميغابايت.',
         noClients: 'خيارات العملاء غير متاحة. يمكنك حفظ الحساب دون تقييده بعملاء.',
         noEvents: 'خيارات الفعاليات غير متاحة. يمكنك حفظ الحساب دون تقييده بفعاليات.',
         securityTitle: 'ملاحظة أمنية', securityMessage: 'يمكن للحسابات المنشأة تسجيل الدخول فورًا. عطّل الحساب لمنع دخوله دون حذف سجل التدقيق.',
