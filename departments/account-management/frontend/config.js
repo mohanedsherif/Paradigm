@@ -126,9 +126,6 @@ export const accountManagerAdminNavigation = [
     adminItem('photographerTasks', 'Photographer Tasks', '/account-manager-admin/photographer-tasks', 'account_manager_admin.photographer_tasks.view_all', { icon: 'camera', badge: { keys: ['overduePhotographerTasks', 'failedPhotographerSubmissions'], urgentKeys: ['failedPhotographerSubmissions'], labelKey: 'accountManagerAdmin.badges.photographerTasks' } }),
     adminItem('uploads', 'Upload Activity', '/account-manager-admin/uploads', 'account_manager_admin.uploads.manage', { icon: 'upload', badge: { keys: ['failedUploads'], urgentKeys: ['failedUploads'], labelKey: 'accountManagerAdmin.badges.uploads' } }),
   ] },
-  { id: 'commercial', label: 'Commercial', labelKey: 'accountManagerAdmin.groups.commercial', items: [
-    adminItem('proposals', 'Studies & Proposals', '/account-manager-admin/proposals', 'account_manager_admin.proposals.view_all', { icon: 'proposals' }),
-  ] },
   { id: 'management', label: 'Management', labelKey: 'accountManagerAdmin.groups.management', items: [
     adminItem('activity', 'Activity Logs', '/account-manager-admin/activity', 'account_manager_admin.activity.view', { icon: 'pulse' }),
     adminItem('notifications', 'Notifications', '/account-manager-admin/notifications', 'account_manager_admin.notifications.view', { icon: 'bell', badge: { keys: ['unreadNotifications'], labelKey: 'accountManagerAdmin.badges.notifications' } }),

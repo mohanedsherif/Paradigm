@@ -149,6 +149,14 @@ function normalizeNavigation(nav) {
   }, {}));
 }
 
+function UserAvatar({ user, ...rest }) {
+  return (
+    <div className="avatar" aria-hidden="true" {...rest}>
+      {user?.avatarUrl ? <img src={user.avatarUrl} alt="" /> : (user?.initials || 'U')}
+    </div>
+  );
+}
+
 function AccountPanel({ user, collapsed, mobile, navigate, logout, t, config }) {
   const role = user?.roleLabel || user?.role || t('accountManager.profile.accountManager');
   const availability = user?.availability || (user?.disabled ? 'unavailable' : 'available');
@@ -157,7 +165,7 @@ function AccountPanel({ user, collapsed, mobile, navigate, logout, t, config }) 
 
   if (config.key !== 'accountManager') return (
       <div className={`portal-account-panel ${mobile ? 'portal-mobile-account' : 'portal-desktop-account'}`} title={collapsed ? profileTitle : undefined}>
-      <div className="avatar" aria-hidden="true">{user?.initials || 'U'}</div>
+      <UserAvatar user={user} />
       <div className="portal-account-copy"><strong>{user?.name}</strong><span className="portal-account-role">{role}</span><span className="portal-account-email" title={user?.email}>{user?.email}</span></div>
       <PwaInstallAction className="text-button pwa-install-action" />
       <button className="text-button portal-logout-button" type="button" onClick={logout} title={collapsed ? t('common.logout') : undefined}>
@@ -169,7 +177,7 @@ function AccountPanel({ user, collapsed, mobile, navigate, logout, t, config }) 
 
   return (
     <div className={`portal-account-panel ${mobile ? 'portal-mobile-account' : 'portal-desktop-account'}`} title={collapsed ? profileTitle : undefined}>
-      <div className="avatar" aria-hidden="true">{user?.initials || 'U'}</div>
+      <UserAvatar user={user} />
       <div className="portal-account-copy">
         <strong>{user?.name}</strong>
         <span className="portal-account-role">{role}</span>
@@ -432,7 +440,7 @@ export function AppShell({ config }) {
             {visibleGroups.map((section) => <div className="portal-nav-group" key={section.id} aria-labelledby={`portal-nav-section-${section.id}`}>
               <span className="portal-nav-group__label" id={`portal-nav-section-${section.id}`}>{section.labelKey ? t(section.labelKey, { defaultValue: section.label }) : section.label}</span>
               {section.items.map((item) => (
-                <NavLink key={item.route} to={item.route} className={currentNav?.id === item.id ? 'active' : undefined} aria-current={currentNav?.id === item.id ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)} title={collapsed ? navLabel(item) : undefined}>
+                <NavLink key={item.route} to={item.route} className={() => (currentNav?.id === item.id ? 'active' : undefined)} aria-current={currentNav?.id === item.id ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)} title={collapsed ? navLabel(item) : undefined}>
                   <span><NavIcon label={item.label} icon={item.icon} /></span>
                   <div className="portal-nav-copy"><b>{navLabel(item)}</b>{badgeFor(item)}</div>
                 </NavLink>
@@ -454,7 +462,7 @@ export function AppShell({ config }) {
           {primaryAction()}
           <div className="portal-user">
             <TopbarPreferenceButtons t={t} showNotifications={isProductionFeatureActive(config.key, `/${config.prefix}/notifications`)} />
-            <div className="avatar">{user?.initials || 'U'}</div>
+            <UserAvatar user={user} />
             <div>
               <strong>{user?.name}</strong>
               <span>{user?.email}</span>

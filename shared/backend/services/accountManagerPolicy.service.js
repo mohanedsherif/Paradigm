@@ -9,6 +9,7 @@ const PUBLISHED_PACKAGE_STATUSES = new Set([
   'approved_by_account_manager',
   'delivered'
 ]);
+const ACCOUNT_MANAGEMENT_DEPARTMENT = 'account_management';
 
 export function accountManagerError(code, message, status = 403) {
   const error = new Error(message);
@@ -54,6 +55,23 @@ export function assignedEventIdSet(actor) {
     if (assignment.eventId) result.add(String(assignment.eventId));
   }
   return result;
+}
+
+export function accountManagementDepartmentScope() {
+  const userIds = new Set(listRows('users').data
+    .filter((user) => user.department === ACCOUNT_MANAGEMENT_DEPARTMENT && !user.disabled)
+    .map((user) => String(user.id)));
+  const clients = listRows('clients').data.filter((client) => (
+    (!client.department || client.department === ACCOUNT_MANAGEMENT_DEPARTMENT)
+    && (!client.accountManagerUserId || userIds.has(String(client.accountManagerUserId)))
+  ));
+  const clientIds = new Set(clients.map((client) => String(client.id)));
+  const events = listRows('events').data.filter((event) => (
+    (!event.department || event.department === ACCOUNT_MANAGEMENT_DEPARTMENT)
+    && clientIds.has(String(event.clientId))
+    && (!event.accountManagerUserId || userIds.has(String(event.accountManagerUserId)))
+  ));
+  return { userIds, clientIds, eventIds: new Set(events.map((event) => String(event.id))) };
 }
 
 export function assertAssignedClient(actor, clientId) {

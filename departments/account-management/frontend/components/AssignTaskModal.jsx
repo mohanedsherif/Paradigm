@@ -20,6 +20,7 @@ function projectedPercent(member, addedHours) {
 export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated }) {
   const [form, setForm] = useState(() => blankForm(defaultAssigneeId));
   const [overrideReason, setOverrideReason] = useState('');
+  const [assigneeTouched, setAssigneeTouched] = useState(false);
   const action = useAdminAction();
   const clients = useAdminResource(() => accountManagerAdminApi.clients({ pageSize: 100 }), 'assign-task-modal-clients');
   const events = useAdminResource(() => accountManagerAdminApi.events({ pageSize: 100 }), 'assign-task-modal-events');
@@ -28,10 +29,13 @@ export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated 
   useEffect(() => { setForm(blankForm(defaultAssigneeId)); }, [defaultAssigneeId]);
 
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
-  const toggleAssignee = (memberId) => setForm((current) => ({
-    ...current,
-    assigneeUserIds: current.assigneeUserIds.includes(String(memberId)) ? current.assigneeUserIds.filter((id) => id !== String(memberId)) : [...current.assigneeUserIds, String(memberId)],
-  }));
+  const toggleAssignee = (memberId) => {
+    setAssigneeTouched(true);
+    setForm((current) => ({
+      ...current,
+      assigneeUserIds: current.assigneeUserIds.includes(String(memberId)) ? current.assigneeUserIds.filter((id) => id !== String(memberId)) : [...current.assigneeUserIds, String(memberId)],
+    }));
+  };
   const eventChoices = useMemo(() => (form.clientId ? adminItems(events.data).filter((item) => String(item.clientId) === String(form.clientId)) : adminItems(events.data)), [events.data, form.clientId]);
   const requestChoices = useMemo(() => (form.eventId ? adminItems(studioRequests.data).filter((item) => String(item.eventId) === String(form.eventId)) : adminItems(studioRequests.data)), [studioRequests.data, form.eventId]);
 
@@ -44,6 +48,7 @@ export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated 
 
   async function submit(event) {
     event.preventDefault();
+    if (!form.assigneeUserIds.length) { setAssigneeTouched(true); return; }
     if (willExceed && !overrideReason.trim()) return;
     const payload = { ...form };
     if (willExceed) payload.internalAdminNote = [payload.internalAdminNote, `Capacity override: ${overrideReason.trim()}`].filter(Boolean).join(' | ');
@@ -70,7 +75,7 @@ export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated 
                 <span>{member.name} · {member.capacityConfigured ? `${member.percent}% capacity` : 'Capacity not configured'}{member.availability === 'on_leave' ? ' · On leave' : ''}</span>
               </label>
             ))}
-            {!form.assigneeUserIds.length ? <small className="message--warning">Select at least one assignee.</small> : null}
+            {assigneeTouched && !form.assigneeUserIds.length ? <small className="message--warning">Select at least one assignee.</small> : null}
           </fieldset>
           <div className="field-grid">
             <label className="field"><span>Task type</span><select value={form.taskType} onChange={set('taskType')}>{TASK_TYPES.map((value) => <option value={value} key={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>

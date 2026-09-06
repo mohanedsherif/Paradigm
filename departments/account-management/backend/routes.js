@@ -14,6 +14,9 @@ import {
   getAccountManagerDashboard,
   getAccountManagerEvent,
   getAccountManagerEventWorkspace,
+  getAccountManagerDepartmentMedia,
+  getAccountManagerDepartmentMediaAccess,
+  getAccountManagerDepartmentMediaThumbnail,
   getAccountManagerMedia,
   getAccountManagerMediaAccess,
   getAccountManagerMediaThumbnail,
@@ -21,6 +24,8 @@ import {
   getAccountManagerTask,
   getAccountManagerTaskAttachmentContent,
   listAccountManagerClients,
+  listAccountManagerDepartmentEvents,
+  listAccountManagerDepartmentMedia,
   listAccountManagerEvents,
   listAccountManagerMedia,
   listAccountManagerTaskAttachments,
@@ -248,7 +253,7 @@ router.get('/account-manager/events/:eventId/workspace', accountManager, require
   data(res, getAccountManagerEventWorkspace(req.user, req.params.eventId));
 }));
 router.get('/account-manager/events/:eventId/media', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
-  data(res, listAccountManagerMedia(req.user, { ...req.query, eventId: req.params.eventId }));
+  data(res, listAccountManagerDepartmentMedia(req.user, { ...req.query, eventId: req.params.eventId }));
 }));
 router.get('/account-manager/events/:eventId', accountManager, requirePermission('account_manager.events.view_assigned'), asyncHandler((req, res) => {
   data(res, getAccountManagerEvent(req.user, req.params.eventId));
@@ -258,18 +263,21 @@ router.patch('/account-manager/events/:eventId', accountManager, requirePermissi
 }));
 
 router.get('/account-manager/media', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
-  data(res, listAccountManagerMedia(req.user, req.query));
+  data(res, listAccountManagerDepartmentMedia(req.user, req.query));
+}));
+router.get('/account-manager/media/events', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
+  data(res, listAccountManagerDepartmentEvents(req.user, req.query));
 }));
 router.post('/account-manager/media/semantic-search', accountManagerMedia, requirePermission('account_manager.media.view_published'), accountManagerMediaSearchLimiter, asyncHandler(async (req, res) => {
   data(res, await searchAccountManagerMediaSemantically(req.user, req.body || {}));
 }));
 router.get('/account-manager/media/:mediaId/preview', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => {
-  const reference = await getAccountManagerMediaAccess(req.user, req.params.mediaId, 'preview');
+  const reference = await getAccountManagerDepartmentMediaAccess(req.user, req.params.mediaId, 'preview');
   res.setHeader('Cache-Control', 'private, no-store');
   res.redirect(302, reference.url);
 }));
 router.get('/account-manager/media/:mediaId/thumbnail', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => {
-  const url = await getAccountManagerMediaThumbnail(req.user, req.params.mediaId, req.query.size);
+  const url = await getAccountManagerDepartmentMediaThumbnail(req.user, req.params.mediaId, req.query.size);
   if (!url) return res.sendStatus(404);
   res.setHeader('Cache-Control', 'private, no-store');
   return res.redirect(302, url);
@@ -280,7 +288,7 @@ router.get('/account-manager/media/:mediaId/download', accountManagerMedia, requ
   res.redirect(302, reference.url);
 }));
 router.get('/account-manager/media/:mediaId', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
-  data(res, getAccountManagerMedia(req.user, req.params.mediaId));
+  data(res, getAccountManagerDepartmentMedia(req.user, req.params.mediaId));
 }));
 
 router.get('/account-manager/packages', accountManager, requirePermission('account_manager.packages.view'), asyncHandler((req, res) => {

@@ -1,4 +1,4 @@
-import { formatEventRange } from './calendarUtils.js';
+import { formatEventRange, formatReminder } from './calendarUtils.js';
 
 export function EventDialog({
   event,
@@ -23,6 +23,7 @@ export function EventDialog({
         <dl>
           <div><dt>Owner</dt><dd>{event.assignee?.name || 'My calendar'}</dd></div>
           {event.raw?.location ? <div><dt>Location</dt><dd>{event.raw.location}</dd></div> : null}
+          {event.source === 'personal' ? <div><dt>Reminder</dt><dd>{formatReminder(event.reminderMinutes ?? event.raw?.reminder_minutes ?? event.raw?.reminderMinutes)}</dd></div> : null}
           {event.status ? <div><dt>Status</dt><dd>{String(event.status).replaceAll('_', ' ')}</dd></div> : null}
           {event.description ? <div><dt>Details</dt><dd>{event.description}</dd></div> : null}
         </dl>

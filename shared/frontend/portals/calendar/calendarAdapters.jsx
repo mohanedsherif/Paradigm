@@ -84,6 +84,7 @@ export function normalizePersonal(event) {
     allDay: Boolean(event.all_day ?? event.allDay),
     dateKey: toDateKey(start),
     eventType: event.event_type || event.eventType || 'PERSONAL',
+    reminderMinutes: event.reminder_minutes ?? event.reminderMinutes ?? null,
     assignee: { id: 'personal', name: event.owner_name || 'My calendar' },
     status: completed ? 'done' : 'pending',
     completed,

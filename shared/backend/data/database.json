@@ -44,7 +44,9 @@
       "initials": "SA",
       "assignedClientIds": [],
       "assignedEventIds": [],
-      "created_at": "2026-07-08T07:47:54.730Z"
+      "created_at": "2026-07-08T07:47:54.730Z",
+      "lastLoginAt": "2026-09-06T10:35:19.583Z",
+      "updated_at": "2026-09-06T10:35:19.584Z"
     },
     {
       "id": 4,
@@ -108,8 +110,8 @@
       "assignedClientIds": [],
       "assignedEventIds": [],
       "created_at": "2026-07-08T07:47:54.730Z",
-      "updated_at": "2026-09-03T10:27:28.782Z",
-      "lastLoginAt": "2026-09-03T10:27:28.782Z"
+      "updated_at": "2026-09-06T10:05:24.400Z",
+      "lastLoginAt": "2026-09-06T10:05:24.400Z"
     },
     {
       "id": 8,
@@ -498,6 +500,127 @@
       "ipAddress": "127.0.0.1",
       "revokedAt": null,
       "lastSeenAt": "2026-09-03T10:27:28.717Z"
+    },
+    {
+      "id": 106,
+      "created_at": "2026-09-06T09:53:11.214Z",
+      "userId": 3,
+      "profileId": 3,
+      "tokenHash": "f766a71431d6eb9d9a9866375abb1bcf30a5eb34b84a7c2970a4e170a007795e",
+      "expiresAt": "2026-09-06T17:53:11.214Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T09:53:11.214Z"
+    },
+    {
+      "id": 107,
+      "created_at": "2026-09-06T09:53:48.279Z",
+      "userId": 3,
+      "profileId": 3,
+      "tokenHash": "9946eadba717f4c0bf49d31279c729f1d929a00ff24125a1f392c936200a4bea",
+      "expiresAt": "2026-09-06T17:53:48.279Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T09:53:48.279Z"
+    },
+    {
+      "id": 108,
+      "created_at": "2026-09-06T09:54:21.952Z",
+      "userId": 3,
+      "profileId": 3,
+      "tokenHash": "ef6067129998612aad0206182d43540b1816d516833340f8290b28165a353ddc",
+      "expiresAt": "2026-09-06T17:54:21.952Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T09:54:21.952Z"
+    },
+    {
+      "id": 109,
+      "created_at": "2026-09-06T09:55:53.753Z",
+      "userId": 3,
+      "profileId": 3,
+      "tokenHash": "3649054be887c5e43a07c5a0d3b03c392927f2fb7bd159597ca919b35481773f",
+      "expiresAt": "2026-09-06T17:55:53.753Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T09:55:53.753Z"
+    },
+    {
+      "id": 110,
+      "created_at": "2026-09-06T09:59:19.672Z",
+      "userId": 7,
+      "profileId": 7,
+      "tokenHash": "a1ad7d48d5ee4ac6fd74f724e7148184d7e90454f5e64a893af7689e13fab1be",
+      "expiresAt": "2026-09-06T17:59:19.671Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T09:59:19.671Z"
+    },
+    {
+      "id": 111,
+      "created_at": "2026-09-06T10:00:24.747Z",
+      "userId": 7,
+      "profileId": 7,
+      "tokenHash": "f05dfbb7e49b2c537dfa0230f8893fc2851968b5900e003c076fa5f25da76d99",
+      "expiresAt": "2026-09-06T18:00:24.746Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T10:00:24.746Z"
+    },
+    {
+      "id": 112,
+      "created_at": "2026-09-06T10:00:33.902Z",
+      "userId": 7,
+      "profileId": 7,
+      "tokenHash": "e65c053803bae49c8f8bfadb5fb490568018eea40231a1c8368dfad807b73b2c",
+      "expiresAt": "2026-09-06T18:00:33.902Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T10:00:33.902Z"
+    },
+    {
+      "id": 113,
+      "created_at": "2026-09-06T10:04:39.781Z",
+      "userId": 7,
+      "profileId": 7,
+      "tokenHash": "9d2fcda8a2f6187c4c8390cd29ccaec5b26f760a4b5a070f7b2e3a2132039ead",
+      "expiresAt": "2026-09-06T18:04:39.781Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T10:04:39.781Z"
+    },
+    {
+      "id": 114,
+      "created_at": "2026-09-06T10:05:24.357Z",
+      "userId": 7,
+      "profileId": 7,
+      "tokenHash": "dccecff83bb2ea9ae4fb3c42bd62fd5bd3946b0d2f3cfdcbc736646112ff3071",
+      "expiresAt": "2026-09-06T18:05:24.357Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T10:05:24.357Z"
+    },
+    {
+      "id": 115,
+      "created_at": "2026-09-06T10:35:09.412Z",
+      "userId": 3,
+      "profileId": 3,
+      "tokenHash": "eaa3d5a0dde1a5ef0baa257c0bb913bbe1ef10f12c913b3865d035b49e6c3e5a",
+      "expiresAt": "2026-09-06T18:35:09.412Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T10:35:09.412Z"
+    },
+    {
+      "id": 116,
+      "created_at": "2026-09-06T10:35:19.545Z",
+      "userId": 3,
+      "profileId": 3,
+      "tokenHash": "0455df9d2b8468845837fa28a7a68597dded00b6cdab073979314fdfb573d0f7",
+      "expiresAt": "2026-09-06T18:35:19.544Z",
+      "ipAddress": "127.0.0.1",
+      "revokedAt": null,
+      "lastSeenAt": "2026-09-06T10:35:19.544Z"
     }
   ],
   "departments": [
@@ -70524,7 +70647,7 @@
   "_meta": {
     "nextIds": {
       "users": 9,
-      "sessions": 106,
+      "sessions": 117,
       "departments": 1,
       "tasks": 15,
       "comments": 1,
@@ -70539,7 +70662,7 @@
       "documents": 1,
       "catering_services": 1,
       "app_settings": 8,
-      "notifications": 167,
+      "notifications": 171,
       "audit_log": 2695,
       "folders": 1,
       "assets": 1,
@@ -70631,8 +70754,8 @@
       "announcements": 1,
       "announcement_audiences": 1,
       "announcement_recipients": 1,
-      "account_manager_admin_dashboard_snapshots": 3,
-      "account_manager_team_performance_snapshots": 1,
+      "account_manager_admin_dashboard_snapshots": 4,
+      "account_manager_team_performance_snapshots": 2,
       "task_attachments": 1
     },
     "bootstrap": {
@@ -78939,8 +79062,38 @@
       "taskEventOverviewTotal": 4,
       "turnaroundAverageMinutes": null,
       "updated_at": "2026-09-03T10:27:29.273Z"
+    },
+    {
+      "id": 3,
+      "created_at": "2026-09-06T10:00:25.226Z",
+      "date": "2026-09-06",
+      "capturedAt": "2026-09-06T10:05:24.964Z",
+      "activeTasks": 2,
+      "activeEvents": 6,
+      "activeClients": 6,
+      "completedEvents": 0,
+      "overdueTasks": 2,
+      "eventsComingSoon": 0,
+      "taskEventOverviewTotal": 4,
+      "turnaroundAverageMinutes": null,
+      "updated_at": "2026-09-06T10:05:24.964Z"
     }
   ],
-  "account_manager_team_performance_snapshots": [],
+  "account_manager_team_performance_snapshots": [
+    {
+      "id": 1,
+      "created_at": "2026-09-06T10:00:26.458Z",
+      "snapshotKey": "2026-09-06:6",
+      "date": "2026-09-06",
+      "userId": 6,
+      "capturedAt": "2026-09-06T10:05:26.095Z",
+      "performanceScore": null,
+      "completionRate": null,
+      "onTimeRate": null,
+      "firstPassApprovalRate": null,
+      "averageResponseSeconds": null,
+      "updated_at": "2026-09-06T10:05:26.096Z"
+    }
+  ],
   "task_attachments": []
 }

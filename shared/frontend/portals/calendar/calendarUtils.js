@@ -38,6 +38,7 @@ export function asList(payload) {
   if (!payload) return [];
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload.data)) return payload.data;
+  if (Array.isArray(payload.employees)) return payload.employees;
   if (Array.isArray(payload.tasks)) return payload.tasks;
   if (Array.isArray(payload.items)) return payload.items;
   if (Array.isArray(payload.results)) return payload.results;
@@ -71,6 +72,19 @@ export function formatEventRange(event, locale) {
   if (event.allDay) return `${dateFormatter.format(start)} · All day`;
   const timeFormatter = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
   return `${dateFormatter.format(start)} · ${timeFormatter.format(start)}${end ? ` – ${timeFormatter.format(end)}` : ''}`;
+}
+
+export function formatReminder(reminderMinutes) {
+  if (reminderMinutes === '' || reminderMinutes === null || reminderMinutes === undefined) return 'No reminder';
+  const minutes = Number(reminderMinutes);
+  if (!Number.isFinite(minutes)) return 'No reminder';
+  if (minutes === 0) return 'At event time';
+  if (minutes === 5) return '5 minutes before';
+  if (minutes === 10) return '10 minutes before';
+  if (minutes === 30) return '30 minutes before';
+  if (minutes === 60) return '1 hour before';
+  if (minutes === 1440) return '1 day before';
+  return `${minutes} minutes before`;
 }
 
 export function visibleRange(date, view) {

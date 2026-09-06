@@ -4,14 +4,14 @@ function initialsOf(name) {
   return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join('');
 }
 
-export function Avatar({ name, size = 36 }) {
+export function Avatar({ name, size = 36, avatarUrl }) {
   return (
     <span
       className="sd-avatar"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
       aria-hidden="true"
     >
-      {initialsOf(name)}
+      {avatarUrl ? <img src={avatarUrl} alt="" /> : initialsOf(name)}
     </span>
   );
 }

@@ -51,6 +51,11 @@ const calendarLocalizer = dateFnsLocalizer({
 const withDragAndDrop = dragAndDropAddon.default ?? dragAndDropAddon;
 const DragAndDropCalendar = withDragAndDrop(BigCalendar);
 const viewMap = { day: Views.DAY, week: Views.WEEK, month: Views.MONTH, agenda: Views.AGENDA };
+const teamEndpointByPortal = {
+  admin: 'admin/users',
+  studioAdmin: 'studio-admin/team',
+  accountManagerAdmin: 'account-manager-admin/team?pageSize=100',
+};
 
 export function CalendarPage({ config }) {
   const { user } = useAuth();
@@ -136,16 +141,19 @@ export function CalendarPage({ config }) {
   }, []);
 
   useEffect(() => {
-    if (!elevatedTaskCreation.has(config.key)) return;
-    const requests = config.key === 'admin'
-      ? [getPortalResource('admin/users')]
-      : [
-          getPortalResource('account-manager-admin/team?pageSize=100'),
+    const teamEndpoint = teamEndpointByPortal[config.key];
+    if (!teamEndpoint) return;
+    const requests = config.key === 'accountManagerAdmin'
+      ? [
+          getPortalResource(teamEndpoint),
           getPortalResource('account-manager-admin/clients?pageSize=100'),
           getPortalResource('account-manager-admin/events?pageSize=100'),
-        ];
+        ]
+      : [getPortalResource(teamEndpoint)];
     Promise.allSettled(requests).then((results) => {
-      setUsers(results[0]?.status === 'fulfilled' ? asList(results[0].value.data).filter((item) => !item.disabled) : []);
+      setUsers(results[0]?.status === 'fulfilled'
+        ? asList(results[0].value.data).filter((item) => !item.disabled && String(item.status || 'active').toLowerCase() !== 'disabled')
+        : []);
       if (config.key === 'accountManagerAdmin') {
         setClients(results[1]?.status === 'fulfilled' ? asList(results[1].value.data) : []);
         setProjectEvents(results[2]?.status === 'fulfilled' ? asList(results[2].value.data) : []);

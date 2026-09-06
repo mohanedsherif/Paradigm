@@ -35,6 +35,33 @@ function formatStatusLabel(value, t) {
   return formatLabel(['completed', 'done'].includes(value) ? 'done' : value, t);
 }
 
+function isImageFile(file) {
+  const type = String(file?.fileType || file?.type || '').toLowerCase();
+  const url = String(file?.previewUrl || file?.fileUrl || file?.url || '').toLowerCase();
+  return type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)(?:[?#]|$)/.test(url) || url.startsWith('data:image/');
+}
+
+function VersionFileList({ files }) {
+  if (!files?.length) return null;
+  return (
+    <div className="studio-version-card__files">
+      {files.map((file) => {
+        const key = file.id || file.oneDriveItemId || file.fileName;
+        const openUrl = file.previewUrl || file.fileUrl;
+        if (!openUrl) return <span key={key}>{file.fileName}</span>;
+        if (isImageFile(file)) {
+          return (
+            <a key={key} className="studio-file-thumb" href={file.downloadUrl || openUrl} target="_blank" rel="noreferrer">
+              <img src={file.previewUrl || openUrl} alt={file.fileName} loading="lazy" />
+            </a>
+          );
+        }
+        return <a key={key} href={file.downloadUrl || openUrl} target="_blank" rel="noreferrer">{file.fileName}</a>;
+      })}
+    </div>
+  );
+}
+
 function formatNumber(value, locale, options) {
   return new Intl.NumberFormat(locale, options).format(Number(value || 0));
 }
@@ -51,6 +78,13 @@ function formatDate(value, t, locale, fallbackKey = 'noDeadline') {
 function formatDateTime(value, t, locale) {
   if (!value) return t('studioAdmin.common.noActivityYet');
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+function formatDateInputValue(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+  return date.toISOString().slice(0, 10);
 }
 
 function formatFileSize(value, locale) {
@@ -108,7 +142,10 @@ function useStudioAdminData() {
     setLoading(true);
     setError('');
     return getPortalResource('studio-admin/tasks')
-      .then((response) => setData(response.data))
+      .then((response) => {
+        setData(response.data);
+        return response.data;
+      })
       .catch((requestError) => setError(requestError.message))
       .finally(() => setLoading(false));
   };
@@ -539,6 +576,7 @@ function TeamTasksPage({ tasks, employees, refresh }) {
   const [selectedTask, setSelectedTask] = useState(null);
   const [selectedMode, setSelectedMode] = useState('view');
   const [loadingTask, setLoadingTask] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   // Dashboard cards/links deep-link here with ?taskId= and/or ?filter=<status>
   // instead of a dedicated task-detail route -- this page already opens a task
@@ -556,7 +594,7 @@ function TeamTasksPage({ tasks, employees, refresh }) {
 
   // Keep active work at the top of the queue and completed work at the bottom.
   const rows = filterTasks(tasks, filters)
-    .filter((task) => filters.status === 'done' || !['approved', 'completed'].includes(task.status))
+    .filter((task) => filters.status === 'done' || filters.status === 'cancelled' || !['approved', 'completed', 'cancelled'].includes(task.status))
     .sort((left, right) => {
     const leftDone = ['approved', 'completed'].includes(left.status);
     const rightDone = ['approved', 'completed'].includes(right.status);
@@ -598,6 +636,10 @@ function TeamTasksPage({ tasks, employees, refresh }) {
   ];
 
   useEffect(() => {
+    if (selectedTaskId && rows.length && !rows.some((task) => String(task.id) === String(selectedTaskId))) {
+      setSelectedTaskId(rows[0].id);
+      return;
+    }
     if (!selectedTaskId && rows[0]?.id) {
       setSelectedTaskId(rows[0].id);
     }
@@ -628,6 +670,7 @@ function TeamTasksPage({ tasks, employees, refresh }) {
   function openTask(taskId, mode = 'view') {
     setSelectedTaskId(taskId);
     setSelectedMode(mode);
+    setActionError('');
   }
 
   async function removeTask(task) {
@@ -636,13 +679,18 @@ function TeamTasksPage({ tasks, employees, refresh }) {
     }));
     if (!confirmed) return;
 
-    await deletePortalResource(`studio-admin/tasks/${task.id}`);
-    if (String(selectedTaskId) === String(task.id)) {
-      setSelectedTaskId(null);
+    try {
+      setActionError('');
+      await deletePortalResource(`studio-admin/tasks/${task.id}`);
+      const nextData = await refresh();
+      const nextTask = filterTasks(nextData?.tasks || [], filters)
+        .find((item) => String(item.id) !== String(task.id) && !['approved', 'completed', 'cancelled'].includes(item.status));
+      setSelectedTaskId(nextTask?.id || null);
       setSelectedTask(null);
       setSelectedMode('view');
+    } catch (requestError) {
+      setActionError(requestError.message);
     }
-    await refresh();
   }
 
   return (
@@ -785,6 +833,7 @@ function TeamTasksPage({ tasks, employees, refresh }) {
             </div>
           </div>
           <div className="studio-plane-list">
+            {actionError ? <p className="studio-feedback studio-feedback--error">{actionError}</p> : null}
             <div className="studio-plane-list__header">
               <span>{t('studioAdmin.common.id')}</span>
               <span>{t('studioAdmin.common.title')}</span>
@@ -937,12 +986,14 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
   const [reassignReason, setReassignReason] = useState('');
   const [updateReason, setUpdateReason] = useState('');
   const [message, setMessage] = useState('');
+  const [messageTone, setMessageTone] = useState('info');
 
   useEffect(() => {
     setForm({ ...task });
     setReassignReason('');
     setUpdateReason('');
     setMessage('');
+    setMessageTone('info');
   }, [task]);
 
   const currentAssigneeId = String(task.assignedTo || task.assigneeUserId || '');
@@ -961,54 +1012,97 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
   }, [form.assignedTo, mode, reassignOptions]);
 
   async function saveTask() {
-    await patchPortalResource(`studio-admin/tasks/${task.id}`, {
-      ...form,
-      status: form.status || task.status
-    });
-    await refresh();
-    await onRefreshTask(task.id, 'edit');
-    setMessage(t('studioAdmin.detail.editSuccess'));
+    try {
+      setMessage('');
+      setMessageTone('info');
+      await patchPortalResource(`studio-admin/tasks/${task.id}`, {
+        ...form,
+        deadline: formatDateInputValue(form.deadline),
+        dueDate: formatDateInputValue(form.deadline || form.dueDate),
+        status: form.status || task.status
+      });
+      await refresh();
+      await onRefreshTask(task.id, 'edit');
+      setMessageTone('success');
+      setMessage(t('studioAdmin.detail.editSuccess'));
+    } catch (requestError) {
+      setMessageTone('error');
+      setMessage(requestError.message);
+    }
   }
 
   async function submitVersion(event) {
     event.preventDefault();
-    const files = await readFiles(versionFiles);
-    await postPortalResource(`studio-admin/tasks/${task.id}/versions`, { files, notes: versionNotes, status: 'ready_for_review' });
-    setVersionFiles([]);
-    setVersionNotes('');
-    await refresh();
-    await onRefreshTask(task.id, mode);
+    try {
+      setMessage('');
+      setMessageTone('info');
+      const files = await readFiles(versionFiles);
+      await postPortalResource(`studio-admin/tasks/${task.id}/versions`, { files, notes: versionNotes, status: 'ready_for_review' });
+      setVersionFiles([]);
+      setVersionNotes('');
+      await refresh();
+      await onRefreshTask(task.id, mode);
+      setMessageTone('success');
+      setMessage(t('studioAdmin.detail.versionCreated', { defaultValue: 'Version created.' }));
+    } catch (requestError) {
+      setMessageTone('error');
+      setMessage(requestError.message);
+    }
   }
 
   async function submitReassign(event) {
     event.preventDefault();
-    await patchPortalResource(`studio-admin/tasks/${task.id}/reassign`, {
-      assignedTo: form.assignedTo,
-      reason: reassignReason.trim()
-    });
-    await refresh();
-    await onRefreshTask(task.id, 'reassign');
-    setMessage(t('studioAdmin.detail.reassignSuccess'));
-    setReassignReason('');
+    try {
+      setMessage('');
+      setMessageTone('info');
+      await patchPortalResource(`studio-admin/tasks/${task.id}/reassign`, {
+        assignedTo: form.assignedTo,
+        reason: reassignReason.trim()
+      });
+      await refresh();
+      await onRefreshTask(task.id, 'reassign');
+      setMessageTone('success');
+      setMessage(t('studioAdmin.detail.reassignSuccess'));
+      setReassignReason('');
+    } catch (requestError) {
+      setMessageTone('error');
+      setMessage(requestError.message);
+    }
   }
 
   async function submitRequestUpdate(event) {
     event.preventDefault();
-    await patchPortalResource(`studio-admin/tasks/${task.id}`, {
-      status: 'changes_requested',
-      notes: `${form.notes || ''}\n${t('studioAdmin.detail.updateRequestNote', { reason: updateReason.trim() })}`.trim()
-    });
-    await refresh();
-    await onRefreshTask(task.id, 'request-update');
-    setMessage(t('studioAdmin.detail.updateSuccess'));
-    setUpdateReason('');
+    try {
+      setMessage('');
+      setMessageTone('info');
+      await patchPortalResource(`studio-admin/tasks/${task.id}`, {
+        status: 'changes_requested',
+        notes: `${form.notes || ''}\n${t('studioAdmin.detail.updateRequestNote', { reason: updateReason.trim() })}`.trim()
+      });
+      await refresh();
+      await onRefreshTask(task.id, 'request-update');
+      setMessageTone('success');
+      setMessage(t('studioAdmin.detail.updateSuccess'));
+      setUpdateReason('');
+    } catch (requestError) {
+      setMessageTone('error');
+      setMessage(requestError.message);
+    }
   }
 
   async function markTaskDone() {
-    await patchPortalResource(`studio-admin/tasks/${task.id}`, { status: 'completed' });
-    await refresh();
-    await onRefreshTask(task.id, 'view');
-    setMessage(t('studioAdmin.detail.doneSuccess'));
+    try {
+      setMessage('');
+      setMessageTone('info');
+      await patchPortalResource(`studio-admin/tasks/${task.id}`, { status: 'completed' });
+      await refresh();
+      await onRefreshTask(task.id, 'view');
+      setMessageTone('success');
+      setMessage(t('studioAdmin.detail.doneSuccess'));
+    } catch (requestError) {
+      setMessageTone('error');
+      setMessage(requestError.message);
+    }
   }
 
   const readOnly = mode === 'view';
@@ -1161,7 +1255,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
             </label>
             <label className="studio-task-editor__field">
               <span>{t('studioAdmin.common.deadline')}</span>
-              <input type="date" value={form.deadline || ''} onChange={(event) => setForm({ ...form, deadline: event.target.value })} />
+              <input type="date" value={formatDateInputValue(form.deadline)} onChange={(event) => setForm({ ...form, deadline: event.target.value })} />
             </label>
           </div>
           <div className="studio-task-editor__stack">
@@ -1226,7 +1320,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
           <button className="primary-button" type="submit">{t('studioAdmin.detail.sendUpdateRequest')}</button>
         </form>
       ) : null}
-      {message ? <span>{message}</span> : null}
+      {message ? <span className={`studio-feedback studio-feedback--${messageTone === 'error' ? 'error' : 'success'}`}>{message}</span> : null}
       {!isReassignMode && !isRequestUpdateMode ? (
         <>
           <div className="studio-version-list">
@@ -1236,6 +1330,7 @@ function TaskDetail({ task, employees, refresh, mode, onRefreshTask, onClose }) 
                 <StudioStatusBadge value={version.status} />
                 <span>{version.isLatest ? t('studioAdmin.detail.latestVersion') : ''}</span>
                 <span>{version.isFinal ? t('studioAdmin.detail.finalApprovedVersion') : ''}</span>
+                <VersionFileList files={(task.mediaFiles || []).filter((file) => String(file.versionId) === String(version.id))} />
               </article>
             )) : <EmptyState title={t('studioAdmin.detail.noVersions')} message={t('studioAdmin.detail.noVersionsDescription')} />}
           </div>
@@ -2288,12 +2383,16 @@ function ReviewReadyMediaPage({ refresh }) {
             <StudioStatusBadge value={version.status} />
           </div>
           <div className="studio-version-list">
-            {version.files.map((file) => (
-              <a key={file.id} className="studio-version-card" href={file.fileUrl} target="_blank" rel="noreferrer">
-                <strong>{file.fileName}</strong>
-                <span>{file.fileType}</span>
-              </a>
-            ))}
+            {version.files.map((file) => {
+              const openUrl = file.previewUrl || file.fileUrl;
+              return (
+                <a key={file.id} className="studio-version-card" href={file.downloadUrl || openUrl} target="_blank" rel="noreferrer">
+                  {isImageFile(file) ? <img className="studio-version-card__preview-image" src={file.previewUrl || openUrl} alt={file.fileName} loading="lazy" /> : null}
+                  <strong>{file.fileName}</strong>
+                  <span>{file.fileType}</span>
+                </a>
+              );
+            })}
           </div>
           <label>
             <span>{t('studioAdmin.review.comment')}</span>
@@ -2659,6 +2758,7 @@ function StudioAdminDataPage({ slug, title, config }) {
     tasks: <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
     team: <StudioTeamManagementPage members={teamDashboard.members} stats={teamDashboard.stats} />,
     requests: <StudioAdminRequestsPage />,
+    events: <StudioEventsPage />,
     media: <OneDriveMediaLibraryPage />,
     progress: <StudioProgressPage employees={employees} />,
     reviews: <><ReviewReadyMediaPage refresh={refresh} /><StudioPortalPage slug="reviews" /></>,

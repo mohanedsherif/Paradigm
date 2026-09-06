@@ -231,7 +231,7 @@ function toAccountManagerEventFolderItem(event) {
 function searchAccountManagerAcceptedMedia(params = {}) {
   const hasSearchOrFilters = Boolean(String(params.q || '').trim()) || Boolean(params.category) || Boolean(params.dateFrom) || Boolean(params.dateTo) || Boolean(params.month);
   if (!params.folderId && !hasSearchOrFilters) {
-    return accountManagerApi.listEvents({ pageSize: 200 }).then((response) => {
+    return accountManagerApi.listMediaEvents({ pageSize: 500 }).then((response) => {
       const items = asAccountManagerList(response).map(toAccountManagerEventFolderItem);
       return { items, nextCursor: '', total: items.length };
     });
@@ -361,7 +361,7 @@ export function AccountManagerMediaPage({ mediaId }) {
       <OneDriveMediaLibraryPage
         searchMedia={searchAccountManagerAcceptedMedia}
         imagesOnly
-        eyebrow="Account Management Admin / Approved Photos"
+        eyebrow="Account Management / Approved Photos"
         title="Accepted Photographer Photos"
         subtitle="Search photos approved by Account Managers after photographer review."
       />

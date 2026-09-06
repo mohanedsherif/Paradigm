@@ -12,6 +12,7 @@ import {
 import {
   createProductionTask,
   createTaskMessage,
+  deleteProductionTask,
   getProductionTask,
   listProductionStudioEmployees,
   listProductionTasks,
@@ -109,9 +110,26 @@ import { getStudioAdminDashboardData, getStudioEmployeeDashboardData } from '../
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 import { bootstrapConnectedStudioFolders, getStudioStorageStatus, reconcileStudioStorage, testStudioStorageConnection } from '../../../shared/backend/services/studioStorageOperations.service.js';
 import { changeRequestStatus } from '../../../shared/backend/services/requestConversation.service.js';
+import { signStudioMediaLinks } from '../../../shared/backend/services/mediaAccess.service.js';
 
 const router = Router();
 const studioRoles = ['studio', 'studio_admin'];
+
+function withSignedTaskMediaLinks(task, actor) {
+  if (!task) return task;
+  return {
+    ...task,
+    mediaFiles: Array.isArray(task.mediaFiles) ? task.mediaFiles.map((file) => signStudioMediaLinks(file, actor)) : task.mediaFiles
+  };
+}
+
+function withSignedVersionMediaLinks(version, actor) {
+  if (!version) return version;
+  return {
+    ...version,
+    files: Array.isArray(version.files) ? version.files.map((file) => signStudioMediaLinks(file, actor)) : version.files
+  };
+}
 const usesProductionTasks = () => Boolean(getDatabasePool());
 const connectionErrorCodes = new Set(['EACCES', 'ECONNREFUSED', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH', 'ETIMEDOUT']);
 let localTaskFallbackActive = false;
@@ -238,17 +256,18 @@ router.get('/studio/tasks', requireAnyRole(studioRoles), requirePermission('task
 }));
 
 router.get('/studio/tasks/:taskId', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
-  data(res, await taskPersistence(
+  const task = await taskPersistence(
     async () => {
       const authorizedTask = await getProductionTask(req.params.taskId, req.user);
       return getStudioAdminTask(authorizedTask.id);
     },
     async () => {
-      const task = await getStudioAdminTask(req.params.taskId);
-      assertLocalTaskAccess(task, req.user);
-      return task;
+      const localTask = await getStudioAdminTask(req.params.taskId);
+      assertLocalTaskAccess(localTask, req.user);
+      return localTask;
     }
-  ));
+  );
+  data(res, withSignedTaskMediaLinks(task, req.user));
 }));
 
 router.get('/studio/tasks/:taskId/messages', requireAnyRole(studioRoles), requirePermission('tasks.view_assigned'), asyncHandler(async (req, res) => {
@@ -551,10 +570,14 @@ router.post('/studio-admin/tasks', requireAnyRole(['studio_admin']), requirePerm
 }));
 
 router.get('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler(async (req, res) => {
-  data(res, await taskPersistence(
-    () => getProductionTask(req.params.id, req.user),
-    () => getStudioAdminTask(req.params.id)
-  ));
+  // Deliberately not routed through taskPersistence()/getProductionTask(): that
+  // path returns the raw production DTO, which hardcodes versions/mediaFiles to
+  // empty regardless of what was actually submitted. getStudioAdminTask() already
+  // branches on Postgres vs. local storage internally and always merges in the
+  // real studio_task_versions/studio_media_files records, so Studio Admin can
+  // actually see what an employee submitted.
+  const task = await getStudioAdminTask(req.params.id);
+  data(res, withSignedTaskMediaLinks(task, req.user));
 }));
 
 router.patch('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler(async (req, res) => {
@@ -566,7 +589,7 @@ router.patch('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requir
 
 router.delete('/studio-admin/tasks/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler(async (req, res) => {
   data(res, await taskPersistence(
-    () => updateProductionTask(req.params.id, { status: 'cancelled' }, req.user),
+    () => deleteProductionTask(req.params.id, req.user),
     () => deleteStudioAdminTask(req.params.id, req.user)
   ));
 }));
@@ -670,8 +693,8 @@ router.post('/studio-admin/announcements/:id/archive', requireAnyRole(['studio_a
   data(res, archiveStudioAdminAnnouncement(req.params.id, req.user));
 }));
 
-router.get('/studio-admin/review-ready', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler((_req, res) => {
-  data(res, getReviewReadyVersions());
+router.get('/studio-admin/review-ready', requireAnyRole(['studio_admin']), requirePermission('media.review_ready'), asyncHandler((req, res) => {
+  data(res, getReviewReadyVersions().map((version) => withSignedVersionMediaLinks(version, req.user)));
 }));
 
 router.get('/studio-admin/activity-logs', requireAnyRole(['studio_admin']), requirePermission('logs.view_studio'), asyncHandler((_req, res) => {

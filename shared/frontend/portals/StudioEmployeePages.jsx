@@ -14,6 +14,34 @@ const statusColumns = [
 
 const activeStatuses = new Set(['pending', 'assigned', 'in_progress', 'changes_requested']);
 const completeStatuses = new Set(['completed', 'cancelled']);
+
+function isImageFile(file) {
+  const type = String(file?.fileType || file?.type || '').toLowerCase();
+  const url = String(file?.previewUrl || file?.fileUrl || file?.url || '').toLowerCase();
+  return type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)(?:[?#]|$)/.test(url) || url.startsWith('data:image/');
+}
+
+function FileList({ files }) {
+  if (!files.length) return null;
+  return (
+    <div className="studio-version-list">
+      {files.map((file) => {
+        const key = file.id || file.oneDriveItemId || file.fileName;
+        const openUrl = file.previewUrl || file.fileUrl;
+        if (!openUrl) return <span key={key}>{file.fileName}</span>;
+        if (isImageFile(file)) {
+          return (
+            <a key={key} className="studio-file-thumb" href={file.downloadUrl || openUrl} target="_blank" rel="noreferrer">
+              <img src={file.previewUrl || openUrl} alt={file.fileName} loading="lazy" />
+              <span>{file.fileName}</span>
+            </a>
+          );
+        }
+        return <a key={key} href={file.downloadUrl || openUrl} target="_blank" rel="noreferrer">{file.fileName}</a>;
+      })}
+    </div>
+  );
+}
 const submissionTypes = [
   ['media_selection', 'Media Selection'],
   ['edited_images', 'Edited Images'],
@@ -528,14 +556,10 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
             <section>
               <h3>Task Files</h3>
               <h4>Submitted delivery files</h4>
-              {deliveryFiles.length ? (
-                <div className="studio-version-list">
-                  {deliveryFiles.map((file) => file.fileUrl ? <a key={file.id || file.oneDriveItemId || file.fileName} href={file.fileUrl} target="_blank" rel="noreferrer">{file.fileName}</a> : <span key={file.id || file.oneDriveItemId || file.fileName}>{file.fileName}</span>)}
-                </div>
-              ) : <p className="studio-empty-note">No completed delivery files have been submitted.</p>}
+              {deliveryFiles.length ? <FileList files={deliveryFiles} /> : <p className="studio-empty-note">No completed delivery files have been submitted.</p>}
               {readyWithoutDeliveryFiles ? <p className="studio-feedback studio-feedback--error">This task was marked ready for review without a delivery file. Open the Submission tab and submit at least one completed file.</p> : null}
               <h4>Reference files</h4>
-              {referenceFiles.length ? <div className="studio-version-list">{referenceFiles.map((file) => file.fileUrl ? <a key={file.id || file.fileUrl || file.fileName} href={file.fileUrl} target="_blank" rel="noreferrer">{file.fileName}</a> : <span key={file.id || file.fileName}>{file.fileName}</span>)}</div> : <p className="studio-empty-note">No reference files were attached to the assignment.</p>}
+              {referenceFiles.length ? <FileList files={referenceFiles} /> : <p className="studio-empty-note">No reference files were attached to the assignment.</p>}
               {currentTask.oneDriveFolderUrl ? <a className="secondary-button" href={currentTask.oneDriveFolderUrl} target="_blank" rel="noreferrer">Open task folder</a> : null}
             </section>
           ) : null}

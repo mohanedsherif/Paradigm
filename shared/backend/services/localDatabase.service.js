@@ -711,13 +711,17 @@ function normalizeValue(value) {
 
 function applyFilters(rows, filters = []) {
   return filters.reduce((filtered, filter) => {
-    const expected = normalizeValue(filter.value);
-
     if (filter.op === 'ilike') {
       const needle = String(filter.value || '').replaceAll('%', '').toLowerCase();
       return filtered.filter((row) => String(row[filter.column] || '').toLowerCase().includes(needle));
     }
 
+    if (filter.op === 'in') {
+      const expectedSet = new Set((filter.value || []).map(normalizeValue));
+      return filtered.filter((row) => expectedSet.has(row[filter.column]));
+    }
+
+    const expected = normalizeValue(filter.value);
     return filtered.filter((row) => row[filter.column] === expected);
   }, rows);
 }

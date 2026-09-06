@@ -354,11 +354,11 @@ function enrichTask(task) {
 
   return {
     ...task,
-    assignedEmployee: getUserLabel(task.assignedTo || task.assigneeUserId),
-    assignedByName: getUserLabel(task.assignedBy || task.createdByUserId),
+    assignedEmployee: task.assignedEmployee || task.assignedEmployeeName || getUserLabel(task.assignedTo || task.assigneeUserId),
+    assignedByName: task.assignedByName || getUserLabel(task.assignedBy || task.createdByUserId),
     currentVersion,
     finalVersion,
-    currentVersionLabel: currentVersion?.versionLabel || 'No versions yet',
+    currentVersionLabel: currentVersion?.versionLabel || task.currentVersionLabel || 'No versions yet',
     versions,
     mediaFiles,
     activityLogs: logs,

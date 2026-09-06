@@ -11,6 +11,7 @@ import {
 } from './accountManagerWorkflow.service.js';
 import {
   accountManagerError,
+  accountManagementDepartmentScope,
   assertAssignedClient,
   assertAssignedEvent,
   assertAuthorizedMediaVersion,
@@ -581,6 +582,26 @@ export function listAccountManagerEvents(actor, query = {}) {
   })), query);
 }
 
+export function listAccountManagerDepartmentEvents(actor, query = {}) {
+  const { eventIds } = accountManagementDepartmentScope();
+  let events = listRows('events').data.filter((event) => eventIds.has(String(event.id)));
+  if (query.clientId) events = events.filter((event) => String(event.clientId) === String(query.clientId));
+  if (query.status) events = events.filter((event) => normalizeStatusCode(event.status) === normalizeStatusCode(query.status));
+  if (query.search) {
+    const needle = text(query.search).toLowerCase();
+    events = events.filter((event) => `${event.name || event.eventName || ''} ${event.eventCode || event.code || ''}`.toLowerCase().includes(needle));
+  }
+  events.sort((a, b) => String(b.eventDate || b.date || '').localeCompare(String(a.eventDate || a.date || '')));
+  const clients = listRows('clients').data;
+  return paginate(events.map((event) => ({
+    ...safeEventDto(event),
+    clientName: clients.find((client) => String(client.id) === String(event.clientId))?.name || '',
+    brandId: event.brandId || event.brand_id || event.brandName || event.brand_name || clients.find((client) => String(client.id) === String(event.clientId))?.name || null,
+    brandName: event.brandName || event.brand_name || event.brand?.name || clients.find((client) => String(client.id) === String(event.clientId))?.name || '',
+    place: event.place || event.venue || event.location || ''
+  })), query);
+}
+
 export function createAccountManagerEvent(actor, payload = {}) {
   if (!isAccountManagerSupervisor(actor)) throw accountManagerError('PERMISSION_DENIED', 'Only Account Manager Admins can create events.', 403);
   const client = assertAssignedClient(actor, payload.clientId);
@@ -698,8 +719,8 @@ function publishedMediaRows(actor) {
   });
 }
 
-function photographerMediaRows(actor) {
-  const allowedEvents = assignedEventIdSet(actor);
+function photographerMediaRows(actor, { allowedEventIds = null } = {}) {
+  const allowedEvents = allowedEventIds instanceof Set ? allowedEventIds : assignedEventIdSet(actor);
   const requests = new Map(listRows('photographer_upload_requests').data.map((request) => [String(request.id), request]));
   const submissions = new Map(listRows('photographer_submissions').data.map((submission) => [String(submission.id), submission]));
   const submitted = new Set([...submissions.values()].filter((submission) => ['submitted', 'completed'].includes(submission.upload_status)).map((submission) => String(submission.id)));
@@ -737,11 +758,13 @@ function photographerMediaRows(actor) {
 
 export function listAccountManagerMedia(actor, query = {}, {
   publishedOnly = false,
-  allowedEventIds = null
+  allowedEventIds = null,
+  rawEventIds = null
 } = {}) {
+  const rawScope = rawEventIds instanceof Set ? rawEventIds : allowedEventIds;
   let items = [
     ...publishedMediaRows(actor),
-    ...(publishedOnly ? [] : photographerMediaRows(actor))
+    ...(publishedOnly ? [] : photographerMediaRows(actor, { allowedEventIds: rawScope }))
   ];
   if (allowedEventIds instanceof Set) {
     items = items.filter((item) => allowedEventIds.has(String(item.eventId)));
@@ -777,7 +800,11 @@ export function listAccountManagerMedia(actor, query = {}, {
     };
   });
   if (query.eventId) {
-    assertAssignedEvent(actor, query.eventId);
+    if (allowedEventIds instanceof Set) {
+      if (!allowedEventIds.has(String(query.eventId))) throw accountManagerError('EVENT_NOT_FOUND', 'Event not found.', 404);
+    } else {
+      assertAssignedEvent(actor, query.eventId);
+    }
     items = items.filter((item) => String(item.eventId) === String(query.eventId));
   }
   if (query.brandId) items = items.filter((item) => String(item.brandId || '') === String(query.brandId));
@@ -808,6 +835,30 @@ export function listAccountManagerMedia(actor, query = {}, {
       .some((value) => String(value || '').toLowerCase().includes(needle)));
   }
   return paginate(items, query);
+}
+
+export function listAccountManagerDepartmentMedia(actor, query = {}) {
+  const { eventIds } = accountManagementDepartmentScope();
+  return listAccountManagerMedia(actor, query, {
+    publishedOnly: false,
+    allowedEventIds: eventIds,
+    rawEventIds: eventIds
+  });
+}
+
+export function getAccountManagerDepartmentMedia(actor, mediaId) {
+  const { eventIds } = accountManagementDepartmentScope();
+  return getAccountManagerMedia(actor, mediaId, { rawEventIds: eventIds });
+}
+
+export async function getAccountManagerDepartmentMediaThumbnail(actor, mediaId, size = 'medium', options = {}) {
+  const { eventIds } = accountManagementDepartmentScope();
+  return getAccountManagerMediaThumbnail(actor, mediaId, size, { ...options, rawEventIds: eventIds });
+}
+
+export async function getAccountManagerDepartmentMediaAccess(actor, mediaId, action, options = {}) {
+  const { eventIds } = accountManagementDepartmentScope();
+  return getAccountManagerMediaAccess(actor, mediaId, action, { ...options, rawEventIds: eventIds });
 }
 
 const SEMANTIC_SEARCH_MAX_QUERY_LENGTH = 500;
@@ -952,11 +1003,12 @@ export async function searchAccountManagerMediaSemantically(actor, input = {}) {
 }
 
 export async function getAccountManagerMediaThumbnail(actor, mediaId, size = 'medium', {
-  storageService = new OneDriveStorageService()
+  storageService = new OneDriveStorageService(),
+  rawEventIds = null
 } = {}) {
   const rawMatch = /^raw:(.+)$/.exec(String(mediaId));
   const record = rawMatch
-    ? storageRecordForRawMedia(actor, rawMatch[1])
+    ? storageRecordForRawMedia(actor, rawMatch[1], { rawEventIds })
     : storageRecordForPublishedMedia(actor, String(mediaId).replace(/^published:/, ''));
   let sets;
   try {
@@ -974,10 +1026,10 @@ export async function getAccountManagerMediaThumbnail(actor, mediaId, size = 'me
   return thumbnail?.[requested]?.url || thumbnail?.medium?.url || thumbnail?.small?.url || thumbnail?.large?.url || null;
 }
 
-export function getAccountManagerMedia(actor, mediaId) {
+export function getAccountManagerMedia(actor, mediaId, { rawEventIds = null } = {}) {
   const rawMatch = /^raw:(.+)$/.exec(String(mediaId));
   if (rawMatch) {
-    const item = photographerMediaRows(actor).find((row) => String(row.mediaFileId) === rawMatch[1]);
+    const item = photographerMediaRows(actor, { allowedEventIds: rawEventIds }).find((row) => String(row.mediaFileId) === rawMatch[1]);
     if (!item) throw accountManagerError('MEDIA_NOT_FOUND', 'Media item not found.', 404);
     return item;
   }
@@ -994,8 +1046,8 @@ export function getAccountManagerMedia(actor, mediaId) {
   }, access.package);
 }
 
-function storageRecordForRawMedia(actor, rawId) {
-  const visible = photographerMediaRows(actor).find((item) => String(item.mediaFileId) === String(rawId));
+function storageRecordForRawMedia(actor, rawId, { rawEventIds = null } = {}) {
+  const visible = photographerMediaRows(actor, { allowedEventIds: rawEventIds }).find((item) => String(item.mediaFileId) === String(rawId));
   if (!visible) throw accountManagerError('MEDIA_NOT_FOUND', 'Media item not found.', 404);
   const file = listRows('media_files', { filters: [{ column: 'id', value: rawId }], single: true }).data;
   if (!file?.drive_id || !file?.drive_item_id || !file?.parent_drive_item_id) {
@@ -1034,7 +1086,8 @@ function storageRecordForPublishedMedia(actor, versionId) {
 }
 
 export async function getAccountManagerMediaAccess(actor, mediaId, action, {
-  storageService = new OneDriveStorageService()
+  storageService = new OneDriveStorageService(),
+  rawEventIds = null
 } = {}) {
   const normalizedAction = String(action || '').toLowerCase();
   if (!['preview', 'download'].includes(normalizedAction)) {
@@ -1043,7 +1096,7 @@ export async function getAccountManagerMediaAccess(actor, mediaId, action, {
 
   const rawMatch = /^raw:(.+)$/.exec(String(mediaId));
   const record = rawMatch
-    ? storageRecordForRawMedia(actor, rawMatch[1])
+    ? storageRecordForRawMedia(actor, rawMatch[1], { rawEventIds })
     : storageRecordForPublishedMedia(actor, String(mediaId).replace(/^published:/, ''));
 
   if (record.package) {

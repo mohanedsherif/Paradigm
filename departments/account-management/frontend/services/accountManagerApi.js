@@ -67,6 +67,7 @@ export const accountManagerApi = {
 
   getMedia: (mediaId) => get(`media/${encodeURIComponent(mediaId)}`),
   listMedia: (params = {}) => get('media', params),
+  listMediaEvents: (params = {}) => get('media/events', params),
   searchMediaSemantically: (payload) => post('media/semantic-search', payload),
 
   listPackages: (params = {}) => get('packages', params),

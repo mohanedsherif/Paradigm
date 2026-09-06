@@ -78,9 +78,12 @@ const WORKLOAD_STATUS_TONE = {
 const AVAILABILITY_LABEL = {
   available: 'Available',
   normal: 'Normal workload',
+  busy: 'Busy',
   high: 'High workload',
+  limited: 'Limited availability',
   at_capacity: 'At capacity',
   unavailable: 'Unavailable',
+  away: 'Away',
   on_leave: 'On leave',
 };
 
@@ -218,7 +221,7 @@ function TrendChart({ trend }) {
         </div>
       </header>
       {!hasEnough ? (
-        <p className="admin-panel-empty">Historical performance data is being collected.</p>
+        <p className="admin-panel-empty performance-trend-panel__empty">Historical performance data is being collected.</p>
       ) : (
         <div className="performance-trend-chart">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -334,6 +337,13 @@ function QualityRevisionsCard({ quality }) {
   );
 }
 
+function weeklyBarTone(rate) {
+  if (rate === null || rate === undefined) return '';
+  if (rate >= 80) return '';
+  if (rate >= 50) return 'performance-weekly-bar__fill--amber';
+  return 'performance-weekly-bar__fill--red';
+}
+
 function DeliveryDeadlinesCard({ delivery, navigate }) {
   const stats = [
     { key: 'completedOnTime', label: 'Completed On Time', tone: 'green', view: 'completed' },
@@ -358,9 +368,9 @@ function DeliveryDeadlinesCard({ delivery, navigate }) {
         <div className="performance-weekly-bars">
           {weekly.map((week) => (
             <div key={week.period} className="performance-weekly-bar" title={week.onTimeRate === null ? `${week.period}: No data` : `${week.period}: ${week.onTimeRate}% (${week.onTimeNumerator}/${week.onTimeDenominator})`}>
-              <div className="performance-weekly-bar__track"><i style={{ height: `${week.onTimeRate ?? 0}%` }} /></div>
+              <div className="performance-weekly-bar__track"><i className={weeklyBarTone(week.onTimeRate)} style={{ height: `${week.onTimeRate ?? 0}%` }} /></div>
               <span>{week.onTimeRate === null ? '—' : `${week.onTimeRate}%`}</span>
-              <small>{week.period}</small>
+              <small>{week.period}{week.onTimeRate !== null ? ` (${week.onTimeNumerator}/${week.onTimeDenominator})` : ''}</small>
             </div>
           ))}
         </div>
@@ -772,7 +782,7 @@ export function AccountManagerAdminTeamPerformancePage({ userId } = {}) {
                     <tbody>
                       {data.items.map((row) => (
                         <tr key={row.id}>
-                          <td><span className="performance-employee"><span className="performance-avatar">{row.initials || initials(row.name)}</span><span>{row.name}<small>{humanize(row.role)}</small></span></span></td>
+                          <td><span className="performance-employee"><span className="performance-avatar">{row.initials || initials(row.name)}</span><span><strong>{row.name}</strong><small>{humanize(row.role)}</small></span></span></td>
                           <td>{row.assigned}</td>
                           <td>{row.completed}</td>
                           <td>{formatPercent(row.onTimeRate)}</td>

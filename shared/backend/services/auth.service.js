@@ -102,7 +102,7 @@ function clearLoginFailures(identifier, ipAddress) { attemptKeys(identifier, ipA
 
 function profileQuery(whereClause) {
   return `select p.id, p.legacy_user_id, p.username, p.email, p.first_name, p.last_name, p.department, p.status,
-    p.password_hash, p.last_login_at, r.key as role,
+    p.password_hash, p.last_login_at, p.avatar_url, r.key as role,
     coalesce(array_agg(distinct perm.key) filter (where perm.key is not null), '{}') as permissions
     from public.profiles p
     join public.roles r on r.id = p.role_id
@@ -121,6 +121,7 @@ function toApplicationUser(row) {
     id: legacyUserId || row.id, profileId: row.id, legacyUserId, username: row.username, email: row.email,
     name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username || row.email,
     initials: [row.first_name, row.last_name].filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
+    avatarUrl: row.avatar_url || null,
     role: row.role, department: row.department, status: row.status, disabled: row.status !== 'ACTIVE',
     permissions: row.permissions?.includes('*') ? ['*'] : row.permissions || []
   };
@@ -136,6 +137,7 @@ function toLocalApplicationUser(row) {
     email: row.email,
     name: row.name || row.username || row.email,
     initials: row.initials || String(row.name || row.username || row.email || '').slice(0, 2).toUpperCase(),
+    avatarUrl: row.avatarUrl || null,
     role: row.role,
     department: row.department,
     status: row.disabled ? 'DISABLED' : 'ACTIVE',

@@ -184,6 +184,7 @@ function toTaskDto(row) {
     accountManagerId: row.account_manager_id || row.assigned_by,
     studioAdminId: row.studio_admin_id || row.assigned_by,
     createdByUserId: row.created_by_user_id || row.assigned_by,
+    assignedEmployee: row.assignee_name || row.assignee_email || '',
     assignedEmployeeName: row.assignee_name || '',
     assignedEmployeeEmail: row.assignee_email || '',
     assignedByName: row.assigner_name || '',
@@ -218,6 +219,9 @@ function toTaskDto(row) {
     notes: '',
     referenceFiles: [],
     versions: [],
+    currentVersionLabel: 'No versions yet',
+    mediaFiles: [],
+    activityLogs: [],
     checklist: Array.isArray(row.checklist) ? row.checklist : []
   };
 }
@@ -703,6 +707,18 @@ export async function createProductionTask(payload, actor) {
     const title = String(payload.title || 'New task').trim();
     if (!title) throw workflowError('Task title is required.', 400, 'TASK_TITLE_REQUIRED');
 
+    // Studio review/delivery (categories, OneDrive folder provisioning, work
+    // submissions) is keyed off the task's event name/date/location, so a
+    // Studio task can't be assigned without a valid linked event -
+    // otherwise it reaches "ready for review" with nowhere for the
+    // employee to submit files and nothing for Studio Admin to review.
+    const eventId = eventForeignKeyOrNull(payload.eventId);
+    if (!eventId) throw workflowError('Select a client event for this task before assigning it to Studio.', 400, 'TASK_EVENT_REQUIRED');
+    const eventResult = await client.query('select id, name, location from public.events where id = $1', [eventId]);
+    const event = eventResult.rows[0];
+    if (!event) throw workflowError('The selected event was not found.', 404, 'TASK_EVENT_NOT_FOUND');
+    if (!event.name || !event.location) throw workflowError('The selected event needs a name and location before this task can be assigned to Studio.', 400, 'TASK_EVENT_INVALID');
+
     const taskNumberResult = await client.query(`select nextval('public.task_number_seq')::int as value`);
     const taskNumber = `TSK-${new Date().getFullYear()}-${String(taskNumberResult.rows[0].value).padStart(5, '0')}`;
 
@@ -712,7 +728,7 @@ export async function createProductionTask(payload, actor) {
       returning *
     `, [
       taskNumber,
-      eventForeignKeyOrNull(payload.eventId),
+      eventId,
       title,
       String(payload.description || payload.brief || '').trim() || null,
       String(payload.instructions || payload.notes || '').trim() || null,
@@ -724,7 +740,7 @@ export async function createProductionTask(payload, actor) {
       payload.dueAt || payload.dueDate || payload.deadline || null,
       normalizeTaskType(payload.taskType || payload.requestType),
       payload.sourceRequestId || null,
-      payload.eventId ? String(payload.eventId).trim() || null : null
+      eventId
     ]);
 
     const task = taskResult.rows[0];
@@ -878,6 +894,41 @@ export async function updateProductionTask(taskId, payload, actor, options = {})
 
     const refreshed = await client.query(`${taskSelect('t.id = $1')} limit 1`, [updated.id]);
     return toTaskDto(refreshed.rows[0]);
+  });
+}
+
+export async function deleteProductionTask(taskId, actor) {
+  return productionTransaction(async (client) => {
+    const { rows } = await client.query(`${taskSelect('t.id = $1')} limit 1`, [taskId]);
+    const existing = rows[0];
+    if (!existing) throw workflowError('Task not found.', 404, 'TASK_NOT_FOUND');
+    if (!isElevated(actor)) {
+      throw workflowError('Only Studio Admin can delete this task.', 403, 'TASK_DELETE_DENIED');
+    }
+
+    await client.query('update public.calendar_events set related_task_id = null where related_task_id = $1', [taskId]);
+    await client.query('update public.todos set related_task_id = null where related_task_id = $1', [taskId]);
+    await client.query("delete from public.notifications where entity_type = 'task' and entity_id = $1", [taskId]);
+    await client.query('delete from public.tasks where id = $1', [taskId]);
+    await client.query(`
+      insert into public.audit_logs (actor_user_id, action, entity_type, entity_id, old_values)
+      values ($1, 'TASK_DELETED', 'task', $2, $3::jsonb)
+    `, [
+      actorProfileId(actor),
+      taskId,
+      JSON.stringify({
+        status: existing.status,
+        assignedTo: existing.assigned_to,
+        title: existing.title,
+        taskNumber: existing.task_number
+      })
+    ]);
+
+    return {
+      id: taskId,
+      deleted: true,
+      deletedBy: actorProfileId(actor)
+    };
   });
 }
 

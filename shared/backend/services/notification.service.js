@@ -382,7 +382,13 @@ export function markAllRead(userId) {
   const id = profileId(userId);
   const items = listRows('notifications').data
     .filter((item) => String(item.userId) === String(id) && !item.dismissedAt && !item.readAt);
-  items.forEach((item) => updateRows('notifications', [{ column: 'id', value: item.id }], { readAt: new Date().toISOString() }));
+  if (!items.length) return { updatedCount: 0 };
+  // A separate updateRows() call per notification each rewrite the full local
+  // JSON database file to disk synchronously (see localDatabase.service.js) —
+  // with many unread notifications that serialized N full-file writes into one
+  // request and blocked the event loop for everyone. One batched "in" filter
+  // update instead does a single write.
+  updateRows('notifications', [{ column: 'id', op: 'in', value: items.map((item) => item.id) }], { readAt: new Date().toISOString() });
   return { updatedCount: items.length };
 }
 

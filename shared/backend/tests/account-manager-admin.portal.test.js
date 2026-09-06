@@ -30,8 +30,8 @@ test('Account Manager Admin permissions are explicit and normal Account Managers
 });
 
 test('Admin sidebar has the exact grouped workflow and permission metadata', () => {
-  assert.deepEqual(accountManagerAdminNavigation.flatMap((section) => section.items.map((item) => item.label)), ['Dashboard', 'Calendar', 'Account Manager Team', 'Assign Task', 'Client & Event Assignments', 'All Clients', 'All Events', 'Event Media', 'Studio Requests', 'Published Packages', 'Photo Update Requests', 'Feedback', 'Photographer Tasks', 'Upload Activity', 'Studies & Proposals', 'Activity Logs', 'Notifications']);
-  assert.deepEqual(accountManagerAdminNavigation.map((section) => section.label), ['Overview', 'Team', 'Clients & Events', 'Studio Delivery', 'Photography', 'Commercial', 'Management']);
+  assert.deepEqual(accountManagerAdminNavigation.flatMap((section) => section.items.map((item) => item.label)), ['Dashboard', 'Calendar', 'Account Manager Team', 'Assign Task', 'Client & Event Assignments', 'All Clients', 'All Events', 'Event Media', 'Studio Requests', 'Published Packages', 'Photo Update Requests', 'Feedback', 'Photographer Tasks', 'Upload Activity', 'Activity Logs', 'Notifications']);
+  assert.deepEqual(accountManagerAdminNavigation.map((section) => section.label), ['Overview', 'Team', 'Clients & Events', 'Studio Delivery', 'Photography', 'Management']);
   assert.ok(accountManagerAdminNavigation.flatMap((section) => section.items).every((item) => item.permission?.startsWith('account_manager_admin.')));
 });
 

@@ -48,6 +48,10 @@ function loadEnvFiles() {
         continue;
       }
 
+      if (key === 'DATABASE_URL' && String(process.env.PARADIGM_USE_LOCAL_DATA || '').toLowerCase() === 'true') {
+        continue;
+      }
+
       if (process.env[key] === undefined) {
         process.env[key] = value;
       }

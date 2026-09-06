@@ -76,3 +76,35 @@ test('Studio Admin task list omits heavy file payloads while detail keeps them',
     });
   }
 });
+
+test('Studio Admin detail preserves existing task display aliases', async () => {
+  const initialNextIds = JSON.parse(fs.readFileSync(databasePath, 'utf8'))._meta?.nextIds || {};
+  const taskId = `task-alias-${Date.now()}`;
+  insertRows('tasks', {
+    id: taskId,
+    title: 'Task alias fixture',
+    department: 'studio',
+    status: 'assigned',
+    priority: 'high',
+    assignedTo: 'profile-123',
+    assigneeUserId: 'profile-123',
+    assignedEmployee: 'Mona Studio',
+    assignedEmployeeName: 'Mona Studio',
+    assignedByName: 'Salma Admin',
+    currentVersionLabel: 'Production V2',
+    trackedSeconds: 120,
+    timerStartedAt: null,
+    createdAt: '2026-07-26T00:00:00.000Z',
+    updatedAt: '2026-07-26T00:00:00.000Z'
+  });
+
+  try {
+    const detail = await getStudioAdminTask(taskId);
+    assert.equal(detail.assignedEmployee, 'Mona Studio');
+    assert.equal(detail.assignedByName, 'Salma Admin');
+    assert.equal(detail.currentVersionLabel, 'Production V2');
+  } finally {
+    deleteRows('tasks', [{ column: 'id', value: taskId }]);
+    restoreNextIds({ tasks: initialNextIds.tasks });
+  }
+});

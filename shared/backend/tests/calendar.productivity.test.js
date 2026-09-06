@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addDays } from 'date-fns';
-import { categoryFor, navigateDate, visibleRange } from '../../frontend/portals/calendar/calendarUtils.js';
+import { asList, categoryFor, formatReminder, navigateDate, visibleRange } from '../../frontend/portals/calendar/calendarUtils.js';
 import { expandRecurringEvents } from '../services/phase2Persistence.service.js';
 
 test('week navigation and visible ranges start on Sunday', () => {
@@ -25,6 +25,13 @@ test('calendar category mapping preserves tasks and personal events', () => {
   assert.equal(categoryFor({ source: 'task', tone: 'urgent' }), 'deadline');
   assert.equal(categoryFor({ source: 'personal', eventType: 'MEETING' }), 'meeting');
   assert.equal(categoryFor({ source: 'personal' }), 'personal');
+});
+
+test('calendar helpers preserve department roster and reminder values', () => {
+  assert.deepEqual(asList({ employees: [{ id: 'u1', name: 'Studio Lead' }] }), [{ id: 'u1', name: 'Studio Lead' }]);
+  assert.equal(formatReminder(null), 'No reminder');
+  assert.equal(formatReminder(0), 'At event time');
+  assert.equal(formatReminder(30), '30 minutes before');
 });
 
 test('weekly recurrence expands only occurrences in the requested range', () => {

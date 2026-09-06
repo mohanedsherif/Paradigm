@@ -7,8 +7,14 @@ import {
   getStudioCurrentTask,
   listProductionNotifications
 } from './productionTaskWorkflow.service.js';
-import { listStudioTickets } from './studioAdmin.service.js';
+import {
+  listStudioActivityLogs,
+  listStudioAdminTasks,
+  listStudioEmployees,
+  listStudioTickets
+} from './studioAdmin.service.js';
 import { listStudioAnnouncementsForEmployee } from './studioPortal.service.js';
+import { listStudioAdminEvents } from './studioEvent.service.js';
 import { listRows } from './dataStore.service.js';
 
 function database() {
@@ -17,6 +23,18 @@ function database() {
 
 function actorProfileId(actor) {
   return actor?.profileId || actor?.id;
+}
+
+const CONNECTION_ERROR_CODES = new Set(['EACCES', 'ECONNREFUSED', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH', 'ETIMEDOUT']);
+
+function isConnectionError(error) {
+  if (CONNECTION_ERROR_CODES.has(error?.code)) return true;
+  return Array.isArray(error?.errors) && error.errors.some(isConnectionError);
+}
+
+function shouldUseLocalDashboardFallback(error) {
+  return process.env.NODE_ENV !== 'production'
+    && (isConnectionError(error) || error?.code === 'PRODUCTION_WORKFLOW_DATABASE_UNAVAILABLE');
 }
 
 // ---------------------------------------------------------------------------
@@ -352,19 +370,243 @@ function bucketDeadlines(tasks) {
 }
 
 // ---------------------------------------------------------------------------
+// Local development fallback
+// ---------------------------------------------------------------------------
+
+const LOCAL_CLOSED_STATUSES = new Set(['completed', 'approved', 'cancelled', 'done', 'closed', 'resolved']);
+
+function localStatus(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function localDueDate(task) {
+  return task.dueDate || task.deadline || null;
+}
+
+function isLocalActiveTask(task) {
+  return !LOCAL_CLOSED_STATUSES.has(localStatus(task.status));
+}
+
+function isLocalOverdue(task, now = new Date()) {
+  const dueDate = localDueDate(task);
+  return Boolean(dueDate && new Date(dueDate) < now && isLocalActiveTask(task));
+}
+
+function isLocalDueToday(task, now = new Date()) {
+  const dueDate = localDueDate(task);
+  if (!dueDate || !isLocalActiveTask(task)) return false;
+  const due = new Date(dueDate);
+  return due.getFullYear() === now.getFullYear()
+    && due.getMonth() === now.getMonth()
+    && due.getDate() === now.getDate();
+}
+
+function normalizeLocalPriority(priority) {
+  return String(priority || 'normal').toLowerCase();
+}
+
+function localTaskDto(task) {
+  return {
+    ...task,
+    taskNumber: task.taskNumber || task.task_number || task.id,
+    eventName: task.eventName || '',
+    clientName: task.clientName || '',
+    assignedEmployeeName: task.assignedEmployee || task.assignedEmployeeName || '',
+    priority: normalizeLocalPriority(task.priority),
+    dueDate: localDueDate(task),
+    status: localStatus(task.status || 'assigned') || 'assigned',
+    taskType: task.taskType || task.requiredOutputType || 'OTHER',
+    completedAt: task.completedAt || null,
+    startedAt: task.startedAt || null
+  };
+}
+
+function buildLocalTaskPipeline(tasks) {
+  return {
+    incoming: 0,
+    assigned: tasks.filter((task) => ['pending', 'assigned', 'open'].includes(localStatus(task.status))).length,
+    inProgress: tasks.filter((task) => localStatus(task.status) === 'in_progress').length,
+    review: tasks.filter((task) => ['ready_for_review', 'submitted'].includes(localStatus(task.status))).length,
+    changesRequested: tasks.filter((task) => ['changes_requested', 'waiting_for_info'].includes(localStatus(task.status))).length,
+    readyForDelivery: tasks.filter((task) => localStatus(task.status) === 'ready_for_delivery').length,
+    completedToday: tasks.filter((task) => {
+      if (!task.completedAt) return false;
+      const completed = new Date(task.completedAt);
+      const today = new Date();
+      return completed.getFullYear() === today.getFullYear()
+        && completed.getMonth() === today.getMonth()
+        && completed.getDate() === today.getDate();
+    }).length
+  };
+}
+
+function buildLocalTeamWorkload(tasks) {
+  return listStudioEmployees().map((employee) => {
+    const employeeTasks = tasks.filter((task) => String(task.assignedTo || task.assigneeUserId || '') === String(employee.id));
+    const active = employeeTasks.filter(isLocalActiveTask).length;
+    const workloadPercent = Math.min(100, Math.round((active / 8) * 100));
+    return {
+      id: employee.id,
+      name: employee.name || employee.email,
+      email: employee.email,
+      role: employee.role,
+      active,
+      dueToday: employeeTasks.filter((task) => isLocalDueToday(task)).length,
+      overdue: employeeTasks.filter((task) => isLocalOverdue(task)).length,
+      completedThisWeek: employeeTasks.filter((task) => localStatus(task.status) === 'completed').length,
+      workloadPercent,
+      availability: employee.disabled ? 'offline' : workloadPercent >= 100 ? 'overloaded' : workloadPercent >= 60 ? 'busy' : 'available'
+    };
+  });
+}
+
+function buildLocalActiveEvents(tasks) {
+  const eventsById = new Map(listStudioAdminEvents().map((event) => [String(event.id), event]));
+  const groups = new Map();
+  for (const task of tasks.filter(isLocalActiveTask)) {
+    const key = String(task.eventId || task.eventName || 'unassigned');
+    if (!groups.has(key)) groups.set(key, { event: eventsById.get(String(task.eventId)) || null, tasks: [] });
+    groups.get(key).tasks.push(task);
+  }
+
+  return [...groups.entries()].map(([key, group]) => {
+    const event = group.event;
+    const eventTasks = group.tasks;
+    const firstTask = eventTasks[0] || {};
+    const deadlines = eventTasks.map(localDueDate).filter(Boolean).sort();
+    return {
+      id: event?.id || firstTask.eventId || key,
+      name: event?.name || event?.eventName || firstTask.eventName || 'Unassigned Studio Work',
+      clientName: event?.clientName || firstTask.clientName || '',
+      location: event?.location || firstTask.eventLocation || '',
+      eventDate: event?.eventDate || event?.date || null,
+      status: event?.status || 'active',
+      accountManagerName: event?.accountManagerReference || '',
+      totalTasks: eventTasks.length,
+      completedTasks: eventTasks.filter((task) => ['completed', 'approved', 'done'].includes(localStatus(task.status))).length,
+      mediaProgress: null,
+      mediaTotal: 0,
+      assignedEmployees: [...new Set(eventTasks.map((task) => task.assignedEmployee || task.assignedEmployeeName).filter(Boolean))],
+      nextDeadline: deadlines[0] ? new Date(deadlines[0]).toISOString() : null
+    };
+  }).slice(0, 8);
+}
+
+function buildLocalMediaProcessing() {
+  const media = listRows('studio_media_assets').data;
+  return {
+    summary: {
+      uploadedToday: 0,
+      processing: media.filter((item) => ['uploaded', 'queued', 'processing'].includes(localStatus(item.processingStatus))).length,
+      classified: media.filter((item) => localStatus(item.classificationStatus) === 'completed').length,
+      embeddingsGenerated: media.filter((item) => localStatus(item.embeddingStatus) === 'completed').length,
+      failed: media.filter((item) => ['failed', 'error'].includes(localStatus(item.processingStatus))).length,
+      eventsProcessing: new Set(media.map((item) => item.eventId).filter(Boolean)).size
+    },
+    jobs: []
+  };
+}
+
+function buildLocalPerformance(tasks) {
+  const completedPerDay = Array.from({ length: 14 }, (_, index) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (13 - index));
+    const day = date.toISOString().slice(0, 10);
+    return {
+      date: day,
+      completed: tasks.filter((task) => String(task.completedAt || '').slice(0, 10) === day).length
+    };
+  });
+  const statusDistribution = tasks.reduce((acc, task) => {
+    const status = localStatus(task.status || 'assigned') || 'assigned';
+    acc[status] = (acc[status] || 0) + 1;
+    return acc;
+  }, {});
+  const workByType = Object.entries(tasks.reduce((acc, task) => {
+    const type = task.taskType || task.requiredOutputType || 'OTHER';
+    acc[type] = (acc[type] || 0) + 1;
+    return acc;
+  }, {})).map(([type, total]) => ({ type, total }));
+
+  return {
+    completedPerDay,
+    statusDistribution,
+    workByType,
+    averageCompletionHours: { thisWeek: null, lastWeek: null }
+  };
+}
+
+function buildLocalRecentActivity() {
+  return listStudioActivityLogs().slice(0, 15).map((item) => ({
+    id: item.id,
+    actorName: item.userName || 'System',
+    description: item.description || item.action || 'updated Studio work',
+    createdAt: item.createdAt || null
+  }));
+}
+
+function getLocalStudioAdminDashboardData(actor) {
+  const now = new Date();
+  const tasks = listStudioAdminTasks().map(localTaskDto);
+  const activeTasks = tasks.filter(isLocalActiveTask);
+  const priorityTasks = activeTasks
+    .sort((left, right) => Number(isLocalOverdue(right, now)) - Number(isLocalOverdue(left, now)) || String(localDueDate(left) || '').localeCompare(String(localDueDate(right) || '')))
+    .slice(0, 12);
+  const openTickets = listOpenStudioTickets(actor);
+
+  return {
+    summary: {
+      activeTasks: activeTasks.length,
+      dueToday: activeTasks.filter((task) => isLocalDueToday(task, now)).length,
+      overdue: activeTasks.filter((task) => isLocalOverdue(task, now)).length,
+      waitingForAssignment: openTickets.filter((ticket) => !ticket.assignedEmployeeId).length,
+      completedThisWeek: tasks.filter((task) => localStatus(task.status) === 'completed').length,
+      completedLastWeek: 0,
+      activeEvents: buildLocalActiveEvents(tasks).length
+    },
+    taskPipeline: buildLocalTaskPipeline(tasks),
+    teamWorkload: buildLocalTeamWorkload(tasks),
+    priorityTasks,
+    incomingRequests: openTickets.slice(0, 10).map(enrichIncomingRequest),
+    activeEvents: buildLocalActiveEvents(tasks),
+    mediaProcessing: buildLocalMediaProcessing(),
+    performance: buildLocalPerformance(tasks),
+    upcomingDeadlines: bucketDeadlines(priorityTasks),
+    recentMessages: [],
+    recentActivity: buildLocalRecentActivity()
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Dashboard composition
 // ---------------------------------------------------------------------------
 
 export async function getStudioAdminDashboardData(actor) {
-  const [aggregates, teamWorkload, priorityTasks, activeEvents, mediaProcessing, recentMessages, recentActivity] = await Promise.all([
-    getStudioTaskAggregates(),
-    getStudioTeamWorkload(),
-    listStudioPriorityTasks({ limit: 12 }),
-    listStudioEventsWithProgress({ limit: 8 }),
-    getMediaProcessingOverview(),
-    listRecentTaskMessages({ limit: 8 }),
-    listRecentActivity({ limit: 15 })
-  ]);
+  let aggregates;
+  let teamWorkload;
+  let priorityTasks;
+  let activeEvents;
+  let mediaProcessing;
+  let recentMessages;
+  let recentActivity;
+
+  try {
+    [aggregates, teamWorkload, priorityTasks, activeEvents, mediaProcessing, recentMessages, recentActivity] = await Promise.all([
+      getStudioTaskAggregates(),
+      getStudioTeamWorkload(),
+      listStudioPriorityTasks({ limit: 12 }),
+      listStudioEventsWithProgress({ limit: 8 }),
+      getMediaProcessingOverview(),
+      listRecentTaskMessages({ limit: 8 }),
+      listRecentActivity({ limit: 15 })
+    ]);
+  } catch (error) {
+    if (shouldUseLocalDashboardFallback(error)) {
+      console.warn(`Studio Admin dashboard is using local fallback data because PostgreSQL is unavailable (${error.message || error}).`);
+      return getLocalStudioAdminDashboardData(actor);
+    }
+    throw error;
+  }
 
   const openTickets = listOpenStudioTickets(actor);
   const incomingRequests = openTickets.slice(0, 10).map(enrichIncomingRequest);

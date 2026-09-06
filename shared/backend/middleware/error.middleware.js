@@ -18,7 +18,12 @@ export async function errorHandler(error, req, res, _next) {
   // business roles receive a safe message plus a searchable reference ID.
   const hasOperationalCode = Boolean(error.code) && error.code !== 'INTERNAL_ERROR';
   const isSuperAdmin = req.user?.role === 'super_admin';
-  const technicalError = status >= 500 || /postgres|database|sql|graph|onedrive|cuda|openclip|yolo|embedding|bullmq|queue|worker|integration|storage|timeout|exception|internal/i.test(`${error.code || ''} ${error.message || ''}`);
+  // status defaults to 500 above whenever the thrower didn't set one, so unexpected/technical
+  // failures are already caught here. A status < 500 means the app deliberately raised a
+  // business-validation error with a safe, developer-authored message (it may still legitimately
+  // mention "OneDrive", "storage", "queue", etc. as feature names) — that message should reach
+  // the user as-is rather than being masked as a generic IT-support failure.
+  const technicalError = status >= 500;
   const exposeMessage = isSuperAdmin && (status < 500 || error.expose === true || hasOperationalCode);
   const safeServerFailure = technicalError;
 
