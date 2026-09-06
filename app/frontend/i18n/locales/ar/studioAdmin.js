@@ -240,6 +240,7 @@ export default {
       updateRequestNote: 'نقطة الضعف / طلب التحديث: {{reason}}',
       updateSuccess: 'تم إرسال طلب التحديث إلى الموظف.',
       doneSuccess: 'تم نقل المهمة إلى المنجزة.',
+      versionCreated: 'تم إنشاء نسخة جديدة.',
       timerRunning: 'المؤقت يعمل حاليًا',
       timerStopped: 'المؤقت متوقف',
       started: 'بدأت',

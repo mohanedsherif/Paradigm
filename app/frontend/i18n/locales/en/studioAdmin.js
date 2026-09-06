@@ -240,6 +240,7 @@ export default {
       updateRequestNote: 'Weak point / update request: {{reason}}',
       updateSuccess: 'Update request sent back to employee.',
       doneSuccess: 'Task moved to Done.',
+      versionCreated: 'Version created.',
       timerRunning: 'Timer currently running',
       timerStopped: 'Timer not running',
       started: 'Started',
