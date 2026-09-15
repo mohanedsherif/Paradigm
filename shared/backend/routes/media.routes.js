@@ -8,7 +8,7 @@ import {
   postSyncJob,
   putAssetTags
 } from '../controllers/mediaCrud.controller.js';
-import { getOneDriveMediaSearch } from '../controllers/oneDriveMediaSearch.controller.js';
+import { getOneDriveMediaAccess, getOneDriveMediaSearch, postOneDriveShareLink } from '../controllers/oneDriveMediaSearch.controller.js';
 import { postMediaAccessLinks } from '../controllers/mediaAccess.controller.js';
 import { patchMediaCategory, postSemanticMediaSearch } from '../controllers/mediaSemanticSearch.controller.js';
 import { getWorkspace } from '../controllers/mediaWorkspace.controller.js';
@@ -39,6 +39,8 @@ router.post('/media/:mediaId/access-links', requireAnyRole(internalMediaRoles), 
 router.use(requireAnyRole(internalMediaRoles), requireAnyPermission(internalMediaPermissions));
 
 router.get('/onedrive/search', asyncHandler(getOneDriveMediaSearch));
+router.get('/onedrive/items/:driveId/:itemId/:mode(preview|download)', asyncHandler(getOneDriveMediaAccess));
+router.post('/onedrive/items/:driveId/:itemId/share-link', asyncHandler(postOneDriveShareLink));
 router.get('/media/workspace', getWorkspace);
 router.post('/media/folders', postFolder);
 router.patch('/media/folders/:folderId', patchFolder);

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { accountManagerAdminApi } from '../services/accountManagerAdminApi.js';
 import { useAdminAction } from './AccountManagerAdminUi.jsx';
@@ -27,6 +28,7 @@ function candidateStats(memberId, events) {
 }
 
 export function ReassignEventModal({ event, team, events, onClose, onCompleted }) {
+  const { t } = useTranslation();
   const currentOwnerId = event.accountManagerUserId || '';
   const [search, setSearch] = useState('');
   const [accountManagerId, setAccountManagerId] = useState('');
@@ -52,40 +54,40 @@ export function ReassignEventModal({ event, team, events, onClose, onCompleted }
     const payload = { accountManagerId, reason: reason.trim() || undefined, note: note.trim() || undefined };
     const result = await action.run(
       () => accountManagerAdminApi.assignEvent(event.id, payload, isReassign),
-      isReassign ? 'Event reassigned.' : 'Event assigned.',
+      isReassign ? t('accountManagerAdmin.reassignEvent.eventReassigned') : t('accountManagerAdmin.reassignEvent.eventAssigned'),
     );
     if (result) onCompleted?.(result);
   }
 
   return (
     <div className="admin-drawer-backdrop" role="presentation" onClick={onClose}>
-      <aside className="admin-management-drawer reassign-event-modal" role="dialog" aria-modal="true" aria-label="Reassign Account Manager" onClick={(clickEvent) => clickEvent.stopPropagation()}>
+      <aside className="admin-management-drawer reassign-event-modal" role="dialog" aria-modal="true" aria-label={t('accountManagerAdmin.reassignEvent.title')} onClick={(clickEvent) => clickEvent.stopPropagation()}>
         <header>
-          <div><p className="eyebrow">{event.eventCode}</p><h3>Reassign Account Manager</h3></div>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={18} strokeWidth={2} aria-hidden="true" /></button>
+          <div><p className="eyebrow">{event.eventCode}</p><h3>{t('accountManagerAdmin.reassignEvent.title')}</h3></div>
+          <button type="button" className="icon-button" aria-label={t('accountManagerAdmin.eventForm.close')} onClick={onClose}><X size={18} strokeWidth={2} aria-hidden="true" /></button>
         </header>
         <form className="admin-management-form" onSubmit={submit}>
           {action.error ? <p className="message--warning" role="status">{action.error}</p> : null}
 
           <div className="field field--wide">
-            <span>Current Account Manager</span>
+            <span>{t('accountManagerAdmin.reassignEvent.currentOwner')}</span>
             <div className="ecc-cell-owner" style={{ padding: '8px 0' }}>
               {currentOwner ? (
                 <>
                   <span className="ecc-cell-owner__avatar">{currentOwner.initials || initials(currentOwner.name)}</span>
                   <span className="ecc-cell-owner__name">{currentOwner.name}</span>
                 </>
-              ) : <span className="ecc-delivery-text--none">Unassigned</span>}
+              ) : <span className="ecc-delivery-text--none">{t('accountManagerAdmin.eventForm.unassigned')}</span>}
             </div>
           </div>
 
           <label className="field field--wide">
-            <span>Search Account Managers</span>
-            <input type="search" value={search} onChange={(inputEvent) => setSearch(inputEvent.target.value)} placeholder="Search by name" />
+            <span>{t('accountManagerAdmin.reassignEvent.searchLabel')}</span>
+            <input type="search" value={search} onChange={(inputEvent) => setSearch(inputEvent.target.value)} placeholder={t('accountManagerAdmin.reassignEvent.searchPlaceholder')} />
           </label>
 
           <fieldset className="field field--wide admin-assignee-picker">
-            <legend>Select new Account Manager</legend>
+            <legend>{t('accountManagerAdmin.reassignEvent.selectNewOwner')}</legend>
             {candidates.map((member) => (
               <label className={`admin-assignee-picker__option ${String(accountManagerId) === String(member.id) ? 'admin-assignee-picker__option--selected' : ''}`} key={member.id}>
                 <input
@@ -97,30 +99,30 @@ export function ReassignEventModal({ event, team, events, onClose, onCompleted }
                 <span className="ecc-cell-owner__avatar">{member.initials || initials(member.name)}</span>
                 <span>
                   <strong>{member.name}</strong>
-                  {String(member.id) === String(currentOwnerId) ? <em> (current owner)</em> : null}
+                  {String(member.id) === String(currentOwnerId) ? <em> {t('accountManagerAdmin.reassignEvent.currentOwnerTag')}</em> : null}
                   <br />
-                  <small>{member.stats.active} active · {member.stats.upcoming} upcoming · {member.stats.atRisk} at risk</small>
+                  <small>{t('accountManagerAdmin.reassignEvent.candidateStats', { active: member.stats.active, upcoming: member.stats.upcoming, atRisk: member.stats.atRisk })}</small>
                 </span>
               </label>
             ))}
-            {!candidates.length ? <p className="admin-panel-empty admin-panel-empty--compact">No Account Managers match this search.</p> : null}
+            {!candidates.length ? <p className="admin-panel-empty admin-panel-empty--compact">{t('accountManagerAdmin.reassignEvent.noMatches')}</p> : null}
           </fieldset>
 
-          {unchanged ? <p className="message--warning" role="alert">This event is already assigned to this Account Manager.</p> : null}
+          {unchanged ? <p className="message--warning" role="alert">{t('accountManagerAdmin.reassignEvent.alreadyAssigned')}</p> : null}
 
           <label className="field field--wide">
-            <span>Reason{isReassign ? ' (required)' : ' (optional)'}</span>
-            <input required={isReassign} value={reason} onChange={(inputEvent) => setReason(inputEvent.target.value)} placeholder="Why is this event being reassigned?" />
+            <span>{t('accountManagerAdmin.labels.reason')} {isReassign ? t('accountManagerAdmin.reassignEvent.required') : t('accountManagerAdmin.reassignEvent.optional')}</span>
+            <input required={isReassign} value={reason} onChange={(inputEvent) => setReason(inputEvent.target.value)} placeholder={t('accountManagerAdmin.reassignEvent.reasonPlaceholder')} />
           </label>
           <label className="field field--wide">
-            <span>Note (optional)</span>
+            <span>{t('accountManagerAdmin.reassignEvent.noteLabel')} {t('accountManagerAdmin.reassignEvent.optional')}</span>
             <textarea rows="2" value={note} onChange={(inputEvent) => setNote(inputEvent.target.value)} />
           </label>
 
           <footer>
-            <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+            <button type="button" className="secondary-button" onClick={onClose}>{t('accountManagerAdmin.eventForm.cancel')}</button>
             <button className="primary-button" disabled={action.pending || !accountManagerId || unchanged || (isReassign && !reason.trim())} type="submit">
-              {action.pending ? 'Saving…' : isReassign ? 'Reassign' : 'Assign'}
+              {action.pending ? t('accountManagerAdmin.eventForm.saving') : isReassign ? t('accountManagerAdmin.actions.reassign') : t('accountManagerAdmin.actions.assign')}
             </button>
           </footer>
         </form>

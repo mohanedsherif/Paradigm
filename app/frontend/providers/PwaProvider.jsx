@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const PwaContext = createContext(null);
 
@@ -11,6 +12,7 @@ function isIosBrowser() {
 }
 
 export function PwaProvider({ children }) {
+  const { t } = useTranslation();
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [installed, setInstalled] = useState(() => typeof window !== 'undefined' && isStandalone());
   const [iosInstructionsOpen, setIosInstructionsOpen] = useState(false);
@@ -112,10 +114,10 @@ export function PwaProvider({ children }) {
 
   return <PwaContext.Provider value={value}>
     {children}
-    {!online ? <div className="pwa-connection-status pwa-connection-status--offline" role="status">Offline — Paradigm requires an internet connection for this operation.</div> : null}
-    {backOnline ? <div className="pwa-connection-status pwa-connection-status--online" role="status">Back online</div> : null}
-    {updateRegistration ? <div className="pwa-update-notice" role="status"><span>A new version of Paradigm is available.</span><button type="button" onClick={applyUpdate}>Update now</button></div> : null}
-    {iosInstructionsOpen ? <div className="pwa-install-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title"><section><button className="pwa-install-dialog__close" type="button" aria-label="Close" onClick={() => setIosInstructionsOpen(false)}>×</button><h2 id="pwa-install-title">Install Paradigm</h2><ol><li>Open the Share menu.</li><li>Choose “Add to Home Screen”.</li><li>Tap Add.</li></ol></section></div> : null}
+    {!online ? <div className="pwa-connection-status pwa-connection-status--offline" role="status">{t('pwa.offlineStatus')}</div> : null}
+    {backOnline ? <div className="pwa-connection-status pwa-connection-status--online" role="status">{t('pwa.backOnline')}</div> : null}
+    {updateRegistration ? <div className="pwa-update-notice" role="status"><span>{t('pwa.updateAvailable')}</span><button type="button" onClick={applyUpdate}>{t('pwa.updateNow')}</button></div> : null}
+    {iosInstructionsOpen ? <div className="pwa-install-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title"><section><button className="pwa-install-dialog__close" type="button" aria-label={t('pwa.close')} onClick={() => setIosInstructionsOpen(false)}>×</button><h2 id="pwa-install-title">{t('pwa.installTitle')}</h2><ol><li>{t('pwa.iosStep1')}</li><li>{t('pwa.iosStep2')}</li><li>{t('pwa.iosStep3')}</li></ol></section></div> : null}
   </PwaContext.Provider>;
 }
 
@@ -126,7 +128,8 @@ export function usePwa() {
 }
 
 export function PwaInstallAction({ className = '' }) {
+  const { t } = useTranslation();
   const { canInstall, installed, isIos, install } = usePwa();
   if (installed || (!canInstall && !isIos)) return null;
-  return <button className={className} type="button" onClick={install}>Install Paradigm</button>;
+  return <button className={className} type="button" onClick={install}>{t('pwa.installButton')}</button>;
 }

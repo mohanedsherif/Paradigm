@@ -21,6 +21,7 @@ import {
   listAccountManagerStudioRequests,
 } from './accountManagerRequests.service.js';
 import {
+  createAccountManagerPhotographerTask,
   getAccountManagerPhotographerTaskWithAi,
   getAccountManagerProposal,
   listAccountManagerPhotographerTasks,
@@ -30,6 +31,7 @@ import {
 } from './accountManagerCommercial.service.js';
 import { retryPhotographerUploadRequest } from './photographerUpload.service.js';
 import { ensureOneDriveFolderPath } from './oneDrive.service.js';
+import { createAnonymousViewLink } from './graphDrive.service.js';
 import { sanitizeOneDriveName } from '../utils/storageNaming.js';
 import { embedText } from './clipEmbedding.service.js';
 import { searchMediaByEmbeddingForEventScope } from '../db/repositories/mediaEmbeddings.repository.js';
@@ -94,6 +96,19 @@ const text = (value, max = 500) => String(value || '').trim().slice(0, max);
 const list = (value) => Array.isArray(value) ? value : [];
 const same = (left, right) => String(left) === String(right);
 const nowIso = () => new Date().toISOString();
+const CLIENT_DOCUMENT_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+const MAX_CLIENT_DOCUMENT_BYTES = 5 * 1024 * 1024;
+const CLIENT_DOCUMENT_TYPE_BY_EXTENSION = {
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+};
 const isOverdue = (row, field = 'dueDate') => {
   const value = row?.[field] || row?.deadline || row?.reviewDeadline || row?.uploadDeadline;
   const timestamp = Date.parse(value || '');
@@ -111,6 +126,32 @@ function page(items, query = {}) {
   const total = filtered.length;
   const start = (pageNumber - 1) * pageSize;
   return { items: filtered.slice(start, start + pageSize), total, page: pageNumber, pageSize, pages: Math.max(1, Math.ceil(total / pageSize)) };
+}
+
+function normalizeClientDocuments(value) {
+  return list(value).map((documentItem, index) => {
+    const name = text(documentItem.name || documentItem.fileName, 255);
+    if (!name) throw adminError('VALIDATION_FAILED', 'Every client document needs a file name.');
+    const extension = name.includes('.') ? name.slice(name.lastIndexOf('.')).toLowerCase() : '';
+    const mimeType = text(documentItem.mimeType || documentItem.type || CLIENT_DOCUMENT_TYPE_BY_EXTENSION[extension] || 'application/octet-stream', 120).toLowerCase();
+    if (!CLIENT_DOCUMENT_TYPES.has(mimeType)) throw adminError('VALIDATION_FAILED', `${name} must be a PDF, image, Word, or Excel document.`);
+    const dataUrl = text(documentItem.dataUrl || documentItem.content || '', 8 * 1024 * 1024);
+    if (dataUrl) {
+      const match = /^data:([^;]+);base64,([a-z0-9+/=\s]+)$/i.exec(dataUrl);
+      if (!match || match[1].toLowerCase() !== mimeType) throw adminError('VALIDATION_FAILED', `${name} does not match its document type.`);
+      const base64 = match[2].replace(/\s/g, '');
+      const estimatedBytes = Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
+      if (estimatedBytes > MAX_CLIENT_DOCUMENT_BYTES) throw adminError('VALIDATION_FAILED', `${name} must be smaller than 5 MB.`);
+    }
+    return {
+      id: text(documentItem.id, 120) || `client-document-${Date.now()}-${index}`,
+      name,
+      mimeType,
+      size: Math.max(0, Number(documentItem.size || documentItem.sizeBytes || 0)),
+      dataUrl,
+      uploadedAt: documentItem.uploadedAt || nowIso()
+    };
+  });
 }
 
 function users() {
@@ -1348,6 +1389,8 @@ export function createAccountManagerAdminClient(actor, payload = {}) {
     logoUrl,
     logo: logoUrl,
     industry: text(payload.industry, 120),
+    taxId: text(payload.taxId || payload.taxID || payload.taxNumber, 80),
+    documents: normalizeClientDocuments(payload.documents),
     primaryContactName: text(payload.primaryContactName || payload.primaryContact, 180),
     primaryContactEmail: validateEmail(payload.primaryContactEmail || payload.contactEmail, 'Primary contact email'),
     primaryContactPhone: text(payload.primaryContactPhone || payload.contactPhone, 60),
@@ -1377,9 +1420,10 @@ export function updateAccountManagerAdminClient(actor, clientId, payload = {}) {
   assertAdmin(actor, 'account_manager_admin.clients.update');
   const current = assertAdminClient(clientId);
   const patch = {};
-  for (const [field, max] of [['name', 180], ['companyName', 180], ['industry', 120], ['primaryContactName', 180], ['primaryContactPhone', 60], ['secondaryContactName', 180], ['secondaryContactPhone', 60], ['website', 300], ['country', 100], ['city', 100], ['address', 500], ['notes', 4000]]) {
+  for (const [field, max] of [['name', 180], ['companyName', 180], ['industry', 120], ['taxId', 80], ['primaryContactName', 180], ['primaryContactPhone', 60], ['secondaryContactName', 180], ['secondaryContactPhone', 60], ['website', 300], ['country', 100], ['city', 100], ['address', 500], ['notes', 4000]]) {
     if (payload[field] !== undefined) patch[field] = text(payload[field], max);
   }
+  if (payload.documents !== undefined) patch.documents = normalizeClientDocuments(payload.documents);
   if (payload.clientCode !== undefined) {
     const clientCode = text(payload.clientCode, 50).toUpperCase();
     if (listRows('clients').data.some((client) => !same(client.id, current.id) && String(client.clientCode || client.code || '').toUpperCase() === clientCode)) throw adminError('CLIENT_CODE_EXISTS', 'A client with this code already exists.', 409);
@@ -1656,6 +1700,20 @@ export async function getAccountManagerAdminMediaAccess(actor, mediaId, action) 
   return getAccountManagerMediaAccess(actor, mediaId, action);
 }
 
+// Mirrors Studio Admin's OneDrive "copy public link" action, scoped to the
+// admin's own department (assertAcceptedPhotographerMediaForAdmin already
+// enforces that) rather than exposing the raw drive/item id to the browser
+// the way Studio's generic /api/onedrive/items/:driveId/:itemId route does.
+export async function createAccountManagerAdminMediaShareLink(actor, mediaId) {
+  const file = assertAcceptedPhotographerMediaForAdmin(actor, mediaId);
+  if (!file.drive_id || !file.drive_item_id) {
+    throw adminError('MEDIA_STORAGE_UNAVAILABLE', 'Media storage is not available yet.', 409);
+  }
+  const shareUrl = await createAnonymousViewLink(file.drive_id, file.drive_item_id);
+  if (!shareUrl) throw adminError('ONEDRIVE_SHARE_LINK_NOT_FOUND', 'Unable to create a public share link.', 404);
+  return { shareUrl };
+}
+
 // Natural-language search over the same raw OneDrive-ingested media library
 // Studio searches (public.media / public.media_embeddings), scoped to events
 // this admin's department administers. This is deliberately a different pool
@@ -1782,10 +1840,50 @@ export function listAccountManagerAdminPhotographerTasks(actor, query = {}) {
   return scopePaged(listAccountManagerPhotographerTasks(actor, { ...query, pageSize: Math.max(100, Number(query.pageSize || 0)) }), (item) => userIds.has(String(item.assignedBy ?? item.accountManagerId)) || eventIds.has(String(item.eventId)));
 }
 
-export async function getAccountManagerAdminPhotographerTask(actor, taskId) {
+// Authorization-only check, deliberately kept separate from
+// getAccountManagerAdminPhotographerTask: several routes (thumbnail/preview
+// image serving, media list/summary, organize, organization-status polling)
+// only need to know the admin may access this task, not its AI-enriched
+// media[] array. Loading that array on every image request or 3s poll was
+// the cause of very slow gallery navigation.
+export function assertAccountManagerAdminPhotographerTaskAccess(actor, taskId) {
   assertAdmin(actor, 'account_manager_admin.photographer_tasks.view_all');
   if (!listAccountManagerAdminPhotographerTasks(actor, { pageSize: 100 }).items.some((item) => same(item.id, taskId))) throw adminError('PHOTOGRAPHER_TASK_NOT_FOUND', 'Photographer task not found.', 404);
+}
+
+export async function getAccountManagerAdminPhotographerTask(actor, taskId) {
+  assertAccountManagerAdminPhotographerTaskAccess(actor, taskId);
   return getAccountManagerPhotographerTaskWithAi(actor, taskId);
+}
+
+export async function createAccountManagerAdminPhotographerTask(actor, payload = {}) {
+  assertAdmin(actor, 'account_manager_admin.photographer_tasks.create');
+  let assignee = actor;
+  if (payload.accountManagerId && String(payload.accountManagerId) !== String(actor.id)) {
+    assignee = listRows('users', { filters: [{ column: 'id', value: payload.accountManagerId }], single: true }).data;
+    if (!assignee || assignee.disabled || !['account_manager', 'account_manager_admin'].includes(assignee.role) || assignee.department !== DEPARTMENT) {
+      throw adminError('ACCOUNT_MANAGER_NOT_FOUND', 'An active Account Manager in this department is required.', 400);
+    }
+  }
+  const created = await createAccountManagerPhotographerTask(actor, payload);
+  let task = created;
+  if (String(assignee.id) !== String(actor.id)) {
+    task = updateRows('photographer_tasks', [{ column: 'id', value: created.id }], {
+      assignedBy: assignee.id,
+      accountManagerId: assignee.id,
+      updatedAt: nowIso()
+    }).data[0];
+    createNotification({
+      userId: assignee.id,
+      type: 'PHOTOGRAPHER_TASK_ASSIGNED',
+      title: 'Photographer task assigned',
+      message: `${task.taskNumber} · ${task.eventName || task.title}`,
+      resourceType: 'photographer_task',
+      resourceId: task.id
+    });
+  }
+  audit(actor, 'account_manager_admin.photographer_task.create', `photographer_tasks/${task.id}`, `Created photographer task ${task.taskNumber}.`);
+  return getAccountManagerAdminPhotographerTask(actor, task.id);
 }
 
 export function listAccountManagerAdminUploads(actor, query = {}) {
@@ -2006,6 +2104,8 @@ function safeAdminClient(client, events = listRows('events').data) {
     logo: client.logoUrl || client.logo || '',
     companyName: client.companyName || client.company || client.name || '',
     industry: client.industry || '',
+    taxId: client.taxId || '',
+    documents: list(client.documents),
     primaryContactName: client.primaryContactName || client.primaryContact || '',
     primaryContactEmail: client.primaryContactEmail || client.contactEmail || '',
     primaryContactPhone: client.primaryContactPhone || client.contactPhone || '',

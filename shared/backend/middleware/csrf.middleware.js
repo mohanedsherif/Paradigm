@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { env } from '../config/env.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-const SESSION_ESTABLISHMENT_PATHS = new Set(['/api/auth/login', '/api/auth/2fa/verify']);
+const SESSION_SETUP_OR_CLEANUP_PATHS = new Set(['/api/auth/login', '/api/auth/2fa/verify', '/api/auth/logout']);
 const CSRF_COOKIE_NAME = 'paradigm_csrf';
 
 function parseCookies(req) {
@@ -24,6 +24,17 @@ function csrfCookie(token) {
     'Path=/',
     `SameSite=${env.auth.cookieSameSite}`,
     `Max-Age=${Math.floor(env.auth.sessionTtlMs / 1000)}`
+  ];
+  if (env.auth.cookieSecure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+export function clearCsrfCookie() {
+  const parts = [
+    `${CSRF_COOKIE_NAME}=`,
+    'Path=/',
+    `SameSite=${env.auth.cookieSameSite}`,
+    'Max-Age=0'
   ];
   if (env.auth.cookieSecure) parts.push('Secure');
   return parts.join('; ');
@@ -51,7 +62,7 @@ export function csrfProtection(req, res, next) {
   if (
     SAFE_METHODS.has(req.method)
     || !req.path.startsWith('/api')
-    || SESSION_ESTABLISHMENT_PATHS.has(req.path)
+    || SESSION_SETUP_OR_CLEANUP_PATHS.has(req.path)
   ) return next();
 
   const cookies = parseCookies(req);

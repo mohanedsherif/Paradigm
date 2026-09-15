@@ -128,6 +128,7 @@ const tableNames = [
   ,'extracted_requirements','extracted_action_items','meeting_reviews','meeting_recordings','meeting_reports'
   ,'proposed_calendar_items','client_knowledge','integration_audit_logs','omi_webhook_events'
   ,'account_manager_admin_dashboard_snapshots','account_manager_team_performance_snapshots'
+  ,'user_onboarding_progress'
 ];
 
 function defaultDatabase() {

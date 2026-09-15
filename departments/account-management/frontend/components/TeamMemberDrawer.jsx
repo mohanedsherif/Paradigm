@@ -1,20 +1,20 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { humanize } from './AccountManagerAdminUi.jsx';
 
 const TABS = ['overview', 'assignments', 'performance', 'activity', 'availability'];
-const TAB_LABELS = { overview: 'Overview', assignments: 'Assignments', performance: 'Performance', activity: 'Activity', availability: 'Availability' };
 
 function initials(name = '') {
   return String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'AM';
 }
 
-function formatPercent(value) {
-  return value === null || value === undefined ? 'Insufficient data' : `${value}%`;
+function formatPercent(value, t) {
+  return value === null || value === undefined ? t('accountManagerAdmin.teamMemberDrawer.insufficientData') : `${value}%`;
 }
 
-function formatMinutes(value) {
-  if (value === null || value === undefined) return 'Insufficient data';
+function formatMinutes(value, t) {
+  if (value === null || value === undefined) return t('accountManagerAdmin.teamMemberDrawer.insufficientData');
   if (value < 60) return `${value}m`;
   const hours = Math.floor(value / 60);
   const minutes = value % 60;
@@ -33,22 +33,24 @@ function formatDateTime(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-function OverviewTab({ member, navigate }) {
+function OverviewTab({ member, navigate, t }) {
+  const insufficient = t('accountManagerAdmin.teamMemberDrawer.insufficientData');
+  const notConfigured = t('accountManagerAdmin.assignTask.notConfigured');
   const rows = [
-    ['Email', member.email || '—'],
-    ['Role', humanize(member.role)],
-    ['Department', 'Account Management'],
-    ['Availability', humanize(member.availability)],
-    ['Capacity', member.capacityConfigured ? `${member.percent}% (${member.committedHours}h / ${member.availableHours}h)` : 'Not configured'],
-    ['Performance Score', member.performance?.performanceScore === null || member.performance?.performanceScore === undefined ? 'Insufficient data' : member.performance.performanceScore],
-    ['Active Tasks', member.activeTasks ?? 0],
-    ['Overdue Tasks', member.overdueTasks ?? 0],
-    ['Clients', member.activeClients ?? 0],
-    ['Events', member.activeEvents ?? 0],
-    ['Studio Requests', member.studioRequests ?? 0],
-    ['Pending Reviews', member.packageReviews ?? 0],
-    ['Upcoming Deadlines (7d)', member.performance?.dueThisWeekCount ?? 0],
-    ['Latest Activity', member.activity?.[0] ? `${member.activity[0].actorName} ${humanize(member.activity[0].action)} — ${formatDateTime(member.activity[0].createdAt)}` : 'No recent activity.'],
+    [t('accountManagerAdmin.teamMemberDrawer.email'), member.email || '—'],
+    [t('accountManagerAdmin.teamMemberDrawer.role'), humanize(member.role)],
+    [t('accountManagerAdmin.teamMemberDrawer.department'), t('accountManagerAdmin.teamMemberDrawer.accountManagement')],
+    [t('accountManagerAdmin.labels.availability'), humanize(member.availability)],
+    [t('accountManagerAdmin.labels.capacity'), member.capacityConfigured ? t('accountManagerAdmin.teamMemberDrawer.capacityValue', { percent: member.percent, committed: member.committedHours, available: member.availableHours }) : notConfigured],
+    [t('accountManagerAdmin.teamMemberDrawer.performanceScore'), member.performance?.performanceScore === null || member.performance?.performanceScore === undefined ? insufficient : member.performance.performanceScore],
+    [t('accountManagerAdmin.labels.activeTasks'), member.activeTasks ?? 0],
+    [t('accountManagerAdmin.labels.overdueTasks'), member.overdueTasks ?? 0],
+    [t('accountManagerAdmin.teamMemberDrawer.clients'), member.activeClients ?? 0],
+    [t('accountManagerAdmin.teamMemberDrawer.events'), member.activeEvents ?? 0],
+    [t('accountManagerAdmin.navigation.studioRequests'), member.studioRequests ?? 0],
+    [t('accountManagerAdmin.teamMemberDrawer.pendingReviews'), member.packageReviews ?? 0],
+    [t('accountManagerAdmin.teamMemberDrawer.upcomingDeadlines'), member.performance?.dueThisWeekCount ?? 0],
+    [t('accountManagerAdmin.teamMemberDrawer.latestActivity'), member.activity?.[0] ? t('accountManagerAdmin.teamMemberDrawer.latestActivityValue', { name: member.activity[0].actorName, action: humanize(member.activity[0].action), time: formatDateTime(member.activity[0].createdAt) }) : t('accountManagerAdmin.teamMemberDrawer.noRecentActivity')],
   ];
   return (
     <div className="team-drawer-grid">
@@ -71,11 +73,11 @@ function AssignmentSection({ title, items, empty, renderRow, navigate }) {
   );
 }
 
-function AssignmentsTab({ member, navigate }) {
+function AssignmentsTab({ member, navigate, t }) {
   return (
     <div>
       <AssignmentSection
-        title="Active Tasks" items={member.tasks || []} empty="No active tasks." navigate={navigate}
+        title={t('accountManagerAdmin.teamMemberDrawer.activeTasksTitle')} items={member.tasks || []} empty={t('accountManagerAdmin.teamMemberDrawer.noActiveTasks')} navigate={navigate}
         renderRow={(task) => (
           <li key={task.id} className="team-drawer-list__row">
             <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/tasks/${task.id}`)}>{task.title}</button>
@@ -87,27 +89,27 @@ function AssignmentsTab({ member, navigate }) {
         )}
       />
       <AssignmentSection
-        title="Studio Requests" items={member.studioRequestItems || []} empty="No studio requests." navigate={navigate}
+        title={t('accountManagerAdmin.navigation.studioRequests')} items={member.studioRequestItems || []} empty={t('accountManagerAdmin.teamMemberDrawer.noStudioRequests')} navigate={navigate}
         renderRow={(item) => (
           <li key={item.id} className="team-drawer-list__row">
-            <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/studio-requests/${item.id}`)}>{item.title || item.requestNumber || `Request ${item.id}`}</button>
+            <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/studio-requests/${item.id}`)}>{item.title || item.requestNumber || t('accountManagerAdmin.teamMemberDrawer.requestFallback', { id: item.id })}</button>
             <span>{humanize(item.status)}</span>
             <span>{formatDate(item.deadline)}</span>
           </li>
         )}
       />
       <AssignmentSection
-        title="Clients" items={member.clients || []} empty="No owned clients." navigate={navigate}
+        title={t('accountManagerAdmin.teamMemberDrawer.clients')} items={member.clients || []} empty={t('accountManagerAdmin.teamMemberDrawer.noOwnedClients')} navigate={navigate}
         renderRow={(item) => (
           <li key={item.id} className="team-drawer-list__row">
             <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/clients/${item.id}`)}>{item.name}</button>
             <span>{humanize(item.status)}</span>
-            <span>{item.activeEvents} active events</span>
+            <span>{t('accountManagerAdmin.teamMemberDrawer.activeEventsCount', { count: item.activeEvents })}</span>
           </li>
         )}
       />
       <AssignmentSection
-        title="Events" items={member.events || []} empty="No owned events." navigate={navigate}
+        title={t('accountManagerAdmin.teamMemberDrawer.events')} items={member.events || []} empty={t('accountManagerAdmin.teamMemberDrawer.noOwnedEvents')} navigate={navigate}
         renderRow={(item) => (
           <li key={item.id} className="team-drawer-list__row">
             <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/events/${item.id}`)}>{item.name}</button>
@@ -117,19 +119,19 @@ function AssignmentsTab({ member, navigate }) {
         )}
       />
       <AssignmentSection
-        title="Photographer Tasks" items={member.photographerTaskItems || []} empty="No photographer tasks." navigate={navigate}
+        title={t('accountManagerAdmin.navigation.photographerTasks')} items={member.photographerTaskItems || []} empty={t('accountManagerAdmin.teamMemberDrawer.noPhotographerTasks')} navigate={navigate}
         renderRow={(item) => (
           <li key={item.id} className="team-drawer-list__row">
-            <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/photographer-tasks/${item.id}`)}>{item.title || item.taskNumber || `Task ${item.id}`}</button>
+            <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/photographer-tasks/${item.id}`)}>{item.title || item.taskNumber || t('accountManagerAdmin.teamMemberDrawer.taskFallback', { id: item.id })}</button>
             <span>{humanize(item.status)}</span>
           </li>
         )}
       />
       <AssignmentSection
-        title="Proposals" items={member.proposalItems || []} empty="No proposals or studies." navigate={navigate}
+        title={t('accountManagerAdmin.navigation.proposals')} items={member.proposalItems || []} empty={t('accountManagerAdmin.teamMemberDrawer.noProposals')} navigate={navigate}
         renderRow={(item) => (
           <li key={item.id} className="team-drawer-list__row">
-            <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/proposals/${item.id}`)}>{item.title || item.name || `Proposal ${item.id}`}</button>
+            <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/proposals/${item.id}`)}>{item.title || item.name || t('accountManagerAdmin.teamMemberDrawer.proposalFallback', { id: item.id })}</button>
             <span>{humanize(item.status)}</span>
           </li>
         )}
@@ -138,30 +140,30 @@ function AssignmentsTab({ member, navigate }) {
   );
 }
 
-function PerformanceTab({ member }) {
+function PerformanceTab({ member, t }) {
   const performance = member.performance;
-  if (!performance) return <p className="admin-panel-empty">No performance data is available yet.</p>;
+  if (!performance) return <p className="admin-panel-empty">{t('accountManagerAdmin.teamMemberDrawer.noPerformanceData')}</p>;
   const rows = [
-    ['Completed', performance.completed],
-    ['Completion Rate', formatPercent(performance.completionRate)],
-    ['On-Time Completion', formatPercent(performance.onTimeRate)],
-    ['First-Pass Approval', formatPercent(performance.firstPassApprovalRate)],
-    ['Average Response Time', `${formatMinutes(performance.averageResponseTimeMinutes)}${performance.averageResponseTimeMinutes !== null ? ' (elapsed)' : ''}`],
-    ['Overdue', performance.overdue],
+    [t('accountManagerAdmin.teamMemberDrawer.completed'), performance.completed],
+    [t('accountManagerAdmin.teamMemberDrawer.completionRate'), formatPercent(performance.completionRate, t)],
+    [t('accountManagerAdmin.teamMemberDrawer.onTimeCompletion'), formatPercent(performance.onTimeRate, t)],
+    [t('accountManagerAdmin.teamMemberDrawer.firstPassApproval'), formatPercent(performance.firstPassApprovalRate, t)],
+    [t('accountManagerAdmin.teamMemberDrawer.averageResponseTime'), `${formatMinutes(performance.averageResponseTimeMinutes, t)}${performance.averageResponseTimeMinutes !== null ? ` ${t('accountManagerAdmin.teamMemberDrawer.elapsed')}` : ''}`],
+    [t('accountManagerAdmin.teamMemberDrawer.overdue'), performance.overdue],
   ];
   return (
     <div>
       <div className="team-drawer-grid">
         {rows.map(([label, value]) => <div key={label} className="team-drawer-grid__item"><span>{label}</span><strong>{value}</strong></div>)}
       </div>
-      <p className="team-drawer-formula">Performance Score: {performance.performanceScore === null ? 'Insufficient data' : performance.performanceScore} — weighted from Completion (40%), On-Time (30%), First-Pass Approval (20%), Response Time (10%); a component below the minimum sample is excluded and the remaining weights are rebalanced.</p>
+      <p className="team-drawer-formula">{t('accountManagerAdmin.teamMemberDrawer.performanceScoreExplanation', { score: performance.performanceScore === null ? t('accountManagerAdmin.teamMemberDrawer.insufficientData') : performance.performanceScore })}</p>
     </div>
   );
 }
 
-function ActivityTab({ member }) {
+function ActivityTab({ member, t }) {
   const activity = member.activity || [];
-  if (!activity.length) return <p className="admin-panel-empty">No recent activity.</p>;
+  if (!activity.length) return <p className="admin-panel-empty">{t('accountManagerAdmin.teamMemberDrawer.noRecentActivity')}</p>;
   return (
     <ul className="team-drawer-activity">
       {activity.map((entry) => (
@@ -174,44 +176,52 @@ function ActivityTab({ member }) {
   );
 }
 
-function AvailabilityTab({ member, navigate }) {
+function AvailabilityTab({ member, navigate, t }) {
   return (
     <div>
       <div className="team-drawer-grid">
-        <div className="team-drawer-grid__item"><span>Current Status</span><strong>{humanize(member.availability)}</strong></div>
-        <div className="team-drawer-grid__item"><span>Available Capacity</span><strong>{member.capacityConfigured ? `${Math.max(0, 100 - member.percent)}%` : 'Not configured'}</strong></div>
+        <div className="team-drawer-grid__item"><span>{t('accountManagerAdmin.teamMemberDrawer.currentStatus')}</span><strong>{humanize(member.availability)}</strong></div>
+        <div className="team-drawer-grid__item"><span>{t('accountManagerAdmin.teamMemberDrawer.availableCapacity')}</span><strong>{member.capacityConfigured ? `${Math.max(0, 100 - member.percent)}%` : t('accountManagerAdmin.assignTask.notConfigured')}</strong></div>
       </div>
-      <p className="admin-panel-empty admin-panel-empty--compact">There is no working-schedule, holiday, or leave-calendar system in this application yet — availability reflects the status field above only, not a real leave calendar.</p>
-      <button type="button" className="text-button" onClick={() => navigate('/account-manager-admin/calendar')}>View team calendar →</button>
+      <p className="admin-panel-empty admin-panel-empty--compact">{t('accountManagerAdmin.teamMemberDrawer.noLeaveCalendarNotice')}</p>
+      <button type="button" className="text-button" onClick={() => navigate('/account-manager-admin/calendar')}>{t('accountManagerAdmin.teamMemberDrawer.viewTeamCalendar')}</button>
     </div>
   );
 }
 
 export function TeamMemberDrawer({ member, loading, error, onClose, onRetry, onAssignTask, onRebalance, navigate }) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState('overview');
+  const TAB_LABELS = {
+    overview: t('accountManagerAdmin.teamMemberDrawer.tabOverview'),
+    assignments: t('accountManagerAdmin.teamMemberDrawer.tabAssignments'),
+    performance: t('accountManagerAdmin.teamMemberDrawer.tabPerformance'),
+    activity: t('accountManagerAdmin.teamMemberDrawer.tabActivity'),
+    availability: t('accountManagerAdmin.teamMemberDrawer.tabAvailability'),
+  };
   return (
     <div className="admin-drawer-backdrop" role="presentation" onClick={onClose}>
-      <aside className="admin-management-drawer team-member-drawer" role="dialog" aria-modal="true" aria-label={member?.name || 'Employee detail'} onClick={(event) => event.stopPropagation()}>
+      <aside className="admin-management-drawer team-member-drawer" role="dialog" aria-modal="true" aria-label={member?.name || t('accountManagerAdmin.teamMemberDrawer.employeeDetail')} onClick={(event) => event.stopPropagation()}>
         <header>
           <div className="team-member-drawer__identity">
             <span className="admin-person-dot">{member?.initials || initials(member?.name)}</span>
-            <div><p className="eyebrow">Account Manager</p><h3>{member?.name || 'Loading…'}</h3></div>
+            <div><p className="eyebrow">{t('accountManagerAdmin.teamMemberDrawer.accountManagerEyebrow')}</p><h3>{member?.name || t('accountManagerAdmin.teamMemberDrawer.loading')}</h3></div>
           </div>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={18} strokeWidth={2} aria-hidden="true" /></button>
+          <button type="button" className="icon-button" aria-label={t('accountManagerAdmin.eventForm.close')} onClick={onClose}><X size={18} strokeWidth={2} aria-hidden="true" /></button>
         </header>
         <div className="team-member-drawer__content">
-          {loading ? <p className="studio-muted team-member-drawer__pad">Loading…</p> : null}
+          {loading ? <p className="studio-muted team-member-drawer__pad">{t('accountManagerAdmin.teamMemberDrawer.loading')}</p> : null}
           {error ? (
             <div className="team-member-drawer__pad">
               <p className="message--warning" role="status">{error}</p>
-              <button type="button" className="secondary-button" onClick={onRetry}>Retry</button>
+              <button type="button" className="secondary-button" onClick={onRetry}>{t('accountManagerAdmin.actions.retry')}</button>
             </div>
           ) : null}
           {!loading && !error && member ? (
             <>
               <div className="team-member-drawer__actions">
-                <button type="button" className="primary-button" onClick={() => onAssignTask(member)}>Assign Task</button>
-                <button type="button" className="secondary-button" onClick={() => onRebalance(member)}>Rebalance Workload</button>
+                <button type="button" className="primary-button" onClick={() => onAssignTask(member)}>{t('accountManagerAdmin.assignTask.title')}</button>
+                <button type="button" className="secondary-button" onClick={() => onRebalance(member)}>{t('accountManagerAdmin.rebalanceWorkload.title')}</button>
               </div>
               <nav className="admin-view-tabs team-member-drawer__tabs" role="tablist">
                 {TABS.map((key) => (
@@ -219,11 +229,11 @@ export function TeamMemberDrawer({ member, loading, error, onClose, onRetry, onA
                 ))}
               </nav>
               <div className="team-member-drawer__body" role="tabpanel">
-                {tab === 'overview' ? <OverviewTab member={member} navigate={navigate} /> : null}
-                {tab === 'assignments' ? <AssignmentsTab member={member} navigate={navigate} /> : null}
-                {tab === 'performance' ? <PerformanceTab member={member} /> : null}
-                {tab === 'activity' ? <ActivityTab member={member} /> : null}
-                {tab === 'availability' ? <AvailabilityTab member={member} navigate={navigate} /> : null}
+                {tab === 'overview' ? <OverviewTab member={member} navigate={navigate} t={t} /> : null}
+                {tab === 'assignments' ? <AssignmentsTab member={member} navigate={navigate} t={t} /> : null}
+                {tab === 'performance' ? <PerformanceTab member={member} t={t} /> : null}
+                {tab === 'activity' ? <ActivityTab member={member} t={t} /> : null}
+                {tab === 'availability' ? <AvailabilityTab member={member} navigate={navigate} t={t} /> : null}
               </div>
             </>
           ) : null}

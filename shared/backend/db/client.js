@@ -21,7 +21,8 @@ function assertPostgresUrl(connectionString) {
 function isTransientConnectionError(error) {
   return error?.message === 'timeout expired'
     || error?.message === 'Connection terminated unexpectedly'
-    || error?.message === 'Connection terminated due to connection timeout';
+    || error?.message === 'Connection terminated due to connection timeout'
+    || error?.message === 'timeout exceeded when trying to connect';
 }
 
 // This project's local dev network intermittently stalls the initial TCP/TLS

@@ -359,6 +359,210 @@ export default {
         duplicateUsername: 'An account with this username already exists.', notFound: 'The user could not be found.',
         lastAdminDisable: 'The last active Super Admin cannot be disabled.', lastAdminDelete: 'The last active Super Admin cannot be deleted.'
       }
+    },
+    security: {
+      common: { saved: 'Saved successfully.', requiredRoles: 'Required roles' },
+      twoFactor: {
+        title: '2FA Settings',
+        eyebrow: 'Email verification',
+        loading: 'Loading 2FA settings',
+        loadErrorTitle: 'Unable to load 2FA settings',
+        strip: { emailDelivery: 'Email code delivery', sender: 'Microsoft Graph sender', roleEnforcement: 'Role-based enforcement' },
+        requireLabel: 'Require two-factor verification',
+        issuerName: 'Issuer name',
+        codeExpiry: 'Code expiry minutes',
+        save: 'Save 2FA settings'
+      },
+      passwordPolicy: {
+        title: 'Password Policy',
+        eyebrow: 'Account security',
+        loading: 'Loading password policy',
+        minLength: 'Minimum length',
+        tempExpiry: 'Temporary password expiry days',
+        historyCount: 'Password history count',
+        requireUppercase: 'Require uppercase letter',
+        requireLowercase: 'Require lowercase letter',
+        requireNumber: 'Require number',
+        requireSymbol: 'Require symbol',
+        preventEmailParts: 'Block email username in password',
+        save: 'Save password policy'
+      },
+      notifications: {
+        title: 'Notification Settings',
+        eyebrow: 'Delivery rules',
+        loading: 'Loading notification settings',
+        fields: {
+          inAppEnabled: 'In-app notifications enabled',
+          emailEnabled: 'Email notifications enabled',
+          taskAssignments: 'Task assignments',
+          announcements: 'Announcements',
+          securityAlerts: 'Security alerts',
+          dailyDigest: 'Daily digest'
+        },
+        digestHour: 'Digest hour',
+        save: 'Save notification settings'
+      },
+      emailTemplates: {
+        title: 'Email Templates',
+        eyebrow: 'Microsoft email',
+        loading: 'Loading email templates',
+        emptyTitle: 'No email templates',
+        emptyMessage: 'Create a template from the backend defaults first.',
+        template: 'Template',
+        name: 'Name',
+        subject: 'Subject',
+        testRecipient: 'Test recipient',
+        testRecipientPlaceholder: 'Leave blank to send to yourself',
+        htmlBody: 'HTML body',
+        textBody: 'Text body',
+        variables: 'Variables',
+        save: 'Save template',
+        saving: 'Saving...',
+        sendTest: 'Send test email',
+        sending: 'Sending...',
+        saved: 'Template saved.',
+        testQueued: 'Test email queued.'
+      }
+    },
+    logs: {
+      eyebrow: 'Super Admin / IT',
+      title: 'System Logs',
+      description: 'UTC operational telemetry. Sensitive technical details are restricted to Super Admin IT.',
+      metrics: {
+        errorsToday: 'Errors today',
+        warningsToday: 'Warnings today',
+        criticalErrors: 'Critical errors',
+        failedIntegrations: 'Failed integrations',
+        failedBackgroundJobs: 'Failed background jobs'
+      },
+      security: {
+        heading: 'Recent authentication & security issues',
+        entry: '{{action}} · {{timestamp}}',
+        none: 'No recent issues.'
+      },
+      filters: {
+        search: 'Search logs',
+        searchPlaceholder: 'Search ID, request, job, user, event, message',
+        fromDate: 'From date (UTC)',
+        toDate: 'To date (UTC)',
+        level: 'Level',
+        allLevels: 'All Levels',
+        service: 'Service',
+        allServices: 'All Services',
+        category: 'Category',
+        allCategories: 'All Categories',
+        integration: 'Integration',
+        allIntegrations: 'All Integrations',
+        user: 'User',
+        eventId: 'Event ID',
+        jobId: 'Job ID',
+        requestId: 'Request ID',
+        statusCode: 'HTTP status',
+        reset: 'Reset',
+        exportJson: 'Export filtered JSON'
+      },
+      loading: 'Loading paginated system logs',
+      loadErrorTitle: 'Unable to load logs',
+      emptyTitle: 'No matching log entries',
+      emptyMessage: 'Try widening the date range or removing a filter.',
+      table: {
+        timestamp: 'Timestamp', level: 'Level', service: 'Service', category: 'Category', action: 'Action',
+        user: 'User', event: 'Event', message: 'Message', requestId: 'Request ID', status: 'Status'
+      },
+      userSystem: 'System',
+      pagination: {
+        summary: '{{total}} matching logs · page {{page}} of {{totalPages}}',
+        previous: 'Previous',
+        next: 'Next'
+      },
+      details: {
+        ariaLabel: 'System log details',
+        loading: 'Loading sensitive details',
+        heading: '{{level}} · {{logId}}',
+        timestamp: 'Timestamp', category: 'Category', service: 'Service', action: 'Action',
+        user: 'User',
+        userWithRole: '{{user}} ({{role}})',
+        event: 'Event', task: 'Task', job: 'Job',
+        requestCorrelation: 'Request / correlation',
+        requestCorrelationValue: '{{requestId}} / {{correlationId}}',
+        http: 'HTTP',
+        worker: 'Worker', integration: 'Integration', environment: 'Environment', message: 'Message',
+        sanitizedError: 'Sanitized error',
+        stackTraceTitle: 'Sanitized stack trace',
+        metadataTitle: 'Metadata'
+      }
+    },
+    queue: {
+      eyebrow: 'Super Admin / IT',
+      title: 'Central Processing Queue',
+      description: 'Cross-platform background processing health. Times shown in UTC.',
+      metrics: {
+        processingNow: 'Processing now',
+        queued: 'Queued',
+        completedToday: 'Completed today',
+        failedToday: 'Failed today',
+        retrying: 'Retrying',
+        avgProcessing: 'Avg processing',
+        activeWorkers: 'Active workers',
+        unhealthyWorkers: 'Unhealthy workers'
+      },
+      workers: {
+        heading: 'Worker health',
+        none: 'No worker heartbeat has been received.',
+        summary: '{{workerName}} · {{currentJobs}} active · {{completedJobs}} completed · {{failedJobs}} failed · last heartbeat {{heartbeat}}'
+      },
+      filters: {
+        searchPlaceholder: 'Search job, event, user, task, file, correlation ID',
+        allStatuses: 'All statuses',
+        allQueues: 'All queues',
+        jobType: 'Job type',
+        createdDate: 'Created date',
+        eventId: 'Event ID',
+        userId: 'User ID',
+        worker: 'Worker',
+        failedOnly: 'Failed only',
+        retryingOnly: 'Retrying only',
+        reset: 'Reset'
+      },
+      loading: 'Loading paginated processing queue',
+      loadErrorTitle: 'Unable to load processing queue',
+      emptyTitle: 'No matching jobs',
+      emptyMessage: 'No queue jobs match these filters.',
+      table: {
+        jobId: 'Job ID', jobType: 'Job Type', queue: 'Queue', relatedEvent: 'Related Event',
+        requestedBy: 'Requested By', status: 'Status', progress: 'Progress', worker: 'Worker',
+        attempts: 'Attempts', created: 'Created', duration: 'Duration', actions: 'Actions'
+      },
+      requestedBySystem: 'System',
+      statusStuck: '{{status}} · STUCK',
+      retry: 'Retry',
+      cancel: 'Cancel',
+      confirmRetry: 'Confirm: retry this failed job?',
+      confirmCancel: 'Confirm: cancel this queued job?',
+      pagination: {
+        summary: '{{total}} jobs · page {{page}} of {{totalPages}}',
+        loadingMore: 'Loading queue…',
+        previous: 'Previous',
+        next: 'Next',
+        loadingEllipsis: 'Loading…'
+      },
+      details: {
+        loading: 'Loading job details',
+        status: 'Status', queue: 'Queue', type: 'Type', created: 'Created', scheduled: 'Scheduled',
+        started: 'Started', completed: 'Completed',
+        worker: 'Worker',
+        workerValue: '{{workerName}} / {{workerId}}',
+        progress: 'Progress',
+        progressValue: '{{progress}}%',
+        attempts: 'Attempts',
+        attemptsValue: '{{attempts}}/{{maxAttempts}}',
+        nextRetry: 'Next retry', correlationId: 'Correlation ID', sanitizedError: 'Sanitized error',
+        lifecycleTitle: 'Lifecycle',
+        relatedLogsTitle: 'Related System Logs',
+        openFilteredLogs: 'Open filtered System Logs',
+        noRelatedLogs: 'No related system logs.',
+        metadataTitle: 'Metadata'
+      }
     }
   }
 };

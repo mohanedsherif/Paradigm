@@ -57,13 +57,13 @@ test('issued CSRF token permits the matching cookie and request header', () => {
   assert.equal(continued, true);
 });
 
-test('session establishment ignores a stale session cookie', () => {
-  for (const path of ['/api/auth/login', '/api/auth/2fa/verify']) {
+test('session setup and cleanup ignore a stale session cookie', () => {
+  for (const path of ['/api/auth/login', '/api/auth/2fa/verify', '/api/auth/logout']) {
     let continued = false;
     csrfProtection(request({ path, cookie: `${env.auth.sessionCookieName}=expired-session` }), response(), () => {
       continued = true;
     });
-    assert.equal(continued, true, `${path} should reach its credential or challenge validation`);
+    assert.equal(continued, true, `${path} should reach its own validation or cleanup handler`);
   }
 });
 

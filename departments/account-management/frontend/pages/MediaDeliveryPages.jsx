@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { resolveApiAssetUrl } from '@shared/services/api.js';
 import { OneDriveMediaLibraryPage } from '@shared/portals/StudioAdminPages.jsx';
+import { FeatureAnnouncement } from '@shared/onboarding/components/FeatureAnnouncement.jsx';
 import { accountManagerApi, asAccountManagerList } from '../services/accountManagerApi.js';
 import { EventPhotoLightbox } from '../components/EventPhotoLightbox.jsx';
 import {
@@ -417,6 +418,12 @@ export function AccountManagerMediaPage({ mediaId }) {
   return (
     <AccountManagerPermissionBoundary permission="account_manager.media.view_published">
       <AccountManagerPage eyebrow="MEDIA OPERATIONS" title="Event media search" description="Find approved, organized event photos by event, category, or file name.">
+        <FeatureAnnouncement
+          featureKey="media-search-v1"
+          titleKey="onboarding.feature.mediaSearch.title" title="Media Search"
+          messageKey="onboarding.feature.mediaSearch.message" message="You can now search your event media more easily from this page."
+          onShowMe={() => document.querySelector('[data-tour="media-search-input"]')?.focus()}
+        />
         <AccountManagerSummary items={[
           { label: 'Results', value: isSemanticMode ? searchList.items.length : 0, note: isSemanticMode ? 'Loaded so far' : 'Enter a search to see results' },
           { label: 'Brands', value: brands.length, note: 'Assigned workspace scope' },
@@ -435,6 +442,7 @@ export function AccountManagerMediaPage({ mediaId }) {
           <form className="media-workspace-filters" onSubmit={submitSearch}>
             <AccountManagerField label={searchMode === 'keyword' ? 'Search by event, category, or file name…' : 'Search approved photos by visual content…'}>
               <input
+                data-tour="media-search-input"
                 type="search"
                 value={queryDraft}
                 onChange={(event) => setQueryDraft(event.target.value)}

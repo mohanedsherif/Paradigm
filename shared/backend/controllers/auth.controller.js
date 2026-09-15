@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 import { getBearerToken, login, logout, refreshSession, verifyTwoFactorChallenge } from '../services/auth.service.js';
-import { issueCsrfToken } from '../middleware/csrf.middleware.js';
+import { clearCsrfCookie, issueCsrfToken } from '../middleware/csrf.middleware.js';
 
 function sessionCookie(token, maxAge = env.auth.sessionTtlMs) {
   const parts = [
@@ -44,8 +44,9 @@ export function getMe(req, res) {
 }
 
 export async function postLogout(req, res) {
-  await logout(requestToken(req));
-  res.setHeader('Set-Cookie', sessionCookie('', 0));
+  const token = requestToken(req);
+  res.setHeader('Set-Cookie', [sessionCookie('', 0), clearCsrfCookie()]);
+  if (token) await logout(token);
   res.json({ data: { ok: true } });
 }
 

@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import { RequestConversation } from '../components/shared/RequestConversation.jsx';
 
-const statusColumns = [
-  { key: 'assigned', label: 'Assigned' },
-  { key: 'in_progress', label: 'In Progress' },
-  { key: 'ready_for_review', label: 'Ready For Review' },
-  { key: 'changes_requested', label: 'Changes Requested' },
-  { key: 'completed', label: 'Completed' }
-];
+const statusColumnKeys = ['assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'completed'];
 
 const activeStatuses = new Set(['pending', 'assigned', 'in_progress', 'changes_requested']);
 const completeStatuses = new Set(['completed', 'cancelled']);
@@ -42,18 +37,7 @@ function FileList({ files }) {
     </div>
   );
 }
-const submissionTypes = [
-  ['media_selection', 'Media Selection'],
-  ['edited_images', 'Edited Images'],
-  ['edited_videos', 'Edited Videos'],
-  ['metadata_completed', 'Metadata Completed'],
-  ['pr_package_draft', 'PR Package Draft'],
-  ['pr_package_revision', 'PR Package Revision'],
-  ['final_export', 'Final Export'],
-  ['contact_sheet', 'Contact Sheet'],
-  ['event_documents', 'Event Documents'],
-  ['other', 'Other']
-];
+const submissionTypeKeys = ['media_selection', 'edited_images', 'edited_videos', 'metadata_completed', 'pr_package_draft', 'pr_package_revision', 'final_export', 'contact_sheet', 'event_documents', 'other'];
 
 function normalize(value) {
   return String(value || '').trim().toLowerCase();
@@ -63,28 +47,33 @@ function formatLabel(value) {
   return String(value || '').replaceAll('_', ' ') || 'None';
 }
 
+function enumLabel(t, prefix, value) {
+  if (!value) return '';
+  return t(`${prefix}.${String(value).toLowerCase()}`, { defaultValue: formatLabel(value) });
+}
+
 function formatTaskNumber(task) {
   return task.taskNumber || `TSK-${String(task.id || '').slice(0, 8).toUpperCase()}`;
 }
 
-function formatDate(value, options = { dateStyle: 'medium' }) {
-  if (!value) return 'No deadline';
+function formatDate(t, value, options = { dateStyle: 'medium' }) {
+  if (!value) return t('studio.employeeTasks.noDeadline');
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'No deadline';
+  if (Number.isNaN(date.getTime())) return t('studio.employeeTasks.noDeadline');
   return new Intl.DateTimeFormat('en', options).format(date);
 }
 
-function formatDue(value) {
-  if (!value) return 'No deadline';
+function formatDue(t, value) {
+  if (!value) return t('studio.employeeTasks.noDeadline');
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'No deadline';
+  if (Number.isNaN(date.getTime())) return t('studio.employeeTasks.noDeadline');
   const today = new Date();
   const tomorrow = new Date();
   tomorrow.setDate(today.getDate() + 1);
   const sameDay = (left, right) => left.toDateString() === right.toDateString();
-  const time = new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(date);
-  if (sameDay(date, today)) return `Today, ${time}`;
-  if (sameDay(date, tomorrow)) return `Tomorrow, ${time}`;
+  const timeValue = new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(date);
+  if (sameDay(date, today)) return t('studio.employeeTasks.dueToday', { time: timeValue });
+  if (sameDay(date, tomorrow)) return t('studio.employeeTasks.dueTomorrow', { time: timeValue });
   return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
@@ -171,32 +160,34 @@ function useTaskConversation(taskId) {
 }
 
 function StatusBadge({ value }) {
-  return <span className={`studio-chip studio-chip--${String(value || '').replaceAll('_', '-')}`}>{formatLabel(value)}</span>;
+  const { t } = useTranslation();
+  return <span className={`studio-chip studio-chip--${String(value || '').replaceAll('_', '-')}`}>{enumLabel(t, 'studio.employeeTasks.status', value)}</span>;
 }
 
 function TaskFilters({ filters, onChange, tasks }) {
+  const { t } = useTranslation();
   const events = [...new Set(tasks.map((task) => task.eventName).filter(Boolean))];
   return (
     <div className="studio-task-controls">
-      <input type="search" value={filters.query} onChange={(event) => onChange({ ...filters, query: event.target.value })} placeholder="Search tasks..." />
+      <input type="search" value={filters.query} onChange={(event) => onChange({ ...filters, query: event.target.value })} placeholder={t('studio.employeeTasks.filters.searchPlaceholder')} />
       <select value={filters.status} onChange={(event) => onChange({ ...filters, status: event.target.value })}>
-        <option value="">All statuses</option>
-        {statusColumns.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}
+        <option value="">{t('studio.employeeTasks.filters.allStatuses')}</option>
+        {statusColumnKeys.map((status) => <option key={status} value={status}>{enumLabel(t, 'studio.employeeTasks.status', status)}</option>)}
       </select>
       <select value={filters.priority} onChange={(event) => onChange({ ...filters, priority: event.target.value })}>
-        <option value="">All priorities</option>
-        {['urgent', 'high', 'medium', 'low'].map((priority) => <option key={priority} value={priority}>{formatLabel(priority)}</option>)}
+        <option value="">{t('studio.employeeTasks.filters.allPriorities')}</option>
+        {['urgent', 'high', 'medium', 'low'].map((priority) => <option key={priority} value={priority}>{enumLabel(t, 'studio.enums', priority)}</option>)}
       </select>
       <select value={filters.deadline} onChange={(event) => onChange({ ...filters, deadline: event.target.value })}>
-        <option value="">All deadlines</option>
-        <option value="overdue">Overdue</option>
-        <option value="today">Today</option>
-        <option value="tomorrow">Tomorrow</option>
-        <option value="week">This week</option>
-        <option value="later">Later</option>
+        <option value="">{t('studio.employeeTasks.filters.allDeadlines')}</option>
+        <option value="overdue">{t('studio.employeeTasks.filters.deadlineOptions.overdue')}</option>
+        <option value="today">{t('studio.employeeTasks.filters.deadlineOptions.today')}</option>
+        <option value="tomorrow">{t('studio.employeeTasks.filters.deadlineOptions.tomorrow')}</option>
+        <option value="week">{t('studio.employeeTasks.filters.deadlineOptions.week')}</option>
+        <option value="later">{t('studio.employeeTasks.filters.deadlineOptions.later')}</option>
       </select>
       <select value={filters.eventName} onChange={(event) => onChange({ ...filters, eventName: event.target.value })}>
-        <option value="">All events</option>
+        <option value="">{t('studio.employeeTasks.filters.allEvents')}</option>
         {events.map((eventName) => <option key={eventName} value={eventName}>{eventName}</option>)}
       </select>
     </div>
@@ -204,43 +195,45 @@ function TaskFilters({ filters, onChange, tasks }) {
 }
 
 function TaskCard({ task, onOpen, onAction, busy }) {
+  const { t } = useTranslation();
   const progress = Math.min(Math.max(Number(task.progressPercentage || 0), 0), 100);
   return (
     <article className="studio-kanban-card" onClick={() => onOpen(task.id)}>
       <div className="studio-kanban-card__top">
         <strong>{formatTaskNumber(task)}</strong>
-        <span className={`studio-priority studio-priority--${task.priority || 'medium'}`}>{formatLabel(task.priority)}</span>
+        <span className={`studio-priority studio-priority--${task.priority || 'medium'}`}>{enumLabel(t, 'studio.enums', task.priority)}</span>
       </div>
       <h3>{task.title}</h3>
-      <p>{task.eventName || task.clientName || 'General studio work'}</p>
-      <span>Account Manager: {task.assignedByName || 'Unassigned'}</span>
-      <span>Due {formatDue(task.deadline)}</span>
-      <div className="studio-progress-bar" aria-label={`Progress ${progress}%`}><span style={{ width: `${progress}%` }} /></div>
+      <p>{task.eventName || task.clientName || t('studio.dashboard.eyebrow')}</p>
+      <span>{t('studio.employeeTasks.accountManager', { name: task.assignedByName || t('studio.employeeTasks.workspace.info.unassigned') })}</span>
+      <span>{t('studio.employeeTasks.due', { date: formatDue(t, task.deadline) })}</span>
+      <div className="studio-progress-bar" aria-label={t('studio.employeeTasks.progressAria', { progress })}><span style={{ width: `${progress}%` }} /></div>
       <div className="studio-kanban-card__footer">
-        <span>Messages {task.unreadMessageCount || task.messageCount || 0}</span>
-        <span>Files {task.attachmentCount || task.referenceFiles?.length || 0}</span>
+        <span>{t('studio.employeeTasks.messagesCount', { count: task.unreadMessageCount || task.messageCount || 0 })}</span>
+        <span>{t('studio.employeeTasks.filesCount', { count: task.attachmentCount || task.referenceFiles?.length || 0 })}</span>
       </div>
       <div className="studio-kanban-card__actions" onClick={(event) => event.stopPropagation()}>
-        {['assigned', 'pending'].includes(task.status) ? <button type="button" disabled={busy} onClick={() => onAction(task.id, 'in_progress')}>Start</button> : null}
-        {['in_progress', 'changes_requested'].includes(task.status) ? <button type="button" disabled={busy} onClick={() => onOpen(task.id, 'submission')}>Submit Files</button> : null}
-        {task.status === 'ready_for_review' ? <button type="button" disabled={busy} onClick={() => onAction(task.id, 'in_progress')}>Resume</button> : null}
+        {['assigned', 'pending'].includes(task.status) ? <button type="button" disabled={busy} onClick={() => onAction(task.id, 'in_progress')}>{t('studio.employeeTasks.actions.start')}</button> : null}
+        {['in_progress', 'changes_requested'].includes(task.status) ? <button type="button" disabled={busy} onClick={() => onOpen(task.id, 'submission')}>{t('studio.employeeTasks.actions.submitFiles')}</button> : null}
+        {task.status === 'ready_for_review' ? <button type="button" disabled={busy} onClick={() => onAction(task.id, 'in_progress')}>{t('studio.employeeTasks.actions.resume')}</button> : null}
       </div>
     </article>
   );
 }
 
 function TaskKanban({ tasks, onOpen, onAction, busyTaskId }) {
+  const { t } = useTranslation();
   return (
     <div className="studio-kanban-board">
-      {statusColumns.map((column) => {
-        const columnTasks = tasks.filter((task) => task.status === column.key || (column.key === 'assigned' && task.status === 'pending'));
+      {statusColumnKeys.map((columnKey) => {
+        const columnTasks = tasks.filter((task) => task.status === columnKey || (columnKey === 'assigned' && task.status === 'pending'));
         return (
-          <section key={column.key} className="studio-kanban-column">
-            <header><span>{column.label}</span><strong>{columnTasks.length}</strong></header>
+          <section key={columnKey} className="studio-kanban-column">
+            <header><span>{enumLabel(t, 'studio.employeeTasks.status', columnKey)}</span><strong>{columnTasks.length}</strong></header>
             <div className="studio-kanban-column__body">
               {columnTasks.length ? columnTasks.map((task) => (
                 <TaskCard key={task.id} task={task} onOpen={onOpen} onAction={onAction} busy={busyTaskId === task.id} />
-              )) : <p className="studio-empty-note">Nothing here.</p>}
+              )) : <p className="studio-empty-note">{t('studio.employeeTasks.nothingHere')}</p>}
             </div>
           </section>
         );
@@ -250,6 +243,7 @@ function TaskKanban({ tasks, onOpen, onAction, busyTaskId }) {
 }
 
 function TaskTable({ tasks, onOpen }) {
+  const { t } = useTranslation();
   const [sortKey, setSortKey] = useState('deadline');
   const sorted = useMemo(() => [...tasks].sort((left, right) => {
     if (sortKey === 'deadline') return String(left.deadline || '9999').localeCompare(String(right.deadline || '9999'));
@@ -258,36 +252,38 @@ function TaskTable({ tasks, onOpen }) {
     return String(left[sortKey] || '').localeCompare(String(right[sortKey] || ''));
   }), [sortKey, tasks]);
 
+  const columns = [
+    ['title', t('studio.employeeTasks.table.task')],
+    ['eventName', t('studio.employeeTasks.table.event')],
+    ['priority', t('studio.employeeTasks.table.priority')],
+    ['status', t('studio.employeeTasks.table.status')],
+    ['assignedEmployeeName', t('studio.employeeTasks.table.assignee')],
+    ['deadline', t('studio.employeeTasks.table.due')],
+    ['progressPercentage', t('studio.employeeTasks.table.progress')],
+    ['messageCount', t('studio.employeeTasks.table.messages')],
+    ['updatedAt', t('studio.employeeTasks.table.updated')]
+  ];
+
   return (
     <div className="portal-table-wrap">
       <table className="portal-table studio-task-table">
         <thead>
           <tr>
-            {[
-              ['title', 'Task'],
-              ['eventName', 'Event'],
-              ['priority', 'Priority'],
-              ['status', 'Status'],
-              ['assignedEmployeeName', 'Assignee'],
-              ['deadline', 'Due'],
-              ['progressPercentage', 'Progress'],
-              ['messageCount', 'Messages'],
-              ['updatedAt', 'Updated']
-            ].map(([key, label]) => <th key={key}><button type="button" onClick={() => setSortKey(key)}>{label}</button></th>)}
+            {columns.map(([key, columnLabel]) => <th key={key}><button type="button" onClick={() => setSortKey(key)}>{columnLabel}</button></th>)}
           </tr>
         </thead>
         <tbody>
           {sorted.map((task) => (
             <tr key={task.id} className={completeStatuses.has(task.status) ? 'studio-task-row--done' : ''} onClick={() => onOpen(task.id)}>
               <td><strong>{task.title}</strong><span>{formatTaskNumber(task)}</span></td>
-              <td>{task.eventName || 'General'}</td>
-              <td>{formatLabel(task.priority)}</td>
+              <td>{task.eventName || t('studio.employeeTasks.workspace.info.general')}</td>
+              <td>{enumLabel(t, 'studio.enums', task.priority)}</td>
               <td><StatusBadge value={task.status} /></td>
-              <td>{task.assignedEmployeeName || 'Me'}</td>
-              <td>{formatDue(task.deadline)}</td>
+              <td>{task.assignedEmployeeName || t('studio.employeeTasks.workspace.info.employee')}</td>
+              <td>{formatDue(t, task.deadline)}</td>
               <td>{task.progressPercentage || 0}%</td>
-              <td>{task.unreadMessageCount ? `${task.unreadMessageCount} unread` : `${task.messageCount || 0}`}</td>
-              <td>{formatDate(task.updatedAt)}</td>
+              <td>{task.unreadMessageCount ? t('studio.employeeTasks.table.unreadMessages', { count: task.unreadMessageCount }) : `${task.messageCount || 0}`}</td>
+              <td>{formatDate(t, task.updatedAt)}</td>
             </tr>
           ))}
         </tbody>
@@ -297,26 +293,21 @@ function TaskTable({ tasks, onOpen }) {
 }
 
 function TaskDeadlines({ tasks, onOpen }) {
-  const sections = [
-    ['overdue', 'Overdue'],
-    ['today', 'Today'],
-    ['tomorrow', 'Tomorrow'],
-    ['week', 'This Week'],
-    ['later', 'Later']
-  ];
+  const { t } = useTranslation();
+  const sections = ['overdue', 'today', 'tomorrow', 'week', 'later'];
   return (
     <div className="studio-deadline-board">
-      {sections.map(([key, label]) => {
+      {sections.map((key) => {
         const rows = tasks.filter((task) => dueBucket(task) === key).sort((left, right) => String(left.deadline || '').localeCompare(String(right.deadline || '')));
         return (
           <section key={key} className="portal-panel studio-deadline-section">
-            <header><h3>{label}</h3><strong>{rows.length}</strong></header>
+            <header><h3>{t(`studio.employeeTasks.deadlineBoard.sections.${key}`)}</h3><strong>{rows.length}</strong></header>
             {rows.length ? rows.map((task) => (
               <button key={task.id} type="button" className="studio-deadline-item" onClick={() => onOpen(task.id)}>
-                <time>{task.deadline ? formatDate(task.deadline, { timeStyle: 'short' }) : 'No time'}</time>
-                <span><strong>{task.title}</strong><small>{formatLabel(task.priority)} / {task.progressPercentage || 0}% / {formatLabel(task.status)}</small></span>
+                <time>{task.deadline ? formatDate(t, task.deadline, { timeStyle: 'short' }) : t('studio.employeeTasks.deadlineBoard.noTime')}</time>
+                <span><strong>{task.title}</strong><small>{enumLabel(t, 'studio.enums', task.priority)} / {task.progressPercentage || 0}% / {enumLabel(t, 'studio.employeeTasks.status', task.status)}</small></span>
               </button>
-            )) : <p className="studio-empty-note">No tasks in this window.</p>}
+            )) : <p className="studio-empty-note">{t('studio.employeeTasks.deadlineBoard.noTasksInWindow')}</p>}
           </section>
         );
       })}
@@ -325,6 +316,7 @@ function TaskDeadlines({ tasks, onOpen }) {
 }
 
 function TaskConversation({ task }) {
+  const { t } = useTranslation();
   const { messages, loading, error, refresh } = useTaskConversation(task?.id);
   const [content, setContent] = useState('');
   const [sending, setSending] = useState(false);
@@ -356,35 +348,35 @@ function TaskConversation({ task }) {
     <section className="studio-task-conversation">
       <header>
         <div>
-          <p className="eyebrow">Task Conversation</p>
-          <h3>Participants</h3>
+          <p className="eyebrow">{t('studio.employeeTasks.conversation.eyebrow')}</p>
+          <h3>{t('studio.employeeTasks.conversation.participants')}</h3>
         </div>
         <span>{[task.accountManagerName, task.studioAdminName, task.assignedEmployeeName].filter(Boolean).join(' / ')}</span>
       </header>
-      {loading ? <LoadingState label="Loading conversation" /> : null}
-      {error ? <EmptyState title="Unable to load conversation" message={error} /> : null}
+      {loading ? <LoadingState label={t('studio.employeeTasks.conversation.eyebrow')} /> : null}
+      {error ? <EmptyState title={t('shared.conversation.unableToLoad')} message={error} /> : null}
       {!loading && !error ? (
         <div className="studio-message-list">
           {messages.length ? messages.map((message) => (
             <article key={message.id} className={`studio-message studio-message--${normalize(message.messageType)}`}>
-              <div><strong>{message.senderName}</strong><span>{formatLabel(message.senderRole || message.messageType)}</span><time>{formatDate(message.createdAt, { timeStyle: 'short' })}</time></div>
-              {message.replyToMessageId ? <span className="studio-message__reply">Reply to an earlier message</span> : null}
+              <div><strong>{message.senderName}</strong><span>{t(`roles.${message.senderRole}`, { defaultValue: formatLabel(message.senderRole || message.messageType) })}</span><time>{formatDate(t, message.createdAt, { timeStyle: 'short' })}</time></div>
+              {message.replyToMessageId ? <span className="studio-message__reply">{t('studio.employeeTasks.conversation.replyToEarlier')}</span> : null}
               <p dir="auto">{message.content}</p>
               {message.attachments?.length ? <div className="studio-message-files">{message.attachments.map((file) => <span key={file.id}>{file.fileName}</span>)}</div> : null}
-              {normalize(message.messageType) !== 'system' ? <button className="studio-message__reply-button" type="button" onClick={() => setReplyTo(message)}>Reply</button> : null}
+              {normalize(message.messageType) !== 'system' ? <button className="studio-message__reply-button" type="button" onClick={() => setReplyTo(message)}>{t('studio.employeeTasks.conversation.reply')}</button> : null}
             </article>
-          )) : <EmptyState title="No messages yet" message="Use this conversation to ask questions about the task." />}
+          )) : <EmptyState title={t('studio.employeeTasks.conversation.noMessagesTitle')} message={t('studio.employeeTasks.conversation.noMessagesMessage')} />}
         </div>
       ) : null}
       {replyTo ? (
         <div className="studio-reply-preview">
-          <span><strong>Replying to {replyTo.senderName}</strong> {replyTo.content}</span>
-          <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply">Close</button>
+          <span><strong>{t('studio.employeeTasks.conversation.replyingTo', { name: replyTo.senderName })}</strong> {replyTo.content}</span>
+          <button type="button" onClick={() => setReplyTo(null)} aria-label={t('studio.employeeTasks.conversation.cancelReplyAria')}>{t('studio.employeeTasks.conversation.close')}</button>
         </div>
       ) : null}
       <form className="studio-message-composer" onSubmit={send}>
-        <input value={content} onChange={(event) => setContent(event.target.value)} placeholder="Write a message..." />
-        <button type="submit" disabled={sending}>{sending ? 'Sending...' : 'Send'}</button>
+        <input value={content} onChange={(event) => setContent(event.target.value)} placeholder={t('studio.employeeTasks.conversation.writeMessagePlaceholder')} />
+        <button type="submit" disabled={sending}>{sending ? t('studio.employeeTasks.conversation.sending') : t('studio.employeeTasks.conversation.send')}</button>
       </form>
       {sendError ? <p className="studio-feedback studio-feedback--error">{sendError}</p> : null}
     </section>
@@ -392,6 +384,7 @@ function TaskConversation({ task }) {
 }
 
 function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubmitted, busy, actionError }) {
+  const { t } = useTranslation();
   const [detail, setDetail] = useState(task);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -440,7 +433,7 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
     if (activeTab !== 'submission' || categories.length) return;
     getPortalResource('studio/event-area-categories', { forceRefresh: true })
       .then((response) => setCategories(response.data || []))
-      .catch((requestError) => setSubmissionError(requestError.message || 'Unable to load file categories.'));
+      .catch((requestError) => setSubmissionError(requestError.message || t('studio.employeeTasks.workspace.files.title')));
   }, [activeTab, categories.length]);
 
   async function toggleChecklist(item) {
@@ -469,16 +462,16 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
     setSubmissionMessage('');
 
     if (!submission.files.length) {
-      setSubmissionError('Choose at least one completed file.');
+      setSubmissionError(t('studio.employeeTasks.workspace.submission.errors.filesRequired'));
       return;
     }
     if (submission.files.some((item) => !item.categoryId)) {
-      setSubmissionError('Choose a category for every file.');
+      setSubmissionError(t('studio.employeeTasks.workspace.submission.errors.categoriesRequired'));
       return;
     }
     const usesOtherCategory = submission.files.some((item) => categories.find((category) => String(category.id) === String(item.categoryId))?.code === 'OTHER');
     if (usesOtherCategory && !submission.otherExplanation.trim()) {
-      setSubmissionError('Explain the files assigned to the Other category.');
+      setSubmissionError(t('studio.employeeTasks.workspace.submission.errors.otherExplanationRequired'));
       return;
     }
 
@@ -497,11 +490,11 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
         idempotencyKey: window.crypto?.randomUUID?.() || `${currentTask.id}-${Date.now()}`
       });
       setSubmission((current) => ({ ...current, notes: '', otherExplanation: '', files: [] }));
-      setSubmissionMessage('Files uploaded and submitted for Studio Admin review.');
+      setSubmissionMessage(t('studio.employeeTasks.workspace.submission.success'));
       setDetail((current) => ({ ...current, status: 'ready_for_review', updatedAt: new Date().toISOString() }));
       await onSubmitted();
     } catch (requestError) {
-      setSubmissionError(requestError.message || 'Unable to submit files. Please try again.');
+      setSubmissionError(requestError.message || t('studio.employeeTasks.workspace.submission.errors.submitFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -510,100 +503,100 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
   return (
     <section className="studio-drawer portal-panel">
       <div className="studio-task-workspace">
-      <button type="button" className="text-button" onClick={onBack}>Back to My Tasks</button>
+      <button type="button" className="text-button" onClick={onBack}>{t('studio.employeeTasks.workspace.backToTasks')}</button>
       <header className="studio-task-workspace__header">
         <div>
           <p className="eyebrow">{formatTaskNumber(currentTask)}</p>
           <h2>{currentTask.title}</h2>
-          <div className="studio-task-workspace__badges"><StatusBadge value={currentTask.status} /><span className={`studio-priority studio-priority--${currentTask.priority || 'medium'}`}>{formatLabel(currentTask.priority)}</span><span>Due {formatDue(currentTask.deadline)}</span></div>
+          <div className="studio-task-workspace__badges"><StatusBadge value={currentTask.status} /><span className={`studio-priority studio-priority--${currentTask.priority || 'medium'}`}>{enumLabel(t, 'studio.enums', currentTask.priority)}</span><span>{t('studio.employeeTasks.due', { date: formatDue(t, currentTask.deadline) })}</span></div>
         </div>
         <div className="studio-task-workspace__actions">
-          {['assigned', 'pending'].includes(currentTask.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => onAction(currentTask.id, 'in_progress')}>Start Task</button> : null}
-          {['in_progress', 'changes_requested'].includes(currentTask.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => setActiveTab('submission')}>{currentTask.status === 'changes_requested' ? 'Resubmit Files' : 'Submit Files'}</button> : null}
+          {['assigned', 'pending'].includes(currentTask.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => onAction(currentTask.id, 'in_progress')}>{t('studio.employeeTasks.actions.startTask')}</button> : null}
+          {['in_progress', 'changes_requested'].includes(currentTask.status) ? <button className="primary-button" type="button" disabled={busy} onClick={() => setActiveTab('submission')}>{currentTask.status === 'changes_requested' ? t('studio.employeeTasks.actions.resubmitFiles') : t('studio.employeeTasks.actions.submitFiles')}</button> : null}
           {actionError ? <p className="studio-feedback studio-feedback--error">{actionError}</p> : null}
         </div>
       </header>
-      {loadingDetail ? <LoadingState label="Loading task workspace" /> : null}
+      {loadingDetail ? <LoadingState label={t('studio.employeeTasks.workspace.tabs.overview')} /> : null}
       {detailError ? <p className="studio-feedback studio-feedback--error">{detailError}</p> : null}
       <div className="studio-task-workspace__body">
         <main className="portal-panel studio-task-main">
           <nav className="studio-task-tabs" aria-label="Task workspace">
-            {['overview', 'files', 'submission', 'activity'].map((tab) => <button key={tab} type="button" className={activeTab === tab ? 'is-active' : ''} onClick={() => setActiveTab(tab)}>{formatLabel(tab)}</button>)}
+            {['overview', 'files', 'submission', 'activity'].map((tab) => <button key={tab} type="button" className={activeTab === tab ? 'is-active' : ''} onClick={() => setActiveTab(tab)}>{t(`studio.employeeTasks.workspace.tabs.${tab}`)}</button>)}
           </nav>
           {activeTab === 'overview' ? <>
           <section>
-            <h3>Instructions</h3>
-            <p>{currentTask.instructions || currentTask.description || 'No instructions have been added yet.'}</p>
+            <h3>{t('studio.employeeTasks.workspace.instructions')}</h3>
+            <p>{currentTask.instructions || currentTask.description || t('studio.employeeTasks.workspace.noInstructions')}</p>
           </section>
           <section>
-            <h3>Checklist</h3>
+            <h3>{t('studio.employeeTasks.workspace.checklist')}</h3>
             <div className="studio-checklist">
               {currentTask.checklist?.length ? currentTask.checklist.map((item) => (
                 <label key={item.id}>
                   <input type="checkbox" checked={Boolean(item.isCompleted)} disabled={busyChecklistId === item.id} onChange={() => toggleChecklist(item)} />
                   <span>{item.label}</span>
                 </label>
-              )) : <p className="studio-empty-note">No checklist items were added to this task.</p>}
+              )) : <p className="studio-empty-note">{t('studio.employeeTasks.workspace.noChecklist')}</p>}
             </div>
           </section>
           <section>
-            <h3>Progress</h3>
+            <h3>{t('studio.employeeTasks.workspace.progress')}</h3>
             <div className="studio-progress-bar studio-progress-bar--large"><span style={{ width: `${progress}%` }} /></div>
             <strong>{progress}%</strong>
           </section>
           </> : null}
           {activeTab === 'files' ? (
             <section>
-              <h3>Task Files</h3>
-              <h4>Submitted delivery files</h4>
-              {deliveryFiles.length ? <FileList files={deliveryFiles} /> : <p className="studio-empty-note">No completed delivery files have been submitted.</p>}
-              {readyWithoutDeliveryFiles ? <p className="studio-feedback studio-feedback--error">This task was marked ready for review without a delivery file. Open the Submission tab and submit at least one completed file.</p> : null}
-              <h4>Reference files</h4>
-              {referenceFiles.length ? <FileList files={referenceFiles} /> : <p className="studio-empty-note">No reference files were attached to the assignment.</p>}
-              {currentTask.oneDriveFolderUrl ? <a className="secondary-button" href={currentTask.oneDriveFolderUrl} target="_blank" rel="noreferrer">Open task folder</a> : null}
+              <h3>{t('studio.employeeTasks.workspace.files.title')}</h3>
+              <h4>{t('studio.employeeTasks.workspace.files.deliveryFilesTitle')}</h4>
+              {deliveryFiles.length ? <FileList files={deliveryFiles} /> : <p className="studio-empty-note">{t('studio.employeeTasks.workspace.files.noDeliveryFiles')}</p>}
+              {readyWithoutDeliveryFiles ? <p className="studio-feedback studio-feedback--error">{t('studio.employeeTasks.workspace.files.readyWithoutDeliveryWarning')}</p> : null}
+              <h4>{t('studio.employeeTasks.workspace.files.referenceFilesTitle')}</h4>
+              {referenceFiles.length ? <FileList files={referenceFiles} /> : <p className="studio-empty-note">{t('studio.employeeTasks.workspace.files.noReferenceFiles')}</p>}
+              {currentTask.oneDriveFolderUrl ? <a className="secondary-button" href={currentTask.oneDriveFolderUrl} target="_blank" rel="noreferrer">{t('studio.employeeTasks.workspace.files.openTaskFolder')}</a> : null}
             </section>
           ) : null}
           {activeTab === 'submission' ? (
             <section>
-              <h3>Submission</h3>
+              <h3>{t('studio.employeeTasks.workspace.submission.title')}</h3>
               <StatusBadge value={currentTask.status} />
-              <p>{readyWithoutDeliveryFiles ? 'This task was marked ready without a delivery file. Attach the completed work below to create a valid review submission.' : currentTask.status === 'ready_for_review' ? 'This task has delivery files awaiting Studio Admin review.' : currentTask.status === 'changes_requested' ? 'Review the requested changes in the conversation, attach the revised files, then resubmit.' : 'Attach the completed work before submitting it for review.'}</p>
+              <p>{readyWithoutDeliveryFiles ? t('studio.employeeTasks.workspace.submission.descriptionReadyWithoutDelivery') : currentTask.status === 'ready_for_review' ? t('studio.employeeTasks.workspace.submission.descriptionReadyForReview') : currentTask.status === 'changes_requested' ? t('studio.employeeTasks.workspace.submission.descriptionChangesRequested') : t('studio.employeeTasks.workspace.submission.descriptionDefault')}</p>
               {canSubmitFiles ? (
                 <form className="studio-form studio-form--compact studio-employee-submission" onSubmit={submitFiles}>
                   <div className="studio-form__grid">
                     <label>
-                      <span>Submission type</span>
+                      <span>{t('studio.employeeTasks.workspace.submission.type')}</span>
                       <select required value={submission.submissionType} onChange={(event) => setSubmission((current) => ({ ...current, submissionType: event.target.value }))}>
-                        <option value="">Select submission type</option>
-                        {submissionTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        <option value="">{t('studio.employeeTasks.workspace.submission.selectType')}</option>
+                        {submissionTypeKeys.map((value) => <option key={value} value={value}>{t(`studio.employeeTasks.workspace.submission.types.${value}`)}</option>)}
                       </select>
                     </label>
                     <label>
-                      <span>Submission scope</span>
+                      <span>{t('studio.employeeTasks.workspace.submission.scope')}</span>
                       <select required value={submission.submissionScope} onChange={(event) => setSubmission((current) => ({ ...current, submissionScope: event.target.value }))}>
-                        <option value="single_category">Single Category</option>
-                        <option value="multiple_categories">Multiple Categories</option>
-                        <option value="complete_event_delivery">Complete Event Delivery</option>
+                        <option value="single_category">{t('studio.employeeTasks.workspace.submission.scopes.single_category')}</option>
+                        <option value="multiple_categories">{t('studio.employeeTasks.workspace.submission.scopes.multiple_categories')}</option>
+                        <option value="complete_event_delivery">{t('studio.employeeTasks.workspace.submission.scopes.complete_event_delivery')}</option>
                       </select>
                     </label>
                     <label>
-                      <span>Version label</span>
-                      <input required value={submission.versionLabel} onChange={(event) => setSubmission((current) => ({ ...current, versionLabel: event.target.value }))} placeholder="For example: Final edit" />
+                      <span>{t('studio.employeeTasks.workspace.submission.versionLabel')}</span>
+                      <input required value={submission.versionLabel} onChange={(event) => setSubmission((current) => ({ ...current, versionLabel: event.target.value }))} placeholder={t('studio.employeeTasks.workspace.submission.versionPlaceholder')} />
                     </label>
                     <label>
-                      <span>Change type</span>
+                      <span>{t('studio.employeeTasks.workspace.submission.changeType')}</span>
                       <select value={submission.changeType} onChange={(event) => setSubmission((current) => ({ ...current, changeType: event.target.value }))}>
-                        <option value="initial_submission">Initial Submission</option>
-                        <option value="correction">Correction</option>
-                        <option value="retouch">Retouch</option>
-                        <option value="replacement">Replacement</option>
-                        <option value="revision">Revision</option>
-                        <option value="final_version">Final Version</option>
-                        <option value="export_version">Export Version</option>
+                        <option value="initial_submission">{t('studio.employeeTasks.workspace.submission.changeTypes.initial_submission')}</option>
+                        <option value="correction">{t('studio.employeeTasks.workspace.submission.changeTypes.correction')}</option>
+                        <option value="retouch">{t('studio.employeeTasks.workspace.submission.changeTypes.retouch')}</option>
+                        <option value="replacement">{t('studio.employeeTasks.workspace.submission.changeTypes.replacement')}</option>
+                        <option value="revision">{t('studio.employeeTasks.workspace.submission.changeTypes.revision')}</option>
+                        <option value="final_version">{t('studio.employeeTasks.workspace.submission.changeTypes.final_version')}</option>
+                        <option value="export_version">{t('studio.employeeTasks.workspace.submission.changeTypes.export_version')}</option>
                       </select>
                     </label>
                     <label className="studio-employee-submission__files">
-                      <span>Completed files</span>
+                      <span>{t('studio.employeeTasks.workspace.submission.completedFiles')}</span>
                       <input
                         required
                         multiple
@@ -618,7 +611,7 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
                   </div>
                   {submission.files.length ? (
                     <div className="studio-file-categorization">
-                      <strong>Choose a category for every file</strong>
+                      <strong>{t('studio.employeeTasks.workspace.submission.chooseCategoryForEveryFile')}</strong>
                       {submission.files.map((item, index) => (
                         <div key={`${item.file.name}-${item.file.lastModified}`} className="studio-file-categorization__row">
                           <span>{item.file.name} <small>({Math.max(1, Math.ceil(item.file.size / 1024))} KB)</small></span>
@@ -626,56 +619,56 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
                             ...current,
                             files: current.files.map((candidate, candidateIndex) => candidateIndex === index ? { ...candidate, categoryId: event.target.value } : candidate)
                           }))}>
-                            <option value="">Choose category</option>
+                            <option value="">{t('studio.employeeTasks.workspace.submission.chooseCategory')}</option>
                             {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
                           </select>
-                          <button type="button" onClick={() => setSubmission((current) => ({ ...current, files: current.files.filter((_, candidateIndex) => candidateIndex !== index) }))}>Remove</button>
+                          <button type="button" onClick={() => setSubmission((current) => ({ ...current, files: current.files.filter((_, candidateIndex) => candidateIndex !== index) }))}>{t('studio.employeeTasks.workspace.submission.remove')}</button>
                         </div>
                       ))}
                     </div>
                   ) : null}
                   {submission.files.some((item) => categories.find((category) => String(category.id) === String(item.categoryId))?.code === 'OTHER') ? (
                     <label>
-                      <span>Explain the Other category</span>
+                      <span>{t('studio.employeeTasks.workspace.submission.explainOtherCategory')}</span>
                       <textarea required value={submission.otherExplanation} onChange={(event) => setSubmission((current) => ({ ...current, otherExplanation: event.target.value }))} />
                     </label>
                   ) : null}
                   <label>
-                    <span>Notes for Studio Admin</span>
-                    <textarea value={submission.notes} onChange={(event) => setSubmission((current) => ({ ...current, notes: event.target.value }))} placeholder="Describe the completed work or anything the reviewer should check." />
+                    <span>{t('studio.employeeTasks.workspace.submission.notes')}</span>
+                    <textarea value={submission.notes} onChange={(event) => setSubmission((current) => ({ ...current, notes: event.target.value }))} placeholder={t('studio.employeeTasks.workspace.submission.notesPlaceholder')} />
                   </label>
                   <div className="studio-actions">
-                    <button className="primary-button" type="submit" disabled={submitting || !categories.length}>{submitting ? `Uploading ${submission.files.length} file${submission.files.length === 1 ? '' : 's'}...` : 'Submit files for review'}</button>
+                    <button className="primary-button" type="submit" disabled={submitting || !categories.length}>{submitting ? t('studio.employeeTasks.workspace.submission.uploading', { count: submission.files.length }) : t('studio.employeeTasks.workspace.submission.submit')}</button>
                     {submissionMessage ? <span className="studio-feedback studio-feedback--success">{submissionMessage}</span> : null}
                     {submissionError ? <span className="studio-feedback studio-feedback--error">{submissionError}</span> : null}
                   </div>
                 </form>
-              ) : <p className="studio-empty-note">Completed and cancelled tasks are read-only.</p>}
+              ) : <p className="studio-empty-note">{t('studio.employeeTasks.workspace.submission.readOnly')}</p>}
             </section>
           ) : null}
           {activeTab === 'activity' ? (
             <section>
-              <h3>Activity</h3>
+              <h3>{t('studio.employeeTasks.workspace.activity.title')}</h3>
               <dl className="studio-activity-summary">
-                <div><dt>Created</dt><dd>{formatDate(currentTask.createdAt)}</dd></div>
-                <div><dt>Started</dt><dd>{formatDate(currentTask.startedAt)}</dd></div>
-                <div><dt>Completed</dt><dd>{formatDate(currentTask.completedAt)}</dd></div>
-                <div><dt>Last updated</dt><dd>{formatDate(currentTask.updatedAt)}</dd></div>
+                <div><dt>{t('studio.employeeTasks.workspace.activity.created')}</dt><dd>{formatDate(t, currentTask.createdAt)}</dd></div>
+                <div><dt>{t('studio.employeeTasks.workspace.activity.started')}</dt><dd>{formatDate(t, currentTask.startedAt)}</dd></div>
+                <div><dt>{t('studio.employeeTasks.workspace.activity.completed')}</dt><dd>{formatDate(t, currentTask.completedAt)}</dd></div>
+                <div><dt>{t('studio.employeeTasks.workspace.activity.lastUpdated')}</dt><dd>{formatDate(t, currentTask.updatedAt)}</dd></div>
               </dl>
             </section>
           ) : null}
         </main>
         <aside className="portal-panel studio-task-info">
-          <h3>Task Information</h3>
+          <h3>{t('studio.employeeTasks.workspace.info.title')}</h3>
           <dl>
-            <div><dt>Event</dt><dd>{currentTask.eventName || 'General'}</dd></div>
-            <div><dt>Client</dt><dd>{currentTask.clientName || 'No client'}</dd></div>
-            <div><dt>Location</dt><dd>{currentTask.location || 'No location'}</dd></div>
-            <div><dt>Account Manager</dt><dd>{currentTask.accountManagerName || 'Unassigned'}</dd></div>
-            <div><dt>Studio Admin</dt><dd>{currentTask.studioAdminName || 'Unassigned'}</dd></div>
-            <div><dt>Employee</dt><dd>{currentTask.assignedEmployeeName || 'Unassigned'}</dd></div>
-            <div><dt>Created</dt><dd>{formatDate(currentTask.createdAt)}</dd></div>
-            <div><dt>Updated</dt><dd>{formatDate(currentTask.updatedAt)}</dd></div>
+            <div><dt>{t('studio.employeeTasks.workspace.info.event')}</dt><dd>{currentTask.eventName || t('studio.employeeTasks.workspace.info.general')}</dd></div>
+            <div><dt>{t('studio.employeeTasks.workspace.info.client')}</dt><dd>{currentTask.clientName || t('studio.employeeTasks.workspace.info.noClient')}</dd></div>
+            <div><dt>{t('studio.employeeTasks.workspace.info.location')}</dt><dd>{currentTask.location || t('studio.employeeTasks.workspace.info.noLocation')}</dd></div>
+            <div><dt>{t('studio.employeeTasks.workspace.info.accountManager')}</dt><dd>{currentTask.accountManagerName || t('studio.employeeTasks.workspace.info.unassigned')}</dd></div>
+            <div><dt>{t('studio.employeeTasks.workspace.info.studioAdmin')}</dt><dd>{currentTask.studioAdminName || t('studio.employeeTasks.workspace.info.unassigned')}</dd></div>
+            <div><dt>{t('studio.employeeTasks.workspace.info.employee')}</dt><dd>{currentTask.assignedEmployeeName || t('studio.employeeTasks.workspace.info.unassigned')}</dd></div>
+            <div><dt>{t('studio.employeeTasks.workspace.info.created')}</dt><dd>{formatDate(t, currentTask.createdAt)}</dd></div>
+            <div><dt>{t('studio.employeeTasks.workspace.info.updated')}</dt><dd>{formatDate(t, currentTask.updatedAt)}</dd></div>
           </dl>
         </aside>
       </div>
@@ -686,6 +679,7 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
 }
 
 export function StudioEmployeeTasksPage({ title, config }) {
+  const { t } = useTranslation();
   const { tasks, loading, error, refresh } = useStudioTasks();
   const [filters, setFilters] = useState({ query: '', status: '', priority: '', deadline: '', eventName: '' });
   const [view, setView] = useState('kanban');
@@ -751,43 +745,43 @@ export function StudioEmployeeTasksPage({ title, config }) {
     if (recommendedCurrentTask) openTask(recommendedCurrentTask.id);
   }
 
-  if (loading) return <LoadingState label={`Loading ${title}`} />;
-  if (error) return <EmptyState title="Studio task error" message={error} />;
+  if (loading) return <LoadingState label={title} />;
+  if (error) return <EmptyState title={t('studio.employeeTasks.error')} message={error} />;
   if (selectedTask) return <TaskWorkspace task={selectedTask} initialTab={selectedTaskTab} busy={busyTaskId === selectedTask.id} actionError={actionError} onAction={updateStatus} onSubmitted={() => refresh({ silent: true })} onBack={() => setSelectedTaskId(null)} />;
 
   return (
     <section className="portal-page studio-admin-page studio-task-page">
       <div className="portal-page__intro portal-page__intro--glass studio-task-page__header">
         <div>
-          <p className="eyebrow">{config.title}</p>
+          <p className="eyebrow">{config.titleKey ? t(config.titleKey, { defaultValue: config.title }) : config.title}</p>
           <h2>{title}</h2>
-          <span className="studio-muted">{currentTasks.length > 1 ? 'Multiple current tasks are in progress.' : recommendedCurrentTask ? `Current focus: ${recommendedCurrentTask.title}` : 'You are all caught up.'}</span>
+          <span className="studio-muted">{currentTasks.length > 1 ? t('studio.employeeTasks.header.multipleCurrent') : recommendedCurrentTask ? t('studio.employeeTasks.header.currentFocus', { title: recommendedCurrentTask.title }) : t('studio.employeeTasks.header.allCaughtUp')}</span>
         </div>
-        <button type="button" className="primary-button" disabled={!recommendedCurrentTask && currentTasks.length < 2} onClick={openCurrentTask}>{currentTasks.length > 1 ? 'Current Tasks' : 'Open Current Task'}</button>
+        <button type="button" className="primary-button" disabled={!recommendedCurrentTask && currentTasks.length < 2} onClick={openCurrentTask}>{currentTasks.length > 1 ? t('studio.employeeTasks.header.currentTasksButton') : t('studio.employeeTasks.header.openCurrentTaskButton')}</button>
       </div>
 
       <div className="portal-card-grid studio-employee-summary">
-        <article className="portal-card"><span>My Active</span><strong>{tasks.filter((task) => activeStatuses.has(task.status)).length}</strong></article>
-        <article className="portal-card"><span>Awaiting Review</span><strong>{tasks.filter((task) => task.status === 'ready_for_review').length}</strong></article>
-        <article className="portal-card"><span>Changes Requested</span><strong>{tasks.filter((task) => task.status === 'changes_requested').length}</strong></article>
-        <article className="portal-card"><span>Completed</span><strong>{tasks.filter((task) => task.status === 'completed').length}</strong></article>
+        <article className="portal-card"><span>{t('studio.employeeTasks.summary.myActive')}</span><strong>{tasks.filter((task) => activeStatuses.has(task.status)).length}</strong></article>
+        <article className="portal-card"><span>{t('studio.employeeTasks.summary.awaitingReview')}</span><strong>{tasks.filter((task) => task.status === 'ready_for_review').length}</strong></article>
+        <article className="portal-card"><span>{t('studio.employeeTasks.summary.changesRequested')}</span><strong>{tasks.filter((task) => task.status === 'changes_requested').length}</strong></article>
+        <article className="portal-card"><span>{t('studio.employeeTasks.summary.completed')}</span><strong>{tasks.filter((task) => task.status === 'completed').length}</strong></article>
       </div>
 
       <TaskFilters filters={filters} onChange={setFilters} tasks={tasks} />
 
       <div className="studio-task-viewbar">
         <div className="studio-segmented">
-          {['active', 'completed', 'all'].map((value) => <button key={value} type="button" className={scope === value ? 'is-active' : ''} onClick={() => setScope(value)}>{formatLabel(value)}</button>)}
+          {['active', 'completed', 'all'].map((value) => <button key={value} type="button" className={scope === value ? 'is-active' : ''} onClick={() => setScope(value)}>{t(`studio.employeeTasks.scope.${value}`)}</button>)}
         </div>
         <div className="studio-segmented">
-          {['kanban', 'table', 'deadlines'].map((value) => <button key={value} type="button" className={view === value ? 'is-active' : ''} onClick={() => setView(value)}>{formatLabel(value)}</button>)}
+          {['kanban', 'table', 'deadlines'].map((value) => <button key={value} type="button" className={view === value ? 'is-active' : ''} onClick={() => setView(value)}>{t(`studio.employeeTasks.view.${value}`)}</button>)}
         </div>
       </div>
 
       {actionError ? <p className="studio-feedback studio-feedback--error">{actionError}</p> : null}
 
       {!filteredTasks.length ? (
-        <EmptyState title="No assigned tasks" message="New Studio assignments will appear here." />
+        <EmptyState title={t('studio.employeeTasks.empty.title')} message={t('studio.employeeTasks.empty.message')} />
       ) : (
         <>
           {view === 'kanban' ? <TaskKanban tasks={filteredTasks} onOpen={openTask} onAction={updateStatus} busyTaskId={busyTaskId} /> : null}

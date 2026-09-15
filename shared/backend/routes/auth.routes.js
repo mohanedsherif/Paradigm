@@ -19,6 +19,6 @@ router.post('/auth/login', loginRateLimiter, asyncHandler(postLogin));
 router.post('/auth/2fa/verify', twoFactorRateLimiter, asyncHandler(postVerifyTwoFactor));
 router.post('/auth/refresh', requireAuth, asyncHandler(postRefresh));
 router.get('/auth/me', requireAuth, asyncHandler(getMe));
-router.post('/auth/logout', requireAuth, asyncHandler(postLogout));
+router.post('/auth/logout', asyncHandler(postLogout));
 
 export default router;

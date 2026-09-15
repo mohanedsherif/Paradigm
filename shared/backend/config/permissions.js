@@ -198,6 +198,7 @@ export const roles = {
       'account_manager_admin.photo_updates.view_all',
       'account_manager_admin.photographer_tasks.view_all',
       'account_manager_admin.photographer_tasks.manage',
+      'account_manager_admin.photographer_tasks.create',
       'account_manager_admin.uploads.manage',
       'account_manager_admin.proposals.view_all',
       'account_manager_admin.proposals.reassign',

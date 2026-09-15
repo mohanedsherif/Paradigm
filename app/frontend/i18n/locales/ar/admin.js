@@ -356,6 +356,210 @@ export default {
         duplicateUsername: 'يوجد حساب باسم المستخدم هذا بالفعل.', notFound: 'تعذّر العثور على المستخدم.',
         lastAdminDisable: 'لا يمكن تعطيل آخر مسؤول نظام نشط.', lastAdminDelete: 'لا يمكن حذف آخر مسؤول نظام نشط.'
       }
+    },
+    security: {
+      common: { saved: 'تم الحفظ بنجاح.', requiredRoles: 'الأدوار المطلوبة' },
+      twoFactor: {
+        title: 'إعدادات التحقق بخطوتين',
+        eyebrow: 'التحقق عبر البريد الإلكتروني',
+        loading: 'جارٍ تحميل إعدادات التحقق بخطوتين',
+        loadErrorTitle: 'تعذّر تحميل إعدادات التحقق بخطوتين',
+        strip: { emailDelivery: 'إرسال رمز عبر البريد الإلكتروني', sender: 'مرسل Microsoft Graph', roleEnforcement: 'تطبيق حسب الدور' },
+        requireLabel: 'طلب التحقق بخطوتين',
+        issuerName: 'اسم الجهة المصدرة',
+        codeExpiry: 'مدة صلاحية الرمز بالدقائق',
+        save: 'حفظ إعدادات التحقق بخطوتين'
+      },
+      passwordPolicy: {
+        title: 'سياسة كلمة المرور',
+        eyebrow: 'أمان الحساب',
+        loading: 'جارٍ تحميل سياسة كلمة المرور',
+        minLength: 'الحد الأدنى للطول',
+        tempExpiry: 'أيام صلاحية كلمة المرور المؤقتة',
+        historyCount: 'عدد كلمات المرور السابقة المحفوظة',
+        requireUppercase: 'طلب حرف كبير',
+        requireLowercase: 'طلب حرف صغير',
+        requireNumber: 'طلب رقم',
+        requireSymbol: 'طلب رمز خاص',
+        preventEmailParts: 'منع استخدام اسم المستخدم من البريد الإلكتروني ضمن كلمة المرور',
+        save: 'حفظ سياسة كلمة المرور'
+      },
+      notifications: {
+        title: 'إعدادات الإشعارات',
+        eyebrow: 'قواعد التسليم',
+        loading: 'جارٍ تحميل إعدادات الإشعارات',
+        fields: {
+          inAppEnabled: 'تفعيل الإشعارات داخل التطبيق',
+          emailEnabled: 'تفعيل إشعارات البريد الإلكتروني',
+          taskAssignments: 'إسنادات المهام',
+          announcements: 'الإعلانات',
+          securityAlerts: 'تنبيهات الأمان',
+          dailyDigest: 'الملخص اليومي'
+        },
+        digestHour: 'ساعة إرسال الملخص',
+        save: 'حفظ إعدادات الإشعارات'
+      },
+      emailTemplates: {
+        title: 'قوالب البريد الإلكتروني',
+        eyebrow: 'بريد Microsoft',
+        loading: 'جارٍ تحميل قوالب البريد الإلكتروني',
+        emptyTitle: 'لا توجد قوالب بريد إلكتروني',
+        emptyMessage: 'أنشئ قالبًا من الإعدادات الافتراضية للخادم أولًا.',
+        template: 'القالب',
+        name: 'الاسم',
+        subject: 'الموضوع',
+        testRecipient: 'مستلم الاختبار',
+        testRecipientPlaceholder: 'اترك الحقل فارغًا للإرسال إلى نفسك',
+        htmlBody: 'محتوى HTML',
+        textBody: 'المحتوى النصي',
+        variables: 'المتغيرات',
+        save: 'حفظ القالب',
+        saving: 'جارٍ الحفظ...',
+        sendTest: 'إرسال بريد اختباري',
+        sending: 'جارٍ الإرسال...',
+        saved: 'تم حفظ القالب.',
+        testQueued: 'تمت جدولة البريد الاختباري.'
+      }
+    },
+    logs: {
+      eyebrow: 'مسؤول النظام / تقنية المعلومات',
+      title: 'سجلات النظام',
+      description: 'بيانات تشغيلية بتوقيت UTC. التفاصيل التقنية الحساسة مقتصرة على مسؤول النظام / تقنية المعلومات.',
+      metrics: {
+        errorsToday: 'أخطاء اليوم',
+        warningsToday: 'تحذيرات اليوم',
+        criticalErrors: 'أخطاء حرجة',
+        failedIntegrations: 'عمليات تكامل فاشلة',
+        failedBackgroundJobs: 'مهام خلفية فاشلة'
+      },
+      security: {
+        heading: 'مشكلات المصادقة والأمان الأخيرة',
+        entry: '{{action}} · {{timestamp}}',
+        none: 'لا توجد مشكلات حديثة.'
+      },
+      filters: {
+        search: 'البحث في السجلات',
+        searchPlaceholder: 'ابحث بالمعرّف أو الطلب أو المهمة أو المستخدم أو الحدث أو الرسالة',
+        fromDate: 'من تاريخ (UTC)',
+        toDate: 'إلى تاريخ (UTC)',
+        level: 'المستوى',
+        allLevels: 'كل المستويات',
+        service: 'الخدمة',
+        allServices: 'كل الخدمات',
+        category: 'الفئة',
+        allCategories: 'كل الفئات',
+        integration: 'التكامل',
+        allIntegrations: 'كل عمليات التكامل',
+        user: 'المستخدم',
+        eventId: 'معرّف الحدث',
+        jobId: 'معرّف المهمة',
+        requestId: 'معرّف الطلب',
+        statusCode: 'حالة HTTP',
+        reset: 'إعادة التعيين',
+        exportJson: 'تصدير JSON للنتائج المصفاة'
+      },
+      loading: 'جارٍ تحميل سجلات النظام المقسّمة إلى صفحات',
+      loadErrorTitle: 'تعذّر تحميل السجلات',
+      emptyTitle: 'لا توجد سجلات مطابقة',
+      emptyMessage: 'جرّب توسيع النطاق الزمني أو إزالة أحد عوامل التصفية.',
+      table: {
+        timestamp: 'الوقت', level: 'المستوى', service: 'الخدمة', category: 'الفئة', action: 'الإجراء',
+        user: 'المستخدم', event: 'الحدث', message: 'الرسالة', requestId: 'معرّف الطلب', status: 'الحالة'
+      },
+      userSystem: 'النظام',
+      pagination: {
+        summary: '{{total}} سجل مطابق · صفحة {{page}} من {{totalPages}}',
+        previous: 'السابق',
+        next: 'التالي'
+      },
+      details: {
+        ariaLabel: 'تفاصيل سجل النظام',
+        loading: 'جارٍ تحميل التفاصيل الحساسة',
+        heading: '{{level}} · {{logId}}',
+        timestamp: 'الوقت', category: 'الفئة', service: 'الخدمة', action: 'الإجراء',
+        user: 'المستخدم',
+        userWithRole: '{{user}} ({{role}})',
+        event: 'الحدث', task: 'المهمة', job: 'المهمة الخلفية',
+        requestCorrelation: 'الطلب / الارتباط',
+        requestCorrelationValue: '{{requestId}} / {{correlationId}}',
+        http: 'HTTP',
+        worker: 'العامل', integration: 'التكامل', environment: 'البيئة', message: 'الرسالة',
+        sanitizedError: 'خطأ منقّى',
+        stackTraceTitle: 'تتبع الخطأ المنقّى',
+        metadataTitle: 'البيانات الوصفية'
+      }
+    },
+    queue: {
+      eyebrow: 'مسؤول النظام / تقنية المعلومات',
+      title: 'قائمة المعالجة المركزية',
+      description: 'حالة معالجة المهام الخلفية عبر المنصات. الأوقات معروضة بتوقيت UTC.',
+      metrics: {
+        processingNow: 'قيد المعالجة الآن',
+        queued: 'في الانتظار',
+        completedToday: 'مكتملة اليوم',
+        failedToday: 'فاشلة اليوم',
+        retrying: 'قيد إعادة المحاولة',
+        avgProcessing: 'متوسط المعالجة',
+        activeWorkers: 'العمال النشطون',
+        unhealthyWorkers: 'العمال غير السليمين'
+      },
+      workers: {
+        heading: 'حالة العمال',
+        none: 'لم يتم استلام أي نبضة حياة من العمال.',
+        summary: '{{workerName}} · {{currentJobs}} نشطة · {{completedJobs}} مكتملة · {{failedJobs}} فاشلة · آخر نبضة حياة {{heartbeat}}'
+      },
+      filters: {
+        searchPlaceholder: 'ابحث بالمهمة أو الحدث أو المستخدم أو الملف أو معرّف الارتباط',
+        allStatuses: 'كل الحالات',
+        allQueues: 'كل القوائم',
+        jobType: 'نوع المهمة',
+        createdDate: 'تاريخ الإنشاء',
+        eventId: 'معرّف الحدث',
+        userId: 'معرّف المستخدم',
+        worker: 'العامل',
+        failedOnly: 'الفاشلة فقط',
+        retryingOnly: 'قيد إعادة المحاولة فقط',
+        reset: 'إعادة التعيين'
+      },
+      loading: 'جارٍ تحميل قائمة المعالجة المقسّمة إلى صفحات',
+      loadErrorTitle: 'تعذّر تحميل قائمة المعالجة',
+      emptyTitle: 'لا توجد مهام مطابقة',
+      emptyMessage: 'لا توجد مهام في القائمة تطابق عوامل التصفية هذه.',
+      table: {
+        jobId: 'معرّف المهمة', jobType: 'نوع المهمة', queue: 'القائمة', relatedEvent: 'الحدث المرتبط',
+        requestedBy: 'طلبها', status: 'الحالة', progress: 'التقدم', worker: 'العامل',
+        attempts: 'المحاولات', created: 'تاريخ الإنشاء', duration: 'المدة', actions: 'الإجراءات'
+      },
+      requestedBySystem: 'النظام',
+      statusStuck: '{{status}} · متوقفة',
+      retry: 'إعادة المحاولة',
+      cancel: 'إلغاء',
+      confirmRetry: 'تأكيد: إعادة محاولة هذه المهمة الفاشلة؟',
+      confirmCancel: 'تأكيد: إلغاء هذه المهمة المنتظرة؟',
+      pagination: {
+        summary: '{{total}} مهمة · صفحة {{page}} من {{totalPages}}',
+        loadingMore: 'جارٍ تحميل القائمة…',
+        previous: 'السابق',
+        next: 'التالي',
+        loadingEllipsis: 'جارٍ التحميل…'
+      },
+      details: {
+        loading: 'جارٍ تحميل تفاصيل المهمة',
+        status: 'الحالة', queue: 'القائمة', type: 'النوع', created: 'تاريخ الإنشاء', scheduled: 'مجدولة',
+        started: 'بدأت', completed: 'اكتملت',
+        worker: 'العامل',
+        workerValue: '{{workerName}} / {{workerId}}',
+        progress: 'التقدم',
+        progressValue: '{{progress}}%',
+        attempts: 'المحاولات',
+        attemptsValue: '{{attempts}}/{{maxAttempts}}',
+        nextRetry: 'إعادة المحاولة التالية', correlationId: 'معرّف الارتباط', sanitizedError: 'خطأ منقّى',
+        lifecycleTitle: 'دورة الحياة',
+        relatedLogsTitle: 'سجلات النظام المرتبطة',
+        openFilteredLogs: 'فتح سجلات النظام المصفاة',
+        noRelatedLogs: 'لا توجد سجلات نظام مرتبطة.',
+        metadataTitle: 'البيانات الوصفية'
+      }
     }
   }
 };

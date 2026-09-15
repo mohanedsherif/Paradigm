@@ -1,6 +1,5 @@
+import { useTranslation } from 'react-i18next';
 import { rangeTitle } from './calendarUtils.js';
-
-const viewLabels = { day: 'Day', week: 'Week', month: 'Month', agenda: 'Schedule' };
 
 function Icon({ name }) {
   const paths = {
@@ -27,21 +26,29 @@ export function CalendarHeader({
   onToggleSidebar,
   onToggleTasks,
 }) {
+  const { t } = useTranslation();
+  const viewLabels = {
+    day: t('calendar.header.views.day'),
+    week: t('calendar.header.views.week'),
+    month: t('calendar.header.views.month'),
+    agenda: t('calendar.header.views.agenda'),
+  };
+  const navigationUnit = view === 'agenda' ? t('calendar.header.units.schedulePeriod') : t(`calendar.header.units.${view}`);
   return (
     <header className="calendar-app-header">
       <div className="calendar-app-header__identity">
-        <button className="calendar-icon-button calendar-mobile-only" type="button" onClick={onToggleSidebar} aria-label="Open calendar sidebar">
+        <button className="calendar-icon-button calendar-mobile-only" type="button" onClick={onToggleSidebar} aria-label={t('calendar.header.openSidebar')}>
           <Icon name="menu" />
         </button>
         <span className="calendar-app-mark" aria-hidden="true">30</span>
-        <strong>Calendar</strong>
+        <strong>{t('calendar.header.title')}</strong>
       </div>
       <div className="calendar-app-header__navigation">
-        <button className="calendar-today-button" type="button" onClick={onToday}>Today</button>
-        <button className="calendar-icon-button" type="button" onClick={() => onNavigate(-1)} aria-label={`Previous ${view === 'agenda' ? 'schedule period' : view}`}>
+        <button className="calendar-today-button" type="button" onClick={onToday}>{t('calendar.header.today')}</button>
+        <button className="calendar-icon-button" type="button" onClick={() => onNavigate(-1)} aria-label={t('calendar.header.previous', { unit: navigationUnit })}>
           <Icon name="previous" />
         </button>
-        <button className="calendar-icon-button" type="button" onClick={() => onNavigate(1)} aria-label={`Next ${view === 'agenda' ? 'schedule period' : view}`}>
+        <button className="calendar-icon-button" type="button" onClick={() => onNavigate(1)} aria-label={t('calendar.header.next', { unit: navigationUnit })}>
           <Icon name="next" />
         </button>
         <h2>{rangeTitle(date, view, locale)}</h2>
@@ -49,23 +56,22 @@ export function CalendarHeader({
       <div className="calendar-app-header__actions">
         <div className={`calendar-search ${searchOpen ? 'calendar-search--open' : ''}`}>
           {searchOpen ? (
-            <input autoFocus value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search calendar" aria-label="Search calendar" />
+            <input autoFocus value={searchQuery} onChange={(event) => onSearchChange(event.target.value)} placeholder={t('calendar.header.search')} aria-label={t('calendar.header.search')} />
           ) : null}
-          <button className="calendar-icon-button" type="button" onClick={onToggleSearch} aria-label={searchOpen ? 'Close calendar search' : 'Search calendar'}>
+          <button className="calendar-icon-button" type="button" onClick={onToggleSearch} aria-label={searchOpen ? t('calendar.header.closeSearch') : t('calendar.header.search')}>
             <Icon name="search" />
           </button>
         </div>
         <label className="calendar-view-select">
-          <span className="sr-only">Calendar view</span>
+          <span className="sr-only">{t('calendar.header.viewLabel')}</span>
           <select value={view} onChange={(event) => onView(event.target.value)}>
             {Object.entries(viewLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <button className="calendar-icon-button calendar-desktop-only" type="button" onClick={onToggleTasks} aria-label="Toggle tasks panel" title="Toggle tasks panel">
+        <button className="calendar-icon-button calendar-desktop-only" type="button" onClick={onToggleTasks} aria-label={t('calendar.header.toggleTasks')} title={t('calendar.header.toggleTasks')}>
           <Icon name="settings" />
         </button>
       </div>
     </header>
   );
 }
-

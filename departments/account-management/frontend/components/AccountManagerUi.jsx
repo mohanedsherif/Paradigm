@@ -130,9 +130,9 @@ export function AccountManagerStatus({ value }) {
   return <span className={`status-pill status-pill--${code.toLowerCase().replaceAll('_', '-')}`}>{t(`accountManager.status.${code}`, { defaultValue: humanize(value) })}</span>;
 }
 
-export function AccountManagerLink({ to, children, className = 'text-button' }) {
+export function AccountManagerLink({ to, children, className = 'text-button', ...rest }) {
   const navigate = useNavigate();
-  return <button className={className} type="button" onClick={() => navigate(to)}>{children}</button>;
+  return <button className={className} type="button" onClick={() => navigate(to)} {...rest}>{children}</button>;
 }
 
 export function AccountManagerActionMessage({ error, success }) {

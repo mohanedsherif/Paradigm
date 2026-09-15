@@ -224,7 +224,7 @@ function ResourcePage({ config, slug, title }) {
   return (
     <section className="portal-page">
       <div className="portal-page__intro portal-page__intro--glass">
-        <p className="eyebrow">{config.title}</p>
+        <p className="eyebrow">{config.titleKey ? t(config.titleKey, { defaultValue: config.title }) : config.title}</p>
         <h2>{title}</h2>
       </div>
       {permission ? (
@@ -239,8 +239,9 @@ function ResourcePage({ config, slug, title }) {
 export function PortalPage({ config }) {
   const params = useParams();
   const slug = params['*'] || 'dashboard';
-  const title = config.pages[slug] || config.pages.dashboard;
   const { t } = useTranslation();
+  const pageKey = slug.replace(/[-/]/g, '_');
+  const title = t(`portals.${config.key}.pages.${pageKey}`, { defaultValue: config.pages[slug] || config.pages.dashboard });
   const { user } = useAuth();
 
   if (config.key === 'admin' && slug === 'system-logs') return <Navigate to="/super-admin/system/logs" replace />;

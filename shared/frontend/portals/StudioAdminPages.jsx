@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia } from '../services/api.js';
+import { createOneDriveShareLink, deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, searchOneDriveMedia } from '../services/api.js';
+import { copyTextToClipboard } from '../utils/clipboard.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
 import Folder from '../components/Folder.jsx';
@@ -33,6 +34,13 @@ function formatLabel(value, t, fallbackKey = 'none') {
 
 function formatStatusLabel(value, t) {
   return formatLabel(['completed', 'done'].includes(value) ? 'done' : value, t);
+}
+
+function shortTaskCode(task) {
+  const value = String(task.taskNumber || task.taskCode || task.id || '').trim();
+  if (!value) return '-';
+  const upper = value.toUpperCase();
+  return upper.includes('-') ? upper.split('-').filter(Boolean)[0] : upper.slice(0, 8);
 }
 
 function isImageFile(file) {
@@ -228,13 +236,27 @@ function StudioFilters({ filters, onChange, tasks, employees }) {
   );
 }
 
+function isDueToday(value) {
+  if (!value) return false;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  const today = new Date();
+  return date.getFullYear() === today.getFullYear()
+    && date.getMonth() === today.getMonth()
+    && date.getDate() === today.getDate();
+}
+
+function matchesStatusFilter(task, status) {
+  if (!status) return true;
+  if (status === 'done') return ['completed', 'approved'].includes(task.status);
+  if (status === 'due_today') return isDueToday(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status);
+  if (status === 'overdue') return isPastDate(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status);
+  return task.status === status;
+}
+
 function filterTasks(tasks, filters) {
   return tasks.filter((task) => (
-    (!filters.status || (
-      filters.status === 'done'
-        ? ['completed', 'approved'].includes(task.status)
-        : task.status === filters.status
-    ))
+    matchesStatusFilter(task, filters.status)
     && (!filters.assignedTo || String(task.assignedTo || task.assigneeUserId) === String(filters.assignedTo))
     && (!filters.priority || task.priority === filters.priority)
     && (!filters.clientName || task.clientName === filters.clientName)
@@ -509,21 +531,190 @@ function AssignTaskPage({ employees, refresh }) {
   );
 }
 
-function StudioEventsPage() {
+const EVENT_TASK_STATUS_ORDER = ['assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'ready_for_delivery', 'completed', 'cancelled'];
+
+function eventTaskCounts(eventTasks) {
+  const total = eventTasks.length;
+  const overdue = eventTasks.filter((task) => isPastDate(task.deadline) && !['approved', 'completed', 'cancelled'].includes(task.status)).length;
+  const completed = eventTasks.filter((task) => ['completed', 'approved'].includes(task.status)).length;
+  return { total, overdue, completed };
+}
+
+function EventCard({ event, eventTasks, onOpen, t, locale }) {
+  const counts = eventTaskCounts(eventTasks);
+  return (
+    <button type="button" className="sd-event-card studio-event-card--interactive" onClick={() => onOpen(event.id)}>
+      <div className="studio-event-card__top">
+        <h4>{event.eventName || event.name}</h4>
+        <StudioStatusBadge value={event.status || 'active'} />
+      </div>
+      <div className="sd-event-card__meta">
+        <span>{event.clientName || t('studioAdmin.common.noClient')}</span>
+        {event.location ? <span>{event.location}</span> : null}
+        <span>{formatDate(event.eventDate || event.date, t, locale, 'noDate')}</span>
+      </div>
+      <div className="studio-event-card__counts">
+        <span>{t('studioAdmin.events.taskCount', { defaultValue: '{{count}} tasks', count: counts.total })}</span>
+        {counts.overdue > 0 ? (
+          <span className="studio-event-card__counts-overdue">{t('studioAdmin.events.overdueCount', { defaultValue: '{{count}} overdue', count: counts.overdue })}</span>
+        ) : null}
+        <span>{t('studioAdmin.events.completedCount', { defaultValue: '{{count}} completed', count: counts.completed })}</span>
+      </div>
+    </button>
+  );
+}
+
+function EventDetailView({ eventId, detail, loading, error, onBack, onEdit, t, locale }) {
+  if (loading) return <LoadingState label={t('studioAdmin.events.detail.loading', 'Loading event details')} />;
+  if (error) return (
+    <div className="studio-workspace">
+      <button type="button" className="secondary-button studio-event-detail__back" onClick={onBack}>{t('studioAdmin.events.detail.back', '← Back to all events')}</button>
+      <EmptyState title={t('studioAdmin.events.detail.errorTitle', 'Unable to load this event')} message={error} />
+    </div>
+  );
+  if (!detail) return null;
+
+  const { event, tasks = [], tickets = [] } = detail;
+  const statusBreakdown = EVENT_TASK_STATUS_ORDER
+    .map((status) => ({ status, count: tasks.filter((task) => task.status === status).length }))
+    .filter((entry) => entry.count > 0);
+
+  return (
+    <div className="studio-workspace studio-event-detail">
+      <button type="button" className="secondary-button studio-event-detail__back" onClick={onBack}>{t('studioAdmin.events.detail.back', '← Back to all events')}</button>
+
+      <section className="portal-panel studio-event-detail__hero">
+        <div className="studio-event-detail__hero-head">
+          <div>
+            <p className="eyebrow">{t('studioAdmin.events.detail.eyebrow', 'Studio event')}</p>
+            <h2>{event.eventName || event.name}</h2>
+          </div>
+          <StudioStatusBadge value={event.status || 'active'} />
+        </div>
+        <div className="studio-event-detail__facts">
+          <div><span>{t('studioAdmin.events.date')}</span><strong>{formatDate(event.eventDate || event.date, t, locale, 'noDate')}</strong></div>
+          <div><span>{t('studioAdmin.events.location')}</span><strong>{event.location || t('studioAdmin.common.noClient')}</strong></div>
+          <div><span>{t('studioAdmin.events.clientName')}</span><strong>{event.clientName || t('studioAdmin.common.noClient')}</strong></div>
+          <div><span>{t('studioAdmin.events.accountManagerReference')}</span><strong>{event.accountManagerReference || '—'}</strong></div>
+        </div>
+        {event.description ? <p className="studio-muted studio-event-detail__description">{event.description}</p> : null}
+        <button type="button" className="text-button studio-event-detail__edit" onClick={() => onEdit(event)}>{t('studioAdmin.common.edit')}</button>
+      </section>
+
+      <section className="portal-panel studio-event-detail__section">
+        <div className="section-intro">
+          <p className="eyebrow">{t('studioAdmin.events.detail.tasksEyebrow', 'Studio work')}</p>
+          <h3>{t('studioAdmin.events.detail.tasksTitle', 'Tasks for this event')}</h3>
+        </div>
+        {statusBreakdown.length ? (
+          <div className="studio-event-detail__status-row">
+            {statusBreakdown.map((entry) => (
+              <span key={entry.status} className="studio-event-detail__status-pill">
+                <StudioStatusBadge value={entry.status} /><strong>{entry.count}</strong>
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {tasks.length ? (
+          <div className="studio-compact-list">
+            {tasks.map((task) => (
+              <article key={task.id} className="studio-list-card studio-list-card--wide">
+                <div>
+                  <strong>{task.title}</strong>
+                  <span>{task.assignedEmployee || t('studioAdmin.common.unassigned', 'Unassigned')} · {formatDate(task.deadline, t, locale)}</span>
+                </div>
+                <StudioStatusBadge value={task.status} />
+              </article>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title={t('studioAdmin.events.detail.noTasksTitle', 'No Studio tasks yet')} message={t('studioAdmin.events.detail.noTasksMessage', 'Tasks assigned to this event will appear here.')} />
+        )}
+      </section>
+
+      <section className="portal-panel studio-event-detail__section">
+        <div className="section-intro">
+          <p className="eyebrow">{t('studioAdmin.events.detail.ticketsEyebrow', 'Where this came from')}</p>
+          <h3>{t('studioAdmin.events.detail.ticketsTitle', 'Incoming requests behind this event')}</h3>
+        </div>
+        {tickets.length ? (
+          <div className="studio-compact-list">
+            {tickets.map((ticket) => (
+              <article key={ticket.id} className="studio-list-card studio-list-card--wide">
+                <div>
+                  <strong>{ticket.title}</strong>
+                  <span>
+                    {ticket.ticketNumber} · {t('studioAdmin.events.detail.requestedBy', { defaultValue: 'Requested by {{name}}', name: ticket.accountManagerName || ticket.createdByName || t('studioAdmin.common.unassigned', 'Unassigned') })} · {formatDate(ticket.createdAt, t, locale)}
+                  </span>
+                </div>
+                <span className={`studio-chip studio-chip--priority-${String(ticket.priority || 'normal').toLowerCase()}`}>{formatLabel(ticket.priority, t)}</span>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title={t('studioAdmin.events.detail.noTicketsTitle', 'No linked request found')} message={t('studioAdmin.events.detail.noTicketsMessage', 'This event has no Account Manager request or ticket linked to it yet.')} />
+        )}
+      </section>
+    </div>
+  );
+}
+
+function StudioEventsPage({ tasks: studioTasks = [] }) {
   const { t, i18n } = useTranslation();
   const locale = getLocale(i18n);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const eventId = searchParams.get('eventId');
   const emptyForm = { eventName: '', eventDate: '', location: '', clientName: '', description: '', accountManagerReference: '', status: 'active' };
   const [events, setEvents] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
 
   const load = () => getPortalResource('studio-admin/events', { forceRefresh: true })
     .then((response) => setEvents(response.data || []))
     .finally(() => setLoading(false));
 
   useEffect(() => { load().catch((error) => setMessage(error.message)); }, []);
+
+  useEffect(() => {
+    if (!eventId) { setDetail(null); return undefined; }
+    let cancelled = false;
+    setDetailLoading(true);
+    setDetailError('');
+    getPortalResource(`studio-admin/events/${eventId}/detail`, { forceRefresh: true })
+      .then((response) => { if (!cancelled) setDetail(response.data || null); })
+      .catch((requestError) => { if (!cancelled) setDetailError(requestError.message); })
+      .finally(() => { if (!cancelled) setDetailLoading(false); });
+    return () => { cancelled = true; };
+  }, [eventId]);
+
+  function openEvent(id) {
+    setSearchParams({ eventId: id });
+  }
+
+  function backToGrid() {
+    setSearchParams({}, { replace: true });
+  }
+
+  function editEvent(studioEvent) {
+    setEditingId(studioEvent.id);
+    setForm({
+      eventName: studioEvent.eventName || studioEvent.name || '',
+      eventDate: studioEvent.eventDate || studioEvent.date || '',
+      location: studioEvent.location || '',
+      clientName: studioEvent.clientName || '',
+      description: studioEvent.description || '',
+      accountManagerReference: studioEvent.accountManagerReference || '',
+      status: studioEvent.status || 'active'
+    });
+    setShowForm(true);
+    backToGrid();
+  }
 
   async function save(event) {
     event.preventDefault();
@@ -534,6 +725,7 @@ function StudioEventsPage() {
         : await postPortalResource('studio-admin/events', form);
       setForm(emptyForm);
       setEditingId(null);
+      setShowForm(false);
       setMessage(editingId ? t('studioAdmin.events.updated') : response?.data?.oneDriveFolderProvisionStatus === 'ready'
         ? t('studioAdmin.events.createdWithFolder', { path: response.data.oneDriveFolderPath })
         : t('studioAdmin.events.createdFolderFailed', { error: response?.data?.oneDriveFolderProvisionError || t('studioAdmin.events.checkConnection') }));
@@ -545,27 +737,69 @@ function StudioEventsPage() {
 
   if (loading) return <LoadingState label={t('studioAdmin.events.loading')} />;
 
+  if (eventId) {
+    return (
+      <EventDetailView
+        eventId={eventId}
+        detail={detail}
+        loading={detailLoading}
+        error={detailError}
+        onBack={backToGrid}
+        onEdit={editEvent}
+        t={t}
+        locale={locale}
+      />
+    );
+  }
+
   return <div className="studio-workspace">
-    <form className="studio-form studio-form--compact portal-panel" onSubmit={save}>
-      <div className="section-intro"><p className="eyebrow">{t('studioAdmin.events.eyebrow')}</p><h3>{editingId ? t('studioAdmin.events.editTitle') : t('studioAdmin.events.createTitle')}</h3><p>{t('studioAdmin.events.description')}</p></div>
-      <div className="studio-form__grid">
-        <label><span>{t('studioAdmin.events.name')}</span><input required value={form.eventName} onChange={(event) => setForm({ ...form, eventName: event.target.value })} /></label>
-        <label><span>{t('studioAdmin.events.date')}</span><input required type="date" value={form.eventDate} onChange={(event) => setForm({ ...form, eventDate: event.target.value })} /></label>
-        <label><span>{t('studioAdmin.events.location')}</span><input required value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} placeholder={t('studioAdmin.events.locationPlaceholder')} /></label>
-        <label><span>{t('studioAdmin.events.clientName')}</span><input value={form.clientName} onChange={(event) => setForm({ ...form, clientName: event.target.value })} /></label>
-        <label><span>{t('studioAdmin.events.accountManagerReference')}</span><input value={form.accountManagerReference} onChange={(event) => setForm({ ...form, accountManagerReference: event.target.value })} /></label>
-        <label><span>{t('studioAdmin.common.status')}</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">{formatLabel('active', t)}</option><option value="completed">{formatLabel('completed', t)}</option><option value="archived">{formatLabel('archived', t)}</option></select></label>
+    <section className="studio-event-toolbar">
+      <div className="section-intro">
+        <p className="eyebrow">{t('studioAdmin.events.eyebrow')}</p>
+        <h3>{t('studioAdmin.events.allEventsTitle', 'Studio events')}</h3>
+        <p>{t('studioAdmin.events.allEventsDescription', 'Every event Studio is producing media or tasks for. Click a card to see its tasks and where the request came from.')}</p>
       </div>
-      <label><span>{t('studioAdmin.common.description')}</span><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
-      <div className="studio-actions"><button className="primary-button" type="submit">{editingId ? t('studioAdmin.events.save') : t('studioAdmin.events.create')}</button>{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm); }}>{t('studioAdmin.common.cancel')}</button> : null}{message ? <span>{message}</span> : null}</div>
-    </form>
-    <div className="studio-compact-list">
-      {events.map((studioEvent) => <article key={studioEvent.id} className="studio-list-card studio-list-card--wide"><div><strong>{studioEvent.eventName || studioEvent.name}</strong><span>{studioEvent.location} / {formatDate(studioEvent.eventDate || studioEvent.date, t, locale, 'noDate')} / {studioEvent.clientName || t('studioAdmin.common.noClient')}</span></div><StudioStatusBadge value={studioEvent.status || 'active'} /><button type="button" onClick={() => { setEditingId(studioEvent.id); setForm({ eventName: studioEvent.eventName || studioEvent.name || '', eventDate: studioEvent.eventDate || studioEvent.date || '', location: studioEvent.location || '', clientName: studioEvent.clientName || '', description: studioEvent.description || '', accountManagerReference: studioEvent.accountManagerReference || '', status: studioEvent.status || 'active' }); }}>{t('studioAdmin.common.edit')}</button></article>)}
-    </div>
+      <button type="button" className={showForm ? 'secondary-button' : 'primary-button'} onClick={() => { setShowForm((current) => !current); if (showForm) { setEditingId(null); setForm(emptyForm); } }}>
+        {showForm ? t('studioAdmin.common.cancel') : t('studioAdmin.events.addEvent', '+ Add Event')}
+      </button>
+    </section>
+
+    {showForm ? (
+      <form className="studio-form studio-form--compact portal-panel" onSubmit={save}>
+        <div className="section-intro"><p className="eyebrow">{t('studioAdmin.events.eyebrow')}</p><h3>{editingId ? t('studioAdmin.events.editTitle') : t('studioAdmin.events.createTitle')}</h3><p>{t('studioAdmin.events.description')}</p></div>
+        <div className="studio-form__grid">
+          <label><span>{t('studioAdmin.events.name')}</span><input required value={form.eventName} onChange={(event) => setForm({ ...form, eventName: event.target.value })} /></label>
+          <label><span>{t('studioAdmin.events.date')}</span><input required type="date" value={form.eventDate} onChange={(event) => setForm({ ...form, eventDate: event.target.value })} /></label>
+          <label><span>{t('studioAdmin.events.location')}</span><input required value={form.location} onChange={(event) => setForm({ ...form, location: event.target.value })} placeholder={t('studioAdmin.events.locationPlaceholder')} /></label>
+          <label><span>{t('studioAdmin.events.clientName')}</span><input value={form.clientName} onChange={(event) => setForm({ ...form, clientName: event.target.value })} /></label>
+          <label><span>{t('studioAdmin.events.accountManagerReference')}</span><input value={form.accountManagerReference} onChange={(event) => setForm({ ...form, accountManagerReference: event.target.value })} /></label>
+          <label><span>{t('studioAdmin.common.status')}</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="active">{formatLabel('active', t)}</option><option value="completed">{formatLabel('completed', t)}</option><option value="archived">{formatLabel('archived', t)}</option></select></label>
+        </div>
+        <label><span>{t('studioAdmin.common.description')}</span><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+        <div className="studio-actions"><button className="primary-button" type="submit">{editingId ? t('studioAdmin.events.save') : t('studioAdmin.events.create')}</button>{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm); setShowForm(false); }}>{t('studioAdmin.common.cancel')}</button> : null}{message ? <span>{message}</span> : null}</div>
+      </form>
+    ) : (message ? <p className="studio-muted">{message}</p> : null)}
+
+    {events.length ? (
+      <div className="sd-event-grid">
+        {events.map((studioEvent) => (
+          <EventCard
+            key={studioEvent.id}
+            event={studioEvent}
+            eventTasks={studioTasks.filter((task) => String(task.eventId || '') === String(studioEvent.id))}
+            onOpen={openEvent}
+            t={t}
+            locale={locale}
+          />
+        ))}
+      </div>
+    ) : (
+      <EmptyState title={t('studioAdmin.events.emptyTitle', 'No Studio events yet')} message={t('studioAdmin.events.emptyMessage', 'Create your first event to start tracking Studio work against it.')} />
+    )}
   </div>;
 }
 
-const DEEP_LINK_STATUS_FILTERS = new Set(['assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'ready_for_delivery', 'completed', 'cancelled']);
+const DEEP_LINK_STATUS_FILTERS = new Set(['assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'ready_for_delivery', 'completed', 'cancelled', 'done', 'due_today', 'overdue']);
 
 function TeamTasksPage({ tasks, employees, refresh }) {
   const { t, i18n } = useTranslation();
@@ -584,11 +818,15 @@ function TeamTasksPage({ tasks, employees, refresh }) {
   useEffect(() => {
     const deepLinkTaskId = searchParams.get('taskId');
     const deepLinkFilter = searchParams.get('filter');
+    const deepLinkAssignedTo = searchParams.get('assignedTo');
     if (deepLinkTaskId) setSelectedTaskId(deepLinkTaskId);
     if (deepLinkFilter && DEEP_LINK_STATUS_FILTERS.has(deepLinkFilter)) {
       setFilters((current) => ({ ...current, status: deepLinkFilter }));
     }
-    if (deepLinkTaskId || deepLinkFilter) setSearchParams({}, { replace: true });
+    if (deepLinkAssignedTo) {
+      setFilters((current) => ({ ...current, assignedTo: deepLinkAssignedTo }));
+    }
+    if (deepLinkTaskId || deepLinkFilter || deepLinkAssignedTo) setSearchParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -856,7 +1094,7 @@ function TeamTasksPage({ tasks, employees, refresh }) {
                   }
                 }}
               >
-                <span className="studio-plane-row__id">{String(task.id).toUpperCase()}</span>
+                <span className="studio-plane-row__id" title={String(task.taskNumber || task.id || '').toUpperCase()}>{shortTaskCode(task)}</span>
                 <div className="studio-plane-row__title">
                   <strong>{task.title}</strong>
                   <small>{task.clientName || t('studioAdmin.common.internal')} / {task.eventName || t('studioAdmin.common.noEvent')}</small>
@@ -1401,6 +1639,13 @@ export function OneDriveMediaLibraryPage({
   eyebrow,
   title,
   subtitle,
+  // Studio's raw OneDrive browsing shares a public link straight from the
+  // item's own driveId/id via the generic /api/onedrive/... route. Callers
+  // whose items aren't raw Graph items (e.g. Account Manager Admin's
+  // department-scoped media records) pass their own onShare(item) instead,
+  // so the share request can be authorized and resolved to the right
+  // drive/item id server-side.
+  onShare,
 } = {}) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -1423,7 +1668,8 @@ export function OneDriveMediaLibraryPage({
   ));
   const [currentFolder, setCurrentFolder] = useState(() => ({
     id: searchParams.get('folderId') || '',
-    path: searchParams.get('folderPath') || ''
+    path: searchParams.get('folderPath') || '',
+    webUrl: searchParams.get('folderWebUrl') || ''
   }));
   const [items, setItems] = useState([]);
   const [nextCursor, setNextCursor] = useState('');
@@ -1437,9 +1683,12 @@ export function OneDriveMediaLibraryPage({
   const [archivedIds, setArchivedIds] = useState(() => new Set());
   const [archiveMessage, setArchiveMessage] = useState('');
   const requestSequence = useRef(0);
+  const autoSearchReady = useRef(false);
   const examples = ['Paradigm', 'Cairo ICT', 'podium', 'registration counter', '2026-07-20', 'Four Seasons', 'backdrop'];
   const categories = ['People', 'Podium', 'Stage Setups', 'Backdrop', 'Signage', 'Logos', 'Gates', 'Registration Counter', 'Ballroom Layouts', 'Chairs & Side Tables', 'Footer & Stage Mask', 'Other', 'Lighting System', 'Exhibition Booths', 'Mockups', 'Giveaways'];
   const folderTrail = parseFolderTrail(searchParams.get('folderTrail'), currentFolder);
+  const insideFolder = Boolean(currentFolder.id || currentFolder.path);
+  const currentOneDriveUrl = currentFolder.webUrl || folderTrail.at(-1)?.webUrl || '';
   const visibleItems = imagesOnly
     ? items.filter((item) => item.type === 'folder' || item.type === 'image' || String(item.mimeType || '').toLowerCase().startsWith('image/'))
     : items;
@@ -1456,23 +1705,40 @@ export function OneDriveMediaLibraryPage({
   }
 
   function parseFolderTrail(value, fallbackFolder = currentFolder) {
-    try {
-      const parsed = JSON.parse(value || '[]');
-      if (Array.isArray(parsed) && parsed.every((item) => item?.id && item?.name && item?.path)) return parsed;
-    } catch (_error) {
-      // Ignore malformed URL state and fall back to a display-only breadcrumb.
-    }
+    if (!fallbackFolder.path && !fallbackFolder.id) return [];
     const segments = fallbackFolder.path.split('/').filter(Boolean);
-    return fallbackFolder.id && segments.length
-      ? [{ id: fallbackFolder.id, name: segments.at(-1), path: fallbackFolder.path }]
-      : [];
+    let parsed = [];
+    try {
+      const candidate = JSON.parse(value || '[]');
+      if (Array.isArray(candidate) && candidate.every((item) => item?.name && item?.path)) parsed = candidate;
+    } catch (_error) {
+      // Ignore malformed URL state and fall back to a path-derived breadcrumb below.
+    }
+    // A trail built purely from clicks can be shorter than the real folder depth
+    // (e.g. opening a nested search result skips the parent folders) — always
+    // rebuild from the actual path so no segment (like "2026" or "Clients") is
+    // silently dropped. Every segment is navigable: the current folder uses its
+    // real OneDrive id, and earlier segments (even without a known id) can still
+    // be opened by path via openFolderTrailItem.
+    if (parsed.length === segments.length) return parsed;
+    return segments.map((name, index) => {
+      const isLast = index === segments.length - 1;
+      const known = parsed[index];
+      return {
+        id: isLast ? fallbackFolder.id : known?.id || '',
+        name: known?.name || name,
+        path: segments.slice(0, index + 1).join('/'),
+        webUrl: isLast ? fallbackFolder.webUrl || '' : known?.webUrl || ''
+      };
+    });
   }
 
   function updateUrl({ folder = currentFolder, trail = folderTrail, q = query, nextFilters = filters } = {}) {
     const nextParams = new URLSearchParams();
-    if (folder.id) {
-      nextParams.set('folderId', folder.id);
+    if (folder.id || folder.path) {
+      if (folder.id) nextParams.set('folderId', folder.id);
       nextParams.set('folderPath', folder.path);
+      if (folder.webUrl) nextParams.set('folderWebUrl', folder.webUrl);
       nextParams.set('folderTrail', JSON.stringify(trail));
     }
     if (q.trim()) nextParams.set('q', q.trim());
@@ -1486,6 +1752,7 @@ export function OneDriveMediaLibraryPage({
     cursor = '',
     append = false,
     folderId = '',
+    folderPath = '',
     q = query,
     nextFilters = filters,
     syncUrl = true
@@ -1500,7 +1767,7 @@ export function OneDriveMediaLibraryPage({
     setError('');
     if (!append && syncUrl) {
       updateUrl({
-        folder: folderId ? currentFolder : { id: '', path: '' },
+        folder: (folderId || folderPath) ? currentFolder : { id: '', path: '' },
         q,
         nextFilters,
       });
@@ -1509,7 +1776,12 @@ export function OneDriveMediaLibraryPage({
     const searchRequest = searchMedia({
       q,
       folderId,
+      folderPath,
       category: nextFilters.category,
+      phase: nextFilters.phase,
+      mediaGroup: nextFilters.mediaGroup,
+      mediaType: nextFilters.mediaType,
+      approvalStatus: nextFilters.approvalStatus,
       dateFrom: nextFilters.dateFrom,
       dateTo: nextFilters.dateTo,
       month: nextFilters.month,
@@ -1541,15 +1813,29 @@ export function OneDriveMediaLibraryPage({
   useEffect(() => {
     const folderId = searchParams.get('folderId') || '';
     const folderPath = searchParams.get('folderPath') || '';
+    const folderWebUrl = searchParams.get('folderWebUrl') || '';
     const initialQuery = searchParams.get('q') || '';
-    if (folderId) {
-      setCurrentFolder({ id: folderId, path: folderPath });
+    if (folderId || folderPath) {
+      setCurrentFolder({ id: folderId, path: folderPath, webUrl: folderWebUrl });
       setQuery(initialQuery);
-      runSearch({ folderId, q: initialQuery, nextFilters: initialFilters, syncUrl: false });
+      runSearch({ folderId, folderPath, q: initialQuery, nextFilters: initialFilters, syncUrl: false });
       return;
     }
     runSearch({ q: initialQuery, nextFilters: initialFilters, syncUrl: false });
   }, []);
+
+  useEffect(() => {
+    if (!autoSearchReady.current) {
+      autoSearchReady.current = true;
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      runSearch({ folderId: currentFolder.id, folderPath: currentFolder.path });
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [query, filters, currentFolder.id, currentFolder.path]);
 
   useEffect(() => {
     if (user?.role !== 'studio') return undefined;
@@ -1566,14 +1852,14 @@ export function OneDriveMediaLibraryPage({
 
   function submit(event) {
     event.preventDefault();
-    runSearch({ folderId: currentFolder.id });
+    runSearch({ folderId: currentFolder.id, folderPath: currentFolder.path });
   }
 
   function resetSearch() {
     const emptyFilters = { category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' };
     setQuery('');
     setFilters(emptyFilters);
-    setCurrentFolder({ id: '', path: '' });
+    setCurrentFolder({ id: '', path: '', webUrl: '' });
     setSelectedIds(new Set());
     setSearchParams({});
     runSearch({ q: '', nextFilters: emptyFilters, syncUrl: false });
@@ -1583,8 +1869,8 @@ export function OneDriveMediaLibraryPage({
     const emptyFilters = { category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' };
     setQuery('');
     setFilters(emptyFilters);
-    const nextFolder = { id: item.id, path: folderFullPath(item) };
-    const nextTrail = [...folderTrail, { id: item.id, name: item.name, path: nextFolder.path }];
+    const nextFolder = { id: item.id, path: folderFullPath(item), webUrl: item.webUrl || '' };
+    const nextTrail = [...folderTrail, { id: item.id, name: item.name, path: nextFolder.path, webUrl: nextFolder.webUrl }];
     setCurrentFolder(nextFolder);
     updateUrl({ folder: nextFolder, trail: nextTrail, q: '', nextFilters: emptyFilters });
     runSearch({ folderId: item.id, q: '', nextFilters: emptyFilters, syncUrl: false });
@@ -1594,11 +1880,11 @@ export function OneDriveMediaLibraryPage({
     const emptyFilters = { category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' };
     setQuery('');
     setFilters(emptyFilters);
-    const nextFolder = { id: trailItem.id, path: trailItem.path };
+    const nextFolder = { id: trailItem.id, path: trailItem.path, webUrl: trailItem.webUrl || '' };
     const nextTrail = folderTrail.slice(0, index + 1);
     setCurrentFolder(nextFolder);
     updateUrl({ folder: nextFolder, trail: nextTrail, q: '', nextFilters: emptyFilters });
-    runSearch({ folderId: trailItem.id, q: '', nextFilters: emptyFilters, syncUrl: false });
+    runSearch({ folderId: trailItem.id, folderPath: trailItem.path, q: '', nextFilters: emptyFilters, syncUrl: false });
   }
 
   function changeViewMode(nextMode) {
@@ -1615,12 +1901,37 @@ export function OneDriveMediaLibraryPage({
     });
   }
 
-  function copyLink(item) {
-    navigator.clipboard?.writeText(item.webUrl || item.downloadUrl || '');
+  async function copyLink(item) {
+    setArchiveMessage('');
+    let shareUrl = '';
+    try {
+      // A public "anyone with the link" view link, unlike item.webUrl (requires
+      // OneDrive sign-in/org access) or item.downloadUrl (a short-lived Graph
+      // temporary link) — this one can be sent to anyone outside the org.
+      ({ shareUrl } = onShare ? await onShare(item) : await createOneDriveShareLink(item.driveId, item.id));
+    } catch (requestError) {
+      setArchiveMessage(requestError.message || t('studioAdmin.media.shareLinkError'));
+      return;
+    }
+    try {
+      await copyTextToClipboard(shareUrl);
+      setArchiveMessage(t('studioAdmin.media.shareLinkCopied'));
+    } catch {
+      // Clipboard access is blocked (browser/corporate policy) even though the
+      // link itself was created fine — fall back to a manual copy so the link
+      // isn't lost.
+      window.prompt(t('studioAdmin.media.shareLinkManualCopy'), shareUrl);
+    }
   }
 
   function copyCurrentFolderUrl() {
-    navigator.clipboard?.writeText(window.location.href);
+    navigator.clipboard?.writeText(currentOneDriveUrl || window.location.href);
+  }
+
+  function shareCurrentFolderOnWhatsApp() {
+    const url = currentOneDriveUrl || window.location.href;
+    const text = insideFolder && folderTrail.at(-1)?.name ? `${folderTrail.at(-1).name}: ${url}` : url;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   }
 
   async function saveToArchive(item) {
@@ -1714,16 +2025,21 @@ export function OneDriveMediaLibraryPage({
         </div>
       </form>
 
-      {currentFolder.id ? (
+      {insideFolder ? (
         <nav className="studio-folder-url" aria-label="Current OneDrive folder">
-          <button type="button" onClick={resetSearch}>Media Library</button>
-          {folderTrail.map((trailItem, index) => (
-            <span key={trailItem.id}>
-              <b>/</b>
-              <button type="button" onClick={() => openFolderTrailItem(trailItem, index)}>{trailItem.name}</button>
-            </span>
-          ))}
-          <button type="button" className="studio-folder-url__copy" onClick={copyCurrentFolderUrl}>Copy page URL</button>
+          <div className="studio-folder-url__trail">
+            <button type="button" className="studio-folder-url__crumb" onClick={resetSearch}>Media Library</button>
+            {folderTrail.map((trailItem, index) => (
+              <span key={trailItem.path || index} className="studio-folder-url__crumb-wrap">
+                <b>/</b>
+                <button type="button" className="studio-folder-url__crumb" onClick={() => openFolderTrailItem(trailItem, index)}>{trailItem.name}</button>
+              </span>
+            ))}
+          </div>
+          <div className="studio-folder-url__actions">
+            <button type="button" className="studio-folder-url__copy" onClick={copyCurrentFolderUrl}>{currentOneDriveUrl ? 'Copy OneDrive URL' : 'Copy page URL'}</button>
+            <button type="button" className="studio-folder-url__share" onClick={shareCurrentFolderOnWhatsApp}>Share via WhatsApp</button>
+          </div>
         </nav>
       ) : null}
 
@@ -1736,7 +2052,7 @@ export function OneDriveMediaLibraryPage({
         <>
           <div className="studio-media-results-toolbar">
             <div className="studio-media-results-meta" aria-live="polite">
-              <strong>{currentFolder.id ? (query || Object.values(filters).some(Boolean) ? 'Search results in this folder' : 'Folder contents') : query || Object.values(filters).some(Boolean) ? 'Search results' : 'Recent media'}</strong>
+              <strong>{insideFolder ? (query || Object.values(filters).some(Boolean) ? 'Search results in this folder' : 'Folder contents') : query || Object.values(filters).some(Boolean) ? 'Search results' : 'Recent media'}</strong>
               <span>{t('studioAdmin.media.resultsCount', { count: imagesOnly ? visibleItems.length : resultTotal || items.length })}{nextCursor ? '+' : ''}</span>
               {selectedIds.size ? <span>{t('studioAdmin.media.selectedCount', { count: selectedIds.size })}</span> : null}
             </div>
@@ -1766,7 +2082,7 @@ export function OneDriveMediaLibraryPage({
                         ]}
                       />
                     )
-                    : item.downloadUrl || item.thumbnailUrl ? <img src={item.downloadUrl || item.thumbnailUrl} alt="" loading="lazy" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
+                    : item.thumbnailUrl || item.previewUrl || item.downloadUrl ? <img src={item.thumbnailUrl || item.previewUrl || item.downloadUrl} alt="" loading="lazy" /> : <span>{t('studioAdmin.media.noPreview')}</span>}
                   <span className="studio-onedrive-status">{t('studioAdmin.media.oneDriveAvailable')}</span>
                 </button>
                 <div className="studio-onedrive-card__body">
@@ -1787,12 +2103,12 @@ export function OneDriveMediaLibraryPage({
                   {item.webUrl ? <a className="text-button" href={item.webUrl} target="_blank" rel="noreferrer">{t('studioAdmin.media.open')}</a> : null}
                   {item.downloadUrl ? <a className="text-button" href={item.downloadUrl} download={item.name}>{t('studioAdmin.media.downloadFile')}</a> : null}
                   {user?.role === 'studio' && item.type !== 'folder' ? <button type="button" className="text-button" disabled={archivingId === item.id || archivedIds.has(item.id)} onClick={() => saveToArchive(item)}>{archivedIds.has(item.id) ? '♥ Archived' : archivingId === item.id ? 'Saving…' : '♡ Save to Archive'}</button> : null}
-                  <button type="button" className="text-button" onClick={() => copyLink(item)}>{t('studioAdmin.media.copyLink')}</button>
+                  {onShare || (item.driveId && item.id) ? <button type="button" className="text-button" onClick={() => copyLink(item)}>{t('studioAdmin.media.copyLink')}</button> : null}
                 </div>
               </article>
             ))}
           </div>
-          {nextCursor ? <button className="secondary-button studio-media-load-more" type="button" disabled={loadingMore} onClick={() => runSearch({ cursor: nextCursor, append: true, folderId: currentFolder.id })}>{loadingMore ? t('studioAdmin.media.loading') : t('studioAdmin.media.loadMore')}</button> : null}
+          {nextCursor ? <button className="secondary-button studio-media-load-more" type="button" disabled={loadingMore} onClick={() => runSearch({ cursor: nextCursor, append: true, folderId: currentFolder.id, folderPath: currentFolder.path })}>{loadingMore ? t('studioAdmin.media.loading') : t('studioAdmin.media.loadMore')}</button> : null}
         </>
       ) : null}
 
@@ -1806,6 +2122,7 @@ export function OneDriveMediaLibraryPage({
           onLoadMore={() => {}}
           onNavigate={(nextIndex) => setPreviewItem(previewableItems[nextIndex] || null)}
           onClose={() => setPreviewItem(null)}
+          onShare={onShare}
           t={t}
         />
       ) : null}
@@ -2758,7 +3075,7 @@ function StudioAdminDataPage({ slug, title, config }) {
     tasks: <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
     team: <StudioTeamManagementPage members={teamDashboard.members} stats={teamDashboard.stats} />,
     requests: <StudioAdminRequestsPage />,
-    events: <StudioEventsPage />,
+    events: <StudioEventsPage tasks={tasks} />,
     media: <OneDriveMediaLibraryPage />,
     progress: <StudioProgressPage employees={employees} />,
     reviews: <><ReviewReadyMediaPage refresh={refresh} /><StudioPortalPage slug="reviews" /></>,

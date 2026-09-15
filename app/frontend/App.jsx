@@ -9,6 +9,7 @@ import { ParadigmLogoLockup } from '@shared/components/ParadigmLogoLockup.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { PreferencesProvider } from './providers/PreferencesProvider.jsx';
 import { NotificationProvider } from './providers/NotificationProvider.jsx';
+import { OnboardingProvider } from '@shared/onboarding/OnboardingProvider.jsx';
 import { PwaProvider } from './providers/PwaProvider.jsx';
 
 const PortalPage = lazy(() => import('@shared/portals/PortalPage.jsx').then((module) => ({ default: module.PortalPage })));
@@ -200,7 +201,7 @@ export default function App() {
       <div className="app-content">
         <PwaProvider><BrowserRouter>
           <AuthProvider>
-            <PreferencesProvider><NotificationProvider><Routes>
+            <PreferencesProvider><NotificationProvider><OnboardingProvider><Routes>
               <Route path="/" element={<RoleRedirect />} />
               <Route path="/login" element={<LoginRoute />} />
               <Route path="/photographer-upload/:publicToken" element={<Suspense fallback={<LoadingState label="Loading secure upload" />}><PublicPhotographerUploadPage /></Suspense>} />
@@ -222,7 +223,7 @@ export default function App() {
                 <Route path="queue" element={<Suspense fallback={<LoadingState label={t('common.loadingWorkspace')} />}><SystemQueuePage /></Suspense>} />
               </Route>
               <Route path="*" element={<RoleRedirect />} />
-            </Routes></NotificationProvider></PreferencesProvider>
+            </Routes></OnboardingProvider></NotificationProvider></PreferencesProvider>
           </AuthProvider>
         </BrowserRouter></PwaProvider>
       </div>

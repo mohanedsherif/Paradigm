@@ -10,6 +10,7 @@ const pageSource = fs.readFileSync(
   new URL('../../../departments/account-management/frontend/pages/MediaDeliveryPages.jsx', import.meta.url),
   'utf8',
 );
+const stylesSource = fs.readFileSync(new URL('../../../app/frontend/styles.css', import.meta.url), 'utf8');
 
 test('the lightbox is a labeled, modal dialog', () => {
   assert.match(componentSource, /role="dialog"/);
@@ -76,6 +77,11 @@ test('only the immediately adjacent (previous/next) photos are preloaded, never 
   assert.equal(preloadCalls.length, 2, 'expected exactly two preload call sites (previous and next)');
   assert.match(componentSource, /items\[index - 1\]/);
   assert.match(componentSource, /items\[index \+ 1\]/);
+});
+
+test('lightbox images fit inside the available frame at 100 percent zoom', () => {
+  assert.match(stylesSource, /\.event-lightbox__frame\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*overflow:\s*hidden;/s);
+  assert.match(stylesSource, /\.event-lightbox__image\s*\{[^}]*width:\s*100%;[^}]*height:\s*100%;[^}]*object-fit:\s*contain;[^}]*transform-origin:\s*center;/s);
 });
 
 test('the media page opens the lightbox by list position and wires load-more into its next-navigation boundary', () => {

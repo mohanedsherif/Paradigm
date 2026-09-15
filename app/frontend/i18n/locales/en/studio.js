@@ -79,7 +79,12 @@ export default {
       visibleCount: '{{count}} visible',
       totalCount: '{{count}} total',
       kilobytes: '{{value}} KB',
-      namePair: '{{first}} / {{second}}'
+      megabytes: '{{value}} MB',
+      namePair: '{{first}} / {{second}}',
+      oneDriveDriveId: 'OneDrive drive ID',
+      oneDriveItemId: 'OneDrive item ID',
+      oneDriveParentItemId: 'OneDrive parent item ID',
+      changeDescription: 'Change description'
     },
     enums: {
       none: 'None',
@@ -221,7 +226,8 @@ export default {
           prPackageRevision: 'PR Package Revision',
           finalExport: 'Final Export',
           contactSheet: 'Contact Sheet',
-          eventDocuments: 'Event Documents'
+          eventDocuments: 'Event Documents',
+          other: 'Other'
         },
         scope: 'Submission scope',
         scopes: {
@@ -275,6 +281,8 @@ export default {
         categoryLegend: 'Event Area / Content Category',
         categoryHelp: 'Select one or more categories. Every uploaded file needs one primary category.',
         fileCategorization: 'File categorization',
+        storedNamePlaceholder: 'Stored name, e.g. poduim{{number}}',
+        storedNameAria: 'Stored file name for {{fileName}}',
         choosePrimaryCategory: 'Choose primary category',
         destinationPreview: 'OneDrive destination preview',
         notes: 'Submission notes',
@@ -292,17 +300,43 @@ export default {
           readFile: 'Unable to read {{fileName}}.',
           submitFailed: 'Unable to submit work. Please try again.'
         }
+      },
+      submittedWork: {
+        loading: 'Loading submitted work',
+        loadError: 'Unable to load submitted work',
+        loadErrorMessage: 'Unable to load submitted work.',
+        eyebrow: 'Submitted work',
+        completedTitle: 'Completed submission',
+        previousTitle: 'Previous submissions',
+        completedDescription: 'This task is completed, so the submitted files are read-only.',
+        previousDescription: 'Files already submitted for this task.',
+        fallbackLabel: 'Submission',
+        empty: {
+          title: 'No submitted work found',
+          message: 'This completed task does not have a submission record yet.'
+        }
       }
     },
     media: {
       loading: 'Loading media library',
       loadError: 'Unable to load media',
       searchPlaceholder: 'File, event, photographer',
+      searching: 'Searching...',
+      searchError: 'Unable to search media',
       confirmArchive: 'Archive {{fileName}}?',
       confirmTrash: 'Move {{fileName}} to Trash?',
       archive: 'Archive',
       trash: 'Trash',
       restore: 'Restore',
+      previewUnavailable: '{{type}} preview unavailable',
+      saveToArchive: '♡ Save to Archive',
+      saveToArchiveAria: 'Save {{fileName}} to Archive',
+      restoreToLibrary: 'Restore to Media Library',
+      empty: {
+        title: 'No media found',
+        searchMessage: 'No media matches "{{search}}".',
+        message: 'No media is available.'
+      },
       detail: {
         eyebrow: 'Media detail',
         videoPreview: 'Video preview',
@@ -314,6 +348,7 @@ export default {
         caption: 'Caption',
         versionTimeline: 'Version timeline',
         versionName: '{{type}} #{{number}}',
+        newVersionFileName: 'New version file name',
         saveMetadata: 'Save metadata',
         createVersion: 'Create edited version',
         metadataSaved: 'Metadata saved.',
@@ -328,6 +363,33 @@ export default {
       localOnlyHelp: 'This screen records file names and workflow metadata only. Use the OneDrive/photographer upload flow to send actual file bytes to Microsoft storage.',
       registerBatch: 'Register local batch',
       registeredMessage: 'Batch registered locally. File bytes were not sent to OneDrive from this Studio form yet.'
+    },
+    eventUpload: {
+      eyebrow: 'Upload Data',
+      title: 'Upload event images and videos',
+      description: 'Select an assigned event. Images go into the category you choose; every video goes into an Event Video folder inside that event.',
+      chooseEvent: 'Choose event',
+      uploadName: 'Upload name',
+      uploadNamePlaceholder: 'Example: Event media delivery',
+      imagesOrVideos: 'Images or videos',
+      chooseImagesOrVideos: 'Choose images or videos',
+      filesReady: '{{count}} files ready to upload',
+      maxFileSizeHelp: 'Maximum file size: 2 GB. Uploads are sent to OneDrive in resumable chunks.',
+      chooseImageCategory: 'Choose an image category',
+      eventVideo: 'Event Video',
+      eventVideoFolder: 'Event Video folder',
+      chooseCategory: 'Choose category',
+      explainOtherCategory: 'Explain Other category',
+      preparingFolders: 'Preparing OneDrive folders',
+      progressLabel: '{{current}} — {{completed}}/{{total}} files',
+      submit: 'Upload Data',
+      uploading: 'Uploading…',
+      success: 'Upload completed. Images were filed by category and videos were stored in Event Video inside {{path}}.',
+      errors: {
+        categoryRequired: 'Choose a category for every image. Videos are stored automatically in Event Video.',
+        otherExplanationRequired: 'Explain every image assigned to the Other category.',
+        uploadFailed: 'Unable to upload the selected event media.'
+      }
     },
     packages: {
       loading: 'Loading PR packages',
@@ -350,7 +412,17 @@ export default {
       requestedByDue: 'Requested by {{name}} / Due {{date}}',
       comment: 'Review comment',
       approve: 'Approve',
-      requestChanges: 'Request changes'
+      requestChanges: 'Request changes',
+      replacementCreated: 'Replacement version created for {{fileName}}.',
+      photoUpdates: {
+        eyebrow: 'Account Manager requests',
+        title: 'Photo update work',
+        empty: 'No photo updates are ready for Studio work.',
+        fallbackReason: 'Photo update',
+        noInstructions: 'No instructions.',
+        replacementFileName: 'Replacement file name',
+        createReplacement: 'Create replacement version'
+      }
     },
     notes: {
       loading: 'Loading internal notes',
@@ -370,6 +442,110 @@ export default {
       markAllRead: 'Mark all read',
       details: '{{message}} / {{date}}',
       markRead: 'Mark read'
+    },
+    employeeTasks: {
+      status: { pending: 'Pending', assigned: 'Assigned', in_progress: 'In Progress', ready_for_review: 'Ready For Review', changes_requested: 'Changes Requested', completed: 'Completed', cancelled: 'Cancelled' },
+      filters: {
+        searchPlaceholder: 'Search tasks...',
+        allStatuses: 'All statuses',
+        allPriorities: 'All priorities',
+        allDeadlines: 'All deadlines',
+        allEvents: 'All events',
+        deadlineOptions: { overdue: 'Overdue', today: 'Today', tomorrow: 'Tomorrow', week: 'This week', later: 'Later' }
+      },
+      due: 'Due {{date}}',
+      noDeadline: 'No deadline',
+      dueToday: 'Today, {{time}}',
+      dueTomorrow: 'Tomorrow, {{time}}',
+      accountManager: 'Account Manager: {{name}}',
+      progressAria: 'Progress {{progress}}%',
+      messagesCount: 'Messages {{count}}',
+      filesCount: 'Files {{count}}',
+      actions: { start: 'Start', submitFiles: 'Submit Files', resume: 'Resume', startTask: 'Start Task', resubmitFiles: 'Resubmit Files' },
+      nothingHere: 'Nothing here.',
+      table: { task: 'Task', event: 'Event', priority: 'Priority', status: 'Status', assignee: 'Assignee', due: 'Due', progress: 'Progress', messages: 'Messages', updated: 'Updated', unreadMessages: '{{count}} unread' },
+      deadlineBoard: { sections: { overdue: 'Overdue', today: 'Today', tomorrow: 'Tomorrow', week: 'This Week', later: 'Later' }, noTime: 'No time', noTasksInWindow: 'No tasks in this window.' },
+      conversation: {
+        eyebrow: 'Task Conversation',
+        participants: 'Participants',
+        replyToEarlier: 'Reply to an earlier message',
+        noMessagesTitle: 'No messages yet',
+        noMessagesMessage: 'Use this conversation to ask questions about the task.',
+        reply: 'Reply',
+        replyingTo: 'Replying to {{name}}',
+        cancelReplyAria: 'Cancel reply',
+        close: 'Close',
+        writeMessagePlaceholder: 'Write a message...',
+        sending: 'Sending...',
+        send: 'Send'
+      },
+      workspace: {
+        backToTasks: 'Back to My Tasks',
+        tabs: { overview: 'Overview', files: 'Files', submission: 'Submission', activity: 'Activity' },
+        instructions: 'Instructions',
+        noInstructions: 'No instructions have been added yet.',
+        checklist: 'Checklist',
+        noChecklist: 'No checklist items were added to this task.',
+        progress: 'Progress',
+        files: {
+          title: 'Task Files',
+          deliveryFilesTitle: 'Submitted delivery files',
+          noDeliveryFiles: 'No completed delivery files have been submitted.',
+          readyWithoutDeliveryWarning: 'This task was marked ready for review without a delivery file. Open the Submission tab and submit at least one completed file.',
+          referenceFilesTitle: 'Reference files',
+          noReferenceFiles: 'No reference files were attached to the assignment.',
+          openTaskFolder: 'Open task folder'
+        },
+        submission: {
+          title: 'Submission',
+          descriptionReadyWithoutDelivery: 'This task was marked ready without a delivery file. Attach the completed work below to create a valid review submission.',
+          descriptionReadyForReview: 'This task has delivery files awaiting Studio Admin review.',
+          descriptionChangesRequested: 'Review the requested changes in the conversation, attach the revised files, then resubmit.',
+          descriptionDefault: 'Attach the completed work before submitting it for review.',
+          type: 'Submission type',
+          selectType: 'Select submission type',
+          types: { media_selection: 'Media Selection', edited_images: 'Edited Images', edited_videos: 'Edited Videos', metadata_completed: 'Metadata Completed', pr_package_draft: 'PR Package Draft', pr_package_revision: 'PR Package Revision', final_export: 'Final Export', contact_sheet: 'Contact Sheet', event_documents: 'Event Documents', other: 'Other' },
+          scope: 'Submission scope',
+          scopes: { single_category: 'Single Category', multiple_categories: 'Multiple Categories', complete_event_delivery: 'Complete Event Delivery' },
+          versionLabel: 'Version label',
+          versionPlaceholder: 'For example: Final edit',
+          changeType: 'Change type',
+          changeTypes: { initial_submission: 'Initial Submission', correction: 'Correction', retouch: 'Retouch', replacement: 'Replacement', revision: 'Revision', final_version: 'Final Version', export_version: 'Export Version' },
+          completedFiles: 'Completed files',
+          chooseCategoryForEveryFile: 'Choose a category for every file',
+          remove: 'Remove',
+          chooseCategory: 'Choose category',
+          explainOtherCategory: 'Explain the Other category',
+          notes: 'Notes for Studio Admin',
+          notesPlaceholder: 'Describe the completed work or anything the reviewer should check.',
+          uploading_one: 'Uploading {{count}} file...',
+          uploading_other: 'Uploading {{count}} files...',
+          submit: 'Submit files for review',
+          readOnly: 'Completed and cancelled tasks are read-only.',
+          errors: {
+            filesRequired: 'Choose at least one completed file.',
+            categoriesRequired: 'Choose a category for every file.',
+            otherExplanationRequired: 'Explain the files assigned to the Other category.',
+            submitFailed: 'Unable to submit files. Please try again.',
+            readFile: 'Unable to read {{fileName}}.'
+          },
+          success: 'Files uploaded and submitted for Studio Admin review.'
+        },
+        activity: { title: 'Activity', created: 'Created', started: 'Started', completed: 'Completed', lastUpdated: 'Last updated' },
+        info: { title: 'Task Information', event: 'Event', client: 'Client', location: 'Location', accountManager: 'Account Manager', studioAdmin: 'Studio Admin', employee: 'Employee', created: 'Created', updated: 'Updated', general: 'General', noClient: 'No client', noLocation: 'No location', unassigned: 'Unassigned' }
+      },
+      error: 'Studio task error',
+      header: {
+        multipleCurrent: 'Multiple current tasks are in progress.',
+        currentFocus: 'Current focus: {{title}}',
+        allCaughtUp: 'You are all caught up.',
+        currentTasksButton: 'Current Tasks',
+        openCurrentTaskButton: 'Open Current Task'
+      },
+      summary: { myActive: 'My Active', awaitingReview: 'Awaiting Review', changesRequested: 'Changes Requested', completed: 'Completed' },
+      scope: { active: 'Active', completed: 'Completed', all: 'All' },
+      view: { kanban: 'Kanban', table: 'Table', deadlines: 'Deadlines' },
+      empty: { title: 'No assigned tasks', message: 'New Studio assignments will appear here.' }
     }
   },
   uploads: {
@@ -378,6 +554,17 @@ export default {
     loading: 'Loading upload activity',
     loadError: 'Unable to load upload activity',
     retryFailed: 'Retry failed',
+    retrying: 'Retrying…',
+    retriedMessage: '{{name}} was added back to the processing queue.',
+    summaryAria: 'Upload queue summary',
+    totalBatches: 'Total batches',
+    needsAttention: 'Needs attention',
+    localRegistrationOnly: 'Local registration only',
+    percentComplete: '{{percent}}% complete',
+    empty: {
+      title: 'No upload activity yet',
+      message: 'Registered uploads and OneDrive processing batches will appear here.'
+    },
     noOneDriveUpload: 'No OneDrive upload',
     notRecorded: 'Not recorded',
     batchDetails: '{{event}} / {{uploader}} / OneDrive: {{status}} / {{date}}',

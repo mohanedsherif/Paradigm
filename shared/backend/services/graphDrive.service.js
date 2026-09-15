@@ -71,6 +71,19 @@ export async function getItemById(driveId, itemId, { fetchImpl } = {}) {
   return graphRequest(itemPath(driveId, itemId), { fetchImpl });
 }
 
+// Creates (or reuses, per Graph's own createLink semantics) a persistent
+// "anyone with the link" view link, unlike getTemporaryDownloadReference's
+// short-lived pre-authenticated URL. Intended for links a staff member hands
+// to someone outside the organization.
+export async function createAnonymousViewLink(driveId, itemId, { fetchImpl } = {}) {
+  const payload = await graphRequest(`${itemPath(driveId, itemId)}/createLink`, {
+    fetchImpl,
+    method: 'POST',
+    body: JSON.stringify({ type: 'view', scope: 'anonymous' })
+  });
+  return payload?.link?.webUrl || '';
+}
+
 export async function getItemByPath(driveId, drivePath, { fetchImpl } = {}) {
   const encoded = encodePath(drivePath);
   return graphRequest(`/drives/${encodeURIComponent(driveId)}/root:/${encoded}`, { fetchImpl });

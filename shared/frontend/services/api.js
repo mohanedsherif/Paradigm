@@ -25,6 +25,16 @@ export function resolveApiAssetUrl(pathname) {
 
 export function setAuthToken(token) {
   authToken = token || '';
+  if (!authToken) {
+    csrfToken = '';
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem('paradigm.authToken');
+      } catch (_error) {
+        // Storage can be unavailable in hardened/private browser contexts.
+      }
+    }
+  }
   // Portal responses are scoped to the authenticated user, even when the
   // browser session is carried by an HttpOnly cookie rather than this token.
   // Clearing on every auth transition prevents a subsequent user from
@@ -243,7 +253,7 @@ export function getMediaWorkspace() {
 export function searchOneDriveMedia(params = {}) {
   const search = new URLSearchParams();
 
-  ['q', 'folderId', 'category', 'date', 'dateFrom', 'dateTo', 'month', 'page', 'limit', 'cursor'].forEach((key) => {
+  ['q', 'folderId', 'folderPath', 'category', 'date', 'dateFrom', 'dateTo', 'month', 'phase', 'mediaGroup', 'mediaType', 'approvalStatus', 'designVersion', 'page', 'limit', 'cursor'].forEach((key) => {
     if (params[key] !== undefined && params[key] !== null && String(params[key]).trim() !== '') {
       search.set(key, params[key]);
     }
@@ -272,6 +282,13 @@ export function verifyTwoFactor(challengeId, code) {
 
 export function createMediaAccessLinks(mediaId) {
   return requestJson(`/api/media/${encodeURIComponent(mediaId)}/access-links`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' }
+  });
+}
+
+export function createOneDriveShareLink(driveId, itemId) {
+  return requestJson(`/api/onedrive/items/${encodeURIComponent(driveId)}/${encodeURIComponent(itemId)}/share-link`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' }
   });
@@ -368,4 +385,18 @@ export function createSyncJob(payload) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
+}
+
+export function getOnboardingProgress() { return requestJson('/api/me/onboarding'); }
+export function startOnboardingGuide(guideKey, payload = {}) {
+  return requestJson(`/api/me/onboarding/${encodeURIComponent(guideKey)}/start`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+}
+export function patchOnboardingProgress(guideKey, payload = {}) {
+  return requestJson(`/api/me/onboarding/${encodeURIComponent(guideKey)}/progress`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+}
+export function completeOnboardingGuide(guideKey, payload = {}) {
+  return requestJson(`/api/me/onboarding/${encodeURIComponent(guideKey)}/complete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+}
+export function dismissOnboardingGuide(guideKey, payload = {}) {
+  return requestJson(`/api/me/onboarding/${encodeURIComponent(guideKey)}/dismiss`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
 }

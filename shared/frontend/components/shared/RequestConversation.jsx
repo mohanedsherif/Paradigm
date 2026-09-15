@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthProvider.jsx';
 import { deletePortalResource, getPortalResource, patchPortalResource, postPortalResource, resolveApiAssetUrl } from '../../services/api.js';
 import { Avatar } from './Avatar.jsx';
@@ -10,6 +11,10 @@ const STATUS_OPTIONS = ['new', 'assigned', 'in_progress', 'waiting_for_informati
 
 function label(value) {
   return String(value || '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+function enumLabel(t, prefix, value) {
+  if (!value) return '';
+  return t(`${prefix}.${String(value).toLowerCase()}`, { defaultValue: label(value) });
 }
 function time(value) {
   const date = new Date(value);
@@ -40,44 +45,45 @@ function readFile(file, onProgress) {
 }
 
 function RequestHeader({ conversation, employees, busy, onAssign, onStatus, onAddCollaborator, onRemoveParticipant }) {
+  const { t } = useTranslation();
   const request = conversation.request;
   return (
     <header className="request-chat__header">
       <div className="request-chat__identity">
         <p className="eyebrow">{request.requestNumber}</p>
         <h3>{request.title}</h3>
-        <span>{request.clientName || 'Studio request'}</span>
+        <span>{request.clientName || t('shared.conversation.studioRequest')}</span>
       </div>
       <div className="request-chat__facts">
         <span className={`request-chat__badge request-chat__badge--status request-chat__badge--${request.status}`}>{request.statusLabel}</span>
-        <span className={`request-chat__badge request-chat__badge--priority-${request.priority}`}>{label(request.priority)}</span>
-        <span>{request.dueDate ? `Due ${time(request.dueDate)}` : 'No due date'}</span>
-        <span>Assigned: {conversation.participants.find((participant) => participant.memberRole === 'assigned_employee')?.name || 'Unassigned'}</span>
+        <span className={`request-chat__badge request-chat__badge--priority-${request.priority}`}>{enumLabel(t, 'shared.conversation.priorities', request.priority)}</span>
+        <span>{request.dueDate ? t('shared.conversation.dueOn', { date: time(request.dueDate) }) : t('shared.conversation.noDueDate')}</span>
+        <span>{t('shared.conversation.assignedLabel', { name: conversation.participants.find((participant) => participant.memberRole === 'assigned_employee')?.name || t('shared.conversation.unassigned') })}</span>
       </div>
       <details className="request-chat__participants">
-        <summary aria-label={`${conversation.participants.length} conversation participants`}>
+        <summary aria-label={t('shared.conversation.participantsAria', { count: conversation.participants.length })}>
           <span className="request-chat__avatar-stack" aria-hidden="true">
             {conversation.participants.slice(0, 4).map((participant) => <Avatar key={participant.id} name={participant.name} size={30} />)}
           </span>
-          <span>{conversation.participants.length} participants</span>
+          <span>{t('shared.conversation.participantsCount', { count: conversation.participants.length })}</span>
         </summary>
         <div className="request-chat__participant-menu">
           {conversation.participants.map((participant) => (
-            <div key={participant.id}><Avatar name={participant.name} size={34} /><span><strong>{participant.name}</strong><small>{label(participant.memberRole || participant.role)}</small></span>{conversation.canManage && participant.memberRole === 'collaborator' ? <button type="button" onClick={() => onRemoveParticipant(participant.id)}>Remove</button> : null}</div>
+            <div key={participant.id}><Avatar name={participant.name} size={34} /><span><strong>{participant.name}</strong><small>{enumLabel(t, 'shared.conversation.memberRoles', participant.memberRole || participant.role)}</small></span>{conversation.canManage && participant.memberRole === 'collaborator' ? <button type="button" onClick={() => onRemoveParticipant(participant.id)}>{t('shared.conversation.remove')}</button> : null}</div>
           ))}
         </div>
       </details>
       {conversation.canManage || conversation.allowedStatusTransitions?.length ? (
         <div className="request-chat__management">
           {conversation.canManage && employees?.length ? (
-            <label><span>Assigned employee</span><select disabled={busy} value={request.assignedEmployeeId || ''} onChange={(event) => event.target.value && onAssign(event.target.value)}>
-              <option value="">Choose employee</option>
+            <label><span>{t('shared.conversation.assignedEmployee')}</span><select disabled={busy} value={request.assignedEmployeeId || ''} onChange={(event) => event.target.value && onAssign(event.target.value)}>
+              <option value="">{t('shared.conversation.chooseEmployee')}</option>
               {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name || employee.email}</option>)}
             </select></label>
           ) : null}
-          {conversation.canManage && employees?.length ? <label><span>Add collaborator</span><select disabled={busy} value="" onChange={(event) => event.target.value && onAddCollaborator(event.target.value)}><option value="">Choose employee</option>{employees.filter((employee) => !conversation.participants.some((participant) => String(participant.id) === String(employee.id))).map((employee) => <option key={employee.id} value={employee.id}>{employee.name || employee.email}</option>)}</select></label> : null}
-          <label><span>Status</span><select disabled={busy} value={request.status} onChange={(event) => onStatus(event.target.value)}>
-            {[request.status, ...(conversation.allowedStatusTransitions || [])].filter((status, index, values) => values.indexOf(status) === index && STATUS_OPTIONS.includes(status)).map((status) => <option key={status} value={status}>{label(status)}</option>)}
+          {conversation.canManage && employees?.length ? <label><span>{t('shared.conversation.addCollaborator')}</span><select disabled={busy} value="" onChange={(event) => event.target.value && onAddCollaborator(event.target.value)}><option value="">{t('shared.conversation.chooseEmployee')}</option>{employees.filter((employee) => !conversation.participants.some((participant) => String(participant.id) === String(employee.id))).map((employee) => <option key={employee.id} value={employee.id}>{employee.name || employee.email}</option>)}</select></label> : null}
+          <label><span>{t('shared.conversation.status')}</span><select disabled={busy} value={request.status} onChange={(event) => onStatus(event.target.value)}>
+            {[request.status, ...(conversation.allowedStatusTransitions || [])].filter((status, index, values) => values.indexOf(status) === index && STATUS_OPTIONS.includes(status)).map((status) => <option key={status} value={status}>{enumLabel(t, 'shared.conversation.statuses', status)}</option>)}
           </select></label>
         </div>
       ) : null}
@@ -86,18 +92,20 @@ function RequestHeader({ conversation, employees, busy, onAssign, onStatus, onAd
 }
 
 function Attachment({ attachment }) {
+  const { t } = useTranslation();
   const isImage = String(attachment.mimeType || '').startsWith('image/');
   return (
     <div className="request-chat__attachment">
       {isImage ? <img src={resolveApiAssetUrl(attachment.previewUrl)} alt="" loading="lazy" /> : <span className="request-chat__file-icon" aria-hidden="true">{String(attachment.originalName || '').split('.').pop()?.toUpperCase()}</span>}
       <span><strong>{attachment.originalName}</strong><small>{attachment.mimeType} · {fileSize(attachment.sizeBytes)}</small></span>
-      <a href={resolveApiAssetUrl(attachment.previewUrl)} target="_blank" rel="noreferrer">Preview</a>
-      <a href={resolveApiAssetUrl(attachment.downloadUrl)}>Download</a>
+      <a href={resolveApiAssetUrl(attachment.previewUrl)} target="_blank" rel="noreferrer">{t('shared.conversation.preview')}</a>
+      <a href={resolveApiAssetUrl(attachment.downloadUrl)}>{t('shared.conversation.download')}</a>
     </div>
   );
 }
 
 function Message({ message, grouped, onReply, onRetry }) {
+  const { t } = useTranslation();
   if (['system', 'status_change', 'assignment'].includes(message.messageType)) {
     return <div className={`request-chat__system request-chat__system--${message.messageType}`} role="status"><span>{message.body}</span><time>{time(message.createdAt)}</time></div>;
   }
@@ -105,17 +113,18 @@ function Message({ message, grouped, onReply, onRetry }) {
     <article id={`request-message-${message.id}`} className={`request-chat__message request-chat__message--${message.isMine ? 'mine' : 'other'} request-chat__message--role-${message.senderRole} ${grouped ? 'request-chat__message--grouped' : ''} ${message.deliveryState === 'failed' ? 'request-chat__message--failed' : ''}`}>
       {!grouped ? <Avatar name={message.senderName} size={34} /> : <span className="request-chat__avatar-spacer" />}
       <div className="request-chat__bubble">
-        {!grouped ? <div className="request-chat__message-meta"><strong>{message.senderName}</strong><span>{label(message.senderRole)}</span></div> : null}
+        {!grouped ? <div className="request-chat__message-meta"><strong>{message.senderName}</strong><span>{t(`roles.${message.senderRole}`, { defaultValue: label(message.senderRole) })}</span></div> : null}
         {message.replyTo ? <blockquote><strong>{message.replyTo.senderName}</strong><span>{message.replyTo.body}</span></blockquote> : null}
         {message.body ? <p dir="auto">{renderLinkedText(message.body)}</p> : null}
         {message.attachments?.length ? <div className="request-chat__attachments">{message.attachments.map((attachment) => <Attachment key={attachment.id} attachment={attachment} />)}</div> : null}
-        <footer><time>{time(message.createdAt)}</time><span>{label(message.deliveryState)}</span>{message.deliveryState === 'failed' ? <button type="button" onClick={() => onRetry(message)}>Retry</button> : <button type="button" onClick={() => onReply(message)}>Reply</button>}</footer>
+        <footer><time>{time(message.createdAt)}</time><span>{enumLabel(t, 'shared.conversation.deliveryStates', message.deliveryState)}</span>{message.deliveryState === 'failed' ? <button type="button" onClick={() => onRetry(message)}>{t('shared.conversation.retry')}</button> : <button type="button" onClick={() => onReply(message)}>{t('shared.conversation.reply')}</button>}</footer>
       </div>
     </article>
   );
 }
 
 export function RequestConversation({ requestId, employees = [], className = '' }) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -161,11 +170,11 @@ export function RequestConversation({ requestId, employees = [], className = '' 
         void postPortalResource(`studio-requests/${encodeURIComponent(requestId)}/messages/${encodeURIComponent(message.id)}/read`, {});
       }
     } catch (requestError) {
-      setError(requestError.message || 'Unable to load this conversation.');
+      setError(requestError.message || t('shared.conversation.unableToLoad'));
     } finally {
       setLoading(false);
     }
-  }, [requestId, scrollToBottom, user?.id]);
+  }, [requestId, scrollToBottom, t, user?.id]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -225,7 +234,7 @@ export function RequestConversation({ requestId, employees = [], className = '' 
   function chooseFiles(event) {
     const selected = Array.from(event.target.files || []).map((file) => {
       const ext = file.name.split('.').pop()?.toLowerCase();
-      const validationError = !FILE_EXTENSIONS.has(ext) ? 'File type not allowed.' : file.size > MAX_FILE_BYTES ? 'File is larger than 12 MB.' : '';
+      const validationError = !FILE_EXTENSIONS.has(ext) ? t('shared.conversation.fileTypeNotAllowed') : file.size > MAX_FILE_BYTES ? t('shared.conversation.fileTooLarge') : '';
       return { id: createClientMessageId(), file, progress: 0, status: validationError ? 'failed' : 'ready', error: validationError };
     });
     setFiles((current) => [...current, ...selected]);
@@ -252,7 +261,7 @@ export function RequestConversation({ requestId, employees = [], className = '' 
     const pendingFileIds = retryMessage?.pendingFileIds || files.filter((item) => ['ready', 'uploaded'].includes(item.status)).map((item) => item.id);
     const pendingFiles = files.filter((item) => pendingFileIds.includes(item.id));
     if (retryMessage && pendingFiles.some((item) => item.status === 'failed')) {
-      setActionError('Retry the failed attachment upload before retrying this message.');
+      setActionError(t('shared.conversation.retryAttachmentFirst'));
       return;
     }
     const uploadable = pendingFiles.filter((item) => ['ready', 'uploaded'].includes(item.status));
@@ -279,7 +288,7 @@ export function RequestConversation({ requestId, employees = [], className = '' 
       else setFiles((current) => current.filter((entry) => !pendingFileIds.includes(entry.id)));
     } catch (sendError) {
       setMessages((current) => current.map((message) => message.id === optimisticId ? { ...message, pendingFileIds, retryAttachmentIds: [...new Set(attachmentIds)], deliveryState: 'failed', failureReason: sendError.message } : message));
-      setActionError(sendError.message || 'Message failed to send.');
+      setActionError(sendError.message || t('shared.conversation.messageSendFailed'));
     } finally {
       submittingRef.current = false;
       setSending(false);
@@ -322,35 +331,35 @@ export function RequestConversation({ requestId, employees = [], className = '' 
   const groupedMessages = useMemo(() => messages.map((message, index) => ({ message, grouped: index > 0 && messages[index - 1].senderId && String(messages[index - 1].senderId) === String(message.senderId) && message.messageType === messages[index - 1].messageType && new Date(message.createdAt) - new Date(messages[index - 1].createdAt) < 5 * 60_000 })), [messages]);
 
   if (loading && !conversation) return <section className={`request-chat request-chat--loading ${className}`} aria-busy="true"><div className="request-chat__skeleton request-chat__skeleton--header" /><div className="request-chat__skeleton" /><div className="request-chat__skeleton request-chat__skeleton--short" /></section>;
-  if (error && !conversation) return <section className={`request-chat ${className}`}><EmptyState title="Unable to load conversation" message={error} /><button className="secondary-button" type="button" onClick={load}>Retry</button></section>;
+  if (error && !conversation) return <section className={`request-chat ${className}`}><EmptyState title={t('shared.conversation.unableToLoad')} message={error} /><button className="secondary-button" type="button" onClick={load}>{t('shared.conversation.retry')}</button></section>;
   if (!conversation) return null;
 
   return (
-    <section className={`request-chat ${className}`} aria-label={`Conversation for ${conversation.request.requestNumber}`}>
+    <section className={`request-chat ${className}`} aria-label={t('shared.conversation.conversationAria', { requestNumber: conversation.request.requestNumber })}>
       <RequestHeader conversation={conversation} employees={employees} busy={sending} onAssign={assign} onStatus={setStatus} onAddCollaborator={addCollaborator} onRemoveParticipant={removeParticipant} />
       <div className="request-chat__thread" ref={threadRef} onScroll={(event) => { if (event.currentTarget.scrollTop < 80) void loadOlder(); if (isNearBottom()) setNewMessageCount(0); }}>
-        {loadingOlder ? <div className="request-chat__loading-older">Loading older messages…</div> : null}
-        {!cursor && messages.length ? <div className="request-chat__timeline-start">Conversation started</div> : null}
-        {!messages.length ? <EmptyState title="No messages yet" message="Start the conversation about this request." /> : groupedMessages.map(({ message, grouped }) => (
+        {loadingOlder ? <div className="request-chat__loading-older">{t('shared.conversation.loadingOlder')}</div> : null}
+        {!cursor && messages.length ? <div className="request-chat__timeline-start">{t('shared.conversation.conversationStarted')}</div> : null}
+        {!messages.length ? <EmptyState title={t('shared.conversation.noMessagesTitle')} message={t('shared.conversation.noMessagesMessage')} /> : groupedMessages.map(({ message, grouped }) => (
           <div key={message.id}>
-            {String(message.id) === String(unreadStartId) ? <div className="request-chat__unread-divider"><span>Unread messages</span></div> : null}
+            {String(message.id) === String(unreadStartId) ? <div className="request-chat__unread-divider"><span>{t('shared.conversation.unreadMessages')}</span></div> : null}
             <Message message={message} grouped={grouped} onReply={setReplyTo} onRetry={(failed) => sendMessage(null, failed)} />
           </div>
         ))}
       </div>
-      {newMessageCount ? <button className="request-chat__new-messages" type="button" onClick={() => { scrollToBottom(); setNewMessageCount(0); }}>{newMessageCount} new message{newMessageCount === 1 ? '' : 's'} ↓</button> : null}
-      {conversation.readOnly ? <div className="request-chat__read-only"><strong>This conversation is read-only.</strong><span>An authorized manager can reopen the request.</span></div> : (
+      {newMessageCount ? <button className="request-chat__new-messages" type="button" onClick={() => { scrollToBottom(); setNewMessageCount(0); }}>{t('shared.conversation.newMessageCount', { count: newMessageCount })} ↓</button> : null}
+      {conversation.readOnly ? <div className="request-chat__read-only"><strong>{t('shared.conversation.readOnlyTitle')}</strong><span>{t('shared.conversation.readOnlyMessage')}</span></div> : (
         <form className="request-chat__composer" onSubmit={sendMessage}>
-          {replyTo ? <div className="request-chat__reply-preview"><span><strong>Replying to {replyTo.senderName}</strong>{replyTo.body}</span><button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply">×</button></div> : null}
-          {files.length ? <div className="request-chat__upload-list">{files.map((entry) => <div key={entry.id} className={`request-chat__upload request-chat__upload--${entry.status}`}><span><strong>{entry.file.name}</strong><small>{fileSize(entry.file.size)}{entry.error ? ` · ${entry.error}` : ''}</small></span><progress max="100" value={entry.progress} />{entry.status === 'failed' && !entry.error?.includes('type') && !entry.error?.includes('larger') ? <button type="button" onClick={() => uploadOne(entry)}>Retry</button> : null}<button type="button" onClick={() => setFiles((current) => current.filter((item) => item.id !== entry.id))} aria-label={`Remove ${entry.file.name}`}>×</button></div>)}</div> : null}
+          {replyTo ? <div className="request-chat__reply-preview"><span><strong>{t('shared.conversation.replyingTo', { name: replyTo.senderName })}</strong>{replyTo.body}</span><button type="button" onClick={() => setReplyTo(null)} aria-label={t('shared.conversation.cancelReplyAria')}>×</button></div> : null}
+          {files.length ? <div className="request-chat__upload-list">{files.map((entry) => <div key={entry.id} className={`request-chat__upload request-chat__upload--${entry.status}`}><span><strong>{entry.file.name}</strong><small>{fileSize(entry.file.size)}{entry.error ? ` · ${entry.error}` : ''}</small></span><progress max="100" value={entry.progress} />{entry.status === 'failed' && !entry.error?.includes('type') && !entry.error?.includes('larger') ? <button type="button" onClick={() => uploadOne(entry)}>{t('shared.conversation.retry')}</button> : null}<button type="button" onClick={() => setFiles((current) => current.filter((item) => item.id !== entry.id))} aria-label={t('shared.conversation.removeFileAria', { fileName: entry.file.name })}>×</button></div>)}</div> : null}
           <div className="request-chat__composer-row">
             <input ref={fileInputRef} className="sr-only" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.pptx,.zip,.mp4" onChange={chooseFiles} />
-            <button className="request-chat__attach" type="button" onClick={() => fileInputRef.current?.click()} aria-label="Attach files">＋<span>Attach</span></button>
-            <label><span className="sr-only">Message</span><textarea rows="1" dir="auto" value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(event); } }} placeholder="Write a message…" /></label>
-            <button className="primary-button request-chat__send" type="submit" disabled={sending || (!body.trim() && !files.some((file) => ['ready', 'uploaded'].includes(file.status)))}>{sending ? 'Sending…' : 'Send'} <span aria-hidden="true">→</span></button>
+            <button className="request-chat__attach" type="button" onClick={() => fileInputRef.current?.click()} aria-label={t('shared.conversation.attachFilesAria')}>＋<span>{t('shared.conversation.attach')}</span></button>
+            <label><span className="sr-only">{t('shared.conversation.messageSrLabel')}</span><textarea rows="1" dir="auto" value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(event); } }} placeholder={t('shared.conversation.writeMessagePlaceholder')} /></label>
+            <button className="primary-button request-chat__send" type="submit" disabled={sending || (!body.trim() && !files.some((file) => ['ready', 'uploaded'].includes(file.status)))}>{sending ? t('shared.conversation.sending') : t('shared.conversation.send')} <span aria-hidden="true">→</span></button>
           </div>
           {actionError ? <p className="request-chat__error" role="alert">{actionError}</p> : null}
-          <small className="request-chat__keyboard-hint">Enter to send · Shift + Enter for a new line</small>
+          <small className="request-chat__keyboard-hint">{t('shared.conversation.keyboardHint')}</small>
         </form>
       )}
     </section>

@@ -64,27 +64,29 @@ export function toDateTimeInput(value) {
   return date ? format(date, "yyyy-MM-dd'T'HH:mm") : '';
 }
 
-export function formatEventRange(event, locale) {
+export function formatEventRange(event, locale, t) {
+  const translate = t || ((key, fallback) => fallback);
   const start = toDate(event.start || event.date);
   const end = toDate(event.end);
-  if (!start) return 'No date';
+  if (!start) return translate('calendar.dateRange.noDate', 'No date');
   const dateFormatter = new Intl.DateTimeFormat(locale, { weekday: 'long', month: 'long', day: 'numeric' });
-  if (event.allDay) return `${dateFormatter.format(start)} · All day`;
+  if (event.allDay) return `${dateFormatter.format(start)} · ${translate('calendar.dateRange.allDay', 'All day')}`;
   const timeFormatter = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
   return `${dateFormatter.format(start)} · ${timeFormatter.format(start)}${end ? ` – ${timeFormatter.format(end)}` : ''}`;
 }
 
-export function formatReminder(reminderMinutes) {
-  if (reminderMinutes === '' || reminderMinutes === null || reminderMinutes === undefined) return 'No reminder';
+export function formatReminder(reminderMinutes, t) {
+  const translate = t || ((key, fallback) => fallback);
+  if (reminderMinutes === '' || reminderMinutes === null || reminderMinutes === undefined) return translate('calendar.reminder.none', 'No reminder');
   const minutes = Number(reminderMinutes);
-  if (!Number.isFinite(minutes)) return 'No reminder';
-  if (minutes === 0) return 'At event time';
-  if (minutes === 5) return '5 minutes before';
-  if (minutes === 10) return '10 minutes before';
-  if (minutes === 30) return '30 minutes before';
-  if (minutes === 60) return '1 hour before';
-  if (minutes === 1440) return '1 day before';
-  return `${minutes} minutes before`;
+  if (!Number.isFinite(minutes)) return translate('calendar.reminder.none', 'No reminder');
+  if (minutes === 0) return translate('calendar.reminder.atEventTime', 'At event time');
+  if (minutes === 5) return translate('calendar.reminder.min5', '5 minutes before');
+  if (minutes === 10) return translate('calendar.reminder.min10', '10 minutes before');
+  if (minutes === 30) return translate('calendar.reminder.min30', '30 minutes before');
+  if (minutes === 60) return translate('calendar.reminder.hour1', '1 hour before');
+  if (minutes === 1440) return translate('calendar.reminder.day1', '1 day before');
+  return translate('calendar.reminder.minutesBefore', `${minutes} minutes before`, { count: minutes });
 }
 
 export function visibleRange(date, view) {

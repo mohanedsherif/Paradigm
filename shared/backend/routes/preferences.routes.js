@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.middleware.js';
 import { getNotificationPreferences, getPreferences, updateNotificationPreferences, updatePreferences } from '../services/preferences.service.js';
-import { authorizeNotificationOpen, dismissNotification, listNotifications, markAllRead, markRead } from '../services/notification.service.js';
+import { authorizeNotificationOpen, dismissNotification, getUnreadNotificationCount, listNotifications, markAllRead, markRead } from '../services/notification.service.js';
 const router = Router();
 const asyncHandler = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 router.get('/me/preferences', requireAuth, asyncHandler(async (req, res) => res.json({ data: await getPreferences(req.user) })));
@@ -9,7 +9,7 @@ router.patch('/me/preferences', requireAuth, asyncHandler(async (req, res) => re
 router.get('/me/notification-preferences', requireAuth, asyncHandler(async (req, res) => res.json({ data: await getNotificationPreferences(req.user) })));
 router.patch('/me/notification-preferences', requireAuth, asyncHandler(async (req, res) => res.json({ data: await updateNotificationPreferences(req.user, req.body.preferences || req.body) })));
 router.get('/notifications', requireAuth, asyncHandler(async (req, res) => res.json({ data: await listNotifications(req.user, { ...req.query, pageSize: req.query.pageSize || req.query.limit }) })));
-router.get('/notifications/unread-count', requireAuth, asyncHandler(async (req, res) => res.json({ data: { unreadCount: (await listNotifications(req.user, { pageSize: 1 })).unreadCount } })));
+router.get('/notifications/unread-count', requireAuth, asyncHandler(async (req, res) => res.json({ data: await getUnreadNotificationCount(req.user) })));
 router.post('/notifications/:id/open', requireAuth, asyncHandler(async (req, res) => res.json({ data: await authorizeNotificationOpen(req.params.id, req.user) })));
 router.post('/notifications/:id/read', requireAuth, asyncHandler(async (req, res) => res.json({ data: await markRead(req.params.id, req.user, true) })));
 router.post('/notifications/:id/unread', requireAuth, asyncHandler(async (req, res) => res.json({ data: await markRead(req.params.id, req.user, false) })));

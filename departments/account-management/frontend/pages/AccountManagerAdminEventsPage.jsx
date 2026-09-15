@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   AlertTriangle, Ban, Calendar, CheckCircle2, ChevronLeft, ChevronRight,
@@ -17,13 +18,25 @@ import { EventFormDrawer } from '../components/EventFormDrawer.jsx';
 // quick-view tabs, the table badges, and the filters can never drift apart.
 // ---------------------------------------------------------------------------
 const CLOSED_STATUSES = new Set(['completed', 'delivered', 'cancelled', 'archived']);
-const STATUS_LABELS = { draft: 'Draft', planning: 'Planning', confirmed: 'Confirmed', in_progress: 'In Progress', upcoming: 'Upcoming', completed: 'Completed', cancelled: 'Cancelled', archived: 'Archived' };
-const HEALTH_LABELS = { healthy: 'Healthy', at_risk: 'At Risk', critical: 'Critical', blocked: 'Blocked' };
-const HEALTH_TOOLTIP = { healthy: 'No open risk signals for this event.', at_risk: 'Delivery is due soon, has overdue linked work, or a media upload failed.', critical: 'The delivery deadline has passed or the OneDrive folder failed to provision.', blocked: 'A linked studio request or photographer task is blocked.' };
+function getStatusLabels(t) {
+  return { draft: t('accountManagerAdmin.eventsPage.statusLabels.draft'), planning: t('accountManagerAdmin.eventsPage.statusLabels.planning'), confirmed: t('accountManagerAdmin.eventsPage.statusLabels.confirmed'), in_progress: t('accountManagerAdmin.eventsPage.statusLabels.in_progress'), upcoming: t('accountManagerAdmin.eventsPage.statusLabels.upcoming'), completed: t('accountManagerAdmin.eventsPage.statusLabels.completed'), cancelled: t('accountManagerAdmin.eventsPage.statusLabels.cancelled'), archived: t('accountManagerAdmin.eventsPage.statusLabels.archived') };
+}
+function getHealthLabels(t) {
+  return { healthy: t('accountManagerAdmin.eventsPage.healthLabels.healthy'), at_risk: t('accountManagerAdmin.eventsPage.healthLabels.at_risk'), critical: t('accountManagerAdmin.eventsPage.healthLabels.critical'), blocked: t('accountManagerAdmin.eventsPage.healthLabels.blocked') };
+}
+function getHealthTooltip(t) {
+  return { healthy: t('accountManagerAdmin.eventsPage.healthTooltip.healthy'), at_risk: t('accountManagerAdmin.eventsPage.healthTooltip.at_risk'), critical: t('accountManagerAdmin.eventsPage.healthTooltip.critical'), blocked: t('accountManagerAdmin.eventsPage.healthTooltip.blocked') };
+}
 const HEALTH_ICON = { healthy: CheckCircle2, at_risk: AlertTriangle, critical: XCircle, blocked: Ban };
-const PRIORITY_LABELS = { low: 'Low', normal: 'Normal', medium: 'Normal', high: 'High', urgent: 'Urgent' };
-const STORAGE_LABELS = { queued: 'Queued', provisioning: 'Provisioning', ready: 'Ready', failed: 'Failed' };
-const STORAGE_TOOLTIP = { queued: 'OneDrive folders have not been created yet.', provisioning: 'OneDrive folders are being created.', ready: 'OneDrive folders are ready.', failed: 'OneDrive folder creation failed — retry is available.' };
+function getPriorityLabels(t) {
+  return { low: t('accountManagerAdmin.eventsPage.priorityLabels.low'), normal: t('accountManagerAdmin.eventsPage.priorityLabels.normal'), medium: t('accountManagerAdmin.eventsPage.priorityLabels.normal'), high: t('accountManagerAdmin.eventsPage.priorityLabels.high'), urgent: t('accountManagerAdmin.eventsPage.priorityLabels.urgent') };
+}
+function getStorageLabels(t) {
+  return { queued: t('accountManagerAdmin.eventsPage.storageLabels.queued'), provisioning: t('accountManagerAdmin.eventsPage.storageLabels.provisioning'), ready: t('accountManagerAdmin.eventsPage.storageLabels.ready'), failed: t('accountManagerAdmin.eventsPage.storageLabels.failed') };
+}
+function getStorageTooltip(t) {
+  return { queued: t('accountManagerAdmin.eventsPage.storageTooltip.queued'), provisioning: t('accountManagerAdmin.eventsPage.storageTooltip.provisioning'), ready: t('accountManagerAdmin.eventsPage.storageTooltip.ready'), failed: t('accountManagerAdmin.eventsPage.storageTooltip.failed') };
+}
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, normal: 2, low: 3 };
 const HEALTH_RANK = { blocked: 0, critical: 1, at_risk: 2, healthy: 3 };
 
@@ -46,38 +59,42 @@ function isStorageIssue(event) { return event.summary?.storageStatus === 'failed
 function isNeedsOwner(event) { return !event.accountManagerUserId; }
 function isActive(event) { return !isClosed(event); }
 
-const METRIC_DEFS = [
-  { key: 'total', label: 'Total Events', tone: 'total', icon: Calendar, predicate: () => true, note: 'Every event in this department.' },
-  { key: 'all_active', label: 'Active', tone: 'active', icon: CheckCircle2, predicate: isActive, note: 'Not completed, cancelled, or archived.' },
-  { key: 'upcoming', label: 'Upcoming', tone: 'upcoming', icon: Clock, predicate: isUpcoming, note: 'Future event date, not yet closed.' },
-  { key: 'at_risk', label: 'At Risk', tone: 'at-risk', icon: AlertTriangle, predicate: isAtRisk, note: 'Delivery due soon or overdue linked work.' },
-  { key: 'overdue', label: 'Overdue', tone: 'overdue', icon: XCircle, predicate: isOverdue, note: 'Delivery deadline has passed.' },
-  { key: 'needs_owner', label: 'Needs Owner', tone: 'needs-owner', icon: UserPlus, predicate: isNeedsOwner, note: 'No Account Manager assigned.' },
-  { key: 'awaiting_approval', label: 'Awaiting Approval', tone: 'awaiting-approval', icon: Info, predicate: isAwaitingApproval, note: 'Package submitted, not yet approved.' },
-  { key: 'storage_issues', label: 'Storage Issues', tone: 'storage-issue', icon: Cloud, predicate: isStorageIssue, note: 'OneDrive folder creation failed.' },
-];
+function getMetricDefs(t) {
+  return [
+    { key: 'total', label: t('accountManagerAdmin.eventsPage.metrics.total.label'), tone: 'total', icon: Calendar, predicate: () => true, note: t('accountManagerAdmin.eventsPage.metrics.total.note') },
+    { key: 'all_active', label: t('accountManagerAdmin.eventsPage.metrics.all_active.label'), tone: 'active', icon: CheckCircle2, predicate: isActive, note: t('accountManagerAdmin.eventsPage.metrics.all_active.note') },
+    { key: 'upcoming', label: t('accountManagerAdmin.eventsPage.metrics.upcoming.label'), tone: 'upcoming', icon: Clock, predicate: isUpcoming, note: t('accountManagerAdmin.eventsPage.metrics.upcoming.note') },
+    { key: 'at_risk', label: t('accountManagerAdmin.eventsPage.metrics.at_risk.label'), tone: 'at-risk', icon: AlertTriangle, predicate: isAtRisk, note: t('accountManagerAdmin.eventsPage.metrics.at_risk.note') },
+    { key: 'overdue', label: t('accountManagerAdmin.eventsPage.metrics.overdue.label'), tone: 'overdue', icon: XCircle, predicate: isOverdue, note: t('accountManagerAdmin.eventsPage.metrics.overdue.note') },
+    { key: 'needs_owner', label: t('accountManagerAdmin.eventsPage.metrics.needs_owner.label'), tone: 'needs-owner', icon: UserPlus, predicate: isNeedsOwner, note: t('accountManagerAdmin.eventsPage.metrics.needs_owner.note') },
+    { key: 'awaiting_approval', label: t('accountManagerAdmin.eventsPage.metrics.awaiting_approval.label'), tone: 'awaiting-approval', icon: Info, predicate: isAwaitingApproval, note: t('accountManagerAdmin.eventsPage.metrics.awaiting_approval.note') },
+    { key: 'storage_issues', label: t('accountManagerAdmin.eventsPage.metrics.storage_issues.label'), tone: 'storage-issue', icon: Cloud, predicate: isStorageIssue, note: t('accountManagerAdmin.eventsPage.metrics.storage_issues.note') },
+  ];
+}
 
-const QUICK_TABS = [
-  { key: 'all', label: 'All Events', predicate: () => true },
-  { key: 'all_active', label: 'All Active', predicate: isActive },
-  { key: 'upcoming', label: 'Upcoming', predicate: isUpcoming },
-  { key: 'at_risk', label: 'At Risk', predicate: isAtRisk },
-  { key: 'overdue', label: 'Overdue', predicate: isOverdue },
-  { key: 'needs_owner', label: 'Needs Owner', predicate: isNeedsOwner },
-  { key: 'awaiting_approval', label: 'Awaiting Approval', predicate: isAwaitingApproval },
-  { key: 'storage_issues', label: 'Storage Issues', predicate: isStorageIssue },
-  { key: 'completed', label: 'Completed', predicate: (event) => code(event.status) === 'completed' },
-  { key: 'archived', label: 'Archived', predicate: (event) => code(event.status) === 'archived' },
-];
+function getQuickTabs(t) {
+  return [
+    { key: 'all', label: t('accountManagerAdmin.eventsPage.tabs.all'), predicate: () => true },
+    { key: 'all_active', label: t('accountManagerAdmin.eventsPage.tabs.all_active'), predicate: isActive },
+    { key: 'upcoming', label: t('accountManagerAdmin.eventsPage.tabs.upcoming'), predicate: isUpcoming },
+    { key: 'at_risk', label: t('accountManagerAdmin.eventsPage.tabs.at_risk'), predicate: isAtRisk },
+    { key: 'overdue', label: t('accountManagerAdmin.eventsPage.tabs.overdue'), predicate: isOverdue },
+    { key: 'needs_owner', label: t('accountManagerAdmin.eventsPage.tabs.needs_owner'), predicate: isNeedsOwner },
+    { key: 'awaiting_approval', label: t('accountManagerAdmin.eventsPage.tabs.awaiting_approval'), predicate: isAwaitingApproval },
+    { key: 'storage_issues', label: t('accountManagerAdmin.eventsPage.tabs.storage_issues'), predicate: isStorageIssue },
+    { key: 'completed', label: t('accountManagerAdmin.eventsPage.tabs.completed'), predicate: (event) => code(event.status) === 'completed' },
+    { key: 'archived', label: t('accountManagerAdmin.eventsPage.tabs.archived'), predicate: (event) => code(event.status) === 'archived' },
+  ];
+}
 
 function initials(name = '') {
   return String(name).split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'AM';
 }
 
-function formatEventDate(event) {
-  if (!event.startDate) return 'No date';
+function formatEventDate(event, noDateLabel) {
+  if (!event.startDate) return noDateLabel;
   const date = new Date(`${String(event.startDate).slice(0, 10)}T00:00:00`);
-  if (!Number.isFinite(date.getTime())) return 'No date';
+  if (!Number.isFinite(date.getTime())) return noDateLabel;
   const formatted = date.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
   return event.startTime ? `${formatted} · ${event.startTime}` : formatted;
 }
@@ -94,16 +111,16 @@ function formatDateTime(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-function deliveryInfo(event) {
-  if (!event.deliveryDeadline) return { text: 'No deadline', tone: 'none' };
+function deliveryInfo(event, t) {
+  if (!event.deliveryDeadline) return { text: t('accountManagerAdmin.eventsPage.delivery.noDeadline'), tone: 'none' };
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const due = new Date(`${String(event.deliveryDeadline).slice(0, 10)}T00:00:00`);
   const days = Math.round((due.getTime() - today.getTime()) / 86400000);
-  if (days < 0) return { text: `Overdue by ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'}`, tone: 'overdue' };
-  if (days === 0) return { text: 'Due today', tone: 'soon' };
-  if (days === 1) return { text: 'Due tomorrow', tone: 'soon' };
-  if (days <= 3) return { text: `Due in ${days} days`, tone: 'soon' };
-  return { text: `Due in ${days} days`, tone: 'normal' };
+  if (days < 0) return { text: t('accountManagerAdmin.eventsPage.delivery.overdueBy', { count: Math.abs(days) }), tone: 'overdue' };
+  if (days === 0) return { text: t('accountManagerAdmin.eventsPage.delivery.dueToday'), tone: 'soon' };
+  if (days === 1) return { text: t('accountManagerAdmin.eventsPage.delivery.dueTomorrow'), tone: 'soon' };
+  if (days <= 3) return { text: t('accountManagerAdmin.eventsPage.delivery.dueIn', { count: days }), tone: 'soon' };
+  return { text: t('accountManagerAdmin.eventsPage.delivery.dueIn', { count: days }), tone: 'normal' };
 }
 
 function csvCell(value) {
@@ -111,13 +128,22 @@ function csvCell(value) {
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function exportEventsCsv(events) {
-  const headers = ['Event Code', 'Name', 'Client', 'Status', 'Health', 'Priority', 'Owner', 'Event Date', 'Venue', 'Delivery Deadline', 'Storage', 'Progress'];
+function exportEventsCsv(events, t) {
+  const statusLabels = getStatusLabels(t);
+  const healthLabels = getHealthLabels(t);
+  const priorityLabels = getPriorityLabels(t);
+  const storageLabels = getStorageLabels(t);
+  const headers = [
+    t('accountManagerAdmin.eventsPage.csv.eventCode'), t('accountManagerAdmin.eventsPage.csv.name'), t('accountManagerAdmin.eventsPage.csv.client'),
+    t('accountManagerAdmin.eventsPage.csv.status'), t('accountManagerAdmin.eventsPage.csv.health'), t('accountManagerAdmin.eventsPage.csv.priority'),
+    t('accountManagerAdmin.eventsPage.csv.owner'), t('accountManagerAdmin.eventsPage.csv.eventDate'), t('accountManagerAdmin.eventsPage.csv.venue'),
+    t('accountManagerAdmin.eventsPage.csv.deliveryDeadline'), t('accountManagerAdmin.eventsPage.csv.storage'), t('accountManagerAdmin.eventsPage.csv.progress'),
+  ];
   const rows = events.map((event) => [
-    event.eventCode, event.name, event.clientName, STATUS_LABELS[event.status] || event.status,
-    HEALTH_LABELS[event.summary?.health] || event.summary?.health, PRIORITY_LABELS[event.priority] || event.priority,
-    event.accountManagerName || 'Unassigned', event.startDate || '', event.venue || '', event.deliveryDeadline || 'No deadline',
-    STORAGE_LABELS[event.summary?.storageStatus] || event.summary?.storageStatus,
+    event.eventCode, event.name, event.clientName, statusLabels[event.status] || event.status,
+    healthLabels[event.summary?.health] || event.summary?.health, priorityLabels[event.priority] || event.priority,
+    event.accountManagerName || t('accountManagerAdmin.eventForm.unassigned'), event.startDate || '', event.venue || '', event.deliveryDeadline || t('accountManagerAdmin.eventsPage.delivery.noDeadline'),
+    storageLabels[event.summary?.storageStatus] || event.summary?.storageStatus,
     event.summary?.progress ? `${event.summary.progress.completed}/${event.summary.progress.total}` : '',
   ]);
   const csv = [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
@@ -156,6 +182,12 @@ function paramsFromFilters(filters) {
   return params;
 }
 
+const QUICK_TAB_PREDICATES = {
+  all: () => true, all_active: isActive, upcoming: isUpcoming, at_risk: isAtRisk, overdue: isOverdue,
+  needs_owner: isNeedsOwner, awaiting_approval: isAwaitingApproval, storage_issues: isStorageIssue,
+  completed: (event) => code(event.status) === 'completed', archived: (event) => code(event.status) === 'archived',
+};
+
 function eventMatchesFilters(event, filters) {
   const needle = filters.q.trim().toLowerCase();
   if (needle && ![event.name, event.eventCode, event.clientName, event.accountManagerName, event.venue, event.location, event.city].some((value) => String(value || '').toLowerCase().includes(needle))) return false;
@@ -183,8 +215,8 @@ function eventMatchesFilters(event, filters) {
   if (filters.createdTo && (!event.createdAt || event.createdAt.slice(0, 10) > filters.createdTo)) return false;
   if (filters.updatedFrom && (!event.updatedAt || event.updatedAt.slice(0, 10) < filters.updatedFrom)) return false;
   if (filters.updatedTo && (!event.updatedAt || event.updatedAt.slice(0, 10) > filters.updatedTo)) return false;
-  const tab = QUICK_TABS.find((entry) => entry.key === filters.view);
-  if (tab && !tab.predicate(event)) return false;
+  const predicate = QUICK_TAB_PREDICATES[filters.view];
+  if (predicate && !predicate(event)) return false;
   return true;
 }
 
@@ -198,7 +230,8 @@ const SORT_FNS = {
 };
 
 function EventBadge({ kind, value, tooltip }) {
-  const labelMap = kind === 'status' ? STATUS_LABELS : kind === 'health' ? HEALTH_LABELS : kind === 'priority' ? PRIORITY_LABELS : STORAGE_LABELS;
+  const { t } = useTranslation();
+  const labelMap = kind === 'status' ? getStatusLabels(t) : kind === 'health' ? getHealthLabels(t) : kind === 'priority' ? getPriorityLabels(t) : getStorageLabels(t);
   const label = labelMap[value] || value || '—';
   const treatment = (kind === 'priority' && ['high', 'urgent'].includes(value)) || (kind === 'status' && value === 'completed') ? 'solid' : 'soft';
   const Icon = kind === 'health' ? HEALTH_ICON[value] : null;
@@ -214,9 +247,11 @@ function EventBadge({ kind, value, tooltip }) {
 // Metric cards
 // ---------------------------------------------------------------------------
 function MetricGrid({ events, view, onSelect }) {
+  const { t } = useTranslation();
+  const metricDefs = useMemo(() => getMetricDefs(t), [t]);
   return (
-    <section className="ecc-metric-grid" aria-label="Event health summary">
-      {METRIC_DEFS.map((def) => {
+    <section className="ecc-metric-grid" aria-label={t('accountManagerAdmin.eventsPage.healthSummary')}>
+      {metricDefs.map((def) => {
         const count = events.filter(def.predicate).length;
         const Icon = def.icon;
         const selected = view === def.key || (def.key === 'total' && view === 'all');
@@ -239,11 +274,13 @@ function MetricGrid({ events, view, onSelect }) {
   );
 }
 
+const METRIC_KEYS = ['total', 'all_active', 'upcoming', 'at_risk', 'overdue', 'needs_owner', 'awaiting_approval', 'storage_issues'];
+
 function MetricGridSkeleton() {
   return (
     <section className="ecc-metric-grid" aria-hidden="true">
-      {METRIC_DEFS.map((def) => (
-        <div className="ecc-metric-card" key={def.key}>
+      {METRIC_KEYS.map((key) => (
+        <div className="ecc-metric-card" key={key}>
           <div className="ecc-skeleton-line" style={{ width: 30, height: 30, borderRadius: 9 }} />
           <div className="ecc-skeleton-line" style={{ width: '70%', height: 10 }} />
           <div className="ecc-skeleton-line" style={{ width: '40%', height: 20 }} />
@@ -257,6 +294,7 @@ function MetricGridSkeleton() {
 // Toolbar
 // ---------------------------------------------------------------------------
 function FilterToolbar({ filters, setFilter, clients, team, onReset }) {
+  const { t } = useTranslation();
   const [moreOpen, setMoreOpen] = useState(false);
   const panelRef = useRef(null);
   useEffect(() => {
@@ -268,119 +306,126 @@ function FilterToolbar({ filters, setFilter, clients, team, onReset }) {
     return () => { document.removeEventListener('mousedown', onDocClick); document.removeEventListener('keydown', onKeyDown); };
   }, [moreOpen]);
 
+  const statusLabels = getStatusLabels(t);
+  const healthLabels = getHealthLabels(t);
+  const priorityLabels = getPriorityLabels(t);
+  const storageLabels = getStorageLabels(t);
+  const quickTabs = getQuickTabs(t);
+  const tk = (key) => t(`accountManagerAdmin.eventsPage.toolbar.${key}`);
+
   const activeChips = [
-    filters.view !== 'all' ? { key: 'view', label: QUICK_TABS.find((tab) => tab.key === filters.view)?.label, clear: () => setFilter('view', 'all') } : null,
-    filters.owner ? { key: 'owner', label: `Owner: ${filters.owner === '__unassigned__' ? 'Unassigned' : (team.find((member) => String(member.id) === filters.owner)?.name || filters.owner)}`, clear: () => setFilter('owner', '') } : null,
-    filters.client ? { key: 'client', label: `Client: ${clients.find((client) => String(client.id) === filters.client)?.name || filters.client}`, clear: () => setFilter('client', '') } : null,
-    filters.status ? { key: 'status', label: `Status: ${STATUS_LABELS[filters.status] || filters.status}`, clear: () => setFilter('status', '') } : null,
-    filters.priority ? { key: 'priority', label: `Priority: ${PRIORITY_LABELS[filters.priority] || filters.priority}`, clear: () => setFilter('priority', '') } : null,
-    filters.health ? { key: 'health', label: `Health: ${HEALTH_LABELS[filters.health] || filters.health}`, clear: () => setFilter('health', '') } : null,
-    filters.storage ? { key: 'storage', label: `Storage: ${STORAGE_LABELS[filters.storage] || filters.storage}`, clear: () => setFilter('storage', '') } : null,
-    filters.assigned ? { key: 'assigned', label: filters.assigned === 'assigned' ? 'Assigned' : 'Unassigned', clear: () => setFilter('assigned', '') } : null,
-    filters.archived ? { key: 'archived', label: filters.archived === 'archived' ? 'Archived only' : 'Active only', clear: () => setFilter('archived', '') } : null,
-    filters.studio ? { key: 'studio', label: `Studio: ${filters.studio === 'requested' ? 'Requested' : 'Not requested'}`, clear: () => setFilter('studio', '') } : null,
-    filters.photography ? { key: 'photography', label: `Photography: ${filters.photography === 'assigned' ? 'Assigned' : 'Not assigned'}`, clear: () => setFilter('photography', '') } : null,
-    filters.approval ? { key: 'approval', label: `Approval: ${filters.approval === 'approved' ? 'Approved' : 'Pending'}`, clear: () => setFilter('approval', '') } : null,
-    (filters.deliveryFrom || filters.deliveryTo) ? { key: 'delivery', label: `Delivery: ${filters.deliveryFrom || '…'} → ${filters.deliveryTo || '…'}`, clear: () => { setFilter('deliveryFrom', ''); setFilter('deliveryTo', ''); } } : null,
-    (filters.createdFrom || filters.createdTo) ? { key: 'created', label: `Created: ${filters.createdFrom || '…'} → ${filters.createdTo || '…'}`, clear: () => { setFilter('createdFrom', ''); setFilter('createdTo', ''); } } : null,
-    (filters.updatedFrom || filters.updatedTo) ? { key: 'updated', label: `Updated: ${filters.updatedFrom || '…'} → ${filters.updatedTo || '…'}`, clear: () => { setFilter('updatedFrom', ''); setFilter('updatedTo', ''); } } : null,
+    filters.view !== 'all' ? { key: 'view', label: quickTabs.find((tab) => tab.key === filters.view)?.label, clear: () => setFilter('view', 'all') } : null,
+    filters.owner ? { key: 'owner', label: tk('chipOwner').replace('{{value}}', filters.owner === '__unassigned__' ? t('accountManagerAdmin.eventForm.unassigned') : (team.find((member) => String(member.id) === filters.owner)?.name || filters.owner)), clear: () => setFilter('owner', '') } : null,
+    filters.client ? { key: 'client', label: tk('chipClient').replace('{{value}}', clients.find((client) => String(client.id) === filters.client)?.name || filters.client), clear: () => setFilter('client', '') } : null,
+    filters.status ? { key: 'status', label: tk('chipStatus').replace('{{value}}', statusLabels[filters.status] || filters.status), clear: () => setFilter('status', '') } : null,
+    filters.priority ? { key: 'priority', label: tk('chipPriority').replace('{{value}}', priorityLabels[filters.priority] || filters.priority), clear: () => setFilter('priority', '') } : null,
+    filters.health ? { key: 'health', label: tk('chipHealth').replace('{{value}}', healthLabels[filters.health] || filters.health), clear: () => setFilter('health', '') } : null,
+    filters.storage ? { key: 'storage', label: tk('chipStorage').replace('{{value}}', storageLabels[filters.storage] || filters.storage), clear: () => setFilter('storage', '') } : null,
+    filters.assigned ? { key: 'assigned', label: filters.assigned === 'assigned' ? tk('assignedOption') : t('accountManagerAdmin.eventForm.unassigned'), clear: () => setFilter('assigned', '') } : null,
+    filters.archived ? { key: 'archived', label: filters.archived === 'archived' ? tk('archivedOnly') : tk('activeOnly'), clear: () => setFilter('archived', '') } : null,
+    filters.studio ? { key: 'studio', label: tk('chipStudio').replace('{{value}}', filters.studio === 'requested' ? tk('requested') : tk('notRequested')), clear: () => setFilter('studio', '') } : null,
+    filters.photography ? { key: 'photography', label: tk('chipPhotography').replace('{{value}}', filters.photography === 'assigned' ? tk('assignedOption') : tk('notAssigned')), clear: () => setFilter('photography', '') } : null,
+    filters.approval ? { key: 'approval', label: tk('chipApproval').replace('{{value}}', filters.approval === 'approved' ? tk('approved') : tk('pending')), clear: () => setFilter('approval', '') } : null,
+    (filters.deliveryFrom || filters.deliveryTo) ? { key: 'delivery', label: tk('chipDelivery').replace('{{from}}', filters.deliveryFrom || '…').replace('{{to}}', filters.deliveryTo || '…'), clear: () => { setFilter('deliveryFrom', ''); setFilter('deliveryTo', ''); } } : null,
+    (filters.createdFrom || filters.createdTo) ? { key: 'created', label: tk('chipCreated').replace('{{from}}', filters.createdFrom || '…').replace('{{to}}', filters.createdTo || '…'), clear: () => { setFilter('createdFrom', ''); setFilter('createdTo', ''); } } : null,
+    (filters.updatedFrom || filters.updatedTo) ? { key: 'updated', label: tk('chipUpdated').replace('{{from}}', filters.updatedFrom || '…').replace('{{to}}', filters.updatedTo || '…'), clear: () => { setFilter('updatedFrom', ''); setFilter('updatedTo', ''); } } : null,
   ].filter(Boolean);
 
   return (
     <section className="ecc-toolbar">
       <div className="ecc-toolbar__row">
         <label className="field ecc-search">
-          <span className="sr-only">Search events</span>
+          <span className="sr-only">{tk('searchEvents')}</span>
           <Search size={16} strokeWidth={2} aria-hidden="true" />
-          <input type="search" value={filters.q} onChange={(event) => setFilter('q', event.target.value)} placeholder="Search event, ID, client, owner, venue or location" aria-label="Search events" />
+          <input type="search" value={filters.q} onChange={(event) => setFilter('q', event.target.value)} placeholder={tk('searchPlaceholder')} aria-label={tk('searchEvents')} />
         </label>
-        <label className="field"><span className="sr-only">Account Manager</span>
-          <select aria-label="Account Manager" value={filters.owner} onChange={(event) => setFilter('owner', event.target.value)}>
-            <option value="">All Account Managers</option>
-            <option value="__unassigned__">Unassigned</option>
+        <label className="field"><span className="sr-only">{tk('accountManagerLabel')}</span>
+          <select aria-label={tk('accountManagerLabel')} value={filters.owner} onChange={(event) => setFilter('owner', event.target.value)}>
+            <option value="">{tk('allAccountManagers')}</option>
+            <option value="__unassigned__">{t('accountManagerAdmin.eventForm.unassigned')}</option>
             {team.map((member) => <option value={member.id} key={member.id}>{member.name}</option>)}
           </select>
         </label>
-        <label className="field"><span className="sr-only">Client</span>
-          <select aria-label="Client" value={filters.client} onChange={(event) => setFilter('client', event.target.value)}>
-            <option value="">All Clients</option>
+        <label className="field"><span className="sr-only">{t('accountManagerAdmin.labels.client')}</span>
+          <select aria-label={t('accountManagerAdmin.labels.client')} value={filters.client} onChange={(event) => setFilter('client', event.target.value)}>
+            <option value="">{tk('allClients')}</option>
             {clients.map((client) => <option value={client.id} key={client.id}>{client.name}</option>)}
           </select>
         </label>
-        <label className="field"><span className="sr-only">Status</span>
-          <select aria-label="Lifecycle status" value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
-            <option value="">All Statuses</option>
-            {Object.entries(STATUS_LABELS).filter(([key]) => key !== 'upcoming').map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+        <label className="field"><span className="sr-only">{t('accountManagerAdmin.labels.status')}</span>
+          <select aria-label={tk('lifecycleStatus')} value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
+            <option value="">{tk('allStatuses')}</option>
+            {Object.entries(statusLabels).filter(([key]) => key !== 'upcoming').map(([key, label]) => <option value={key} key={key}>{label}</option>)}
           </select>
         </label>
-        <label className="field"><span className="sr-only">Priority</span>
-          <select aria-label="Priority" value={filters.priority} onChange={(event) => setFilter('priority', event.target.value)}>
-            <option value="">All Priorities</option>
-            {['low', 'normal', 'high', 'urgent'].map((value) => <option value={value} key={value}>{PRIORITY_LABELS[value]}</option>)}
+        <label className="field"><span className="sr-only">{t('accountManagerAdmin.labels.priority')}</span>
+          <select aria-label={t('accountManagerAdmin.labels.priority')} value={filters.priority} onChange={(event) => setFilter('priority', event.target.value)}>
+            <option value="">{tk('allPriorities')}</option>
+            {['low', 'normal', 'high', 'urgent'].map((value) => <option value={value} key={value}>{priorityLabels[value]}</option>)}
           </select>
         </label>
         <div className="ecc-more-filters" ref={panelRef}>
-          <button type="button" className="secondary-button" onClick={() => setMoreOpen((value) => !value)}><Filter size={14} strokeWidth={2} aria-hidden="true" /> More Filters</button>
+          <button type="button" className="secondary-button" onClick={() => setMoreOpen((value) => !value)}><Filter size={14} strokeWidth={2} aria-hidden="true" /> {tk('moreFilters')}</button>
           {moreOpen ? (
-            <div className="ecc-more-filters__panel" role="dialog" aria-label="More filters">
+            <div className="ecc-more-filters__panel" role="dialog" aria-label={tk('moreFiltersDialog')}>
               <div className="ecc-more-filters__grid">
-                <label className="field"><span>Operational health</span>
+                <label className="field"><span>{tk('operationalHealth')}</span>
                   <select value={filters.health} onChange={(event) => setFilter('health', event.target.value)}>
-                    <option value="">Any</option>
-                    {Object.entries(HEALTH_LABELS).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+                    <option value="">{tk('any')}</option>
+                    {Object.entries(healthLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                   </select>
                 </label>
-                <label className="field"><span>Storage status</span>
+                <label className="field"><span>{tk('storageStatus')}</span>
                   <select value={filters.storage} onChange={(event) => setFilter('storage', event.target.value)}>
-                    <option value="">Any</option>
-                    {Object.entries(STORAGE_LABELS).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+                    <option value="">{tk('any')}</option>
+                    {Object.entries(storageLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                   </select>
                 </label>
-                <label className="field"><span>Studio status</span>
+                <label className="field"><span>{tk('studioStatus')}</span>
                   <select value={filters.studio} onChange={(event) => setFilter('studio', event.target.value)}>
-                    <option value="">Any</option><option value="requested">Requested</option><option value="not_requested">Not requested</option>
+                    <option value="">{tk('any')}</option><option value="requested">{tk('requested')}</option><option value="not_requested">{tk('notRequested')}</option>
                   </select>
                 </label>
-                <label className="field"><span>Photography status</span>
+                <label className="field"><span>{tk('photographyStatus')}</span>
                   <select value={filters.photography} onChange={(event) => setFilter('photography', event.target.value)}>
-                    <option value="">Any</option><option value="assigned">Assigned</option><option value="not_assigned">Not assigned</option>
+                    <option value="">{tk('any')}</option><option value="assigned">{tk('assignedOption')}</option><option value="not_assigned">{tk('notAssigned')}</option>
                   </select>
                 </label>
-                <label className="field"><span>Approval status</span>
+                <label className="field"><span>{tk('approvalStatus')}</span>
                   <select value={filters.approval} onChange={(event) => setFilter('approval', event.target.value)}>
-                    <option value="">Any</option><option value="approved">Approved</option><option value="pending">Pending</option>
+                    <option value="">{tk('any')}</option><option value="approved">{tk('approved')}</option><option value="pending">{tk('pending')}</option>
                   </select>
                 </label>
-                <label className="field"><span>Assigned / Unassigned</span>
+                <label className="field"><span>{tk('assignedUnassigned')}</span>
                   <select value={filters.assigned} onChange={(event) => setFilter('assigned', event.target.value)}>
-                    <option value="">Any</option><option value="assigned">Assigned</option><option value="unassigned">Unassigned</option>
+                    <option value="">{tk('any')}</option><option value="assigned">{tk('assignedOption')}</option><option value="unassigned">{t('accountManagerAdmin.eventForm.unassigned')}</option>
                   </select>
                 </label>
-                <label className="field"><span>Active / Archived</span>
+                <label className="field"><span>{tk('activeArchived')}</span>
                   <select value={filters.archived} onChange={(event) => setFilter('archived', event.target.value)}>
-                    <option value="">Any</option><option value="active">Active only</option><option value="archived">Archived only</option>
+                    <option value="">{tk('any')}</option><option value="active">{tk('activeOnly')}</option><option value="archived">{tk('archivedOnly')}</option>
                   </select>
                 </label>
                 <div />
-                <label className="field"><span>Delivery deadline from</span><input type="date" value={filters.deliveryFrom} onChange={(event) => setFilter('deliveryFrom', event.target.value)} /></label>
-                <label className="field"><span>Delivery deadline to</span><input type="date" value={filters.deliveryTo} onChange={(event) => setFilter('deliveryTo', event.target.value)} /></label>
-                <label className="field"><span>Created from</span><input type="date" value={filters.createdFrom} onChange={(event) => setFilter('createdFrom', event.target.value)} /></label>
-                <label className="field"><span>Created to</span><input type="date" value={filters.createdTo} onChange={(event) => setFilter('createdTo', event.target.value)} /></label>
-                <label className="field"><span>Last updated from</span><input type="date" value={filters.updatedFrom} onChange={(event) => setFilter('updatedFrom', event.target.value)} /></label>
-                <label className="field"><span>Last updated to</span><input type="date" value={filters.updatedTo} onChange={(event) => setFilter('updatedTo', event.target.value)} /></label>
+                <label className="field"><span>{tk('deliveryFrom')}</span><input type="date" value={filters.deliveryFrom} onChange={(event) => setFilter('deliveryFrom', event.target.value)} /></label>
+                <label className="field"><span>{tk('deliveryTo')}</span><input type="date" value={filters.deliveryTo} onChange={(event) => setFilter('deliveryTo', event.target.value)} /></label>
+                <label className="field"><span>{tk('createdFrom')}</span><input type="date" value={filters.createdFrom} onChange={(event) => setFilter('createdFrom', event.target.value)} /></label>
+                <label className="field"><span>{tk('createdTo')}</span><input type="date" value={filters.createdTo} onChange={(event) => setFilter('createdTo', event.target.value)} /></label>
+                <label className="field"><span>{tk('updatedFrom')}</span><input type="date" value={filters.updatedFrom} onChange={(event) => setFilter('updatedFrom', event.target.value)} /></label>
+                <label className="field"><span>{tk('updatedTo')}</span><input type="date" value={filters.updatedTo} onChange={(event) => setFilter('updatedTo', event.target.value)} /></label>
               </div>
               <div className="ecc-more-filters__footer">
-                <button type="button" className="text-button" onClick={onReset}>Reset all</button>
-                <button type="button" className="primary-button" onClick={() => setMoreOpen(false)}>Apply</button>
+                <button type="button" className="text-button" onClick={onReset}>{tk('resetAll')}</button>
+                <button type="button" className="primary-button" onClick={() => setMoreOpen(false)}>{tk('apply')}</button>
               </div>
             </div>
           ) : null}
         </div>
-        <button type="button" className="secondary-button" onClick={onReset}>Reset</button>
+        <button type="button" className="secondary-button" onClick={onReset}>{tk('reset')}</button>
       </div>
       {activeChips.length ? (
         <div className="ecc-toolbar__chips">
-          {activeChips.map((chip) => <span className="ecc-chip" key={chip.key}>{chip.label} <button type="button" onClick={chip.clear} aria-label={`Remove filter ${chip.label}`}><X size={12} strokeWidth={2.5} aria-hidden="true" /></button></span>)}
+          {activeChips.map((chip) => <span className="ecc-chip" key={chip.key}>{chip.label} <button type="button" onClick={chip.clear} aria-label={tk('removeFilter').replace('{{label}}', chip.label)}><X size={12} strokeWidth={2.5} aria-hidden="true" /></button></span>)}
         </div>
       ) : null}
     </section>
@@ -391,9 +436,11 @@ function FilterToolbar({ filters, setFilter, clients, team, onReset }) {
 // Quick tabs
 // ---------------------------------------------------------------------------
 function QuickTabs({ events, view, onSelect }) {
+  const { t } = useTranslation();
+  const quickTabs = useMemo(() => getQuickTabs(t), [t]);
   return (
-    <nav className="ecc-tabs" role="tablist" aria-label="Quick event views">
-      {QUICK_TABS.filter((tab) => tab.key !== 'all').map((tab) => {
+    <nav className="ecc-tabs" role="tablist" aria-label={t('accountManagerAdmin.eventsPage.quickViews')}>
+      {quickTabs.filter((tab) => tab.key !== 'all').map((tab) => {
         const count = events.filter(tab.predicate).length;
         return (
           <button key={tab.key} type="button" role="tab" aria-selected={view === tab.key} className="ecc-tab" onClick={() => onSelect(tab.key)}>
@@ -409,6 +456,7 @@ function QuickTabs({ events, view, onSelect }) {
 // Row actions menu
 // ---------------------------------------------------------------------------
 function RowActionsMenu({ event, permissions, onOpenWorkspace, onEdit, onReassign, onChangeStatus, onArchive, onRetryStorage, onViewActivity }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -420,23 +468,24 @@ function RowActionsMenu({ event, permissions, onOpenWorkspace, onEdit, onReassig
     return () => { document.removeEventListener('mousedown', onDocClick); document.removeEventListener('keydown', onKeyDown); };
   }, [open]);
   const can = (permission) => permissions.has('*') || permissions.has(permission);
+  const rk = (key) => t(`accountManagerAdmin.eventsPage.rowActions.${key}`);
   return (
     <div className="ecc-actions-menu" ref={ref}>
-      <button type="button" className="ecc-actions-menu__trigger" aria-label="Event actions" aria-haspopup="true" aria-expanded={open} onClick={(clickEvent) => { clickEvent.stopPropagation(); setOpen((value) => !value); }}>
+      <button type="button" className="ecc-actions-menu__trigger" aria-label={rk('eventActions')} aria-haspopup="true" aria-expanded={open} onClick={(clickEvent) => { clickEvent.stopPropagation(); setOpen((value) => !value); }}>
         <MoreHorizontal size={16} strokeWidth={2} aria-hidden="true" />
       </button>
       {open ? (
         <div className="ecc-actions-menu__panel" onClick={(clickEvent) => { clickEvent.stopPropagation(); setOpen(false); }}>
-          <button type="button" onClick={() => onOpenWorkspace(event)}>Open Workspace</button>
-          {can('account_manager_admin.events.update') ? <button type="button" onClick={() => onEdit(event)}>Edit Event</button> : null}
-          {can('account_manager_admin.events.assign') || can('account_manager_admin.events.reassign') ? <button type="button" onClick={() => onReassign(event)}>{event.accountManagerUserId ? 'Reassign Owner' : 'Assign Owner'}</button> : null}
-          {can('account_manager_admin.events.update') ? <button type="button" onClick={() => onChangeStatus(event)}>Change Status</button> : null}
-          <button type="button" onClick={() => onViewActivity(event)}>View Activity</button>
-          <button type="button" onClick={() => window.open(`/account-manager-admin/media?eventId=${encodeURIComponent(event.id)}`, '_self')}>Open Media Review</button>
-          <button type="button" onClick={() => window.open(`/account-manager-admin/proposals?eventId=${encodeURIComponent(event.id)}`, '_self')}>Open Proposals</button>
-          {event.oneDriveFolderUrl ? <button type="button" onClick={() => window.open(event.oneDriveFolderUrl, '_blank', 'noopener,noreferrer')}>Open OneDrive <ExternalLink size={13} strokeWidth={2} aria-hidden="true" /></button> : null}
-          {event.summary?.storageStatus === 'failed' && can('account_manager_admin.events.update') ? <button type="button" onClick={() => onRetryStorage(event)}>Retry OneDrive Sync</button> : null}
-          {can('account_manager_admin.events.archive') && !isClosed(event) ? <><div className="ecc-actions-menu__divider" /><button type="button" className="danger" onClick={() => onArchive(event)}>Archive Event</button></> : null}
+          <button type="button" onClick={() => onOpenWorkspace(event)}>{rk('openWorkspace')}</button>
+          {can('account_manager_admin.events.update') ? <button type="button" onClick={() => onEdit(event)}>{rk('editEvent')}</button> : null}
+          {can('account_manager_admin.events.assign') || can('account_manager_admin.events.reassign') ? <button type="button" onClick={() => onReassign(event)}>{event.accountManagerUserId ? rk('reassignOwner') : rk('assignOwner')}</button> : null}
+          {can('account_manager_admin.events.update') ? <button type="button" onClick={() => onChangeStatus(event)}>{rk('changeStatus')}</button> : null}
+          <button type="button" onClick={() => onViewActivity(event)}>{rk('viewActivity')}</button>
+          <button type="button" onClick={() => window.open(`/account-manager-admin/media?eventId=${encodeURIComponent(event.id)}`, '_self')}>{rk('openMediaReview')}</button>
+          <button type="button" onClick={() => window.open(`/account-manager-admin/proposals?eventId=${encodeURIComponent(event.id)}`, '_self')}>{rk('openProposals')}</button>
+          {event.oneDriveFolderUrl ? <button type="button" onClick={() => window.open(event.oneDriveFolderUrl, '_blank', 'noopener,noreferrer')}>{rk('openOneDrive')} <ExternalLink size={13} strokeWidth={2} aria-hidden="true" /></button> : null}
+          {event.summary?.storageStatus === 'failed' && can('account_manager_admin.events.update') ? <button type="button" onClick={() => onRetryStorage(event)}>{rk('retryOneDriveSync')}</button> : null}
+          {can('account_manager_admin.events.archive') && !isClosed(event) ? <><div className="ecc-actions-menu__divider" /><button type="button" className="danger" onClick={() => onArchive(event)}>{rk('archiveEvent')}</button></> : null}
         </div>
       ) : null}
     </div>
@@ -447,6 +496,14 @@ function RowActionsMenu({ event, permissions, onOpenWorkspace, onEdit, onReassig
 // Table
 // ---------------------------------------------------------------------------
 function EventTable({ events, loading, selectedId, selectedIds, onToggleSelect, onSelectRow, onOpenWorkspace, sort, dir, onSort, permissions, rowHandlers }) {
+  const { t } = useTranslation();
+  const tk = (key) => t(`accountManagerAdmin.eventsPage.table.${key}`);
+  const noDate = t('accountManagerAdmin.eventsPage.noDate');
+  const noVenue = t('accountManagerAdmin.eventsPage.noVenue');
+  const untitled = t('accountManagerAdmin.eventsPage.untitledEvent');
+  const unassigned = t('accountManagerAdmin.eventForm.unassigned');
+  const storageTooltip = getStorageTooltip(t);
+  const healthTooltip = getHealthTooltip(t);
   if (loading) {
     return (
       <div className="ecc-table-wrap">
@@ -473,24 +530,24 @@ function EventTable({ events, loading, selectedId, selectedIds, onToggleSelect, 
         <table className="ecc-table">
           <thead>
             <tr>
-              <th scope="col"><span className="sr-only">Select</span></th>
-              {sortHeader('name', 'Event')}
-              {sortHeader('date', 'Date & Venue')}
-              <th scope="col">Status</th>
-              {sortHeader('health', 'Health')}
-              {sortHeader('priority', 'Priority')}
-              <th scope="col">Owner</th>
-              {sortHeader('delivery', 'Delivery')}
-              {sortHeader('progress', 'Progress')}
-              <th scope="col">Storage</th>
-              <th scope="col"><span className="sr-only">Actions</span></th>
+              <th scope="col"><span className="sr-only">{tk('select')}</span></th>
+              {sortHeader('name', tk('event'))}
+              {sortHeader('date', tk('dateVenue'))}
+              <th scope="col">{tk('status')}</th>
+              {sortHeader('health', tk('health'))}
+              {sortHeader('priority', tk('priority'))}
+              <th scope="col">{tk('owner')}</th>
+              {sortHeader('delivery', tk('delivery'))}
+              {sortHeader('progress', tk('progress'))}
+              <th scope="col">{tk('storage')}</th>
+              <th scope="col"><span className="sr-only">{tk('actions')}</span></th>
             </tr>
           </thead>
           <tbody>
             {events.map((event) => {
-              const delivery = deliveryInfo(event);
+              const delivery = deliveryInfo(event, t);
               const progress = event.summary?.progress || { completed: 0, total: 6, percent: 0, steps: [] };
-              const progressTooltip = progress.steps.map((step) => `${step.label}: ${step.done ? 'Done' : 'Pending'}`).join('\n');
+              const progressTooltip = progress.steps.map((step) => `${step.label}: ${step.done ? t('accountManagerAdmin.eventsPage.detail.completed') : t('accountManagerAdmin.eventsPage.detail.notStarted')}`).join('\n');
               const selected = String(event.id) === String(selectedId);
               return (
                 <tr
@@ -503,23 +560,23 @@ function EventTable({ events, loading, selectedId, selectedIds, onToggleSelect, 
                   aria-selected={selected}
                 >
                   <td onClick={(clickEvent) => clickEvent.stopPropagation()}>
-                    <input type="checkbox" className="ecc-checkbox" checked={selectedIds.has(String(event.id))} onChange={() => onToggleSelect(event.id)} aria-label={`Select ${event.name}`} />
+                    <input type="checkbox" className="ecc-checkbox" checked={selectedIds.has(String(event.id))} onChange={() => onToggleSelect(event.id)} aria-label={tk('selectRow').replace('{{name}}', event.name)} />
                   </td>
                   <td>
                     <div className="ecc-cell-event">
                       <span className="ecc-cell-event__code">{event.eventCode}</span>
-                      <span className="ecc-cell-event__name">{event.name || 'Untitled event'}</span>
+                      <span className="ecc-cell-event__name">{event.name || untitled}</span>
                       <span className="ecc-cell-event__client">{event.clientName}</span>
                     </div>
                   </td>
                   <td>
                     <div className="ecc-cell-when">
-                      <span className="ecc-cell-when__date">{formatEventDate(event)}</span>
-                      <span className="ecc-cell-when__venue"><MapPin size={11} strokeWidth={2} aria-hidden="true" />{event.venue || 'No venue'}</span>
+                      <span className="ecc-cell-when__date">{formatEventDate(event, noDate)}</span>
+                      <span className="ecc-cell-when__venue"><MapPin size={11} strokeWidth={2} aria-hidden="true" />{event.venue || noVenue}</span>
                     </div>
                   </td>
                   <td><EventBadge kind="status" value={code(event.status)} /></td>
-                  <td><EventBadge kind="health" value={event.summary?.health || 'healthy'} tooltip={HEALTH_TOOLTIP[event.summary?.health]} /></td>
+                  <td><EventBadge kind="health" value={event.summary?.health || 'healthy'} tooltip={healthTooltip[event.summary?.health]} /></td>
                   <td><EventBadge kind="priority" value={code(event.priority) || 'normal'} /></td>
                   <td>
                     {event.accountManagerUserId ? (
@@ -529,7 +586,7 @@ function EventTable({ events, loading, selectedId, selectedIds, onToggleSelect, 
                       </div>
                     ) : (
                       <button type="button" className="ecc-assign-owner-btn" onClick={(clickEvent) => { clickEvent.stopPropagation(); rowHandlers.onReassign(event); }}>
-                        <UserPlus size={12} strokeWidth={2.4} aria-hidden="true" /> Assign Owner
+                        <UserPlus size={12} strokeWidth={2.4} aria-hidden="true" /> {t('accountManagerAdmin.eventsPage.rowActions.assignOwner')}
                       </button>
                     )}
                   </td>
@@ -541,14 +598,14 @@ function EventTable({ events, loading, selectedId, selectedIds, onToggleSelect, 
                   <td>
                     <div className="ecc-progress" title={progressTooltip}>
                       <div className="ecc-progress__track"><div className="ecc-progress__fill" style={{ width: `${progress.percent}%` }} /></div>
-                      <span className="ecc-progress__label">{progress.completed} of {progress.total} steps</span>
+                      <span className="ecc-progress__label">{tk('progressLabel').replace('{{completed}}', progress.completed).replace('{{total}}', progress.total)}</span>
                     </div>
                   </td>
                   <td>
                     <div className="ecc-cell-storage">
-                      <EventBadge kind="storage" value={event.summary?.storageStatus || 'queued'} tooltip={STORAGE_TOOLTIP[event.summary?.storageStatus]} />
+                      <EventBadge kind="storage" value={event.summary?.storageStatus || 'queued'} tooltip={storageTooltip[event.summary?.storageStatus]} />
                       {event.summary?.storageStatus === 'failed' ? (
-                        <button type="button" className="ecc-storage-retry" title="Retry OneDrive sync" aria-label="Retry OneDrive sync" onClick={(clickEvent) => { clickEvent.stopPropagation(); rowHandlers.onRetryStorage(event); }}>
+                        <button type="button" className="ecc-storage-retry" title={tk('retryOneDriveSyncTitle')} aria-label={tk('retryOneDriveSyncTitle')} onClick={(clickEvent) => { clickEvent.stopPropagation(); rowHandlers.onRetryStorage(event); }}>
                           <RefreshCw size={14} strokeWidth={2.2} aria-hidden="true" />
                         </button>
                       ) : null}
@@ -565,7 +622,7 @@ function EventTable({ events, loading, selectedId, selectedIds, onToggleSelect, 
       </div>
       <div className="ecc-card-list">
         {events.map((event) => {
-          const delivery = deliveryInfo(event);
+          const delivery = deliveryInfo(event, t);
           return (
             <article className="ecc-event-card" key={event.id} onClick={() => onOpenWorkspace(event)}>
               <div className="ecc-event-card__top">
@@ -582,10 +639,10 @@ function EventTable({ events, loading, selectedId, selectedIds, onToggleSelect, 
                 <EventBadge kind="priority" value={code(event.priority) || 'normal'} />
               </div>
               <div className="ecc-event-card__meta">
-                <span>{formatEventDate(event)}</span>
-                <span>{event.venue || 'No venue'}</span>
+                <span>{formatEventDate(event, noDate)}</span>
+                <span>{event.venue || noVenue}</span>
                 <span className={`ecc-delivery-text ecc-delivery-text--${delivery.tone}`}>{delivery.text}</span>
-                <span>{event.accountManagerName || 'Unassigned'}</span>
+                <span>{event.accountManagerName || unassigned}</span>
               </div>
             </article>
           );
@@ -602,6 +659,8 @@ function EventTable({ events, loading, selectedId, selectedIds, onToggleSelect, 
 const DETAIL_TABS = ['overview', 'workflow', 'deliverables', 'storage', 'activity'];
 
 function EventDetailPanel({ eventId, listEvent, team = [], onOpenWorkspace, onEdit, onReassign, onArchive, permissions, onCloseMobile, fullPage = false }) {
+  const { t } = useTranslation();
+  const dk = (key) => t(`accountManagerAdmin.eventsPage.detail.${key}`);
   const [tab, setTab] = useState('overview');
   useEffect(() => setTab('overview'), [eventId]);
   const workspace = useAdminResource(() => (eventId ? accountManagerAdminApi.event(eventId) : Promise.resolve(null)), `event-workspace-${eventId || 'none'}`);
@@ -611,8 +670,8 @@ function EventDetailPanel({ eventId, listEvent, team = [], onOpenWorkspace, onEd
     return (
       <div className="ecc-detail-empty">
         <Calendar size={40} strokeWidth={1.5} aria-hidden="true" />
-        <strong>Select an event</strong>
-        <p>Choose an event from the list to view its details and workflow.</p>
+        <strong>{dk('selectEvent')}</strong>
+        <p>{dk('selectEventBody')}</p>
       </div>
     );
   }
@@ -630,18 +689,20 @@ function EventDetailPanel({ eventId, listEvent, team = [], onOpenWorkspace, onEd
   if (workspace.error) {
     return (
       <div className="ecc-error-card">
-        <strong>Unable to load this event</strong>
+        <strong>{dk('unableToLoadEvent')}</strong>
         <p>{workspace.error}</p>
-        <button type="button" className="secondary-button" onClick={workspace.retry}>Retry</button>
+        <button type="button" className="secondary-button" onClick={workspace.retry}>{t('accountManagerAdmin.actions.retry')}</button>
       </div>
     );
   }
 
   const event = { ...listEvent, ...(workspace.data?.event || {}) };
   const can = (permission) => permissions.has('*') || permissions.has(permission);
+  const priorityLabels = getPriorityLabels(t);
+  const healthTooltip = getHealthTooltip(t);
 
   async function handleRetryStorage() {
-    await retryStorage.run(() => accountManagerAdminApi.retryEventOneDrive(event.id), 'OneDrive retry started.');
+    await retryStorage.run(() => accountManagerAdminApi.retryEventOneDrive(event.id), t('accountManagerAdmin.eventsPage.oneDriveRetryStarted'));
     workspace.retry();
   }
 
@@ -651,29 +712,29 @@ function EventDetailPanel({ eventId, listEvent, team = [], onOpenWorkspace, onEd
         <div className="ecc-detail__header-top">
           <div>
             <div className="ecc-detail__code">{event.eventCode}</div>
-            <h3 className="ecc-detail__title">{event.name || 'Untitled event'}</h3>
+            <h3 className="ecc-detail__title">{event.name || t('accountManagerAdmin.eventsPage.untitledEvent')}</h3>
             <div className="ecc-detail__client">{event.clientName}</div>
           </div>
           <div className="ecc-detail__actions">
-            {!fullPage ? <button type="button" className="icon-button" aria-label="Close" onClick={onCloseMobile}><X size={18} strokeWidth={2} aria-hidden="true" /></button> : null}
+            {!fullPage ? <button type="button" className="icon-button" aria-label={t('accountManagerAdmin.eventForm.close')} onClick={onCloseMobile}><X size={18} strokeWidth={2} aria-hidden="true" /></button> : null}
           </div>
         </div>
         <div className="ecc-detail__badges">
           <EventBadge kind="status" value={code(event.status)} />
-          <EventBadge kind="health" value={event.summary?.health || 'healthy'} tooltip={HEALTH_TOOLTIP[event.summary?.health]} />
+          <EventBadge kind="health" value={event.summary?.health || 'healthy'} tooltip={healthTooltip[event.summary?.health]} />
           <EventBadge kind="priority" value={code(event.priority) || 'normal'} />
         </div>
         <div className="ecc-detail__actions">
-          {!fullPage ? <button type="button" className="primary-button" onClick={() => onOpenWorkspace(event)}>Open Workspace</button> : null}
-          {can('account_manager_admin.events.update') ? <button type="button" className="secondary-button" onClick={() => onEdit(event)}>Edit Event</button> : null}
-          {can('account_manager_admin.events.assign') || can('account_manager_admin.events.reassign') ? <button type="button" className="secondary-button" onClick={() => onReassign(event)}>{event.accountManagerUserId ? 'Reassign' : 'Assign Owner'}</button> : null}
+          {!fullPage ? <button type="button" className="primary-button" onClick={() => onOpenWorkspace(event)}>{t('accountManagerAdmin.eventsPage.rowActions.openWorkspace')}</button> : null}
+          {can('account_manager_admin.events.update') ? <button type="button" className="secondary-button" onClick={() => onEdit(event)}>{t('accountManagerAdmin.eventsPage.rowActions.editEvent')}</button> : null}
+          {can('account_manager_admin.events.assign') || can('account_manager_admin.events.reassign') ? <button type="button" className="secondary-button" onClick={() => onReassign(event)}>{event.accountManagerUserId ? t('accountManagerAdmin.actions.reassign') : t('accountManagerAdmin.eventsPage.rowActions.assignOwner')}</button> : null}
         </div>
       </div>
 
       <nav className="ecc-detail__tabs" role="tablist">
         {DETAIL_TABS.map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className="ecc-detail__tab" onClick={() => setTab(key)}>
-            {key.charAt(0).toUpperCase() + key.slice(1)}
+            {dk(`tabs.${key}`)}
           </button>
         ))}
       </nav>
@@ -682,19 +743,19 @@ function EventDetailPanel({ eventId, listEvent, team = [], onOpenWorkspace, onEd
         {tab === 'overview' ? (
           <>
             <div className="ecc-overview-grid">
-              <div className="ecc-field"><span>Client</span><strong>{event.clientName || '—'}</strong></div>
-              <div className="ecc-field"><span>Account Manager</span><strong>{event.accountManagerName || 'Unassigned'}</strong></div>
-              <div className="ecc-field"><span>Event date &amp; time</span><strong>{formatEventDate(event)}</strong></div>
-              <div className="ecc-field"><span>Venue / location</span><strong>{event.venue || 'No venue'}{event.city ? `, ${event.city}` : ''}</strong></div>
-              <div className="ecc-field"><span>Delivery deadline</span><strong>{event.deliveryDeadline ? formatShortDate(event.deliveryDeadline) : 'No deadline'}</strong></div>
-              <div className="ecc-field"><span>Priority</span><strong>{PRIORITY_LABELS[code(event.priority)] || 'Normal'}</strong></div>
-              <div className="ecc-field"><span>Created by</span><strong>{team.find((member) => String(member.id) === String(event.createdBy))?.name || event.createdBy || '—'}</strong></div>
-              <div className="ecc-field"><span>Last updated</span><strong>{formatDateTime(event.updatedAt)}</strong></div>
+              <div className="ecc-field"><span>{dk('client')}</span><strong>{event.clientName || '—'}</strong></div>
+              <div className="ecc-field"><span>{dk('accountManager')}</span><strong>{event.accountManagerName || t('accountManagerAdmin.eventForm.unassigned')}</strong></div>
+              <div className="ecc-field"><span>{dk('eventDateTime')}</span><strong>{formatEventDate(event, t('accountManagerAdmin.eventsPage.noDate'))}</strong></div>
+              <div className="ecc-field"><span>{dk('venueLocation')}</span><strong>{event.venue || t('accountManagerAdmin.eventsPage.noVenue')}{event.city ? `, ${event.city}` : ''}</strong></div>
+              <div className="ecc-field"><span>{dk('deliveryDeadline')}</span><strong>{event.deliveryDeadline ? formatShortDate(event.deliveryDeadline) : t('accountManagerAdmin.eventsPage.delivery.noDeadline')}</strong></div>
+              <div className="ecc-field"><span>{dk('priority')}</span><strong>{priorityLabels[code(event.priority)] || priorityLabels.normal}</strong></div>
+              <div className="ecc-field"><span>{dk('createdBy')}</span><strong>{team.find((member) => String(member.id) === String(event.createdBy))?.name || event.createdBy || '—'}</strong></div>
+              <div className="ecc-field"><span>{dk('lastUpdated')}</span><strong>{formatDateTime(event.updatedAt)}</strong></div>
             </div>
             <div className="ecc-field--wide" style={{ display: 'grid', gap: 6 }}>
-              <span style={{ fontSize: '.72rem', fontWeight: 700, color: 'var(--admin-muted)', textTransform: 'uppercase' }}>Event brief</span>
-              <div className="ecc-brief-box"><p>{event.description || 'No event brief has been added.'}</p></div>
-              {can('account_manager_admin.events.update') ? <button type="button" className="text-button" onClick={() => onEdit(event)}>{event.description ? 'Edit Brief' : 'Add Brief'}</button> : null}
+              <span style={{ fontSize: '.72rem', fontWeight: 700, color: 'var(--admin-muted)', textTransform: 'uppercase' }}>{dk('eventBrief')}</span>
+              <div className="ecc-brief-box"><p>{event.description || dk('noBrief')}</p></div>
+              {can('account_manager_admin.events.update') ? <button type="button" className="text-button" onClick={() => onEdit(event)}>{event.description ? dk('editBrief') : dk('addBrief')}</button> : null}
             </div>
           </>
         ) : null}
@@ -709,38 +770,38 @@ function EventDetailPanel({ eventId, listEvent, team = [], onOpenWorkspace, onEd
                     <span className="ecc-timeline-item__title">{step.label}</span>
                     <EventBadge kind="status" value={step.done ? 'completed' : 'draft'} />
                   </div>
-                  <span className="ecc-timeline-item__meta">{step.done ? 'Completed' : 'Not started yet'}</span>
+                  <span className="ecc-timeline-item__meta">{step.done ? dk('completed') : dk('notStarted')}</span>
                 </div>
               );
             })}
-            {!event.summary ? <p className="admin-panel-empty">Workflow data is still loading.</p> : null}
+            {!event.summary ? <p className="admin-panel-empty">{dk('workflowLoading')}</p> : null}
           </div>
         ) : null}
 
         {tab === 'deliverables' ? (
           <div className="ecc-counter-grid">
-            <div className="ecc-counter-card"><strong>{workspace.data?.studioRequests?.length ?? event.summary?.counts?.studioRequests ?? 0}</strong><span>Studio Requests</span></div>
-            <div className="ecc-counter-card"><strong>{workspace.data?.photographerTasks?.length ?? event.summary?.counts?.photographerTasks ?? 0}</strong><span>Photographer Tasks</span></div>
-            <div className="ecc-counter-card"><strong>{workspace.data?.media?.length ?? event.summary?.counts?.media ?? 0}</strong><span>Submitted Media</span></div>
-            <div className="ecc-counter-card"><strong>{(workspace.data?.packages || []).filter((item) => String(item.status).includes('review')).length}</strong><span>Pending Reviews</span></div>
-            <div className="ecc-counter-card"><strong>{(workspace.data?.feedback || []).filter((item) => item.feedbackType === 'changes_requested' || item.decision === 'changes_requested').length}</strong><span>Change Requests</span></div>
-            <div className="ecc-counter-card"><strong>{(workspace.data?.feedback || []).filter((item) => item.feedbackType === 'approved' || item.decision === 'approved').length}</strong><span>Approved Media</span></div>
-            <div className="ecc-counter-card"><strong>{(workspace.data?.packages || []).filter((item) => item.status === 'published').length}</strong><span>Published Packages</span></div>
-            <div className="ecc-counter-card"><strong>{workspace.data?.proposals?.length ?? event.summary?.counts?.proposals ?? 0}</strong><span>Proposals</span></div>
+            <div className="ecc-counter-card"><strong>{workspace.data?.studioRequests?.length ?? event.summary?.counts?.studioRequests ?? 0}</strong><span>{dk('studioRequests')}</span></div>
+            <div className="ecc-counter-card"><strong>{workspace.data?.photographerTasks?.length ?? event.summary?.counts?.photographerTasks ?? 0}</strong><span>{dk('photographerTasks')}</span></div>
+            <div className="ecc-counter-card"><strong>{workspace.data?.media?.length ?? event.summary?.counts?.media ?? 0}</strong><span>{dk('submittedMedia')}</span></div>
+            <div className="ecc-counter-card"><strong>{(workspace.data?.packages || []).filter((item) => String(item.status).includes('review')).length}</strong><span>{dk('pendingReviews')}</span></div>
+            <div className="ecc-counter-card"><strong>{(workspace.data?.feedback || []).filter((item) => item.feedbackType === 'changes_requested' || item.decision === 'changes_requested').length}</strong><span>{dk('changeRequests')}</span></div>
+            <div className="ecc-counter-card"><strong>{(workspace.data?.feedback || []).filter((item) => item.feedbackType === 'approved' || item.decision === 'approved').length}</strong><span>{dk('approvedMedia')}</span></div>
+            <div className="ecc-counter-card"><strong>{(workspace.data?.packages || []).filter((item) => item.status === 'published').length}</strong><span>{dk('publishedPackages')}</span></div>
+            <div className="ecc-counter-card"><strong>{workspace.data?.proposals?.length ?? event.summary?.counts?.proposals ?? 0}</strong><span>{dk('proposals')}</span></div>
           </div>
         ) : null}
 
         {tab === 'storage' ? (
           <div className="ecc-overview-grid">
-            <div className="ecc-field"><span>OneDrive status</span><strong><EventBadge kind="storage" value={event.summary?.storageStatus || 'queued'} /></strong></div>
-            <div className="ecc-field"><span>Last provisioned</span><strong>{formatDateTime(event.oneDriveFolderProvisionedAt)}</strong></div>
-            <div className="ecc-field ecc-field--wide"><span>Folder path</span><strong style={{ overflowWrap: 'anywhere' }}>{event.oneDriveFolderPath || 'Not created yet.'}</strong></div>
-            <div className="ecc-field"><span>Total media files</span><strong>{event.summary?.counts?.media ?? 0}</strong></div>
-            <div className="ecc-field"><span>Failed uploads</span><strong>{event.summary?.counts?.failedMedia ?? 0}</strong></div>
-            {event.oneDriveError ? <div className="ecc-field ecc-field--wide"><span>Last error</span><strong style={{ color: 'var(--admin-red)' }}>{event.oneDriveError}</strong></div> : null}
+            <div className="ecc-field"><span>{dk('oneDriveStatus')}</span><strong><EventBadge kind="storage" value={event.summary?.storageStatus || 'queued'} /></strong></div>
+            <div className="ecc-field"><span>{dk('lastProvisioned')}</span><strong>{formatDateTime(event.oneDriveFolderProvisionedAt)}</strong></div>
+            <div className="ecc-field ecc-field--wide"><span>{dk('folderPath')}</span><strong style={{ overflowWrap: 'anywhere' }}>{event.oneDriveFolderPath || dk('notCreatedYet')}</strong></div>
+            <div className="ecc-field"><span>{dk('totalMediaFiles')}</span><strong>{event.summary?.counts?.media ?? 0}</strong></div>
+            <div className="ecc-field"><span>{dk('failedUploads')}</span><strong>{event.summary?.counts?.failedMedia ?? 0}</strong></div>
+            {event.oneDriveError ? <div className="ecc-field ecc-field--wide"><span>{dk('lastError')}</span><strong style={{ color: 'var(--admin-red)' }}>{event.oneDriveError}</strong></div> : null}
             <div className="ecc-field--wide" style={{ display: 'flex', gap: 8 }}>
-              {event.oneDriveFolderUrl ? <a className="secondary-button" href={event.oneDriveFolderUrl} target="_blank" rel="noreferrer">Open OneDrive</a> : null}
-              {event.summary?.storageStatus === 'failed' && can('account_manager_admin.events.update') ? <button type="button" className="primary-button" disabled={retryStorage.pending} onClick={handleRetryStorage}>{retryStorage.pending ? 'Retrying…' : 'Retry Sync'}</button> : null}
+              {event.oneDriveFolderUrl ? <a className="secondary-button" href={event.oneDriveFolderUrl} target="_blank" rel="noreferrer">{dk('openOneDriveLink')}</a> : null}
+              {event.summary?.storageStatus === 'failed' && can('account_manager_admin.events.update') ? <button type="button" className="primary-button" disabled={retryStorage.pending} onClick={handleRetryStorage}>{retryStorage.pending ? dk('retrying') : dk('retrySync')}</button> : null}
             </div>
             {retryStorage.error ? <p className="message--warning" role="status">{retryStorage.error}</p> : null}
           </div>
@@ -754,11 +815,11 @@ function EventDetailPanel({ eventId, listEvent, team = [], onOpenWorkspace, onEd
                 <div className="ecc-activity-item__body">
                   <span className="ecc-activity-item__line"><strong>{entry.actorName}</strong> {entry.detail || entry.action}</span>
                   <span className="ecc-activity-item__meta">{formatDateTime(entry.occurredAt)}</span>
-                  {entry.reason ? <span className="ecc-activity-item__change">Reason: {entry.reason}</span> : null}
+                  {entry.reason ? <span className="ecc-activity-item__change">{dk('reasonPrefix').replace('{{reason}}', entry.reason)}</span> : null}
                   {(entry.previousValue || entry.newValue) ? <span className="ecc-activity-item__change">{entry.previousValue || '—'} → {entry.newValue || '—'}</span> : null}
                 </div>
               </div>
-            )) : <p className="admin-panel-empty">No activity recorded yet.</p>}
+            )) : <p className="admin-panel-empty">{dk('noActivity')}</p>}
           </div>
         ) : null}
       </div>
@@ -770,15 +831,16 @@ function EventDetailPanel({ eventId, listEvent, team = [], onOpenWorkspace, onEd
 // Bulk action bar
 // ---------------------------------------------------------------------------
 function BulkActionBar({ count, onAssign, onPriority, onExport, onArchive, onClear, canArchive }) {
+  const { t } = useTranslation();
   return (
     <div className="ecc-bulk-bar">
-      <span>{count} event{count === 1 ? '' : 's'} selected</span>
+      <span>{t('accountManagerAdmin.eventsPage.bulk.selected', { count })}</span>
       <div className="ecc-bulk-bar__actions">
-        <button type="button" className="secondary-button" onClick={onAssign}>Assign Owner</button>
-        <button type="button" className="secondary-button" onClick={onPriority}>Change Priority</button>
-        <button type="button" className="secondary-button" onClick={onExport}>Export</button>
-        {canArchive ? <button type="button" className="secondary-button danger" onClick={onArchive}>Archive</button> : null}
-        <button type="button" className="text-button" onClick={onClear}>Clear Selection</button>
+        <button type="button" className="secondary-button" onClick={onAssign}>{t('accountManagerAdmin.eventsPage.bulk.assignOwner')}</button>
+        <button type="button" className="secondary-button" onClick={onPriority}>{t('accountManagerAdmin.eventsPage.bulk.changePriority')}</button>
+        <button type="button" className="secondary-button" onClick={onExport}>{t('accountManagerAdmin.eventsPage.bulk.export')}</button>
+        {canArchive ? <button type="button" className="secondary-button danger" onClick={onArchive}>{t('accountManagerAdmin.eventsPage.bulk.archive')}</button> : null}
+        <button type="button" className="text-button" onClick={onClear}>{t('accountManagerAdmin.eventsPage.bulk.clearSelection')}</button>
       </div>
     </div>
   );
@@ -788,6 +850,7 @@ function BulkActionBar({ count, onAssign, onPriority, onExport, onArchive, onCle
 // Main page
 // ---------------------------------------------------------------------------
 export function AccountManagerAdminEventsPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
   const permissions = useMemo(() => new Set(user?.permissions || []), [user]);
@@ -870,16 +933,16 @@ export function AccountManagerAdminEventsPage() {
   function openWorkspace(event) { navigate(`/account-manager-admin/events/${event.id}`); }
 
   async function archiveOne(event) {
-    if (!window.confirm(`Archive ${event.name}? This ends its Account Manager assignment.`)) return;
-    await rowAction.run(() => accountManagerAdminApi.archiveEvent(event.id, {}), 'Event archived.');
+    if (!window.confirm(t('accountManagerAdmin.eventsPage.archiveConfirm', { name: event.name }))) return;
+    await rowAction.run(() => accountManagerAdminApi.archiveEvent(event.id, {}), t('accountManagerAdmin.eventsPage.eventArchived'));
     refreshAll();
   }
   async function retryStorage(event) {
-    await rowAction.run(() => accountManagerAdminApi.retryEventOneDrive(event.id), 'OneDrive retry started.');
+    await rowAction.run(() => accountManagerAdminApi.retryEventOneDrive(event.id), t('accountManagerAdmin.eventsPage.oneDriveRetryStarted'));
     refreshAll();
   }
   async function changeStatus(event, status) {
-    await rowAction.run(() => accountManagerAdminApi.updateEvent(event.id, { status }), 'Status updated.');
+    await rowAction.run(() => accountManagerAdminApi.updateEvent(event.id, { status }), t('accountManagerAdmin.eventsPage.statusUpdated'));
     setStatusPromptEvent(null);
     refreshAll();
   }
@@ -902,18 +965,18 @@ export function AccountManagerAdminEventsPage() {
     await bulkAction.run(() => Promise.all(ids.map((id) => {
       const target = events.find((event) => String(event.id) === id);
       return accountManagerAdminApi.assignEvent(id, { accountManagerId, reason }, Boolean(target?.accountManagerUserId));
-    })), `Assigned ${ids.length} event(s).`);
+    })), t('accountManagerAdmin.eventsPage.assignedCount', { count: ids.length }));
     setBulkPopover(null); setSelectedIds(new Set()); refreshAll();
   }
   async function bulkPriority(priority) {
     const ids = [...selectedIds];
-    await bulkAction.run(() => Promise.all(ids.map((id) => accountManagerAdminApi.updateEvent(id, { priority }))), `Updated priority for ${ids.length} event(s).`);
+    await bulkAction.run(() => Promise.all(ids.map((id) => accountManagerAdminApi.updateEvent(id, { priority }))), t('accountManagerAdmin.eventsPage.priorityUpdatedCount', { count: ids.length }));
     setBulkPopover(null); setSelectedIds(new Set()); refreshAll();
   }
   async function bulkArchive() {
     const ids = [...selectedIds];
-    if (!window.confirm(`Archive ${ids.length} selected event(s)?`)) return;
-    await bulkAction.run(() => Promise.all(ids.map((id) => accountManagerAdminApi.archiveEvent(id, {}))), `Archived ${ids.length} event(s).`);
+    if (!window.confirm(t('accountManagerAdmin.eventsPage.archiveSelectedConfirm', { count: ids.length }))) return;
+    await bulkAction.run(() => Promise.all(ids.map((id) => accountManagerAdminApi.archiveEvent(id, {}))), t('accountManagerAdmin.eventsPage.archivedCount', { count: ids.length }));
     setSelectedIds(new Set()); refreshAll();
   }
 
@@ -921,9 +984,9 @@ export function AccountManagerAdminEventsPage() {
     return (
       <section className="ecc portal-page account-manager-admin-page">
         <div className="ecc-error-card">
-          <strong>Unable to load events</strong>
+          <strong>{t('accountManagerAdmin.eventsPage.unableToLoad')}</strong>
           <p>{resource.error}</p>
-          <button type="button" className="secondary-button" onClick={refreshAll}>Retry</button>
+          <button type="button" className="secondary-button" onClick={refreshAll}>{t('accountManagerAdmin.actions.retry')}</button>
         </div>
       </section>
     );
@@ -933,14 +996,14 @@ export function AccountManagerAdminEventsPage() {
     <section className="ecc portal-page account-manager-admin-page">
       <header className="ecc-header">
         <div className="ecc-header__title">
-          <p className="eyebrow">Account Manager Admin</p>
-          <h2>All Events</h2>
-          <p className="ecc-subtitle">Monitor event ownership, deadlines, production workflows, media delivery and operational health.</p>
+          <p className="eyebrow">{t('accountManagerAdmin.eventsPage.eyebrow')}</p>
+          <h2>{t('accountManagerAdmin.eventsPage.title')}</h2>
+          <p className="ecc-subtitle">{t('accountManagerAdmin.eventsPage.subtitle')}</p>
         </div>
         <div className="ecc-header__actions">
-          {canCreate ? <button type="button" className="primary-button" onClick={() => setCreateOpen(true)}><Plus size={16} strokeWidth={2.4} aria-hidden="true" /> Create Event</button> : null}
-          <button type="button" className="icon-button" aria-label="Refresh" title="Refresh" onClick={refreshAll} disabled={resource.loading}><RefreshCw size={16} strokeWidth={1.9} className={resource.loading ? 'is-spinning' : ''} aria-hidden="true" /></button>
-          <button type="button" className="secondary-button" onClick={() => exportEventsCsv(sortedEvents)}><Download size={16} strokeWidth={2} aria-hidden="true" /> Export</button>
+          {canCreate ? <button type="button" className="primary-button" onClick={() => setCreateOpen(true)}><Plus size={16} strokeWidth={2.4} aria-hidden="true" /> {t('accountManagerAdmin.eventsPage.createEvent')}</button> : null}
+          <button type="button" className="icon-button" aria-label={t('accountManagerAdmin.eventsPage.refresh')} title={t('accountManagerAdmin.eventsPage.refresh')} onClick={refreshAll} disabled={resource.loading}><RefreshCw size={16} strokeWidth={1.9} className={resource.loading ? 'is-spinning' : ''} aria-hidden="true" /></button>
+          <button type="button" className="secondary-button" onClick={() => exportEventsCsv(sortedEvents, t)}><Download size={16} strokeWidth={2} aria-hidden="true" /> {t('accountManagerAdmin.eventsPage.export')}</button>
         </div>
       </header>
 
@@ -956,7 +1019,7 @@ export function AccountManagerAdminEventsPage() {
           canArchive={canArchiveBulk}
           onAssign={() => setBulkPopover('assign')}
           onPriority={() => setBulkPopover('priority')}
-          onExport={() => exportEventsCsv(events.filter((event) => selectedIds.has(String(event.id))))}
+          onExport={() => exportEventsCsv(events.filter((event) => selectedIds.has(String(event.id))), t)}
           onArchive={bulkArchive}
           onClear={() => setSelectedIds(new Set())}
         />
@@ -975,15 +1038,15 @@ export function AccountManagerAdminEventsPage() {
 
       {!resource.loading && !events.length ? (
         <div className="ecc-empty-card">
-          <strong>No events yet</strong>
-          <p>Create the first event for this department to start tracking it here.</p>
-          {canCreate ? <button type="button" className="primary-button" onClick={() => setCreateOpen(true)}>+ Create Event</button> : null}
+          <strong>{t('accountManagerAdmin.eventsPage.noEventsTitle')}</strong>
+          <p>{t('accountManagerAdmin.eventsPage.noEventsBody')}</p>
+          {canCreate ? <button type="button" className="primary-button" onClick={() => setCreateOpen(true)}>{t('accountManagerAdmin.eventsPage.createEventCta')}</button> : null}
         </div>
       ) : !resource.loading && !pagedEvents.length ? (
         <div className="ecc-empty-card">
-          <strong>No events match these filters</strong>
-          <p>Try adjusting or resetting your search and filters.</p>
-          <button type="button" className="secondary-button" onClick={resetFilters}>Reset filters</button>
+          <strong>{t('accountManagerAdmin.eventsPage.noMatchTitle')}</strong>
+          <p>{t('accountManagerAdmin.eventsPage.noMatchBody')}</p>
+          <button type="button" className="secondary-button" onClick={resetFilters}>{t('accountManagerAdmin.eventsPage.resetFilters')}</button>
         </div>
       ) : (
         <div className="ecc-workspace">
@@ -1003,18 +1066,18 @@ export function AccountManagerAdminEventsPage() {
               rowHandlers={rowHandlers}
             />
             <div className="ecc-pagination">
-              <span className="ecc-pagination__summary">Showing {total ? (page - 1) * filters.pageSize + 1 : 0}–{Math.min(page * filters.pageSize, total)} of {total} events</span>
+              <span className="ecc-pagination__summary">{t('accountManagerAdmin.eventsPage.paginationSummary', { from: total ? (page - 1) * filters.pageSize + 1 : 0, to: Math.min(page * filters.pageSize, total), total })}</span>
               <div className="ecc-pagination__size">
-                <label>Rows per page: <select value={filters.pageSize} onChange={(event) => setFilter('pageSize', Number(event.target.value))}>
+                <label>{t('accountManagerAdmin.eventsPage.rowsPerPage')} <select value={filters.pageSize} onChange={(event) => setFilter('pageSize', Number(event.target.value))}>
                   {[25, 50, 100].map((size) => <option value={size} key={size}>{size}</option>)}
                 </select></label>
               </div>
               <div className="ecc-pagination__controls">
-                <button type="button" disabled={page <= 1} onClick={() => setFilter('page', page - 1)} aria-label="Previous page"><ChevronLeft size={16} strokeWidth={2} aria-hidden="true" /></button>
+                <button type="button" disabled={page <= 1} onClick={() => setFilter('page', page - 1)} aria-label={t('accountManagerAdmin.eventsPage.prevPage')}><ChevronLeft size={16} strokeWidth={2} aria-hidden="true" /></button>
                 {Array.from({ length: pages }).slice(0, 7).map((_, index) => (
                   <button type="button" key={index} aria-current={page === index + 1} onClick={() => setFilter('page', index + 1)}>{index + 1}</button>
                 ))}
-                <button type="button" disabled={page >= pages} onClick={() => setFilter('page', page + 1)} aria-label="Next page"><ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></button>
+                <button type="button" disabled={page >= pages} onClick={() => setFilter('page', page + 1)} aria-label={t('accountManagerAdmin.eventsPage.nextPage')}><ChevronRight size={16} strokeWidth={2} aria-hidden="true" /></button>
               </div>
             </div>
           </div>
@@ -1043,13 +1106,13 @@ export function AccountManagerAdminEventsPage() {
       {reassigningEvent ? <ReassignEventModal event={reassigningEvent} team={team} events={events} onClose={() => setReassigningEvent(null)} onCompleted={() => { setReassigningEvent(null); refreshAll(); }} /> : null}
       {statusPromptEvent ? (
         <div className="admin-drawer-backdrop" role="presentation" onClick={() => setStatusPromptEvent(null)}>
-          <aside className="admin-management-drawer" style={{ width: 'min(420px, 92vw)' }} role="dialog" aria-modal="true" aria-label="Change Status" onClick={(event) => event.stopPropagation()}>
-            <header><div><p className="eyebrow">{statusPromptEvent.eventCode}</p><h3>Change Status</h3></div><button type="button" className="icon-button" aria-label="Close" onClick={() => setStatusPromptEvent(null)}><X size={18} strokeWidth={2} aria-hidden="true" /></button></header>
+          <aside className="admin-management-drawer" style={{ width: 'min(420px, 92vw)' }} role="dialog" aria-modal="true" aria-label={t('accountManagerAdmin.eventsPage.changeStatusTitle')} onClick={(event) => event.stopPropagation()}>
+            <header><div><p className="eyebrow">{statusPromptEvent.eventCode}</p><h3>{t('accountManagerAdmin.eventsPage.changeStatusTitle')}</h3></div><button type="button" className="icon-button" aria-label={t('accountManagerAdmin.eventForm.close')} onClick={() => setStatusPromptEvent(null)}><X size={18} strokeWidth={2} aria-hidden="true" /></button></header>
             <div style={{ padding: 20, display: 'grid', gap: 8 }}>
               {rowAction.error ? <p className="message--warning" role="status">{rowAction.error}</p> : null}
-              {Object.keys(STATUS_LABELS).filter((key) => key !== 'upcoming').map((status) => (
+              {Object.keys(getStatusLabels(t)).filter((key) => key !== 'upcoming').map((status) => (
                 <button type="button" key={status} className={code(statusPromptEvent.status) === status ? 'primary-button' : 'secondary-button'} disabled={rowAction.pending} onClick={() => changeStatus(statusPromptEvent, status)}>
-                  {STATUS_LABELS[status]}
+                  {getStatusLabels(t)[status]}
                 </button>
               ))}
             </div>
@@ -1061,37 +1124,40 @@ export function AccountManagerAdminEventsPage() {
 }
 
 function BulkAssignForm({ team, pending, onSubmit, onCancel }) {
+  const { t } = useTranslation();
   const [accountManagerId, setAccountManagerId] = useState('');
   const [reason, setReason] = useState('');
   return (
     <form onSubmit={(event) => { event.preventDefault(); onSubmit(accountManagerId, reason); }} style={{ display: 'grid', gap: 10 }}>
-      <label className="field"><span>Assign selected events to</span>
+      <label className="field"><span>{t('accountManagerAdmin.eventsPage.bulkAssignForm.assignTo')}</span>
         <select required value={accountManagerId} onChange={(event) => setAccountManagerId(event.target.value)}>
-          <option value="">Select Account Manager</option>
+          <option value="">{t('accountManagerAdmin.eventsPage.bulkAssignForm.selectAccountManager')}</option>
           {team.map((member) => <option value={member.id} key={member.id}>{member.name}</option>)}
         </select>
       </label>
-      <label className="field"><span>Reason (required if reassigning)</span><input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+      <label className="field"><span>{t('accountManagerAdmin.eventsPage.bulkAssignForm.reasonLabel')}</span><input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
       <div className="ecc-more-filters__footer">
-        <button type="button" className="text-button" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="primary-button" disabled={pending || !accountManagerId}>{pending ? 'Assigning…' : 'Assign'}</button>
+        <button type="button" className="text-button" onClick={onCancel}>{t('accountManagerAdmin.eventsPage.bulkAssignForm.cancel')}</button>
+        <button type="submit" className="primary-button" disabled={pending || !accountManagerId}>{pending ? t('accountManagerAdmin.eventsPage.bulkAssignForm.assigning') : t('accountManagerAdmin.eventsPage.bulkAssignForm.assign')}</button>
       </div>
     </form>
   );
 }
 
 function BulkPriorityForm({ pending, onSubmit, onCancel }) {
+  const { t } = useTranslation();
   const [priority, setPriority] = useState('normal');
+  const priorityLabels = getPriorityLabels(t);
   return (
     <form onSubmit={(event) => { event.preventDefault(); onSubmit(priority); }} style={{ display: 'grid', gap: 10 }}>
-      <label className="field"><span>Set priority to</span>
+      <label className="field"><span>{t('accountManagerAdmin.eventsPage.bulkPriorityForm.setPriorityTo')}</span>
         <select value={priority} onChange={(event) => setPriority(event.target.value)}>
-          {['low', 'normal', 'high', 'urgent'].map((value) => <option value={value} key={value}>{PRIORITY_LABELS[value]}</option>)}
+          {['low', 'normal', 'high', 'urgent'].map((value) => <option value={value} key={value}>{priorityLabels[value]}</option>)}
         </select>
       </label>
       <div className="ecc-more-filters__footer">
-        <button type="button" className="text-button" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="primary-button" disabled={pending}>{pending ? 'Updating…' : 'Update Priority'}</button>
+        <button type="button" className="text-button" onClick={onCancel}>{t('accountManagerAdmin.eventsPage.bulkPriorityForm.cancel')}</button>
+        <button type="submit" className="primary-button" disabled={pending}>{pending ? t('accountManagerAdmin.eventsPage.bulkPriorityForm.updating') : t('accountManagerAdmin.eventsPage.bulkPriorityForm.updatePriority')}</button>
       </div>
     </form>
   );
@@ -1101,6 +1167,7 @@ function BulkPriorityForm({ pending, onSubmit, onCancel }) {
 // Dedicated full-page event workspace (/account-manager-admin/events/:id)
 // ---------------------------------------------------------------------------
 export function AccountManagerAdminEventDetailPage({ eventId }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user } = useAuth();
   const permissions = useMemo(() => new Set(user?.permissions || []), [user]);
@@ -1115,11 +1182,11 @@ export function AccountManagerAdminEventDetailPage({ eventId }) {
     <section className="ecc portal-page account-manager-admin-page">
       <header className="ecc-header">
         <div className="ecc-header__title">
-          <p className="eyebrow">Account Manager Admin</p>
-          <h2>Event Workspace</h2>
+          <p className="eyebrow">{t('accountManagerAdmin.eventsPage.eyebrow')}</p>
+          <h2>{t('accountManagerAdmin.eventsPage.eventWorkspaceTitle')}</h2>
         </div>
         <div className="ecc-header__actions">
-          <button type="button" className="secondary-button" onClick={() => navigate('/account-manager-admin/events')}>All Events</button>
+          <button type="button" className="secondary-button" onClick={() => navigate('/account-manager-admin/events')}>{t('accountManagerAdmin.eventsPage.allEventsBtn')}</button>
         </div>
       </header>
       <div className="ecc-workspace__detail" style={{ position: 'static', maxHeight: 'none' }} key={refreshKey}>

@@ -123,12 +123,14 @@ import {
   createAccountManagerAdminEvent,
   completeAccountManagerAdminTask,
   createAccountManagerAdminAnnouncement,
+  createAccountManagerAdminPhotographerTask,
   createAccountManagerAdminTask,
   escalateAccountManagerAdminStudioRequest,
   getAccountManagerAdminActivity,
   getAccountManagerAdminClient,
   getAccountManagerAdminDashboard,
   getAccountManagerAdminEventWorkspace,
+  createAccountManagerAdminMediaShareLink,
   getAccountManagerAdminMediaAccess,
   getAccountManagerAdminMediaThumbnail,
   getAccountManagerAdminNavigationSummary,
@@ -136,6 +138,7 @@ import {
   getAccountManagerAdminPackage,
   getAccountManagerAdminPhotoUpdate,
   getAccountManagerAdminPhotographerTask,
+  assertAccountManagerAdminPhotographerTaskAccess,
   getAccountManagerAdminProposal,
   getAccountManagerAdminReports,
   exportAccountManagerAdminReport,
@@ -603,6 +606,7 @@ router.get('/account-manager-admin/media/:mediaId/thumbnail', accountManagerAdmi
   res.setHeader('Cache-Control', 'private, no-store');
   return res.redirect(302, url);
 }));
+router.post('/account-manager-admin/media/:mediaId/share-link', accountManagerAdmin, requirePermission('account_manager_admin.media.view_department'), asyncHandler(async (req, res) => data(res, await createAccountManagerAdminMediaShareLink(req.user, req.params.mediaId))));
 adminGet('/account-manager-admin/studio-requests', 'account_manager_admin.studio_requests.view_all', (req) => listAccountManagerAdminStudioRequests(req.user, req.query));
 adminGet('/account-manager-admin/studio-requests/:requestId', 'account_manager_admin.studio_requests.view_all', (req) => getAccountManagerAdminStudioRequest(req.user, req.params.requestId));
 router.post('/account-manager-admin/studio-requests/:requestId/escalate', accountManagerAdmin, requirePermission('account_manager_admin.studio_requests.escalate'), asyncHandler((req, res) => data(res, escalateAccountManagerAdminStudioRequest(req.user, req.params.requestId, req.body || {}))));
@@ -613,6 +617,9 @@ router.post('/account-manager-admin/packages/:packageId/reassign-reviewer', acco
 adminGet('/account-manager-admin/photo-updates', 'account_manager_admin.photo_updates.view_all', (req) => listAccountManagerAdminPhotoUpdates(req.user, req.query));
 adminGet('/account-manager-admin/photo-updates/:requestId', 'account_manager_admin.photo_updates.view_all', (req) => getAccountManagerAdminPhotoUpdate(req.user, req.params.requestId));
 adminGet('/account-manager-admin/photographer-tasks', 'account_manager_admin.photographer_tasks.view_all', (req) => listAccountManagerAdminPhotographerTasks(req.user, req.query));
+router.post('/account-manager-admin/photographer-tasks', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.create'), asyncHandler(async (req, res) => {
+  data(res, await createAccountManagerAdminPhotographerTask(req.user, req.body || {}), 201);
+}));
 // The detail response intentionally omits the full media[] array — a large
 // event can have thousands of high-resolution photos, and shipping them all
 // in one response is exactly the payload-size problem this route used to
@@ -634,31 +641,31 @@ router.post('/account-manager-admin/photographer-tasks/:taskId/media/approve-and
   data(res, await approveAndOrganizeAccountManagerPhotographyMedia(req.user, req.params.taskId, req.body || {}));
 }));
 router.get('/account-manager-admin/photographer-tasks/:taskId/media/:mediaId/preview', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.view_all'), asyncHandler(async (req, res) => {
-  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  assertAccountManagerAdminPhotographerTaskAccess(req.user, req.params.taskId);
   const reference = await getAccountManagerMediaAccess(req.user, `raw:${req.params.mediaId}`, 'preview');
   res.setHeader('Cache-Control', 'private, no-store');
   res.redirect(302, reference.url);
 }));
 router.get('/account-manager-admin/photographer-tasks/:taskId/media/:mediaId/thumbnail', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.view_all'), asyncHandler(async (req, res) => {
-  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  assertAccountManagerAdminPhotographerTaskAccess(req.user, req.params.taskId);
   const thumbnail = await getAccountManagerPhotographyMediaThumbnail(req.user, req.params.taskId, req.params.mediaId, req.query.size);
   res.setHeader('Cache-Control', 'private, no-store');
   res.redirect(302, thumbnail.url);
 }));
 router.get('/account-manager-admin/photographer-tasks/:taskId/media', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.view_all'), asyncHandler(async (req, res) => {
-  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  assertAccountManagerAdminPhotographerTaskAccess(req.user, req.params.taskId);
   data(res, await listAccountManagerPhotographyTaskMedia(req.user, req.params.taskId, req.query));
 }));
 router.get('/account-manager-admin/photographer-tasks/:taskId/media-summary', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.view_all'), asyncHandler(async (req, res) => {
-  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  assertAccountManagerAdminPhotographerTaskAccess(req.user, req.params.taskId);
   data(res, getAccountManagerPhotographyTaskMediaSummary(req.user, req.params.taskId));
 }));
 router.post('/account-manager-admin/photographer-tasks/:taskId/organize', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler(async (req, res) => {
-  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  assertAccountManagerAdminPhotographerTaskAccess(req.user, req.params.taskId);
   data(res, await enqueuePhotographerTaskOrganization(req.user, req.params.taskId, req.body || {}), 202);
 }));
 router.get('/account-manager-admin/photographer-tasks/:taskId/organization-status', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.view_all'), asyncHandler(async (req, res) => {
-  await getAccountManagerAdminPhotographerTask(req.user, req.params.taskId);
+  assertAccountManagerAdminPhotographerTaskAccess(req.user, req.params.taskId);
   data(res, await getPhotographerTaskOrganizationStatus(req.user, req.params.taskId));
 }));
 router.post('/account-manager-admin/photographer-tasks/:taskId/link/regenerate', accountManagerAdmin, requirePermission('account_manager_admin.photographer_tasks.manage'), asyncHandler(async (req, res) => data(res, await regenerateAccountManagerAdminPhotographerTaskLink(req.user, req.params.taskId))));

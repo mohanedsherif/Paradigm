@@ -55,6 +55,11 @@ export function AuthProvider({ children }) {
     setAuthToken('');
     setUser(null);
     window.sessionStorage.removeItem('paradigm.returnTo');
+    try {
+      window.localStorage.removeItem('paradigm.authToken');
+    } catch (_error) {
+      // Storage can be unavailable in hardened/private browser contexts.
+    }
   }
 
   const value = useMemo(() => ({

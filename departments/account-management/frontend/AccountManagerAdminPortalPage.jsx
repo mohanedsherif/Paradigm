@@ -18,6 +18,7 @@ const AccountManagerAdminTeamPerformancePage = lazyNamed(() => import('./pages/A
 const AccountManagerAdminAssignmentsPage = lazyNamed(() => import('./pages/AccountManagerAdminAssignmentsPage.jsx'), 'AccountManagerAdminAssignmentsPage');
 const AccountManagerAdminAnnouncementsPage = lazyNamed(monitoringPages, 'AccountManagerAdminAnnouncementsPage');
 const AccountManagerAdminMonitoringPage = lazyNamed(monitoringPages, 'AccountManagerAdminMonitoringPage');
+const AccountManagerAdminCreatePhotographerTaskPage = lazyNamed(monitoringPages, 'AccountManagerAdminCreatePhotographerTaskPage');
 const AccountManagerAdminNotificationsPage = lazyNamed(monitoringPages, 'AccountManagerAdminNotificationsPage');
 const AccountManagerAdminReportsPage = lazyNamed(monitoringPages, 'AccountManagerAdminReportsPage');
 const CalendarPage = lazyNamed(() => import('@shared/portals/CalendarPage.jsx'), 'CalendarPage');
@@ -40,7 +41,7 @@ export function AccountManagerAdminPortalPage() {
     case 'studio-requests': return <AccountManagerAdminMonitoringPage type="studioRequests" resourceId={resourceId} />;
     case 'packages': return <AccountManagerAdminMonitoringPage type="packages" resourceId={resourceId} />;
     case 'photo-updates': return <AccountManagerAdminMonitoringPage type="photoUpdates" resourceId={resourceId} />;
-    case 'photographer-tasks': return <AccountManagerAdminMonitoringPage type="photographerTasks" resourceId={resourceId} />;
+    case 'photographer-tasks': return resourceId === 'new' ? <AccountManagerAdminCreatePhotographerTaskPage /> : <AccountManagerAdminMonitoringPage type="photographerTasks" resourceId={resourceId} />;
     case 'uploads': return <AccountManagerAdminMonitoringPage type="uploads" />;
     case 'proposals': return <AccountManagerAdminMonitoringPage type="proposals" resourceId={resourceId} />;
     case 'announcements': return <AccountManagerAdminAnnouncementsPage />;

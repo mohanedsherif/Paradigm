@@ -103,6 +103,7 @@ import { createStudioEventUpload, uploadStudioEventFileChunk } from '../../../sh
 import {
   createStudioAdminEvent,
   getStudioAdminEvent,
+  getStudioAdminEventDetail,
   listStudioAdminEvents,
   updateStudioAdminEvent
 } from '../../../shared/backend/services/studioEvent.service.js';
@@ -492,6 +493,10 @@ router.post('/studio-admin/events', requireAnyRole(['studio_admin']), requirePer
 
 router.get('/studio-admin/events/:eventId', requireAnyRole(['studio_admin']), requirePermission('studio.events.view_all'), asyncHandler((req, res) => {
   data(res, getStudioAdminEvent(req.params.eventId));
+}));
+
+router.get('/studio-admin/events/:eventId/detail', requireAnyRole(['studio_admin']), requirePermission('studio.events.view_all'), asyncHandler((req, res) => {
+  data(res, getStudioAdminEventDetail(req.params.eventId, req.user));
 }));
 
 router.patch('/studio-admin/events/:eventId', requireAnyRole(['studio_admin']), requirePermission('studio.tasks.assign'), asyncHandler((req, res) => {

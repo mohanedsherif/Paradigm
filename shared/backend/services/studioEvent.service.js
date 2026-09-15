@@ -4,6 +4,7 @@ import { listEventAreaCategories } from './studioSubmission.service.js';
 import { ensureEventWorkspaceFolderStructure } from './folderStructure.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 import { writeStorageAuditLog } from './storageAudit.service.js';
+import { listStudioAdminTasks, listStudioTicketsForEvent } from './studioAdmin.service.js';
 
 function createError(message, status = 400) {
   const error = new Error(message);
@@ -99,6 +100,17 @@ export async function createStudioAdminEvent(payload, actor) {
   }
   writeAuditLog({ actorUserId: actor.id, action: 'studio.event.create', resource: `events/${event.id}`, status: 'success', detail: `Created Studio event ${event.eventName}.` });
   return event;
+}
+
+// Powers the Studio Admin "event detail" view: the event itself, every
+// Studio task tied to it (task.eventId matches this event's id), and every
+// incoming Account Manager ticket that led to it (via studioAdmin.service's
+// studio_requests -> studio_tickets join, since tickets never store eventId).
+export function getStudioAdminEventDetail(eventId, actor) {
+  const event = getStudioAdminEvent(eventId);
+  const tasks = listStudioAdminTasks().filter((task) => String(task.eventId || '') === String(event.id));
+  const tickets = listStudioTicketsForEvent(event.id, actor);
+  return { event, tasks, tickets };
 }
 
 export function updateStudioAdminEvent(eventId, payload, actor) {

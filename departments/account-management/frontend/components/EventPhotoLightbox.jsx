@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Download, ExternalLink, Maximize2, Minus, Plus, X } from 'lucide-react';
 import { resolveApiAssetUrl } from '@shared/services/api.js';
 import { formatAccountManagerDate } from './AccountManagerUi.jsx';
 import { buildLightboxAltText, nextLightboxImageState, resolveLightboxKeyAction, swipeDirection } from '../utils/eventPhotoLightbox.js';
@@ -80,6 +82,7 @@ function useImagePreload(url) {
 }
 
 export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, onLoadMore, onClose, onNavigate }) {
+  const { t } = useTranslation();
   const item = items[index] || null;
   const isFirst = index <= 0;
   const isLast = index >= items.length - 1 && !hasMore;
@@ -249,29 +252,32 @@ export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, 
       className={`event-lightbox${isFullscreen ? ' event-lightbox--fullscreen' : ''}${isPortrait ? ' event-lightbox--portrait' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label="Event photo preview"
+      aria-label={t('accountManager.lightbox.previewLabel')}
       ref={dialogRef}
       onClick={handleOverlayClick}
     >
       <div className="event-lightbox__panel">
         <header className="event-lightbox__header">
           <div className="event-lightbox__title">
-            <span className="eyebrow">Event Photo</span>
-            <span className="event-lightbox__count">{index + 1} of {total || items.length}</span>
+            <div className="event-lightbox__title-text">
+              <span className="eyebrow">{t('accountManager.lightbox.eventPhoto')}</span>
+              <span className="event-lightbox__subtitle">{item.eventName || t('accountManager.lightbox.unassignedEvent')}</span>
+            </div>
+            <span className="event-lightbox__count">{t('accountManager.lightbox.countOfTotal', { index: index + 1, total: total || items.length })}</span>
           </div>
           <div className="event-lightbox__controls">
-            <button type="button" className="event-lightbox__chip" aria-label="Zoom out" onClick={() => zoomBy(-ZOOM_STEP)} disabled={scale <= MIN_SCALE}>−</button>
-            <button type="button" className="event-lightbox__chip event-lightbox__chip--wide" aria-label="Reset zoom" onClick={resetView} disabled={scale === MIN_SCALE}>{Math.round(scale * 100)}%</button>
-            <button type="button" className="event-lightbox__chip" aria-label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)} disabled={scale >= MAX_SCALE}>+</button>
-            <button type="button" className="event-lightbox__chip" aria-label={isFullscreen ? 'Exit fullscreen' : 'View fullscreen'} aria-pressed={isFullscreen} onClick={toggleFullscreen}>⛶</button>
-            {item.oneDriveFolderUrl ? <a className="event-lightbox__chip" aria-label="Open in OneDrive" href={item.oneDriveFolderUrl} target="_blank" rel="noreferrer">☁︎</a> : null}
-            {item.downloadUrl ? <a className="event-lightbox__chip" aria-label="Download photo" href={item.downloadUrl} rel="noreferrer">⤓</a> : null}
-            <button type="button" className="event-lightbox__chip event-lightbox__close" aria-label="Close" onClick={onClose}>×</button>
+            <button type="button" className="event-lightbox__chip" aria-label={t('accountManager.lightbox.zoomOut')} onClick={() => zoomBy(-ZOOM_STEP)} disabled={scale <= MIN_SCALE}><Minus size={16} aria-hidden="true" /></button>
+            <button type="button" className="event-lightbox__chip event-lightbox__chip--wide" aria-label={t('accountManager.lightbox.resetZoom')} onClick={resetView} disabled={scale === MIN_SCALE}>{Math.round(scale * 100)}%</button>
+            <button type="button" className="event-lightbox__chip" aria-label={t('accountManager.lightbox.zoomIn')} onClick={() => zoomBy(ZOOM_STEP)} disabled={scale >= MAX_SCALE}><Plus size={16} aria-hidden="true" /></button>
+            <button type="button" className="event-lightbox__chip" aria-label={isFullscreen ? t('accountManager.lightbox.exitFullscreen') : t('accountManager.lightbox.viewFullscreen')} aria-pressed={isFullscreen} onClick={toggleFullscreen}><Maximize2 size={16} aria-hidden="true" /></button>
+            {item.oneDriveFolderUrl ? <a className="event-lightbox__chip" aria-label={t('accountManager.lightbox.openInOneDrive')} href={item.oneDriveFolderUrl} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" /></a> : null}
+            {item.downloadUrl ? <a className="event-lightbox__chip" aria-label={t('accountManager.lightbox.downloadPhoto')} href={item.downloadUrl} rel="noreferrer"><Download size={16} aria-hidden="true" /></a> : null}
+            <button type="button" className="event-lightbox__chip event-lightbox__close" aria-label={t('accountManager.lightbox.close')} onClick={onClose}><X size={17} aria-hidden="true" /></button>
           </div>
         </header>
 
         <div className="event-lightbox__stage">
-          <button type="button" className="event-lightbox__nav event-lightbox__nav--prev" aria-label="Previous photo" onClick={() => goTo(index - 1)} disabled={isFirst}>‹</button>
+          <button type="button" className="event-lightbox__nav event-lightbox__nav--prev" aria-label={t('accountManager.lightbox.previousPhoto')} onClick={() => goTo(index - 1)} disabled={isFirst}>‹</button>
 
           <div
             className="event-lightbox__frame"
@@ -289,8 +295,8 @@ export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, 
             ) : null}
             {imageState.status === 'error' ? (
               <div className="event-lightbox__error" role="alert">
-                <p>This photo could not be loaded. Please try again.</p>
-                <button type="button" className="secondary-button" onClick={retryLoad}>Retry</button>
+                <p>{t('accountManager.lightbox.loadError')}</p>
+                <button type="button" className="secondary-button" onClick={retryLoad}>{t('accountManager.actions.retry')}</button>
               </div>
             ) : (
               <img
@@ -306,15 +312,21 @@ export function EventPhotoLightbox({ items, index, total, hasMore, loadingMore, 
             )}
           </div>
 
-          <button type="button" className="event-lightbox__nav event-lightbox__nav--next" aria-label="Next photo" onClick={() => goTo(index + 1)} disabled={isLast || loadingMore}>›</button>
+          <button type="button" className="event-lightbox__nav event-lightbox__nav--next" aria-label={t('accountManager.lightbox.nextPhoto')} onClick={() => goTo(index + 1)} disabled={isLast || loadingMore}>›</button>
         </div>
 
         <footer className="event-lightbox__meta">
-          <div><span>Client</span><strong>{item.clientName || 'Unassigned client'}</strong></div>
-          <div><span>Event</span><strong>{item.eventName || 'Unassigned event'}</strong></div>
-          <div><span>Date</span><strong>{item.eventDate ? formatAccountManagerDate(item.eventDate) : 'Date not set'}</strong></div>
-          <div><span>Category</span><strong>{item.category || item.finalCategory || 'Uncategorized'}</strong></div>
+          <div><span>{t('accountManager.labels.client')}</span><strong>{item.clientName || t('accountManager.lightbox.unassignedClient')}</strong></div>
+          <div><span>{t('accountManager.labels.event')}</span><strong>{item.eventName || t('accountManager.lightbox.unassignedEvent')}</strong></div>
+          <div><span>{t('accountManager.lightbox.date')}</span><strong>{item.eventDate ? formatAccountManagerDate(item.eventDate) : t('accountManager.lightbox.dateNotSet')}</strong></div>
+          <div><span>{t('accountManager.labels.category')}</span><strong>{item.category || item.finalCategory || t('accountManager.lightbox.uncategorized')}</strong></div>
           {item.caption ? <p className="event-lightbox__caption">{item.caption}</p> : null}
+          {item.downloadUrl ? (
+            <a className="event-lightbox__download" href={item.downloadUrl} rel="noreferrer">
+              <Download size={16} aria-hidden="true" />
+              <span>{t('accountManager.lightbox.downloadFile')}</span>
+            </a>
+          ) : null}
         </footer>
       </div>
     </div>

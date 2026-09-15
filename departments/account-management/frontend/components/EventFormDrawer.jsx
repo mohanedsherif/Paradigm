@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { accountManagerAdminApi } from '../services/accountManagerAdminApi.js';
 import { useAdminAction } from './AccountManagerAdminUi.jsx';
@@ -29,6 +30,7 @@ function formFromEvent(event) {
 }
 
 export function EventFormDrawer({ event, clients, team, onClose, onSaved }) {
+  const { t } = useTranslation();
   const editing = Boolean(event?.id);
   const [form, setForm] = useState(() => (editing ? formFromEvent(event) : blankForm()));
   const [dirty, setDirty] = useState(false);
@@ -43,7 +45,7 @@ export function EventFormDrawer({ event, clients, team, onClose, onSaved }) {
   const canSubmit = useMemo(() => Boolean(form.name.trim() && form.clientId && form.venue.trim() && form.startDate), [form]);
 
   function requestClose() {
-    if (dirty && !window.confirm('Discard unsaved changes to this event?')) return;
+    if (dirty && !window.confirm(t('accountManagerAdmin.eventForm.discardConfirm'))) return;
     onClose();
   }
 
@@ -69,87 +71,87 @@ export function EventFormDrawer({ event, clients, team, onClose, onSaved }) {
     };
     const result = await action.run(
       () => (editing ? accountManagerAdminApi.updateEvent(event.id, payload) : accountManagerAdminApi.createEvent(payload)),
-      editing ? 'Event updated.' : 'Event created.',
+      editing ? t('accountManagerAdmin.eventForm.eventUpdated') : t('accountManagerAdmin.eventForm.eventCreated'),
     );
     if (result?.id) { setDirty(false); onSaved?.(result); }
   }
 
   return (
     <div className="admin-drawer-backdrop" role="presentation" onClick={requestClose}>
-      <aside className="admin-management-drawer event-form-drawer" role="dialog" aria-modal="true" aria-label={editing ? 'Edit Event' : 'Create Event'} onClick={(clickEvent) => clickEvent.stopPropagation()}>
+      <aside className="admin-management-drawer event-form-drawer" role="dialog" aria-modal="true" aria-label={editing ? t('accountManagerAdmin.eventForm.editTitle') : t('accountManagerAdmin.eventForm.createTitle')} onClick={(clickEvent) => clickEvent.stopPropagation()}>
         <header>
-          <div><p className="eyebrow">Account Manager Admin</p><h3>{editing ? `Edit ${event.eventCode || 'Event'}` : 'Create Event'}</h3></div>
-          <button type="button" className="icon-button" aria-label="Close" onClick={requestClose}><X size={18} strokeWidth={2} aria-hidden="true" /></button>
+          <div><p className="eyebrow">{t('accountManagerAdmin.eventForm.eyebrow')}</p><h3>{editing ? t('accountManagerAdmin.eventForm.editHeading', { code: event.eventCode || t('accountManagerAdmin.eventForm.createTitle') }) : t('accountManagerAdmin.eventForm.createTitle')}</h3></div>
+          <button type="button" className="icon-button" aria-label={t('accountManagerAdmin.eventForm.close')} onClick={requestClose}><X size={18} strokeWidth={2} aria-hidden="true" /></button>
         </header>
         <form className="admin-management-form" onSubmit={submit}>
           {action.error ? <p className="message--warning" role="status">{action.error}</p> : null}
 
-          <h4>Basic information</h4>
-          <label className="field field--wide"><span>Event name *</span><input required value={form.name} onChange={set('name')} /></label>
+          <h4>{t('accountManagerAdmin.eventForm.basicInfo')}</h4>
+          <label className="field field--wide"><span>{t('accountManagerAdmin.eventForm.eventNameLabel')}</span><input data-tour="event-name" required value={form.name} onChange={set('name')} /></label>
           <div className="field-grid">
-            <label className="field"><span>Client *</span>
-              <select required value={form.clientId} onChange={set('clientId')}>
-                <option value="">Select client</option>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.clientLabel')}</span>
+              <select data-tour="event-client" required value={form.clientId} onChange={set('clientId')}>
+                <option value="">{t('accountManagerAdmin.eventForm.selectClient')}</option>
                 {clients.map((client) => <option value={client.id} key={client.id}>{client.name}</option>)}
               </select>
             </label>
-            <label className="field"><span>Event type</span>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.eventTypeLabel')}</span>
               <select value={form.type} onChange={set('type')}>
-                {EVENT_TYPES.map((value) => <option value={value} key={value}>{value.replaceAll('_', ' ')}</option>)}
+                {EVENT_TYPES.map((value) => <option value={value} key={value}>{t(`accountManagerAdmin.eventForm.eventTypes.${value}`)}</option>)}
               </select>
             </label>
           </div>
-          <label className="field field--wide"><span>Description / brief</span><textarea rows="3" value={form.description} onChange={set('description')} /></label>
-          <label className="field"><span>Priority</span>
+          <label className="field field--wide"><span>{t('accountManagerAdmin.eventForm.descriptionLabel')}</span><textarea rows="3" value={form.description} onChange={set('description')} /></label>
+          <label className="field"><span>{t('accountManagerAdmin.eventForm.priorityLabel')}</span>
             <select value={form.priority} onChange={set('priority')}>
-              {PRIORITIES.map((value) => <option value={value} key={value}>{value}</option>)}
+              {PRIORITIES.map((value) => <option value={value} key={value}>{t(`accountManagerAdmin.eventForm.priorities.${value}`)}</option>)}
             </select>
           </label>
 
-          <h4>Schedule and location</h4>
+          <h4>{t('accountManagerAdmin.eventForm.scheduleLocation')}</h4>
           <div className="field-grid">
-            <label className="field"><span>Start date *</span><input required type="date" value={form.startDate} onChange={set('startDate')} /></label>
-            <label className="field"><span>Start time</span><input type="time" value={form.startTime} onChange={set('startTime')} /></label>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.startDateLabel')}</span><input data-tour="event-start-date" required type="date" value={form.startDate} onChange={set('startDate')} /></label>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.startTimeLabel')}</span><input type="time" value={form.startTime} onChange={set('startTime')} /></label>
           </div>
           <div className="field-grid">
-            <label className="field"><span>End date</span><input type="date" value={form.endDate} onChange={set('endDate')} /></label>
-            <label className="field"><span>End time</span><input type="time" value={form.endTime} onChange={set('endTime')} /></label>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.endDateLabel')}</span><input type="date" value={form.endDate} onChange={set('endDate')} /></label>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.endTimeLabel')}</span><input type="time" value={form.endTime} onChange={set('endTime')} /></label>
           </div>
           <div className="field-grid">
-            <label className="field"><span>Venue *</span><input required value={form.venue} onChange={set('venue')} /></label>
-            <label className="field"><span>City</span><input value={form.city} onChange={set('city')} /></label>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.venueLabel')}</span><input data-tour="event-venue" required value={form.venue} onChange={set('venue')} /></label>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.cityLabel')}</span><input value={form.city} onChange={set('city')} /></label>
           </div>
 
-          <h4>Ownership and delivery</h4>
+          <h4>{t('accountManagerAdmin.eventForm.ownershipDelivery')}</h4>
           <div className="field-grid">
-            <label className="field"><span>Account Manager</span>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.accountManagerLabel')}</span>
               <select value={form.accountManagerId} onChange={set('accountManagerId')}>
-                <option value="">Unassigned</option>
+                <option value="">{t('accountManagerAdmin.eventForm.unassigned')}</option>
                 {team.map((member) => <option value={member.id} key={member.id}>{member.name}</option>)}
               </select>
             </label>
-            <label className="field"><span>Initial status</span>
+            <label className="field"><span>{t('accountManagerAdmin.eventForm.initialStatusLabel')}</span>
               <select value={form.status} onChange={set('status')}>
-                {STATUSES.map((value) => <option value={value} key={value}>{value.replaceAll('_', ' ')}</option>)}
+                {STATUSES.map((value) => <option value={value} key={value}>{t(`accountManagerAdmin.eventForm.statuses.${value}`)}</option>)}
               </select>
             </label>
           </div>
           <label className="field field--wide">
-            <span>Delivery deadline</span>
+            <span>{t('accountManagerAdmin.eventForm.deliveryDeadlineLabel')}</span>
             <input type="date" disabled={form.noDeadline} value={form.deliveryDeadline} onChange={set('deliveryDeadline')} />
           </label>
           <label className="calendar-form-checkbox" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input type="checkbox" checked={form.noDeadline} onChange={set('noDeadline')} /><span>No delivery deadline</span>
+            <input type="checkbox" checked={form.noDeadline} onChange={set('noDeadline')} /><span>{t('accountManagerAdmin.eventForm.noDeliveryDeadline')}</span>
           </label>
 
-          <h4>Requirements</h4>
-          <label className="field field--wide"><span>Internal notes</span><textarea rows="2" value={form.notes} onChange={set('notes')} /></label>
-          <p className="admin-panel-empty admin-panel-empty--compact">OneDrive folders (raw, selected, edited, and final media) are created automatically once the event is saved.</p>
+          <h4>{t('accountManagerAdmin.eventForm.requirements')}</h4>
+          <label className="field field--wide"><span>{t('accountManagerAdmin.eventForm.internalNotesLabel')}</span><textarea rows="2" value={form.notes} onChange={set('notes')} /></label>
+          <p className="admin-panel-empty admin-panel-empty--compact">{t('accountManagerAdmin.eventForm.folderNotice')}</p>
 
           <footer>
-            <button type="button" className="secondary-button" onClick={requestClose}>Cancel</button>
-            <button className="primary-button" disabled={action.pending || !canSubmit} type="submit">
-              {action.pending ? 'Saving…' : editing ? 'Save changes' : 'Create Event'}
+            <button type="button" className="secondary-button" onClick={requestClose}>{t('accountManagerAdmin.eventForm.cancel')}</button>
+            <button className="primary-button" data-tour="event-submit" disabled={action.pending || !canSubmit} type="submit">
+              {action.pending ? t('accountManagerAdmin.eventForm.saving') : editing ? t('accountManagerAdmin.eventForm.saveChanges') : t('accountManagerAdmin.eventForm.createTitle')}
             </button>
           </footer>
         </form>

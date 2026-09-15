@@ -79,7 +79,12 @@ export default {
       visibleCount: '{{count}} ظاهر',
       totalCount: 'الإجمالي {{count}}',
       kilobytes: '{{value}} كيلوبايت',
-      namePair: '{{first}} / {{second}}'
+      megabytes: '{{value}} ميجابايت',
+      namePair: '{{first}} / {{second}}',
+      oneDriveDriveId: 'معرّف محرك OneDrive',
+      oneDriveItemId: 'معرّف عنصر OneDrive',
+      oneDriveParentItemId: 'معرّف العنصر الأصل في OneDrive',
+      changeDescription: 'وصف التغيير'
     },
     enums: {
       none: 'لا يوجد',
@@ -221,7 +226,8 @@ export default {
           prPackageRevision: 'تعديل حزمة علاقات عامة',
           finalExport: 'تصدير نهائي',
           contactSheet: 'ورقة معاينة',
-          eventDocuments: 'مستندات الفعالية'
+          eventDocuments: 'مستندات الفعالية',
+          other: 'أخرى'
         },
         scope: 'نطاق التسليم',
         scopes: {
@@ -275,6 +281,8 @@ export default {
         categoryLegend: 'منطقة الفعالية / فئة المحتوى',
         categoryHelp: 'اختر فئة واحدة أو أكثر. يجب تحديد فئة أساسية لكل ملف مرفوع.',
         fileCategorization: 'تصنيف الملفات',
+        storedNamePlaceholder: 'اسم التخزين، مثال: poduim{{number}}',
+        storedNameAria: 'اسم الملف المخزّن لـ {{fileName}}',
         choosePrimaryCategory: 'اختر الفئة الأساسية',
         destinationPreview: 'معاينة وجهة OneDrive',
         notes: 'ملاحظات التسليم',
@@ -292,17 +300,43 @@ export default {
           readFile: 'تعذّرت قراءة الملف {{fileName}}.',
           submitFailed: 'تعذّر إرسال العمل. حاول مرة أخرى.'
         }
+      },
+      submittedWork: {
+        loading: 'جارٍ تحميل العمل المُسلَّم…',
+        loadError: 'تعذّر تحميل العمل المُسلَّم',
+        loadErrorMessage: 'تعذّر تحميل العمل المُسلَّم.',
+        eyebrow: 'العمل المُسلَّم',
+        completedTitle: 'التسليم المكتمل',
+        previousTitle: 'التسليمات السابقة',
+        completedDescription: 'هذه المهمة مكتملة، لذلك الملفات المُسلَّمة للقراءة فقط.',
+        previousDescription: 'الملفات التي سبق تسليمها لهذه المهمة.',
+        fallbackLabel: 'تسليم',
+        empty: {
+          title: 'لم يُعثر على عمل مُسلَّم',
+          message: 'لا يحتوي هذا العمل المكتمل على سجل تسليم بعد.'
+        }
       }
     },
     media: {
       loading: 'جارٍ تحميل مكتبة الوسائط…',
       loadError: 'تعذّر تحميل الوسائط',
       searchPlaceholder: 'الملف أو الفعالية أو المصور',
+      searching: 'جارٍ البحث...',
+      searchError: 'تعذّر البحث في الوسائط',
       confirmArchive: 'هل تريد أرشفة {{fileName}}؟',
       confirmTrash: 'هل تريد نقل {{fileName}} إلى سلة المحذوفات؟',
       archive: 'أرشفة',
       trash: 'نقل إلى السلة',
       restore: 'استعادة',
+      previewUnavailable: 'معاينة {{type}} غير متاحة',
+      saveToArchive: '♡ حفظ في الأرشيف',
+      saveToArchiveAria: 'حفظ {{fileName}} في الأرشيف',
+      restoreToLibrary: 'استعادة إلى مكتبة الوسائط',
+      empty: {
+        title: 'لم يتم العثور على وسائط',
+        searchMessage: 'لا توجد وسائط مطابقة لـ "{{search}}".',
+        message: 'لا توجد وسائط متاحة.'
+      },
       detail: {
         eyebrow: 'تفاصيل الوسائط',
         videoPreview: 'معاينة الفيديو',
@@ -314,6 +348,7 @@ export default {
         caption: 'التعليق',
         versionTimeline: 'الخط الزمني للإصدارات',
         versionName: '{{type}} — الإصدار {{number}}',
+        newVersionFileName: 'اسم ملف الإصدار الجديد',
         saveMetadata: 'حفظ البيانات الوصفية',
         createVersion: 'إنشاء إصدار معدّل',
         metadataSaved: 'تم حفظ البيانات الوصفية.',
@@ -328,6 +363,33 @@ export default {
       localOnlyHelp: 'تسجّل هذه الشاشة أسماء الملفات وبيانات سير العمل فقط. استخدم مسار رفع OneDrive أو المصور لإرسال محتوى الملفات الفعلي إلى تخزين Microsoft.',
       registerBatch: 'تسجيل دفعة محلية',
       registeredMessage: 'تم تسجيل الدفعة محليًا. لم يُرسل محتوى الملفات إلى OneDrive من نموذج الاستوديو هذا.'
+    },
+    eventUpload: {
+      eyebrow: 'رفع البيانات',
+      title: 'رفع صور وفيديوهات الفعالية',
+      description: 'اختر فعالية مُسندة إليك. تُصنَّف الصور ضمن الفئة التي تختارها، ويُخزَّن كل فيديو في مجلد فيديو الفعالية داخل تلك الفعالية.',
+      chooseEvent: 'اختر الفعالية',
+      uploadName: 'اسم الرفع',
+      uploadNamePlaceholder: 'مثال: تسليم وسائط الفعالية',
+      imagesOrVideos: 'صور أو فيديوهات',
+      chooseImagesOrVideos: 'اختر صورًا أو فيديوهات',
+      filesReady: '{{count}} ملف جاهز للرفع',
+      maxFileSizeHelp: 'الحد الأقصى لحجم الملف: 2 جيجابايت. تُرسل الملفات إلى OneDrive على شكل أجزاء قابلة للاستئناف.',
+      chooseImageCategory: 'اختر فئة الصورة',
+      eventVideo: 'فيديو الفعالية',
+      eventVideoFolder: 'مجلد فيديو الفعالية',
+      chooseCategory: 'اختر الفئة',
+      explainOtherCategory: 'اشرح فئة الأخرى',
+      preparingFolders: 'جارٍ تجهيز مجلدات OneDrive',
+      progressLabel: '{{current}} — {{completed}}/{{total}} ملفات',
+      submit: 'رفع البيانات',
+      uploading: 'جارٍ الرفع…',
+      success: 'اكتمل الرفع. تم تصنيف الصور حسب الفئة وتخزين الفيديوهات في فيديو الفعالية داخل {{path}}.',
+      errors: {
+        categoryRequired: 'اختر فئة لكل صورة. تُخزَّن الفيديوهات تلقائيًا في فيديو الفعالية.',
+        otherExplanationRequired: 'اشرح كل صورة مصنفة ضمن فئة الأخرى.',
+        uploadFailed: 'تعذّر رفع وسائط الفعالية المحددة.'
+      }
     },
     packages: {
       loading: 'جارٍ تحميل حزم العلاقات العامة…',
@@ -350,7 +412,17 @@ export default {
       requestedByDue: 'طلبه {{name}} / الاستحقاق {{date}}',
       comment: 'تعليق المراجعة',
       approve: 'اعتماد',
-      requestChanges: 'طلب تعديلات'
+      requestChanges: 'طلب تعديلات',
+      replacementCreated: 'تم إنشاء إصدار بديل لـ {{fileName}}.',
+      photoUpdates: {
+        eyebrow: 'طلبات مدير الحساب',
+        title: 'أعمال تحديث الصور',
+        empty: 'لا توجد تحديثات صور جاهزة لعمل الاستوديو.',
+        fallbackReason: 'تحديث صورة',
+        noInstructions: 'لا توجد تعليمات.',
+        replacementFileName: 'اسم الملف البديل',
+        createReplacement: 'إنشاء إصدار بديل'
+      }
     },
     notes: {
       loading: 'جارٍ تحميل الملاحظات الداخلية…',
@@ -370,6 +442,114 @@ export default {
       markAllRead: 'تعيين الكل كمقروء',
       details: '{{message}} / {{date}}',
       markRead: 'تعيين كمقروء'
+    },
+    employeeTasks: {
+      status: { pending: 'قيد الانتظار', assigned: 'مُسندة', in_progress: 'قيد التنفيذ', ready_for_review: 'جاهزة للمراجعة', changes_requested: 'تعديلات مطلوبة', completed: 'مكتملة', cancelled: 'ملغاة' },
+      filters: {
+        searchPlaceholder: 'ابحث عن مهام...',
+        allStatuses: 'كل الحالات',
+        allPriorities: 'كل الأولويات',
+        allDeadlines: 'كل المواعيد النهائية',
+        allEvents: 'كل الفعاليات',
+        deadlineOptions: { overdue: 'متأخرة', today: 'اليوم', tomorrow: 'غدًا', week: 'هذا الأسبوع', later: 'لاحقًا' }
+      },
+      due: 'الاستحقاق {{date}}',
+      noDeadline: 'لا يوجد موعد نهائي',
+      dueToday: 'اليوم، {{time}}',
+      dueTomorrow: 'غدًا، {{time}}',
+      accountManager: 'مدير الحساب: {{name}}',
+      progressAria: 'التقدم {{progress}}٪',
+      messagesCount: 'الرسائل {{count}}',
+      filesCount: 'الملفات {{count}}',
+      actions: { start: 'بدء', submitFiles: 'إرسال الملفات', resume: 'استئناف', startTask: 'بدء المهمة', resubmitFiles: 'إعادة إرسال الملفات' },
+      nothingHere: 'لا يوجد شيء هنا.',
+      table: { task: 'المهمة', event: 'الفعالية', priority: 'الأولوية', status: 'الحالة', assignee: 'المكلَّف', due: 'الاستحقاق', progress: 'التقدم', messages: 'الرسائل', updated: 'التحديث', unreadMessages: '{{count}} غير مقروءة' },
+      deadlineBoard: { sections: { overdue: 'متأخرة', today: 'اليوم', tomorrow: 'غدًا', week: 'هذا الأسبوع', later: 'لاحقًا' }, noTime: 'لا يوجد وقت', noTasksInWindow: 'لا توجد مهام في هذا النطاق.' },
+      conversation: {
+        eyebrow: 'محادثة المهمة',
+        participants: 'المشاركون',
+        replyToEarlier: 'رد على رسالة سابقة',
+        noMessagesTitle: 'لا توجد رسائل بعد',
+        noMessagesMessage: 'استخدم هذه المحادثة لطرح أسئلة حول المهمة.',
+        reply: 'رد',
+        replyingTo: 'الرد على {{name}}',
+        cancelReplyAria: 'إلغاء الرد',
+        close: 'إغلاق',
+        writeMessagePlaceholder: 'اكتب رسالة...',
+        sending: 'جارٍ الإرسال...',
+        send: 'إرسال'
+      },
+      workspace: {
+        backToTasks: 'العودة إلى مهامي',
+        tabs: { overview: 'نظرة عامة', files: 'الملفات', submission: 'التسليم', activity: 'النشاط' },
+        instructions: 'التعليمات',
+        noInstructions: 'لم تتم إضافة تعليمات بعد.',
+        checklist: 'قائمة المهام',
+        noChecklist: 'لم تتم إضافة عناصر إلى قائمة المهام لهذه المهمة.',
+        progress: 'التقدم',
+        files: {
+          title: 'ملفات المهمة',
+          deliveryFilesTitle: 'ملفات التسليم المرسلة',
+          noDeliveryFiles: 'لم يتم إرسال أي ملفات تسليم مكتملة.',
+          readyWithoutDeliveryWarning: 'تم تعيين هذه المهمة كجاهزة للمراجعة بدون ملف تسليم. افتح تبويب التسليم وأرسل ملفًا مكتملًا واحدًا على الأقل.',
+          referenceFilesTitle: 'الملفات المرجعية',
+          noReferenceFiles: 'لم يتم إرفاق أي صور أو ملفات مرجعية بهذه المهمة.',
+          openTaskFolder: 'فتح مجلد المهمة'
+        },
+        submission: {
+          title: 'التسليم',
+          descriptionReadyWithoutDelivery: 'تم تعيين هذه المهمة كجاهزة بدون ملف تسليم. أرفق العمل المكتمل أدناه لإنشاء تسليم مراجعة صالح.',
+          descriptionReadyForReview: 'لدى هذه المهمة ملفات تسليم بانتظار مراجعة مسؤول الاستوديو.',
+          descriptionChangesRequested: 'راجع التعديلات المطلوبة في المحادثة، وأرفق الملفات المعدّلة، ثم أعد الإرسال.',
+          descriptionDefault: 'أرفق العمل المكتمل قبل إرساله للمراجعة.',
+          type: 'نوع التسليم',
+          selectType: 'اختر نوع التسليم',
+          types: { media_selection: 'اختيار وسائط', edited_images: 'صور معدّلة', edited_videos: 'فيديوهات معدّلة', metadata_completed: 'بيانات وصفية مكتملة', pr_package_draft: 'مسودة حزمة علاقات عامة', pr_package_revision: 'تعديل حزمة علاقات عامة', final_export: 'تصدير نهائي', contact_sheet: 'ورقة معاينة', event_documents: 'مستندات الفعالية', other: 'أخرى' },
+          scope: 'نطاق التسليم',
+          scopes: { single_category: 'فئة واحدة', multiple_categories: 'عدة فئات', complete_event_delivery: 'تسليم الفعالية بالكامل' },
+          versionLabel: 'اسم الإصدار',
+          versionPlaceholder: 'على سبيل المثال: التعديل النهائي',
+          changeType: 'نوع التغيير',
+          changeTypes: { initial_submission: 'تسليم أولي', correction: 'تصحيح', retouch: 'تنقيح', replacement: 'استبدال', revision: 'مراجعة', final_version: 'إصدار نهائي', export_version: 'إصدار للتصدير' },
+          completedFiles: 'الملفات المكتملة',
+          chooseCategoryForEveryFile: 'اختر فئة لكل ملف',
+          remove: 'إزالة',
+          chooseCategory: 'اختر الفئة',
+          explainOtherCategory: 'اشرح فئة الأخرى',
+          notes: 'ملاحظات لمسؤول الاستوديو',
+          notesPlaceholder: 'اشرح العمل المكتمل أو أي شيء ينبغي على المراجع التحقق منه.',
+          uploading_zero: 'جارٍ رفع الملفات...',
+          uploading_one: 'جارٍ رفع ملف واحد...',
+          uploading_two: 'جارٍ رفع ملفين...',
+          uploading_few: 'جارٍ رفع {{count}} ملفات...',
+          uploading_many: 'جارٍ رفع {{count}} ملفًا...',
+          uploading_other: 'جارٍ رفع {{count}} ملف...',
+          submit: 'إرسال الملفات للمراجعة',
+          readOnly: 'المهام المكتملة والملغاة للقراءة فقط.',
+          errors: {
+            filesRequired: 'اختر ملفًا مكتملًا واحدًا على الأقل.',
+            categoriesRequired: 'اختر فئة لكل ملف.',
+            otherExplanationRequired: 'اشرح الملفات المصنفة ضمن فئة الأخرى.',
+            submitFailed: 'تعذّر إرسال الملفات. حاول مرة أخرى.',
+            readFile: 'تعذّرت قراءة الملف {{fileName}}.'
+          },
+          success: 'تم إرسال الملفات إلى مسؤول الاستوديو للمراجعة.'
+        },
+        activity: { title: 'النشاط', created: 'الإنشاء', started: 'البدء', completed: 'الاكتمال', lastUpdated: 'آخر تحديث' },
+        info: { title: 'معلومات المهمة', event: 'الفعالية', client: 'العميل', location: 'الموقع', accountManager: 'مدير الحساب', studioAdmin: 'مسؤول الاستوديو', employee: 'الموظف', created: 'الإنشاء', updated: 'التحديث', general: 'عام', noClient: 'لا يوجد عميل', noLocation: 'لا يوجد موقع', unassigned: 'غير مسند' }
+      },
+      error: 'خطأ في مهام الاستوديو',
+      header: {
+        multipleCurrent: 'توجد عدة مهام حالية قيد التنفيذ.',
+        currentFocus: 'التركيز الحالي: {{title}}',
+        allCaughtUp: 'لقد أنجزت كل شيء.',
+        currentTasksButton: 'المهام الحالية',
+        openCurrentTaskButton: 'فتح المهمة الحالية'
+      },
+      summary: { myActive: 'مهامي النشطة', awaitingReview: 'بانتظار المراجعة', changesRequested: 'تعديلات مطلوبة', completed: 'مكتملة' },
+      scope: { active: 'نشطة', completed: 'مكتملة', all: 'الكل' },
+      view: { kanban: 'كانبان', table: 'جدول', deadlines: 'المواعيد النهائية' },
+      empty: { title: 'لا توجد مهام مُسندة', message: 'ستظهر هنا مهام الاستوديو الجديدة.' }
     }
   },
   uploads: {
@@ -378,6 +558,17 @@ export default {
     loading: 'جارٍ تحميل نشاط الرفع…',
     loadError: 'تعذّر تحميل نشاط الرفع',
     retryFailed: 'إعادة محاولة العملية الفاشلة',
+    retrying: 'جارٍ إعادة المحاولة…',
+    retriedMessage: 'أُعيدت {{name}} إلى قائمة المعالجة.',
+    summaryAria: 'ملخص قائمة الرفع',
+    totalBatches: 'إجمالي الدفعات',
+    needsAttention: 'بحاجة إلى انتباه',
+    localRegistrationOnly: 'تسجيل محلي فقط',
+    percentComplete: 'اكتمل {{percent}}٪',
+    empty: {
+      title: 'لا يوجد نشاط رفع بعد',
+      message: 'ستظهر هنا الدفعات المسجلة وعمليات معالجة OneDrive.'
+    },
     noOneDriveUpload: 'لا يوجد رفع إلى OneDrive',
     notRecorded: 'غير مسجّل',
     batchDetails: '{{event}} / {{uploader}} / OneDrive: {{status}} / {{date}}',

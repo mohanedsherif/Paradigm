@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { resolveApiAssetUrl } from '../services/api.js';
+import { Download, ExternalLink, Maximize2, Minus, Plus, Share2, X } from 'lucide-react';
+import { createOneDriveShareLink, resolveApiAssetUrl } from '../services/api.js';
+import { copyTextToClipboard } from '../utils/clipboard.js';
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
@@ -108,11 +110,12 @@ function useImagePreload(url) {
 // handling, adapted to the raw Graph item shape (name, event, category,
 // location, size, webUrl, downloadUrl, thumbnailUrl) instead of the
 // account-manager media record.
-export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore, onLoadMore, onClose, onNavigate, t }) {
+export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore, onLoadMore, onClose, onNavigate, onShare, t }) {
   const item = items[index] || null;
   const isFirst = index <= 0;
   const isLast = index >= items.length - 1 && !hasMore;
-  const previewUrl = item ? resolveApiAssetUrl(item.downloadUrl || item.thumbnailUrl) : '';
+  const previewUrl = item ? resolveApiAssetUrl(item.previewUrl || item.downloadUrl || item.thumbnailUrl) : '';
+  const downloadUrl = item ? resolveApiAssetUrl(item.downloadUrl) : '';
   const thumbnailUrl = item ? resolveApiAssetUrl(item.thumbnailUrl) : '';
   const altText = item?.name || '';
 
@@ -124,10 +127,11 @@ export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore,
   const [scale, setScale] = useState(MIN_SCALE);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [shareState, setShareState] = useState('idle');
 
   useLightboxA11y({ isOpen: Boolean(item), dialogRef, onClose, onPrev: () => goTo(index - 1), onNext: () => goTo(index + 1) });
-  useImagePreload(items[index - 1] ? resolveApiAssetUrl(items[index - 1].downloadUrl || items[index - 1].thumbnailUrl) : '');
-  useImagePreload(items[index + 1] ? resolveApiAssetUrl(items[index + 1].downloadUrl || items[index + 1].thumbnailUrl) : '');
+  useImagePreload(items[index - 1] ? resolveApiAssetUrl(items[index - 1].previewUrl || items[index - 1].downloadUrl || items[index - 1].thumbnailUrl) : '');
+  useImagePreload(items[index + 1] ? resolveApiAssetUrl(items[index + 1].previewUrl || items[index + 1].downloadUrl || items[index + 1].thumbnailUrl) : '');
 
   const resetView = useCallback(() => {
     setScale(MIN_SCALE);
@@ -139,16 +143,23 @@ export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore,
     setImageState({ status: 'loading', retried: false });
     setDisplaySrc(previewUrl);
     setIsPortrait(false);
+    setShareState('idle');
   }, [previewUrl, resetView]);
 
   useEffect(() => {
     if (!isFullscreen) return undefined;
     function handleFullscreenChange() {
-      if (!document.fullscreenElement) setIsFullscreen(false);
+      if (!document.fullscreenElement) {
+        setIsFullscreen(false);
+        // Esc exits fullscreen directly, bypassing toggleFullscreen's own
+        // reset — without this a photo left zoomed in stays zoomed/cropped
+        // after dropping back to the windowed view.
+        resetView();
+      }
     }
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, [isFullscreen]);
+  }, [isFullscreen, resetView]);
 
   function goTo(nextIndex) {
     if (nextIndex < 0) return;
@@ -199,7 +210,12 @@ export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore,
     if (delta < 0) setPan({ x: 0, y: 0 });
   }
 
+  // Entering/exiting fullscreen changes how much of the frame is available,
+  // so a zoom/pan carried over from the windowed view lands off-center and
+  // reads as the photo being cropped rather than shown in full - reset to
+  // the whole-photo view on every fullscreen transition.
   function toggleFullscreen() {
+    resetView();
     if (document.fullscreenElement) {
       document.exitFullscreen();
       setIsFullscreen(false);
@@ -248,6 +264,30 @@ export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore,
     if (event.target === event.currentTarget) onClose();
   }
 
+  const canShare = Boolean(onShare || (item?.driveId && item?.id));
+
+  async function handleShare() {
+    if (!canShare) return;
+    setShareState('loading');
+    let shareUrl = '';
+    try {
+      ({ shareUrl } = onShare ? await onShare(item) : await createOneDriveShareLink(item.driveId, item.id));
+    } catch {
+      setShareState('error');
+      return;
+    }
+    try {
+      await copyTextToClipboard(shareUrl);
+      setShareState('copied');
+    } catch {
+      // Clipboard access is blocked (browser/corporate policy) even though the
+      // link itself was created fine — fall back to a manual copy so the link
+      // isn't lost.
+      window.prompt(t('studioAdmin.media.shareLinkManualCopy'), shareUrl);
+      setShareState('idle');
+    }
+  }
+
   if (!item) return null;
 
   return (
@@ -255,7 +295,7 @@ export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore,
       className={`event-lightbox${isFullscreen ? ' event-lightbox--fullscreen' : ''}${isPortrait ? ' event-lightbox--portrait' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label={item.name || 'Media preview'}
+      aria-label={item.name || t('studioAdmin.media.mediaPreview')}
       ref={dialogRef}
       onClick={handleOverlayClick}
     >
@@ -271,18 +311,31 @@ export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore,
             <span className="event-lightbox__count">{index + 1} of {total || items.length}</span>
           </div>
           <div className="event-lightbox__controls">
-            <button type="button" className="event-lightbox__chip" aria-label="Zoom out" onClick={() => zoomBy(-ZOOM_STEP)} disabled={scale <= MIN_SCALE}>−</button>
-            <button type="button" className="event-lightbox__chip event-lightbox__chip--wide" aria-label="Reset zoom" onClick={resetView} disabled={scale === MIN_SCALE}>{Math.round(scale * 100)}%</button>
-            <button type="button" className="event-lightbox__chip" aria-label="Zoom in" onClick={() => zoomBy(ZOOM_STEP)} disabled={scale >= MAX_SCALE}>+</button>
-            <button type="button" className="event-lightbox__chip" aria-label={isFullscreen ? 'Exit fullscreen' : 'View fullscreen'} aria-pressed={isFullscreen} onClick={toggleFullscreen}>⛶</button>
-            {item.webUrl ? <a className="event-lightbox__chip" aria-label={t('studioAdmin.media.open')} href={item.webUrl} target="_blank" rel="noreferrer">☁︎</a> : null}
-            {item.downloadUrl ? <a className="event-lightbox__chip" aria-label={t('studioAdmin.media.downloadFile')} href={item.downloadUrl} download={item.name} rel="noreferrer">⤓</a> : null}
-            <button type="button" className="event-lightbox__chip event-lightbox__close" aria-label={t('studioAdmin.common.close')} onClick={onClose}>×</button>
+            <button type="button" className="event-lightbox__chip" aria-label={t('studioAdmin.media.zoomOut')} onClick={() => zoomBy(-ZOOM_STEP)} disabled={scale <= MIN_SCALE}><Minus size={16} aria-hidden="true" /></button>
+            <button type="button" className="event-lightbox__chip event-lightbox__chip--wide" aria-label={t('studioAdmin.media.resetZoom')} onClick={resetView} disabled={scale === MIN_SCALE}>{Math.round(scale * 100)}%</button>
+            <button type="button" className="event-lightbox__chip" aria-label={t('studioAdmin.media.zoomIn')} onClick={() => zoomBy(ZOOM_STEP)} disabled={scale >= MAX_SCALE}><Plus size={16} aria-hidden="true" /></button>
+            <button type="button" className="event-lightbox__chip" aria-label={isFullscreen ? t('studioAdmin.media.exitFullscreen') : t('studioAdmin.media.viewFullscreen')} aria-pressed={isFullscreen} onClick={toggleFullscreen}><Maximize2 size={16} aria-hidden="true" /></button>
+            {item.webUrl ? <a className="event-lightbox__chip" aria-label={t('studioAdmin.media.open')} href={item.webUrl} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" /></a> : null}
+            {canShare ? (
+              <button
+                type="button"
+                className="event-lightbox__chip"
+                aria-label={t('studioAdmin.media.copyLink')}
+                onClick={handleShare}
+                disabled={shareState === 'loading'}
+              >
+                <Share2 size={16} aria-hidden="true" />
+                {shareState === 'copied' ? <span>{t('studioAdmin.media.shareLinkCopied')}</span> : null}
+                {shareState === 'error' ? <span>{t('studioAdmin.media.shareLinkError')}</span> : null}
+              </button>
+            ) : null}
+            {downloadUrl ? <a className="event-lightbox__chip" aria-label={t('studioAdmin.media.downloadFile')} href={downloadUrl} download={item.name} rel="noreferrer"><Download size={16} aria-hidden="true" /></a> : null}
+            <button type="button" className="event-lightbox__chip event-lightbox__close" aria-label={t('studioAdmin.common.close')} onClick={onClose}><X size={17} aria-hidden="true" /></button>
           </div>
         </header>
 
         <div className="event-lightbox__stage">
-          <button type="button" className="event-lightbox__nav event-lightbox__nav--prev" aria-label="Previous photo" onClick={() => goTo(index - 1)} disabled={isFirst}>‹</button>
+          <button type="button" className="event-lightbox__nav event-lightbox__nav--prev" aria-label={t('studioAdmin.media.previousPhoto')} onClick={() => goTo(index - 1)} disabled={isFirst}>‹</button>
 
           <div
             className="event-lightbox__frame"
@@ -300,14 +353,25 @@ export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore,
             ) : null}
             {imageState.status === 'error' ? (
               <div className="event-lightbox__error" role="alert">
-                <p>This photo could not be loaded. Please try again.</p>
-                <button type="button" className="secondary-button" onClick={retryLoad}>Retry</button>
+                <p>{t('studioAdmin.media.photoLoadError')}</p>
+                <button type="button" className="secondary-button" onClick={retryLoad}>{t('studioAdmin.media.retry')}</button>
               </div>
             ) : previewUrl ? (
               <img
                 key={previewUrl}
                 className="event-lightbox__image"
-                style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`, opacity: imageState.status === 'loaded' ? 1 : 0 }}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  maxWidth: '100%',
+                  maxHeight: '100%',
+                  objectFit: 'contain',
+                  objectPosition: 'center',
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
+                  opacity: imageState.status === 'loaded' ? 1 : 0
+                }}
                 src={displaySrc}
                 alt={altText}
                 draggable={false}
@@ -319,7 +383,7 @@ export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore,
             )}
           </div>
 
-          <button type="button" className="event-lightbox__nav event-lightbox__nav--next" aria-label="Next photo" onClick={() => goTo(index + 1)} disabled={isLast || loadingMore}>›</button>
+          <button type="button" className="event-lightbox__nav event-lightbox__nav--next" aria-label={t('studioAdmin.media.nextPhoto')} onClick={() => goTo(index + 1)} disabled={isLast || loadingMore}>›</button>
         </div>
 
         <footer className="event-lightbox__meta">
@@ -327,6 +391,12 @@ export function StudioMediaLightbox({ items, index, total, hasMore, loadingMore,
           <div><span>{t('studioAdmin.media.category')}</span><strong>{item.category || '-'}</strong></div>
           <div><span>{t('studioAdmin.media.location')}</span><strong>{item.location || '-'}</strong></div>
           <div><span>{t('studioAdmin.media.size')}</span><strong>{item.formattedSize}</strong></div>
+          {downloadUrl ? (
+            <a className="event-lightbox__download" href={downloadUrl} download={item.name} rel="noreferrer">
+              <Download size={16} aria-hidden="true" />
+              <span>{t('studioAdmin.media.downloadFile')}</span>
+            </a>
+          ) : null}
         </footer>
       </div>
     </div>

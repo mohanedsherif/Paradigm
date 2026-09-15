@@ -1,0 +1,206 @@
+/* Paradigm onboarding system: welcome modal, Help Center, checklist, feature
+   announcements, and driver.js popover theming. Reuses the app's existing
+   CSS custom properties (--surface, --text, --primary, --radius-lg, ...) so
+   it automatically follows light/dark theme without its own overrides. */
+
+.onboarding-welcome-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 20, 0.6);
+  padding: var(--space-4);
+}
+
+.onboarding-welcome-modal {
+  width: min(440px, 100%);
+  background: var(--surface-strong);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  padding: var(--space-7);
+  color: var(--text);
+}
+
+.onboarding-eyebrow {
+  margin: 0 0 var(--space-2);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.onboarding-welcome-modal h2 { margin: 0 0 var(--space-3); font-size: 22px; }
+.onboarding-welcome-body { margin: 0 0 var(--space-3); color: var(--muted-strong); line-height: 1.55; }
+.onboarding-welcome-estimate { margin: 0 0 var(--space-5); color: var(--muted); font-size: 13px; }
+.onboarding-welcome-actions { display: flex; gap: var(--space-3); justify-content: flex-end; flex-wrap: wrap; }
+
+/* Help menu — built on the existing .portal-profile-menu <details> pattern */
+.onboarding-help-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  color: var(--muted-strong);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+}
+.onboarding-help-menu > summary::-webkit-details-marker { display: none; }
+.onboarding-help-menu > summary:hover { color: var(--text); border-color: var(--primary); }
+.onboarding-help-summary-label { display: none; }
+
+.onboarding-help-panel {
+  width: min(340px, 90vw);
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.onboarding-help-title { margin: 0; font-weight: 700; font-size: 15px; color: var(--text); }
+
+.onboarding-help-search {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text);
+}
+
+.onboarding-help-section { display: flex; flex-direction: column; gap: 4px; }
+.onboarding-help-section-label {
+  margin: var(--space-2) 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.onboarding-checklist-progress { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+.onboarding-checklist-progress-track { height: 6px; border-radius: 999px; background: var(--surface-muted); overflow: hidden; }
+.onboarding-checklist-progress-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width var(--transition-base) var(--ease-standard); }
+
+.onboarding-help-guide-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: start;
+  background: none;
+  border: none;
+  padding: 6px 4px;
+  border-radius: var(--radius-md);
+  color: var(--muted-strong);
+  cursor: pointer;
+  font-size: 13px;
+}
+.onboarding-help-guide-row:hover { background: var(--surface-hover); color: var(--text); }
+.onboarding-help-empty { font-size: 12px; color: var(--muted); margin: 0; }
+
+.onboarding-status-mark { width: 16px; text-align: center; font-size: 12px; flex: none; }
+.onboarding-status-mark--completed { color: var(--primary); }
+.onboarding-status-mark--in_progress { color: var(--warning); }
+.onboarding-status-mark--dismissed,
+.onboarding-status-mark--not_started { color: var(--muted); }
+
+.onboarding-help-actions { border-top: 1px solid var(--border); padding-top: var(--space-2); }
+.onboarding-help-actions button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  background: none;
+  border: none;
+  padding: 6px 4px;
+  color: var(--muted-strong);
+  cursor: pointer;
+  font-size: 13px;
+}
+.onboarding-help-actions button:hover { color: var(--primary); }
+
+/* Feature announcement banner */
+.onboarding-feature-announcement {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--tone-brand-border, var(--border-strong));
+  background: var(--primary-soft);
+  margin-bottom: var(--space-4);
+}
+.onboarding-feature-badge {
+  flex: none;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #06251f;
+  background: var(--primary);
+  border-radius: 999px;
+  padding: 3px 8px;
+  margin-top: 2px;
+}
+.onboarding-feature-copy { flex: 1; min-width: 0; }
+.onboarding-feature-copy strong { display: block; color: var(--text); margin-bottom: 2px; }
+.onboarding-feature-copy p { margin: 0; color: var(--muted-strong); font-size: 13px; }
+.onboarding-feature-actions { display: flex; gap: var(--space-2); flex: none; }
+
+/* driver.js popover theming */
+.paradigm-onboarding-popover.driver-popover {
+  background: var(--surface-strong);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+  padding: var(--space-5);
+  max-width: 340px;
+}
+.paradigm-onboarding-popover .driver-popover-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+.paradigm-onboarding-popover .driver-popover-description {
+  color: var(--muted-strong);
+  line-height: 1.55;
+  font-size: 14px;
+}
+.paradigm-onboarding-popover .driver-popover-progress-text { color: var(--muted); font-size: 12px; }
+.paradigm-onboarding-popover .driver-popover-footer { margin-top: var(--space-3); }
+.paradigm-onboarding-popover .driver-popover-navigation-btns button {
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  padding: 7px 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+.paradigm-onboarding-popover .driver-popover-next-btn,
+.paradigm-onboarding-popover .driver-popover-done-btn {
+  background: var(--primary);
+  border-color: var(--primary-deep);
+  color: #06251f;
+  font-weight: 600;
+}
+.paradigm-onboarding-popover .driver-popover-close-btn { color: var(--muted); }
+.driver-active-element { border-radius: var(--radius-md); }
+
+html[dir="rtl"] .onboarding-welcome-actions { flex-direction: row-reverse; }
+html[dir="rtl"] .onboarding-help-guide-row,
+html[dir="rtl"] .onboarding-help-actions button { text-align: right; }
+
+@media (max-width: 480px) {
+  .onboarding-welcome-modal { padding: var(--space-5); }
+  .onboarding-help-panel { width: min(300px, 88vw); }
+}

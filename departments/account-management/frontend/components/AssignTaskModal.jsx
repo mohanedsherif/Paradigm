@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { accountManagerAdminApi, adminItems } from '../services/accountManagerAdminApi.js';
 import { useAdminAction, useAdminResource } from './AccountManagerAdminUi.jsx';
 
@@ -18,6 +19,7 @@ function projectedPercent(member, addedHours) {
 }
 
 export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated }) {
+  const { t } = useTranslation();
   const [form, setForm] = useState(() => blankForm(defaultAssigneeId));
   const [overrideReason, setOverrideReason] = useState('');
   const [assigneeTouched, setAssigneeTouched] = useState(false);
@@ -51,8 +53,8 @@ export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated 
     if (!form.assigneeUserIds.length) { setAssigneeTouched(true); return; }
     if (willExceed && !overrideReason.trim()) return;
     const payload = { ...form };
-    if (willExceed) payload.internalAdminNote = [payload.internalAdminNote, `Capacity override: ${overrideReason.trim()}`].filter(Boolean).join(' | ');
-    const result = await action.run(() => accountManagerAdminApi.createTask(payload), 'Task created and the employee was notified.');
+    if (willExceed) payload.internalAdminNote = [payload.internalAdminNote, t('accountManagerAdmin.assignTask.capacityOverrideNote', { reason: overrideReason.trim() })].filter(Boolean).join(' | ');
+    const result = await action.run(() => accountManagerAdminApi.createTask(payload), t('accountManagerAdmin.messages.taskCreated'));
     if (result?.task?.id) {
       onCreated?.(result);
       onClose();
@@ -61,36 +63,36 @@ export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated 
 
   return (
     <div className="admin-drawer-backdrop" role="presentation" onClick={onClose}>
-      <aside className="admin-management-drawer assign-task-modal" role="dialog" aria-modal="true" aria-label="Assign Task" onClick={(event) => event.stopPropagation()}>
-        <header><div><p className="eyebrow">Account Manager Admin</p><h3>Assign Task</h3></div><button type="button" className="text-button" onClick={onClose}>Close</button></header>
+      <aside className="admin-management-drawer assign-task-modal" role="dialog" aria-modal="true" aria-label={t('accountManagerAdmin.assignTask.title')} onClick={(event) => event.stopPropagation()}>
+        <header><div><p className="eyebrow">{t('accountManagerAdmin.eventForm.eyebrow')}</p><h3>{t('accountManagerAdmin.assignTask.title')}</h3></div><button type="button" className="text-button" onClick={onClose}>{t('accountManagerAdmin.eventForm.close')}</button></header>
         <form className="admin-management-form" onSubmit={submit}>
           {action.error ? <p className="message--warning" role="status">{action.error}</p> : null}
-          <label className="field field--wide"><span>Task title</span><input required value={form.title} onChange={set('title')} /></label>
-          <label className="field field--wide"><span>Description / instructions</span><textarea required rows="3" value={form.instructions} onChange={set('instructions')} /></label>
+          <label className="field field--wide"><span>{t('accountManagerAdmin.assignTask.taskTitleLabel')}</span><input required value={form.title} onChange={set('title')} /></label>
+          <label className="field field--wide"><span>{t('accountManagerAdmin.assignTask.descriptionLabel')}</span><textarea required rows="3" value={form.instructions} onChange={set('instructions')} /></label>
           <fieldset className="field field--wide admin-assignee-picker">
-            <legend>Assignee</legend>
+            <legend>{t('accountManagerAdmin.assignTask.assigneeLegend')}</legend>
             {roster.map((member) => (
               <label className="admin-assignee-picker__option" key={member.id}>
                 <input type="checkbox" checked={form.assigneeUserIds.includes(String(member.id))} onChange={() => toggleAssignee(member.id)} />
-                <span>{member.name} · {member.capacityConfigured ? `${member.percent}% capacity` : 'Capacity not configured'}{member.availability === 'on_leave' ? ' · On leave' : ''}</span>
+                <span>{member.name} · {member.capacityConfigured ? t('accountManagerAdmin.assignTask.capacityPercent', { percent: member.percent }) : t('accountManagerAdmin.assignTask.capacityNotConfigured')}{member.availability === 'on_leave' ? ` · ${t('accountManagerAdmin.assignTask.onLeave')}` : ''}</span>
               </label>
             ))}
-            {assigneeTouched && !form.assigneeUserIds.length ? <small className="message--warning">Select at least one assignee.</small> : null}
+            {assigneeTouched && !form.assigneeUserIds.length ? <small className="message--warning">{t('accountManagerAdmin.labels.assigneeRequired')}</small> : null}
           </fieldset>
           <div className="field-grid">
-            <label className="field"><span>Task type</span><select value={form.taskType} onChange={set('taskType')}>{TASK_TYPES.map((value) => <option value={value} key={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
-            <label className="field"><span>Priority</span><select value={form.priority} onChange={set('priority')}>{['low', 'normal', 'high', 'urgent'].map((value) => <option value={value} key={value}>{value}</option>)}</select></label>
+            <label className="field"><span>{t('accountManagerAdmin.assignTask.taskTypeLabel')}</span><select value={form.taskType} onChange={set('taskType')}>{TASK_TYPES.map((value) => <option value={value} key={value}>{t(`accountManagerAdmin.assignTask.taskTypes.${value}`)}</option>)}</select></label>
+            <label className="field"><span>{t('accountManagerAdmin.labels.priority')}</span><select value={form.priority} onChange={set('priority')}>{['low', 'normal', 'high', 'urgent'].map((value) => <option value={value} key={value}>{t(`accountManagerAdmin.eventForm.priorities.${value}`)}</option>)}</select></label>
           </div>
           <div className="field-grid">
-            <label className="field"><span>Client</span><select required value={form.clientId} onChange={(event) => setForm((current) => ({ ...current, clientId: event.target.value, eventId: '' }))}><option value="">—</option>{adminItems(clients.data).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
-            <label className="field"><span>Event</span><select value={form.eventId} onChange={(event) => setForm((current) => ({ ...current, eventId: event.target.value, relatedStudioRequestId: '' }))}><option value="">—</option>{eventChoices.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+            <label className="field"><span>{t('accountManagerAdmin.labels.client')}</span><select required value={form.clientId} onChange={(event) => setForm((current) => ({ ...current, clientId: event.target.value, eventId: '' }))}><option value="">—</option>{adminItems(clients.data).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+            <label className="field"><span>{t('accountManagerAdmin.labels.event')}</span><select value={form.eventId} onChange={(event) => setForm((current) => ({ ...current, eventId: event.target.value, relatedStudioRequestId: '' }))}><option value="">—</option>{eventChoices.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
           </div>
-          <label className="field field--wide"><span>Related Studio request (optional)</span><select value={form.relatedStudioRequestId} onChange={set('relatedStudioRequestId')}><option value="">—</option>{requestChoices.map((item) => <option value={item.id} key={item.id}>{item.title || item.requestNumber || item.id}</option>)}</select></label>
+          <label className="field field--wide"><span>{t('accountManagerAdmin.assignTask.relatedRequestLabel')}</span><select value={form.relatedStudioRequestId} onChange={set('relatedStudioRequestId')}><option value="">—</option>{requestChoices.map((item) => <option value={item.id} key={item.id}>{item.title || item.requestNumber || item.id}</option>)}</select></label>
           <div className="field-grid">
-            <label className="field"><span>Due date</span><input required type="date" value={form.dueDate} onChange={set('dueDate')} /></label>
-            <label className="field"><span>Estimated effort (hours)</span><input min="0" type="number" value={form.estimatedEffort} onChange={set('estimatedEffort')} /></label>
+            <label className="field"><span>{t('accountManagerAdmin.assignTask.dueDateLabel')}</span><input required type="date" value={form.dueDate} onChange={set('dueDate')} /></label>
+            <label className="field"><span>{t('accountManagerAdmin.assignTask.estimatedEffortLabel')}</span><input min="0" type="number" value={form.estimatedEffort} onChange={set('estimatedEffort')} /></label>
           </div>
-          <label className="field field--wide"><span>Notes (optional)</span><textarea rows="2" value={form.internalAdminNote} onChange={set('internalAdminNote')} /></label>
+          <label className="field field--wide"><span>{t('accountManagerAdmin.assignTask.notesLabel')}</span><textarea rows="2" value={form.internalAdminNote} onChange={set('internalAdminNote')} /></label>
 
           {selectedMembers.length ? (
             <div className="assign-task-modal__capacity" aria-live="polite">
@@ -100,21 +102,21 @@ export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated 
                 return (
                   <div key={member.id} className="assign-task-modal__capacity-row">
                     <strong>{member.name}</strong>
-                    <span>Current: {before === null ? 'Not configured' : `${before}%`}</span>
-                    <span>After this task: {after === null ? 'Not configured' : `${after}%`}</span>
-                    {after !== null && after > 100 ? <span className="message--warning" role="alert">This exceeds their configured capacity.</span> : null}
+                    <span>{t('accountManagerAdmin.assignTask.currentCapacity', { value: before === null ? t('accountManagerAdmin.assignTask.notConfigured') : `${before}%` })}</span>
+                    <span>{t('accountManagerAdmin.assignTask.afterTaskCapacity', { value: after === null ? t('accountManagerAdmin.assignTask.notConfigured') : `${after}%` })}</span>
+                    {after !== null && after > 100 ? <span className="message--warning" role="alert">{t('accountManagerAdmin.assignTask.exceedsCapacity')}</span> : null}
                   </div>
                 );
               })}
               {willExceed ? (
-                <label className="field field--wide"><span>Reason for assigning above capacity (required)</span><input required value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} /></label>
+                <label className="field field--wide"><span>{t('accountManagerAdmin.assignTask.overrideReasonLabel')}</span><input required value={overrideReason} onChange={(event) => setOverrideReason(event.target.value)} /></label>
               ) : null}
             </div>
           ) : null}
 
           <footer>
-            <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
-            <button className="primary-button" disabled={action.pending || !form.assigneeUserIds.length || (willExceed && !overrideReason.trim())} type="submit">{action.pending ? 'Assigning…' : 'Assign Now'}</button>
+            <button type="button" className="secondary-button" onClick={onClose}>{t('accountManagerAdmin.eventForm.cancel')}</button>
+            <button className="primary-button" disabled={action.pending || !form.assigneeUserIds.length || (willExceed && !overrideReason.trim())} type="submit">{action.pending ? t('accountManagerAdmin.assignTask.assigning') : t('accountManagerAdmin.actions.assignNow')}</button>
           </footer>
         </form>
       </aside>

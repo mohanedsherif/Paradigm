@@ -176,7 +176,30 @@ export default {
       updated: 'Event updated.',
       createdWithFolder: 'Event created and {{path}} was prepared in OneDrive.',
       createdFolderFailed: 'Event created. OneDrive folders could not be prepared: {{error}}',
-      checkConnection: 'check the OneDrive connection.'
+      checkConnection: 'check the OneDrive connection.',
+      allEventsTitle: 'Studio events',
+      allEventsDescription: 'Every event Studio is producing media or tasks for. Click a card to see its tasks and where the request came from.',
+      addEvent: '+ Add Event',
+      emptyTitle: 'No Studio events yet',
+      emptyMessage: 'Create your first event to start tracking Studio work against it.',
+      taskCount: '{{count}} tasks',
+      overdueCount: '{{count}} overdue',
+      completedCount: '{{count}} completed',
+      detail: {
+        loading: 'Loading event details',
+        back: '← Back to all events',
+        errorTitle: 'Unable to load this event',
+        eyebrow: 'Studio event',
+        tasksEyebrow: 'Studio work',
+        tasksTitle: 'Tasks for this event',
+        noTasksTitle: 'No Studio tasks yet',
+        noTasksMessage: 'Tasks assigned to this event will appear here.',
+        ticketsEyebrow: 'Where this came from',
+        ticketsTitle: 'Incoming requests behind this event',
+        requestedBy: 'Requested by {{name}}',
+        noTicketsTitle: 'No linked request found',
+        noTicketsMessage: 'This event has no Account Manager request or ticket linked to it yet.'
+      }
     },
     tasks: {
       eyebrow: 'Manager command center',
@@ -296,7 +319,10 @@ export default {
       selectedCount: '{{count}} selected',
       preview: 'Preview',
       open: 'Open',
-      copyLink: 'Copy link',
+      copyLink: 'Copy public link',
+      shareLinkCopied: 'Public link copied to clipboard.',
+      shareLinkError: 'Unable to create a public link.',
+      shareLinkManualCopy: 'Clipboard access is blocked. Copy this link manually:',
       select: 'Select',
       unselect: 'Unselect',
       loadMore: 'Load more',
@@ -310,7 +336,17 @@ export default {
       size: 'Size',
       date: 'Date',
       viewVersion: 'View version',
-      downloadFile: 'Download file'
+      downloadFile: 'Download file',
+      mediaPreview: 'Media preview',
+      zoomOut: 'Zoom out',
+      zoomIn: 'Zoom in',
+      resetZoom: 'Reset zoom',
+      exitFullscreen: 'Exit fullscreen',
+      viewFullscreen: 'View fullscreen',
+      previousPhoto: 'Previous photo',
+      nextPhoto: 'Next photo',
+      photoLoadError: 'This photo could not be loaded. Please try again.',
+      retry: 'Retry'
     },
     progress: {
       gettingStarted: 'Getting started',
@@ -509,7 +545,12 @@ export default {
         subtitle: 'Who can take on new work right now.',
         viewTeam: 'View Team',
         emptyTitle: 'No Studio team members yet',
-        emptyMessage: 'Add Studio employees to see workload here.'
+        emptyMessage: 'Add Studio employees to see workload here.',
+        rowAria: 'View tasks assigned to {{name}}',
+        activeAria: '{{count}} active tasks for {{name}}',
+        dueTodayAria: '{{count}} tasks due today for {{name}}',
+        overdueAria: '{{count}} overdue tasks for {{name}}',
+        completedAria: '{{count}} tasks completed this week by {{name}}'
       },
       pipeline: { title: 'Task Pipeline' },
       priorityTasks: {

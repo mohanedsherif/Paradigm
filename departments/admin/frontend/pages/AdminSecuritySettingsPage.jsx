@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getPortalResource, patchPortalResource, postPortalResource } from '@shared/services/api.js';
 import { EmptyState } from '@shared/components/shared/EmptyState.jsx';
 import { LoadingState } from '@shared/components/shared/LoadingState.jsx';
@@ -27,7 +28,7 @@ function SettingsPage({ title, eyebrow, children }) {
   );
 }
 
-function useSetting(endpoint, emptyValue) {
+function useSetting(endpoint, emptyValue, savedMessage) {
   const [value, setValue] = useState(emptyValue);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -52,7 +53,7 @@ function useSetting(endpoint, emptyValue) {
     try {
       const response = await patchPortalResource(endpoint, nextValue);
       setValue(response.data || nextValue);
-      setMessage('Saved successfully.');
+      setMessage(savedMessage);
     } catch (requestError) {
       setError(requestError.message);
     }
@@ -63,10 +64,11 @@ function useSetting(endpoint, emptyValue) {
 }
 
 export function TwoFactorSettingsPage() {
-  const setting = useSetting('admin/2fa', { enabled: false, mode: 'email', requiredRoles: ['super_admin'], codeTtlMinutes: 10, issuerName: 'Paradigm' });
+  const { t } = useTranslation();
+  const setting = useSetting('admin/2fa', { enabled: false, mode: 'email', requiredRoles: ['super_admin'], codeTtlMinutes: 10, issuerName: 'Paradigm' }, t('admin.security.common.saved'));
   const form = setting.value;
-  if (setting.loading) return <LoadingState label="Loading 2FA settings" />;
-  if (setting.error && !form) return <EmptyState title="Unable to load 2FA settings" message={setting.error} />;
+  if (setting.loading) return <LoadingState label={t('admin.security.twoFactor.loading')} />;
+  if (setting.error && !form) return <EmptyState title={t('admin.security.twoFactor.loadErrorTitle')} message={setting.error} />;
 
   function toggleRole(role) {
     const nextRoles = form.requiredRoles?.includes(role)
@@ -76,71 +78,74 @@ export function TwoFactorSettingsPage() {
   }
 
   return (
-    <SettingsPage title="2FA Settings" eyebrow="Email verification">
+    <SettingsPage title={t('admin.security.twoFactor.title')} eyebrow={t('admin.security.twoFactor.eyebrow')}>
       <form className="portal-panel admin-task-form" onSubmit={(event) => { event.preventDefault(); setting.save(form); }}>
-        <div className="security-strip"><span>Email code delivery</span><span>Microsoft Graph sender</span><span>Role-based enforcement</span></div>
+        <div className="security-strip"><span>{t('admin.security.twoFactor.strip.emailDelivery')}</span><span>{t('admin.security.twoFactor.strip.sender')}</span><span>{t('admin.security.twoFactor.strip.roleEnforcement')}</span></div>
         <div className="role-form-grid">
-          <Toggle label="Require two-factor verification" checked={Boolean(form.enabled)} onChange={(enabled) => setting.setValue({ ...form, enabled })} />
-          <Field label="Issuer name"><input value={form.issuerName || ''} onChange={(event) => setting.setValue({ ...form, issuerName: event.target.value })} /></Field>
-          <Field label="Code expiry minutes"><input type="number" min="1" max="60" value={form.codeTtlMinutes || 10} onChange={(event) => setting.setValue({ ...form, codeTtlMinutes: Number(event.target.value) })} /></Field>
+          <Toggle label={t('admin.security.twoFactor.requireLabel')} checked={Boolean(form.enabled)} onChange={(enabled) => setting.setValue({ ...form, enabled })} />
+          <Field label={t('admin.security.twoFactor.issuerName')}><input value={form.issuerName || ''} onChange={(event) => setting.setValue({ ...form, issuerName: event.target.value })} /></Field>
+          <Field label={t('admin.security.twoFactor.codeExpiry')}><input type="number" min="1" max="60" value={form.codeTtlMinutes || 10} onChange={(event) => setting.setValue({ ...form, codeTtlMinutes: Number(event.target.value) })} /></Field>
         </div>
         <section className="security-note">
-          <strong>Required roles</strong>
+          <strong>{t('admin.security.common.requiredRoles')}</strong>
           <div className="admin-settings-check-grid">
-            {roles.map((role) => <Toggle key={role} label={role.replaceAll('_', ' ')} checked={form.requiredRoles?.includes(role)} onChange={() => toggleRole(role)} />)}
+            {roles.map((role) => <Toggle key={role} label={t(`admin.enums.roles.${role}`)} checked={form.requiredRoles?.includes(role)} onChange={() => toggleRole(role)} />)}
           </div>
         </section>
-        <div className="admin-task-form__footer"><button className="primary-button" type="submit">Save 2FA settings</button>{setting.message ? <p className="admin-task-feedback admin-task-feedback--success">{setting.message}</p> : null}{setting.error ? <p className="admin-task-feedback admin-task-feedback--error">{setting.error}</p> : null}</div>
+        <div className="admin-task-form__footer"><button className="primary-button" type="submit">{t('admin.security.twoFactor.save')}</button>{setting.message ? <p className="admin-task-feedback admin-task-feedback--success">{setting.message}</p> : null}{setting.error ? <p className="admin-task-feedback admin-task-feedback--error">{setting.error}</p> : null}</div>
       </form>
     </SettingsPage>
   );
 }
 
 export function PasswordPolicyPage() {
-  const setting = useSetting('admin/password-policy', {});
+  const { t } = useTranslation();
+  const setting = useSetting('admin/password-policy', {}, t('admin.security.common.saved'));
   const form = setting.value;
-  if (setting.loading) return <LoadingState label="Loading password policy" />;
+  if (setting.loading) return <LoadingState label={t('admin.security.passwordPolicy.loading')} />;
 
   return (
-    <SettingsPage title="Password Policy" eyebrow="Account security">
+    <SettingsPage title={t('admin.security.passwordPolicy.title')} eyebrow={t('admin.security.passwordPolicy.eyebrow')}>
       <form className="portal-panel admin-task-form" onSubmit={(event) => { event.preventDefault(); setting.save(form); }}>
         <div className="role-form-grid">
-          <Field label="Minimum length"><input type="number" min="8" max="64" value={form.minLength || 10} onChange={(event) => setting.setValue({ ...form, minLength: Number(event.target.value) })} /></Field>
-          <Field label="Temporary password expiry days"><input type="number" min="1" max="90" value={form.temporaryPasswordExpiryDays || 7} onChange={(event) => setting.setValue({ ...form, temporaryPasswordExpiryDays: Number(event.target.value) })} /></Field>
-          <Field label="Password history count"><input type="number" min="0" max="24" value={form.historyCount || 0} onChange={(event) => setting.setValue({ ...form, historyCount: Number(event.target.value) })} /></Field>
-          <Toggle label="Require uppercase letter" checked={Boolean(form.requireUppercase)} onChange={(value) => setting.setValue({ ...form, requireUppercase: value })} />
-          <Toggle label="Require lowercase letter" checked={Boolean(form.requireLowercase)} onChange={(value) => setting.setValue({ ...form, requireLowercase: value })} />
-          <Toggle label="Require number" checked={Boolean(form.requireNumber)} onChange={(value) => setting.setValue({ ...form, requireNumber: value })} />
-          <Toggle label="Require symbol" checked={Boolean(form.requireSymbol)} onChange={(value) => setting.setValue({ ...form, requireSymbol: value })} />
-          <Toggle label="Block email username in password" checked={Boolean(form.preventEmailParts)} onChange={(value) => setting.setValue({ ...form, preventEmailParts: value })} />
+          <Field label={t('admin.security.passwordPolicy.minLength')}><input type="number" min="8" max="64" value={form.minLength || 10} onChange={(event) => setting.setValue({ ...form, minLength: Number(event.target.value) })} /></Field>
+          <Field label={t('admin.security.passwordPolicy.tempExpiry')}><input type="number" min="1" max="90" value={form.temporaryPasswordExpiryDays || 7} onChange={(event) => setting.setValue({ ...form, temporaryPasswordExpiryDays: Number(event.target.value) })} /></Field>
+          <Field label={t('admin.security.passwordPolicy.historyCount')}><input type="number" min="0" max="24" value={form.historyCount || 0} onChange={(event) => setting.setValue({ ...form, historyCount: Number(event.target.value) })} /></Field>
+          <Toggle label={t('admin.security.passwordPolicy.requireUppercase')} checked={Boolean(form.requireUppercase)} onChange={(value) => setting.setValue({ ...form, requireUppercase: value })} />
+          <Toggle label={t('admin.security.passwordPolicy.requireLowercase')} checked={Boolean(form.requireLowercase)} onChange={(value) => setting.setValue({ ...form, requireLowercase: value })} />
+          <Toggle label={t('admin.security.passwordPolicy.requireNumber')} checked={Boolean(form.requireNumber)} onChange={(value) => setting.setValue({ ...form, requireNumber: value })} />
+          <Toggle label={t('admin.security.passwordPolicy.requireSymbol')} checked={Boolean(form.requireSymbol)} onChange={(value) => setting.setValue({ ...form, requireSymbol: value })} />
+          <Toggle label={t('admin.security.passwordPolicy.preventEmailParts')} checked={Boolean(form.preventEmailParts)} onChange={(value) => setting.setValue({ ...form, preventEmailParts: value })} />
         </div>
-        <div className="admin-task-form__footer"><button className="primary-button" type="submit">Save password policy</button>{setting.message ? <p className="admin-task-feedback admin-task-feedback--success">{setting.message}</p> : null}{setting.error ? <p className="admin-task-feedback admin-task-feedback--error">{setting.error}</p> : null}</div>
+        <div className="admin-task-form__footer"><button className="primary-button" type="submit">{t('admin.security.passwordPolicy.save')}</button>{setting.message ? <p className="admin-task-feedback admin-task-feedback--success">{setting.message}</p> : null}{setting.error ? <p className="admin-task-feedback admin-task-feedback--error">{setting.error}</p> : null}</div>
       </form>
     </SettingsPage>
   );
 }
 
 export function NotificationSettingsPage() {
-  const setting = useSetting('admin/notifications', {});
+  const { t } = useTranslation();
+  const setting = useSetting('admin/notifications', {}, t('admin.security.common.saved'));
   const form = setting.value;
-  if (setting.loading) return <LoadingState label="Loading notification settings" />;
+  if (setting.loading) return <LoadingState label={t('admin.security.notifications.loading')} />;
 
   return (
-    <SettingsPage title="Notification Settings" eyebrow="Delivery rules">
+    <SettingsPage title={t('admin.security.notifications.title')} eyebrow={t('admin.security.notifications.eyebrow')}>
       <form className="portal-panel admin-task-form" onSubmit={(event) => { event.preventDefault(); setting.save(form); }}>
         <div className="role-form-grid">
           {['inAppEnabled', 'emailEnabled', 'taskAssignments', 'announcements', 'securityAlerts', 'dailyDigest'].map((key) => (
-            <Toggle key={key} label={key.replaceAll(/([A-Z])/g, ' $1')} checked={Boolean(form[key])} onChange={(value) => setting.setValue({ ...form, [key]: value })} />
+            <Toggle key={key} label={t(`admin.security.notifications.fields.${key}`)} checked={Boolean(form[key])} onChange={(value) => setting.setValue({ ...form, [key]: value })} />
           ))}
-          <Field label="Digest hour"><input type="number" min="0" max="23" value={form.digestHour || 9} onChange={(event) => setting.setValue({ ...form, digestHour: Number(event.target.value) })} /></Field>
+          <Field label={t('admin.security.notifications.digestHour')}><input type="number" min="0" max="23" value={form.digestHour || 9} onChange={(event) => setting.setValue({ ...form, digestHour: Number(event.target.value) })} /></Field>
         </div>
-        <div className="admin-task-form__footer"><button className="primary-button" type="submit">Save notification settings</button>{setting.message ? <p className="admin-task-feedback admin-task-feedback--success">{setting.message}</p> : null}{setting.error ? <p className="admin-task-feedback admin-task-feedback--error">{setting.error}</p> : null}</div>
+        <div className="admin-task-form__footer"><button className="primary-button" type="submit">{t('admin.security.notifications.save')}</button>{setting.message ? <p className="admin-task-feedback admin-task-feedback--success">{setting.message}</p> : null}{setting.error ? <p className="admin-task-feedback admin-task-feedback--error">{setting.error}</p> : null}</div>
       </form>
     </SettingsPage>
   );
 }
 
 export function EmailTemplatesPage() {
+  const { t } = useTranslation();
   const setting = useSetting('admin/email-templates', { templates: [] });
   const [selectedId, setSelectedId] = useState('');
   const [testTo, setTestTo] = useState('');
@@ -149,8 +154,8 @@ export function EmailTemplatesPage() {
   const [draft, setDraft] = useState(null);
 
   useEffect(() => { if (selected) setDraft(selected); }, [selected?.id]);
-  if (setting.loading) return <LoadingState label="Loading email templates" />;
-  if (!draft) return <EmptyState title="No email templates" message="Create a template from the backend defaults first." />;
+  if (setting.loading) return <LoadingState label={t('admin.security.emailTemplates.loading')} />;
+  if (!draft) return <EmptyState title={t('admin.security.emailTemplates.emptyTitle')} message={t('admin.security.emailTemplates.emptyMessage')} />;
 
   async function save(event) {
     event.preventDefault();
@@ -160,7 +165,7 @@ export function EmailTemplatesPage() {
     try {
       const response = await patchPortalResource(`admin/email-templates/${encodeURIComponent(draft.id)}`, draft);
       setting.setValue(response.data);
-      setting.setMessage('Template saved.');
+      setting.setMessage(t('admin.security.emailTemplates.saved'));
     } catch (requestError) {
       setting.setError(requestError.message);
     } finally {
@@ -174,7 +179,7 @@ export function EmailTemplatesPage() {
     setting.setError('');
     try {
       await postPortalResource(`admin/email-templates/${encodeURIComponent(draft.id)}/test`, { to: testTo });
-      setting.setMessage('Test email queued.');
+      setting.setMessage(t('admin.security.emailTemplates.testQueued'));
     } catch (requestError) {
       setting.setError(requestError.message);
     } finally {
@@ -183,22 +188,22 @@ export function EmailTemplatesPage() {
   }
 
   return (
-    <SettingsPage title="Email Templates" eyebrow="Microsoft email">
+    <SettingsPage title={t('admin.security.emailTemplates.title')} eyebrow={t('admin.security.emailTemplates.eyebrow')}>
       <form className="portal-panel admin-task-form admin-email-template-form" onSubmit={save}>
         <div className="role-form-grid">
-          <Field label="Template"><select value={draft.id} onChange={(event) => setSelectedId(event.target.value)}>{(setting.value.templates || []).map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select></Field>
-          <Field label="Name"><input value={draft.name || ''} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
-          <Field label="Subject"><input value={draft.subject || ''} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} /></Field>
-          <Field label="Test recipient"><input type="email" value={testTo} onChange={(event) => setTestTo(event.target.value)} placeholder="Leave blank to send to yourself" /></Field>
+          <Field label={t('admin.security.emailTemplates.template')}><select value={draft.id} onChange={(event) => setSelectedId(event.target.value)}>{(setting.value.templates || []).map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select></Field>
+          <Field label={t('admin.security.emailTemplates.name')}><input value={draft.name || ''} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
+          <Field label={t('admin.security.emailTemplates.subject')}><input value={draft.subject || ''} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} /></Field>
+          <Field label={t('admin.security.emailTemplates.testRecipient')}><input type="email" value={testTo} onChange={(event) => setTestTo(event.target.value)} placeholder={t('admin.security.emailTemplates.testRecipientPlaceholder')} /></Field>
         </div>
         <div className="admin-email-template-form__editors">
-          <Field label="HTML body"><textarea rows="10" value={draft.html || ''} onChange={(event) => setDraft({ ...draft, html: event.target.value })} dir="ltr" spellCheck="false" /></Field>
-          <Field label="Text body"><textarea rows="8" value={draft.text || ''} onChange={(event) => setDraft({ ...draft, text: event.target.value })} dir="ltr" spellCheck="false" /></Field>
+          <Field label={t('admin.security.emailTemplates.htmlBody')}><textarea rows="10" value={draft.html || ''} onChange={(event) => setDraft({ ...draft, html: event.target.value })} dir="ltr" spellCheck="false" /></Field>
+          <Field label={t('admin.security.emailTemplates.textBody')}><textarea rows="8" value={draft.text || ''} onChange={(event) => setDraft({ ...draft, text: event.target.value })} dir="ltr" spellCheck="false" /></Field>
         </div>
-        <div className="security-note"><strong>Variables</strong><p>{'{{name}}, {{code}}, {{ttlMinutes}}, {{taskTitle}}, {{taskDescription}}, {{assigneeName}}, {{actorName}}, {{modeLabel}}'}</p></div>
+        <div className="security-note"><strong>{t('admin.security.emailTemplates.variables')}</strong><p>{'{{name}}, {{code}}, {{ttlMinutes}}, {{taskTitle}}, {{taskDescription}}, {{assigneeName}}, {{actorName}}, {{modeLabel}}'}</p></div>
         <div className="admin-task-form__footer">
-          <button className="primary-button" type="submit" disabled={Boolean(busyAction)}>{busyAction === 'save' ? 'Saving...' : 'Save template'}</button>
-          <button className="secondary-button" type="button" disabled={Boolean(busyAction)} onClick={sendTest}>{busyAction === 'test' ? 'Sending...' : 'Send test email'}</button>
+          <button className="primary-button" type="submit" disabled={Boolean(busyAction)}>{busyAction === 'save' ? t('admin.security.emailTemplates.saving') : t('admin.security.emailTemplates.save')}</button>
+          <button className="secondary-button" type="button" disabled={Boolean(busyAction)} onClick={sendTest}>{busyAction === 'test' ? t('admin.security.emailTemplates.sending') : t('admin.security.emailTemplates.sendTest')}</button>
           {setting.message ? <p className="admin-task-feedback admin-task-feedback--success">{setting.message}</p> : null}
           {setting.error ? <p className="admin-task-feedback admin-task-feedback--error">{setting.error}</p> : null}
         </div>

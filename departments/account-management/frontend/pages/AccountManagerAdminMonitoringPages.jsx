@@ -66,6 +66,86 @@ function toEventFolderItem(event) {
   };
 }
 
+function formatFileSize(value) {
+  const bytes = Number(value || 0);
+  if (!bytes) return '-';
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function ClientDocumentsList({ documents = [] }) {
+  if (!documents.length) return <p className="studio-muted">No documents uploaded for this client.</p>;
+  return (
+    <ul className="client-document-list">
+      {documents.map((documentItem) => (
+        <li key={documentItem.id || documentItem.name}>
+          <div>
+            <strong>{documentItem.name || documentItem.fileName || 'Client document'}</strong>
+            <span>{documentItem.mimeType || documentItem.type || 'Document'} · {formatFileSize(documentItem.size || documentItem.sizeBytes)}</span>
+          </div>
+          <div className="client-document-list__actions">
+            {documentItem.dataUrl ? <a className="secondary-button" href={documentItem.dataUrl} target="_blank" rel="noreferrer">Open</a> : null}
+            {documentItem.dataUrl ? <a className="text-button" href={documentItem.dataUrl} download={documentItem.name || documentItem.fileName || 'client-document'}>Download</a> : null}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ClientOverview({ client }) {
+  const navigate = useNavigate();
+  const field = (label, value) => <div><dt>{label}</dt><dd>{value || '-'}</dd></div>;
+  return (
+    <AdminPage title={client.name} description={client.companyName || client.clientCode} actions={<button className="secondary-button" type="button" onClick={() => navigate('/account-manager-admin/clients')}>Back to clients</button>}>
+      <section className="client-detail-hero portal-panel">
+        <span className="client-logo-cell client-logo-cell--large">{client.logoUrl ? <img src={client.logoUrl} alt="" /> : (client.name || '?').slice(0, 2).toUpperCase()}</span>
+        <div>
+          <p className="eyebrow">Client profile</p>
+          <h3>{client.name}</h3>
+          <p>{client.notes || 'No client notes added yet.'}</p>
+        </div>
+        <AdminStatus value={client.status} />
+      </section>
+      <div className="client-detail-grid">
+        <AdminSection title="Client details">
+          <dl className="admin-detail-list">
+            {field('Client Code', client.clientCode)}
+            {field('Company Name', client.companyName)}
+            {field('Industry', client.industry)}
+            {field('Tax ID', client.taxId)}
+            {field('Website', client.website)}
+            {field('Country', client.country)}
+            {field('City', client.city)}
+            {field('Address', client.address)}
+            {field('Account Manager', client.accountManagerName)}
+            {field('Active Events', client.activeEvents)}
+          </dl>
+        </AdminSection>
+        <AdminSection title="Contacts">
+          <dl className="admin-detail-list">
+            {field('Primary Contact', client.primaryContactName)}
+            {field('Primary Email', client.primaryContactEmail)}
+            {field('Primary Phone', client.primaryContactPhone)}
+            {field('Secondary Contact', client.secondaryContactName)}
+            {field('Secondary Email', client.secondaryContactEmail)}
+            {field('Secondary Phone', client.secondaryContactPhone)}
+          </dl>
+        </AdminSection>
+      </div>
+      <AdminSection title="Documents">
+        <ClientDocumentsList documents={client.documents || []} />
+      </AdminSection>
+      <AdminSection title="Events">
+        <AdminTable rows={client.events || []} columns={[{ key: 'eventCode', label: 'Event Code' }, { key: 'name', label: 'Event' }, { key: 'venue', label: 'Venue' }, { key: 'startDate', label: 'Start Date' }, { key: 'status', label: 'Status', render: (value) => <AdminStatus value={value} /> }]} onOpen={(row) => navigate(`/account-manager-admin/events/${encodeURIComponent(row.id)}`)} />
+      </AdminSection>
+      <AdminSection title="Assignment History">
+        <AdminTable rows={client.assignmentHistory || []} columns={[{ key: 'accountManagerName', label: 'Account Manager' }, { key: 'assignedAt', label: 'Assigned At' }, { key: 'endedAt', label: 'Ended At' }, { key: 'reason', label: 'Reason' }, { key: 'status', label: 'Status', render: (value) => <AdminStatus value={value} /> }]} />
+      </AdminSection>
+    </AdminPage>
+  );
+}
+
 // With no folder open and no search/filters active, browse events as
 // folders (mirrors the non-admin Event Media page's folder browsing) rather
 // than showing a flat, ungrouped list of every approved photo. Opening a
@@ -171,8 +251,54 @@ export function AccountManagerAdminMonitoringPage({ type, resourceId }) {
     eyebrow="Account Management Admin / Approved Photos"
     title="Accepted Photographer Photos"
     subtitle="Search photos approved by Account Managers after photographer review."
+    onShare={(item) => accountManagerAdminApi.createMediaShareLink(item.id)}
   />;
   return <AccountManagerAdminStandardMonitoringPage type={type} resourceId={resourceId} />;
+}
+
+export function AccountManagerAdminCreatePhotographerTaskPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const action = useAdminAction();
+  const events = useAdminResource(() => accountManagerAdminApi.events({ pageSize: 100 }), 'photographer-task-create-events');
+  const team = useAdminResource(() => accountManagerAdminApi.team({ pageSize: 100 }), 'photographer-task-create-team');
+  const eventItems = adminItems(events.data);
+  const teamItems = adminItems(team.data);
+  const [form, setForm] = useState({
+    eventId: '', accountManagerId: '', title: '', priority: 'normal',
+    photographerName: '', photographerEmail: '', photographerPhone: '', photographerAgency: '',
+    uploadDeadline: '', linkExpirationDate: '', instructions: '', notes: '',
+  });
+  const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  const selectedEvent = eventItems.find((item) => String(item.id) === String(form.eventId));
+  const submit = async (event) => {
+    event.preventDefault();
+    const result = await action.run(() => accountManagerAdminApi.createPhotographerTask(form), t('accountManagerAdmin.messages.taskCreated'));
+    if (result?.id) navigate(`/account-manager-admin/photographer-tasks/${encodeURIComponent(result.id)}`);
+  };
+  return <AdminPage title="Create Photographer Task" description="Select an event and photographer, then generate a secure upload link. Optionally assign the task to a specific Account Manager." actions={<button className="secondary-button" type="button" onClick={() => navigate('/account-manager-admin/photographer-tasks')}>{t('accountManagerAdmin.actions.view')}</button>}>
+    <AdminActionMessage action={action} />
+    <AdminSection title="Task details">
+      <form className="admin-form" onSubmit={submit}>
+        <div className="field-grid">
+          <label className="field"><span>Event *</span><select required value={form.eventId} onChange={set('eventId')}><option value="">Select event</option>{eventItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label className="field"><span>Client</span><input readOnly value={selectedEvent?.clientName || ''} /></label>
+          <label className="field"><span>{t('accountManagerAdmin.labels.assignee')} (optional — defaults to you)</span><select value={form.accountManagerId} onChange={set('accountManagerId')}><option value="">— Assign to myself —</option>{teamItems.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
+          <label className="field"><span>{t('accountManagerAdmin.labels.priority')}</span><select value={form.priority} onChange={set('priority')}>{['low', 'normal', 'high', 'urgent'].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label className="field"><span>Task Title</span><input value={form.title} onChange={set('title')} placeholder={selectedEvent ? `${selectedEvent.name} photography delivery` : ''} /></label>
+          <label className="field"><span>Photographer Name *</span><input required value={form.photographerName} onChange={set('photographerName')} /></label>
+          <label className="field"><span>Photographer Email</span><input type="email" value={form.photographerEmail} onChange={set('photographerEmail')} /></label>
+          <label className="field"><span>Photographer Phone</span><input value={form.photographerPhone} onChange={set('photographerPhone')} /></label>
+          <label className="field"><span>Company / Agency</span><input value={form.photographerAgency} onChange={set('photographerAgency')} /></label>
+          <label className="field"><span>Upload Deadline *</span><input required type="datetime-local" value={form.uploadDeadline} onChange={set('uploadDeadline')} /></label>
+          <label className="field"><span>Link Expiration Date</span><input type="datetime-local" value={form.linkExpirationDate} onChange={set('linkExpirationDate')} /></label>
+        </div>
+        <label className="field"><span>{t('accountManagerAdmin.labels.instructions')}</span><textarea dir="auto" value={form.instructions} onChange={set('instructions')} /></label>
+        <label className="field"><span>Notes</span><textarea dir="auto" value={form.notes} onChange={set('notes')} /></label>
+        <button className="primary-button" type="submit" disabled={action.pending || events.loading}>Create Task & Generate Link</button>
+      </form>
+    </AdminSection>
+  </AdminPage>;
 }
 
 function AccountManagerAdminStandardMonitoringPage({ type, resourceId }) {
@@ -195,8 +321,9 @@ function AccountManagerAdminStandardMonitoringPage({ type, resourceId }) {
   const onOpen = ['clients', 'events', 'studioRequests', 'packages', 'photoUpdates', 'photographerTasks', 'proposals'].includes(type) ? (row) => navigate(`/account-manager-admin/${type === 'studioRequests' ? 'studio-requests' : type === 'photoUpdates' ? 'photo-updates' : type === 'photographerTasks' ? 'photographer-tasks' : type}/${row.id}`) : undefined;
   const extraAction = type === 'uploads' ? (row) => <button className="text-button" type="button" onClick={() => action.run(() => accountManagerAdminApi.retryUpload(row.id), t('accountManagerAdmin.messages.actionCompleted'))}>{t('accountManagerAdmin.actions.retryUpload')}</button> : null;
   const actions = type === 'photographerTasks' && !resourceId
-    ? <button className="primary-button" type="button" onClick={() => navigate('/account-manager/photography/tasks?create=1')}>{t('accountManager.photographerTasks.create', { defaultValue: 'Create photographer task' })}</button>
+    ? <button className="primary-button" type="button" onClick={() => navigate('/account-manager-admin/photographer-tasks/new')}>{t('accountManager.photographerTasks.create', { defaultValue: 'Create photographer task' })}</button>
     : null;
+  if (type === 'clients' && resourceId && resource.data) return <ClientOverview client={resource.data} />;
   return <AdminPage title={resourceId && resource.data?.name ? resource.data.name : t(`accountManagerAdmin.pages.${pageKey[type]}`)} description={t(`accountManagerAdmin.descriptions.${pageKey[type]}`)} actions={actions}><AdminActionMessage action={action} />{!resourceId ? <AdminFilters search={search} setSearch={setSearch} onSubmit={() => setQuery(search)} /> : null}<AdminResourceState resource={resource} emptyMessage={type === 'packages' ? t('accountManagerAdmin.states.packageEmpty') : type === 'uploads' ? t('accountManagerAdmin.states.uploadEmpty') : undefined}>{resourceId && resource.data ? <AdminSection title={resource.data.title || resource.data.name || resource.data.requestNumber || humanize(type)}><dl className="admin-detail-list">{Object.entries(resource.data).filter(([, value]) => typeof value !== 'object').map(([key, value]) => <div key={key}><dt>{humanize(key)}</dt><dd>{String(value ?? '—')}</dd></div>)}</dl></AdminSection> : <AdminTable rows={rows} columns={extraAction ? [...columns, { key: '__action', label: '', render: (_value, row) => extraAction(row) }] : columns} onOpen={onOpen} caption={t(`accountManagerAdmin.pages.${pageKey[type]}`)} />}</AdminResourceState></AdminPage>;
 }
 

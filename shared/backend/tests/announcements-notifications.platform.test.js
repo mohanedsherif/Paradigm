@@ -20,7 +20,7 @@ const {
   publishAnnouncement,
   updateAnnouncement
 } = await import('../services/announcement.service.js');
-const { listNotifications, markRead } = await import('../services/notification.service.js');
+const { getUnreadNotificationCount, listNotifications, markRead } = await import('../services/notification.service.js');
 
 const users = listRows('users').data;
 const studioAdmin = users.find((user) => user.role === 'studio_admin');
@@ -94,6 +94,18 @@ test('notification reads are owner-scoped and server-side filters apply', async 
   assert.throws(() => markRead(item.id, studioEmployee, true), (error) => error.code === 'NOTIFICATION_NOT_FOUND');
   const updated = await markRead(item.id, accountManager, true);
   assert.ok(updated.readAt);
+});
+
+test('unread notification count uses the owner scope without paginated listing state', async () => {
+  const before = await getUnreadNotificationCount(accountManager);
+  const unread = await listNotifications(accountManager, { unread: true, pageSize: 1 });
+  assert.equal(before.unreadCount, unread.total);
+
+  if (unread.items[0]) {
+    await markRead(unread.items[0].id, accountManager, true);
+    const after = await getUnreadNotificationCount(accountManager);
+    assert.equal(after.unreadCount, Math.max(0, before.unreadCount - 1));
+  }
 });
 
 test('archive retains recipients and removes announcement from the active inbox', async () => {

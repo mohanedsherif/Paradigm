@@ -322,14 +322,13 @@ async function createSecureTaskLink(actor, task, payload = {}) {
     .filter((category) => category.required || !task.allowExtraCategories)
     .map((category) => category.key || category.id)
     .filter(Boolean);
+  const now = Date.now();
   const deadlineTime = Date.parse(task.uploadDeadline || '');
-  const defaultExpirationTime = Math.min(
-    Number.isFinite(deadlineTime) ? deadlineTime : Number.POSITIVE_INFINITY,
-    Date.now() + 14 * 24 * 60 * 60 * 1000
-  );
-  const expiresAt = payload.expiresAt || task.linkExpirationDate || (
-    Number.isFinite(defaultExpirationTime) ? new Date(defaultExpirationTime).toISOString() : undefined
-  );
+  const futureDeadlineTime = Number.isFinite(deadlineTime) && deadlineTime > now ? deadlineTime : Number.POSITIVE_INFINITY;
+  const defaultExpirationTime = Math.min(futureDeadlineTime, now + 14 * 24 * 60 * 60 * 1000);
+  const storedExpirationTime = Date.parse(task.linkExpirationDate || '');
+  const reusableStoredExpiration = Number.isFinite(storedExpirationTime) && storedExpirationTime > now ? task.linkExpirationDate : undefined;
+  const expiresAt = payload.expiresAt || reusableStoredExpiration || new Date(defaultExpirationTime).toISOString();
   const result = await createPhotographerUploadRequest(task.eventId, {
     ...payload,
     photographerTaskId: task.id,
@@ -653,7 +652,7 @@ export async function regenerateAccountManagerPhotographerTaskLink(actor, taskId
   const task = assertOwnedPhotographerTask(actor, taskId);
   const current = latestUploadRequest(task.id);
   if (current) updateRows('photographer_upload_requests', [{ column: 'id', value: current.id }], { status: 'revoked', revoked_at: nowIso() });
-  const link = await createSecureTaskLink(actor, task, { expiresAt: task.linkExpirationDate || undefined });
+  const link = await createSecureTaskLink(actor, task, {});
   const updated = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: 'waiting_for_upload', updatedAt: nowIso() }).data[0] || task;
   recordAccountManagerAction({ actor, action: 'PHOTOGRAPHER_LINK_REGENERATED', resourceType: 'photographer_tasks', resourceId: task.id, next: { uploadRequestId: link.id, expiresAt: link.expiresAt }, detail: 'Regenerated secure photographer link.' });
   const dto = photographerTaskDto(updated);

@@ -267,6 +267,7 @@ function enrichTicket(ticket, actor) {
   return {
     ...ticket,
     createdByName: getUserLabel(ticket.createdByUserId),
+    accountManagerName: getUserLabel(ticket.requestedByAccountManagerId || ticket.createdByUserId),
     assignedEmployeeName: getUserLabel(ticket.assignedEmployeeId),
     participantNames: (ticket.participants || []).map(getUserLabel),
     messages,
@@ -430,6 +431,27 @@ export function listStudioTickets(actor) {
     .filter((ticket) => canAccessTicket(ticket, actor))
     .map((ticket) => enrichTicket(ticket, actor))
     .sort((a, b) => String(b.latestMessageAt).localeCompare(String(a.latestMessageAt)));
+}
+
+// Incoming Account Manager requests reach Studio as a `studio_requests` row
+// bridged to a `studio_tickets` row (see studioRequestTicketBridge.service.js),
+// which stamps the ticket with the originating eventId directly. Some legacy
+// tickets predate that stamp, so fall back to joining through the linked
+// studio_requests row's eventId for those.
+export function listStudioTicketsForEvent(eventId, actor) {
+  const bridgedRequestIds = new Set(
+    listRows('studio_requests', { filters: [{ column: 'eventId', value: eventId }] }).data
+      .map((request) => String(request.id))
+  );
+
+  return listRows('studio_tickets').data
+    .filter((ticket) => (
+      String(ticket.eventId || '') === String(eventId)
+      || bridgedRequestIds.has(String(ticket.accountManagerRequestId || ''))
+    ))
+    .filter((ticket) => canAccessTicket(ticket, actor))
+    .map((ticket) => enrichTicket(ticket, actor))
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 }
 
 export function createStudioTicket(payload, actor) {

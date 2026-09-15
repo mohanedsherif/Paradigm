@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { resolveApiAssetUrl } from '@shared/services/api.js';
 import { accountManagerAdminApi } from '../services/accountManagerAdminApi.js';
 import { AdminActionMessage, AdminPage, AdminResourceState, AdminSection, AdminStatus, AdminSummaryCards, humanize, useAdminAction, useAdminResource } from '../components/AccountManagerAdminUi.jsx';
@@ -26,6 +27,7 @@ function findCategory(categories, value) {
 }
 
 export function PhotographerTaskReviewPage({ taskId }) {
+  const { t } = useTranslation();
   const task = useAdminResource(() => accountManagerAdminApi.photographerTask(taskId), `photographer-task:${taskId}`);
   const summary = useAdminResource(() => accountManagerAdminApi.photographerTaskMediaSummary(taskId), `photographer-task-summary:${taskId}`);
   const action = useAdminAction();
@@ -45,6 +47,8 @@ export function PhotographerTaskReviewPage({ taskId }) {
   const [selectedMedia, setSelectedMedia] = useState([]);
   const [bulkCategory, setBulkCategory] = useState('');
   const [previewMedia, setPreviewMedia] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const preloadedPreviewUrls = useRef(new Set());
   const [brokenThumbnails, setBrokenThumbnails] = useState(() => new Set());
   const [showOrganizeConfirmation, setShowOrganizeConfirmation] = useState(false);
   const [reassignTo, setReassignTo] = useState('');
@@ -96,17 +100,41 @@ export function PhotographerTaskReviewPage({ taskId }) {
   function selectAllVisible() { setSelectedMedia(items.map((item) => item.id)); }
   function clearSelection() { setSelectedMedia([]); }
 
-  function previewItem(item) { setPreviewMedia(item); }
+  function largePreviewUrl(mediaId) {
+    return resolveApiAssetUrl(accountManagerAdminApi.photographerTaskThumbnailUrl(taskId, mediaId, 'large'));
+  }
+  function preloadPreview(mediaId) {
+    if (!mediaId) return;
+    const url = largePreviewUrl(mediaId);
+    if (preloadedPreviewUrls.current.has(url)) return;
+    preloadedPreviewUrls.current.add(url);
+    const image = new Image();
+    image.src = url;
+  }
+  function previewItem(item) {
+    if (!item) return;
+    // Already-preloaded neighbors resolve from the browser cache, so the
+    // enlarged image swaps instantly instead of blanking while it fetches.
+    setPreviewLoading(!preloadedPreviewUrls.current.has(largePreviewUrl(item.id)));
+    setPreviewMedia(item);
+  }
   const previewIndex = previewMedia ? items.findIndex((item) => String(item.id) === String(previewMedia.id)) : -1;
 
+  useEffect(() => {
+    if (!previewMedia || previewIndex === -1) return;
+    preloadPreview(items[previewIndex - 1]?.id);
+    preloadPreview(items[previewIndex + 1]?.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewMedia, previewIndex, items]);
+
   async function changeCategory(mediaIds, categoryKey, aiCategoryByMediaId = {}) {
-    const result = await action.run(() => accountManagerAdminApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey, aiCategoryByMediaId }), 'Final category updated.');
+    const result = await action.run(() => accountManagerAdminApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey, aiCategoryByMediaId }), t('accountManagerAdmin.photographerReview.finalCategoryUpdated'));
     if (result) { clearSelection(); refreshAfterChange(); }
     return result;
   }
 
   async function approveMedia(mediaIds, categoryByMediaId) {
-    const result = await action.run(() => accountManagerAdminApi.approvePhotographyMedia(taskId, { mediaIds, categoryByMediaId }), 'Media approved.');
+    const result = await action.run(() => accountManagerAdminApi.approvePhotographyMedia(taskId, { mediaIds, categoryByMediaId }), t('accountManagerAdmin.photographerReview.mediaApproved'));
     if (result) { clearSelection(); refreshAfterChange(); }
     return result;
   }
@@ -120,7 +148,7 @@ export function PhotographerTaskReviewPage({ taskId }) {
   }
 
   async function refreshAfterTaskAction(operation) {
-    const result = await action.run(operation, 'Action completed.');
+    const result = await action.run(operation, t('accountManagerAdmin.messages.actionCompleted'));
     if (result?.taskNumber) task.setData(result);
     else if (result) task.retry();
   }
@@ -138,158 +166,162 @@ export function PhotographerTaskReviewPage({ taskId }) {
   const organizeFailed = organizationStatus && ['PARTIAL_FAILURE', 'FAILED'].includes(organizationStatus.status);
   const organizePercent = organizationStatus?.total ? Math.round((organizationStatus.processed / organizationStatus.total) * 100) : 0;
 
+  const rk = (key) => t(`accountManagerAdmin.photographerReview.${key}`);
+
   return (
-    <AdminPage title={taskData.taskNumber || taskData.title || 'Photographer Task'} description={`${taskData.clientName || ''}${taskData.eventName ? ` · ${taskData.eventName}` : ''}`}>
+    <AdminPage title={taskData.taskNumber || taskData.title || rk('defaultTitle')} description={`${taskData.clientName || ''}${taskData.eventName ? ` · ${taskData.eventName}` : ''}`}>
       <AdminActionMessage action={action} />
       <AdminResourceState resource={task}>
         <AdminSummaryCards items={[
-          { label: 'Status', value: taskData.status || '—' },
-          { label: 'Total Photos', value: counts.total },
-          { label: 'Approved', value: counts.approved },
-          { label: 'Needs Review', value: counts.needsReview },
-          { label: 'Missing Category', value: counts.missingCategory },
-          { label: 'Organized', value: counts.organized },
+          { label: rk('summary.status'), value: taskData.status || '—' },
+          { label: rk('summary.totalPhotos'), value: counts.total },
+          { label: rk('summary.approved'), value: counts.approved },
+          { label: rk('summary.needsReview'), value: counts.needsReview },
+          { label: rk('summary.missingCategory'), value: counts.missingCategory },
+          { label: rk('summary.organized'), value: counts.organized },
         ]} />
 
-        <AdminSection title="Command Center">
+        <AdminSection title={rk('commandCenter')}>
           {taskData.currentLink?.publicUrl || taskData.currentLink?.uploadUrl ? (
-            <div className="connection-card"><div className="connection-card__copy"><strong>Copy this regenerated secret now</strong><p>{`${window.location.origin}${taskData.currentLink.publicUrl || taskData.currentLink.uploadUrl}`}</p></div><button className="primary-button" type="button" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}${taskData.currentLink.publicUrl || taskData.currentLink.uploadUrl}`)}>Copy secure link</button></div>
+            <div className="connection-card"><div className="connection-card__copy"><strong>{rk('copySecretNotice')}</strong><p>{`${window.location.origin}${taskData.currentLink.publicUrl || taskData.currentLink.uploadUrl}`}</p></div><button className="primary-button" type="button" onClick={() => navigator.clipboard?.writeText(`${window.location.origin}${taskData.currentLink.publicUrl || taskData.currentLink.uploadUrl}`)}>{rk('copySecureLink')}</button></div>
           ) : null}
           <div className="studio-actions">
-            <button className="secondary-button" type="button" onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.regeneratePhotographerTaskLink(taskId))}>Regenerate secure link</button>
-            <button className="secondary-button" type="button" onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.revokePhotographerTaskLink(taskId))}>Revoke link</button>
-            <button className="secondary-button" type="button" onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.retryPhotographerTask(taskId))}>Retry failed upload</button>
-            <button className="secondary-button" type="button" disabled={['under_review', 'am_editing'].includes(String(taskData.status || '').toLowerCase())} onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.startPhotographyReview(taskId))}>Start Review</button>
+            <button className="secondary-button" type="button" onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.regeneratePhotographerTaskLink(taskId))}>{rk('regenerateSecureLink')}</button>
+            <button className="secondary-button" type="button" onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.revokePhotographerTaskLink(taskId))}>{rk('revokeLink')}</button>
+            <button className="secondary-button" type="button" onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.retryPhotographerTask(taskId))}>{rk('retryFailedUpload')}</button>
+            <button className="secondary-button" type="button" disabled={['under_review', 'am_editing'].includes(String(taskData.status || '').toLowerCase())} onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.startPhotographyReview(taskId))}>{rk('startReview')}</button>
           </div>
           <div className="field-grid field-grid--double">
-            <label className="field"><span>Account Manager ID</span><input value={reassignTo} onChange={(event) => setReassignTo(event.target.value)} /></label>
-            <button className="secondary-button" type="button" disabled={!reassignTo} onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.reassignPhotographerTask(taskId, reassignTo))}>Reassign Account Manager</button>
+            <label className="field"><span>{rk('accountManagerIdLabel')}</span><input value={reassignTo} onChange={(event) => setReassignTo(event.target.value)} /></label>
+            <button className="secondary-button" type="button" disabled={!reassignTo} onClick={() => refreshAfterTaskAction(() => accountManagerAdminApi.reassignPhotographerTask(taskId, reassignTo))}>{rk('reassignAccountManager')}</button>
           </div>
         </AdminSection>
 
-        <AdminSection title="Approve & Organize Event" description="Organization runs as a background job — approved photos are moved into the final OneDrive structure without blocking this page.">
+        <AdminSection title={rk('approveOrganizeTitle')} description={rk('approveOrganizeDescription')}>
           {organizing ? (
             <div className="organize-progress" role="status" aria-live="polite">
-              <strong>Organizing Event…</strong>
+              <strong>{rk('organizingEvent')}</strong>
               <progress max={Math.max(1, organizationStatus.total)} value={organizationStatus.processed} />
-              <span>{organizationStatus.processed} / {organizationStatus.total} ({organizePercent}%)</span>
+              <span>{rk('progressCount').replace('{{processed}}', organizationStatus.processed).replace('{{total}}', organizationStatus.total).replace('{{percent}}', organizePercent)}</span>
             </div>
           ) : (
             <div className="studio-actions">
               {organizeFailed ? (
                 <span className="organize-progress__summary">
-                  {organizationStatus.succeeded} succeeded, {organizationStatus.failed} failed
-                  <button className="secondary-button" type="button" disabled={action.pending} onClick={() => startOrganize(true)}>Retry Failed</button>
+                  {rk('succeededFailed').replace('{{succeeded}}', organizationStatus.succeeded).replace('{{failed}}', organizationStatus.failed)}
+                  <button className="secondary-button" type="button" disabled={action.pending} onClick={() => startOrganize(true)}>{rk('retryFailed')}</button>
                 </span>
               ) : null}
-              <button className="primary-button" type="button" disabled={action.pending} onClick={() => setShowOrganizeConfirmation(true)}>Approve &amp; Organize Event</button>
+              <button className="primary-button" type="button" disabled={action.pending} onClick={() => setShowOrganizeConfirmation(true)}>{rk('approveOrganizeEvent')}</button>
             </div>
           )}
           {showOrganizeConfirmation ? (
             <div className="portal-panel">
-              <strong>Approve Event Media</strong>
-              <p>{counts.needsReview} images still need review. Final organization creates only the required category folders and makes approved media searchable.</p>
+              <strong>{rk('approveEventMediaTitle')}</strong>
+              <p>{t('accountManagerAdmin.photographerReview.needsReviewNotice', { count: counts.needsReview })}</p>
               <div className="studio-actions">
-                <button className="secondary-button" type="button" onClick={() => setShowOrganizeConfirmation(false)}>Cancel</button>
-                <button className="secondary-button" type="button" disabled={action.pending} onClick={() => startOrganize(true)}>Approve Reviewed Only</button>
-                <button className="primary-button" type="button" disabled={action.pending || counts.needsReview > 0} onClick={() => startOrganize(false)}>Approve &amp; Organize Event</button>
+                <button className="secondary-button" type="button" onClick={() => setShowOrganizeConfirmation(false)}>{t('accountManagerAdmin.eventForm.cancel')}</button>
+                <button className="secondary-button" type="button" disabled={action.pending} onClick={() => startOrganize(true)}>{rk('approveReviewedOnly')}</button>
+                <button className="primary-button" type="button" disabled={action.pending || counts.needsReview > 0} onClick={() => startOrganize(false)}>{rk('approveOrganizeEvent')}</button>
               </div>
             </div>
           ) : null}
         </AdminSection>
 
-        <AdminSection title="Images to Review" description="Filters and pagination run server-side — this page never downloads the full event.">
+        <AdminSection title={rk('imagesToReviewTitle')} description={rk('imagesToReviewDescription')}>
           <div className="admin-filter-bar">
-            <label className="field"><span>Status</span><select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
-              <option value="">All statuses</option>
-              <option value="NEEDS_REVIEW">Needs Review</option>
-              <option value="REVIEWED">Reviewed</option>
-              <option value="APPROVED">Approved</option>
-              <option value="SEARCHABLE">Organized</option>
-              <option value="ORGANIZATION_FAILED">Organization Failed</option>
+            <label className="field"><span>{t('accountManagerAdmin.labels.status')}</span><select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
+              <option value="">{rk('allStatuses')}</option>
+              <option value="NEEDS_REVIEW">{rk('needsReviewOption')}</option>
+              <option value="REVIEWED">{rk('reviewedOption')}</option>
+              <option value="APPROVED">{rk('approvedOption')}</option>
+              <option value="SEARCHABLE">{rk('organizedOption')}</option>
+              <option value="ORGANIZATION_FAILED">{rk('organizationFailedOption')}</option>
             </select></label>
-            <label className="field"><span>Final Category</span><select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }}>
-              <option value="">All categories</option>
+            <label className="field"><span>{rk('finalCategoryLabel')}</span><select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }}>
+              <option value="">{rk('allCategories')}</option>
               {reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{categoryLabel(category)}</option>)}
             </select></label>
-            <label className="field"><span>AI Category</span><select value={aiCategoryFilter} onChange={(event) => { setAiCategoryFilter(event.target.value); setPage(1); }}>
-              <option value="">All AI categories</option>
+            <label className="field"><span>{rk('aiCategoryLabel')}</span><select value={aiCategoryFilter} onChange={(event) => { setAiCategoryFilter(event.target.value); setPage(1); }}>
+              <option value="">{rk('allAiCategories')}</option>
               {reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{categoryLabel(category)}</option>)}
             </select></label>
-            <label className="field"><span>Confidence</span><select value={confidenceFilter} onChange={(event) => { setConfidenceFilter(event.target.value); setPage(1); }}>
-              <option value="">All confidence</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
+            <label className="field"><span>{rk('confidenceLabel')}</span><select value={confidenceFilter} onChange={(event) => { setConfidenceFilter(event.target.value); setPage(1); }}>
+              <option value="">{rk('allConfidence')}</option>
+              <option value="high">{rk('high')}</option>
+              <option value="medium">{rk('medium')}</option>
+              <option value="low">{rk('low')}</option>
             </select></label>
             <form onSubmit={(event) => { event.preventDefault(); setSearch(searchInput); setPage(1); }}>
-              <label className="field"><span>Filename</span><input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} type="search" /></label>
-              <button className="secondary-button" type="submit">Apply</button>
+              <label className="field"><span>{rk('filenameLabel')}</span><input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} type="search" /></label>
+              <button className="secondary-button" type="submit">{rk('apply')}</button>
             </form>
           </div>
 
           <label className="admin-select-visible">
             <input type="checkbox" checked={allVisibleSelected} onChange={(event) => (event.target.checked ? selectAllVisible() : clearSelection())} />
-            {` Select ${items.length} visible photo${items.length === 1 ? '' : 's'}`}
+            {` ${t('accountManagerAdmin.photographerReview.selectVisiblePhotos', { count: items.length })}`}
           </label>
 
-          <AdminResourceState resource={media} emptyMessage="No photos match the selected filters.">
+          <AdminResourceState resource={media} emptyMessage={rk('noPhotosMatch')}>
             <div className="photography-gallery">{items.map((item) => {
               const confidence = Number(item.aiConfidence);
               const confidenceLabel = confidenceLabelFor(confidence);
               const selected = selectedSet.has(String(item.id));
-              const fileName = item.originalFileName || item.fileName || 'Unnamed file';
+              const fileName = item.originalFileName || item.fileName || rk('unnamedFile');
               const resolved = RESOLVED_STATUSES.has(String(item.reviewStatus || '').toUpperCase());
               const aiCategory = findCategory(reviewCategories, item.aiSuggestedCategory || item.aiCategory);
               const thumbnailBroken = brokenThumbnails.has(item.id);
               return (
                 <article className={`photography-thumb ${selected ? 'photography-thumb--selected' : ''}`} key={item.id}>
-                  <button className="photography-thumb__selector" type="button" aria-pressed={selected} onClick={() => toggleMedia(item.id)}>
-                    {!thumbnailBroken ? (
-                      <img
-                        src={resolveApiAssetUrl(accountManagerAdminApi.photographerTaskThumbnailUrl(taskId, item.id, 'medium'))}
-                        alt=""
-                        loading="lazy"
-                        onError={() => setBrokenThumbnails((current) => (current.has(item.id) ? current : new Set(current).add(item.id)))}
-                      />
-                    ) : <span className="photography-thumb__placeholder">Preview unavailable</span>}
-                    <span className="photography-thumb__check" aria-hidden="true">✓</span>
-                    <span className={`media-review-tray__confidence media-review-tray__confidence--${confidenceLabel}`}>{Number.isFinite(confidence) ? `${confidence}%` : 'Needs review'}</span>
-                  </button>
+                  <div className="photography-thumb__selector">
+                    <button className="photography-thumb__view" type="button" aria-label={`${rk('viewOriginal')}: ${fileName}`} onClick={() => previewItem(item)}>
+                      {!thumbnailBroken ? (
+                        <img
+                          src={resolveApiAssetUrl(accountManagerAdminApi.photographerTaskThumbnailUrl(taskId, item.id, 'medium'))}
+                          alt=""
+                          loading="lazy"
+                          onError={() => setBrokenThumbnails((current) => (current.has(item.id) ? current : new Set(current).add(item.id)))}
+                        />
+                      ) : <span className="photography-thumb__placeholder">{rk('previewUnavailable')}</span>}
+                    </button>
+                    <button className="photography-thumb__check" type="button" aria-pressed={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${fileName}`} onClick={() => toggleMedia(item.id)}>✓</button>
+                    <span className={`media-review-tray__confidence media-review-tray__confidence--${confidenceLabel}`}>{Number.isFinite(confidence) ? `${confidence}%` : rk('needsReviewBadge')}</span>
+                  </div>
                   <button className="text-button" type="button" onClick={() => previewItem(item)}>{fileName}</button>
-                  <small>AI: {item.aiSuggestedCategory || item.aiCategory || 'No detection'}</small>
+                  <small>{t('accountManagerAdmin.photographerReview.aiPrefix', { value: item.aiSuggestedCategory || item.aiCategory || rk('noDetection') })}</small>
                   {item.detections?.length ? <small className="photography-thumb__detections">{item.detections.slice(0, 2).map((detection) => detection.label).join(', ')}{item.detections.length > 2 ? ` +${item.detections.length - 2}` : ''}</small> : null}
                   <AdminStatus value={item.reviewStatus || item.processingStatus || item.status} />
-                  <label className="media-review-tray__move"><span>Final Category</span><select value="" disabled={action.pending} onChange={(event) => { if (event.target.value) changeCategory([item.id], event.target.value); }}>
-                    <option value="">Choose category</option>
+                  <label className="media-review-tray__move"><span>{rk('finalCategoryLabel')}</span><select value="" disabled={action.pending} onChange={(event) => { if (event.target.value) changeCategory([item.id], event.target.value); }}>
+                    <option value="">{rk('chooseCategory')}</option>
                     {reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{categoryLabel(category)}</option>)}
                   </select></label>
                   <div className="studio-actions">
-                    {!resolved && aiCategory ? <button className="secondary-button" type="button" disabled={action.pending} onClick={() => acceptAi([item])}>Accept AI</button> : null}
-                    {!resolved ? <button className="secondary-button" type="button" disabled={action.pending} onClick={() => approveMedia([item.id])}>Approve</button> : null}
+                    {!resolved && aiCategory ? <button className="secondary-button" type="button" disabled={action.pending} onClick={() => acceptAi([item])}>{rk('acceptAi')}</button> : null}
+                    {!resolved ? <button className="secondary-button" type="button" disabled={action.pending} onClick={() => approveMedia([item.id])}>{rk('approve')}</button> : null}
                   </div>
                 </article>
               );
             })}</div>
-            <nav className="am-pagination" aria-label="Media pagination">
-              <button type="button" disabled={pagination.page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</button>
-              <span>Page {pagination.page} of {pagination.totalPages} · {pagination.total} photos</span>
-              <button type="button" disabled={pagination.page >= pagination.totalPages} onClick={() => setPage((value) => Math.min(pagination.totalPages, value + 1))}>Next</button>
+            <nav className="am-pagination" aria-label={rk('mediaPagination')}>
+              <button type="button" disabled={pagination.page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{rk('previous')}</button>
+              <span>{t('accountManagerAdmin.photographerReview.pageOf', { page: pagination.page, pages: pagination.totalPages, total: pagination.total })}</span>
+              <button type="button" disabled={pagination.page >= pagination.totalPages} onClick={() => setPage((value) => Math.min(pagination.totalPages, value + 1))}>{rk('next')}</button>
             </nav>
           </AdminResourceState>
         </AdminSection>
 
         {selectedMedia.length ? (
-          <div className="bulk-toolbar" role="toolbar" aria-label="Bulk media actions">
-            <strong>{selectedMedia.length} selected</strong>
-            <button className="secondary-button" type="button" disabled={action.pending} onClick={() => acceptAi(items.filter((item) => selectedSet.has(String(item.id))))}>Accept AI</button>
-            <label className="field field--inline"><span>Set Category</span><select value={bulkCategory} onChange={(event) => setBulkCategory(event.target.value)}>
-              <option value="">Choose…</option>
+          <div className="bulk-toolbar" role="toolbar" aria-label={rk('bulkToolbarLabel')}>
+            <strong>{t('accountManagerAdmin.photographerReview.selectedCount', { count: selectedMedia.length })}</strong>
+            <button className="secondary-button" type="button" disabled={action.pending} onClick={() => acceptAi(items.filter((item) => selectedSet.has(String(item.id))))}>{rk('acceptAi')}</button>
+            <label className="field field--inline"><span>{rk('setCategory')}</span><select value={bulkCategory} onChange={(event) => setBulkCategory(event.target.value)}>
+              <option value="">{rk('chooseEllipsis')}</option>
               {reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{categoryLabel(category)}</option>)}
             </select></label>
-            <button className="secondary-button" type="button" disabled={!bulkCategory || action.pending} onClick={() => changeCategory(selectedMedia, bulkCategory)}>Apply Category</button>
-            <button className="primary-button" type="button" disabled={action.pending} onClick={() => approveMedia(selectedMedia)}>Approve Selected</button>
-            <button className="text-button" type="button" onClick={clearSelection}>Clear</button>
+            <button className="secondary-button" type="button" disabled={!bulkCategory || action.pending} onClick={() => changeCategory(selectedMedia, bulkCategory)}>{rk('applyCategory')}</button>
+            <button className="primary-button" type="button" disabled={action.pending} onClick={() => approveMedia(selectedMedia)}>{rk('approveSelected')}</button>
+            <button className="text-button" type="button" onClick={clearSelection}>{rk('clear')}</button>
           </div>
         ) : null}
 
@@ -298,25 +330,32 @@ export function PhotographerTaskReviewPage({ taskId }) {
             <div className="studio-media-preview-modal__backdrop" onClick={() => setPreviewMedia(null)} />
             <section className="studio-media-preview-modal__panel">
               <header>
-                <div><h3>{previewMedia.originalFileName || previewMedia.fileName}</h3><p>AI: {previewMedia.aiSuggestedCategory || previewMedia.aiCategory || 'No detection'} · {previewMedia.aiConfidence ?? '—'}%</p></div>
+                <div><h3>{previewMedia.originalFileName || previewMedia.fileName}</h3><p>{t('accountManagerAdmin.photographerReview.aiPrefix', { value: previewMedia.aiSuggestedCategory || previewMedia.aiCategory || rk('noDetection') })} · {previewMedia.aiConfidence ?? '—'}%</p></div>
                 <div className="studio-media-preview-modal__header-actions">
                   <span className="studio-media-preview-modal__counter">{previewIndex + 1} / {items.length}</span>
-                  <a className="text-button" href={resolveApiAssetUrl(accountManagerAdminApi.photographerTaskPreviewUrl(taskId, previewMedia.id))} target="_blank" rel="noreferrer">View Original</a>
-                  <button className="text-button" type="button" onClick={() => setPreviewMedia(null)}>Close</button>
+                  <a className="text-button" href={resolveApiAssetUrl(accountManagerAdminApi.photographerTaskPreviewUrl(taskId, previewMedia.id))} target="_blank" rel="noreferrer">{rk('viewOriginal')}</a>
+                  <button className="text-button" type="button" onClick={() => setPreviewMedia(null)}>{t('accountManagerAdmin.eventForm.close')}</button>
                 </div>
               </header>
-              <div className="studio-media-preview-modal__image">
-                <img src={resolveApiAssetUrl(accountManagerAdminApi.photographerTaskThumbnailUrl(taskId, previewMedia.id, 'large'))} alt={previewMedia.originalFileName || previewMedia.fileName} />
-                <button className="studio-media-preview-modal__nav studio-media-preview-modal__nav--previous" type="button" aria-label="Previous image" disabled={previewIndex <= 0} onClick={() => previewItem(items[previewIndex - 1])}>‹</button>
-                <button className="studio-media-preview-modal__nav studio-media-preview-modal__nav--next" type="button" aria-label="Next image" disabled={previewIndex < 0 || previewIndex >= items.length - 1} onClick={() => previewItem(items[previewIndex + 1])}>›</button>
+              <div className={`studio-media-preview-modal__image ${previewLoading ? 'studio-media-preview-modal__image--loading' : ''}`}>
+                <img
+                  key={previewMedia.id}
+                  src={largePreviewUrl(previewMedia.id)}
+                  alt={previewMedia.originalFileName || previewMedia.fileName}
+                  onLoad={() => setPreviewLoading(false)}
+                  onError={() => setPreviewLoading(false)}
+                />
+                {previewLoading ? <span className="studio-media-preview-modal__spinner" role="status" aria-label={rk('loadingImage')} /> : null}
+                <button className="studio-media-preview-modal__nav studio-media-preview-modal__nav--previous" type="button" aria-label={rk('previousImage')} disabled={previewIndex <= 0} onClick={() => previewItem(items[previewIndex - 1])}>‹</button>
+                <button className="studio-media-preview-modal__nav studio-media-preview-modal__nav--next" type="button" aria-label={rk('nextImage')} disabled={previewIndex < 0 || previewIndex >= items.length - 1} onClick={() => previewItem(items[previewIndex + 1])}>›</button>
               </div>
               <footer className="studio-media-preview-modal__footer">
                 <dl>
-                  <div><dt>Status</dt><dd>{humanize(previewMedia.reviewStatus || previewMedia.processingStatus || previewMedia.status)}</dd></div>
-                  <div><dt>Final Category</dt><dd>{humanize(previewMedia.finalCategory || previewMedia.reviewedCategory || 'Not assigned')}</dd></div>
+                  <div><dt>{t('accountManagerAdmin.labels.status')}</dt><dd>{humanize(previewMedia.reviewStatus || previewMedia.processingStatus || previewMedia.status)}</dd></div>
+                  <div><dt>{rk('finalCategoryLabel')}</dt><dd>{previewMedia.finalCategory || previewMedia.reviewedCategory ? humanize(previewMedia.finalCategory || previewMedia.reviewedCategory) : rk('notAssigned')}</dd></div>
                 </dl>
-                <label className="media-review-tray__move"><span>Final Category</span><select value="" disabled={action.pending} onChange={(event) => { if (event.target.value) { changeCategory([previewMedia.id], event.target.value); setPreviewMedia(null); } }}>
-                  <option value="">Choose category</option>
+                <label className="media-review-tray__move"><span>{rk('finalCategoryLabel')}</span><select value="" disabled={action.pending} onChange={(event) => { if (event.target.value) { changeCategory([previewMedia.id], event.target.value); setPreviewMedia(null); } }}>
+                  <option value="">{rk('chooseCategory')}</option>
                   {reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{categoryLabel(category)}</option>)}
                 </select></label>
               </footer>
@@ -324,7 +363,7 @@ export function PhotographerTaskReviewPage({ taskId }) {
           </div>
         ) : null}
 
-        <AdminSection title="Audit History"><div className="activity-list">{(taskData.activity || []).map((item) => <article className="activity-item" key={item.id}><span className="activity-dot activity-dot--blue" /><div><strong>{item.action}</strong><p>{item.detail || item.resource || ''}</p><small>{item.createdAt || item.created_at}</small></div></article>)}</div></AdminSection>
+        <AdminSection title={rk('auditHistoryTitle')}><div className="activity-list">{(taskData.activity || []).map((item) => <article className="activity-item" key={item.id}><span className="activity-dot activity-dot--blue" /><div><strong>{item.action}</strong><p>{item.detail || item.resource || ''}</p><small>{item.createdAt || item.created_at}</small></div></article>)}</div></AdminSection>
       </AdminResourceState>
     </AdminPage>
   );

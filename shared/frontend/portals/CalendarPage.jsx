@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Calendar as BigCalendar, dateFnsLocalizer, Views } from 'react-big-calendar';
 import dragAndDropAddon from 'react-big-calendar/lib/addons/dragAndDrop';
 import { addMinutes, format, getDay, parse, startOfWeek } from 'date-fns';
-import { enUS } from 'date-fns/locale';
+import { enUS, ar as arLocale } from 'date-fns/locale';
 import { useNavigate, useSearchParams } from 'react-router';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import 'react-big-calendar/lib/addons/dragAndDrop/styles.css';
@@ -45,7 +46,7 @@ const calendarLocalizer = dateFnsLocalizer({
   parse,
   startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 0 }),
   getDay,
-  locales: { 'en-US': enUS },
+  locales: { 'en-US': enUS, ar: arLocale },
 });
 
 const withDragAndDrop = dragAndDropAddon.default ?? dragAndDropAddon;
@@ -58,6 +59,7 @@ const teamEndpointByPortal = {
 };
 
 export function CalendarPage({ config }) {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -111,7 +113,7 @@ export function CalendarPage({ config }) {
       setPersonalEvents(asList(eventsResponse.data));
       setTodos(asList(todoResponse.data?.items || todoResponse.data));
     } catch (requestError) {
-      setError(requestError.message || 'Unable to load calendar.');
+      setError(requestError.message || t('calendar.page.unableToLoad'));
     } finally {
       setCalendarLoading(false);
     }
@@ -127,7 +129,7 @@ export function CalendarPage({ config }) {
       const response = await getPortalResource(taskEndpoint, { forceRefresh: refresh });
       setTasks(asList(response.data));
     } catch (requestError) {
-      setError(requestError.message || 'Unable to load assigned tasks.');
+      setError(requestError.message || t('calendar.page.unableToLoadTasks'));
     } finally {
       setLoading(false);
     }
@@ -270,7 +272,7 @@ export function CalendarPage({ config }) {
     const start = toDate(form.start);
     const end = toDate(form.end);
     if (!form.title.trim() || !start || !end || end <= start) {
-      setMessage('Choose a title and a valid end time after the start.');
+      setMessage(t('calendar.page.titleRequired'));
       return;
     }
     setSaving(true);
@@ -292,7 +294,7 @@ export function CalendarPage({ config }) {
       if (editingEvent) {
         const response = await patchPortalResource(`calendar/events/${encodeURIComponent(editingEvent.entityId)}`, payload);
         setPersonalEvents((current) => current.map((item) => String(item.id) === editingEvent.entityId ? response.data : item));
-        setMessage('Event updated.');
+        setMessage(t('calendar.page.eventUpdated'));
       } else if (form.type === 'task' && config.key === 'admin') {
         await postPortalResource('admin/tasks', {
           title: payload.title,
@@ -306,9 +308,9 @@ export function CalendarPage({ config }) {
           endAt: payload.endsAt,
         });
         await loadTasks({ refresh: true });
-        setMessage('Task assigned.');
+        setMessage(t('calendar.page.taskAssigned'));
       } else if (form.type === 'task' && config.key === 'accountManagerAdmin') {
-        if (!form.assigneeUserId || !form.clientId) throw new Error('Choose an assignee and client for this task.');
+        if (!form.assigneeUserId || !form.clientId) throw new Error(t('calendar.page.assigneeClientRequired'));
         await postPortalResource('account-manager-admin/tasks', {
           title: payload.title,
           instructions: payload.description || payload.title,
@@ -321,16 +323,16 @@ export function CalendarPage({ config }) {
           dueDate: toDateKey(start),
         });
         await loadTasks({ refresh: true });
-        setMessage('Task assigned.');
+        setMessage(t('calendar.page.taskAssigned'));
       } else {
         const response = await postPortalResource('calendar/events', payload);
         setPersonalEvents((current) => [...current, response.data]);
-        setMessage('Event created.');
+        setMessage(t('calendar.page.eventCreated'));
       }
       setFormOpen(false);
       setEditingEvent(null);
     } catch (requestError) {
-      setMessage(requestError.message || 'Could not save the calendar item.');
+      setMessage(requestError.message || t('calendar.page.saveError'));
     } finally {
       setSaving(false);
     }
@@ -346,7 +348,7 @@ export function CalendarPage({ config }) {
       setQuickTodo({ title: '', start: quickTodo.start });
       setQuickFormOpen(false);
     } catch (requestError) {
-      setMessage(requestError.message || 'Could not add task.');
+      setMessage(requestError.message || t('calendar.page.taskAddError'));
     }
   }
 
@@ -361,7 +363,7 @@ export function CalendarPage({ config }) {
         setTodos((current) => current.map((item) => String(item.id) === event.entityId ? response.data : item));
       } catch (requestError) {
         setTodos(previous);
-        setMessage(requestError.message || 'Could not update task.');
+        setMessage(requestError.message || t('calendar.page.taskUpdateError'));
       }
     } else {
       const previous = personalEvents;
@@ -372,7 +374,7 @@ export function CalendarPage({ config }) {
         setPersonalEvents((current) => current.map((item) => String(item.id) === event.entityId ? response.data : item));
       } catch (requestError) {
         setPersonalEvents(previous);
-        setMessage(requestError.message || 'Could not update event.');
+        setMessage(requestError.message || t('calendar.page.eventUpdateError'));
       }
     }
     setSelectedEvent(null);
@@ -386,9 +388,9 @@ export function CalendarPage({ config }) {
       if (selectedEvent.source === 'todo') setTodos((current) => current.filter((item) => String(item.id) !== selectedEvent.entityId));
       else setPersonalEvents((current) => current.filter((item) => String(item.id) !== selectedEvent.entityId));
       setSelectedEvent(null);
-      setMessage('Item deleted.');
+      setMessage(t('calendar.page.itemDeleted'));
     } catch (requestError) {
-      setMessage(requestError.message || 'Could not delete item.');
+      setMessage(requestError.message || t('calendar.page.deleteError'));
     }
   }
 
@@ -408,7 +410,7 @@ export function CalendarPage({ config }) {
         setPersonalEvents((current) => current.map((item) => String(item.id) === event.entityId ? response.data : item));
       } catch (requestError) {
         setPersonalEvents(previousPersonal);
-        setMessage(requestError.message || 'Could not move event.');
+        setMessage(requestError.message || t('calendar.page.moveEventError'));
       }
       return;
     }
@@ -419,7 +421,7 @@ export function CalendarPage({ config }) {
         setTodos((current) => current.map((item) => String(item.id) === event.entityId ? response.data : item));
       } catch (requestError) {
         setTodos(previousTodos);
-        setMessage(requestError.message || 'Could not reschedule task.');
+        setMessage(requestError.message || t('calendar.page.rescheduleTaskError'));
       }
       return;
     }
@@ -432,7 +434,7 @@ export function CalendarPage({ config }) {
       await patchPortalResource(update.path(event.entityId), update.payload({ dateKey: toDateKey(start), start, end: safeEnd }));
     } catch (requestError) {
       setTasks(previousTasks);
-      setMessage(requestError.message || 'Could not move task.');
+      setMessage(requestError.message || t('calendar.page.moveTaskError'));
     }
   }
 
@@ -454,9 +456,9 @@ export function CalendarPage({ config }) {
     url.searchParams.set('date', event.dateKey);
     try {
       await navigator.clipboard.writeText(url.toString());
-      setMessage('Event link copied.');
+      setMessage(t('calendar.page.linkCopied'));
     } catch {
-      setMessage('Unable to copy the event link.');
+      setMessage(t('calendar.page.linkCopyError'));
     }
   }
 
@@ -499,8 +501,8 @@ export function CalendarPage({ config }) {
         onToggleTasks={() => setTasksSidebarOpen((current) => !current)}
       />
       {searchOpen && searchQuery ? (
-        <div className="calendar-search-results" role="listbox" aria-label="Calendar search results">
-          {!searchResults.length ? <p>No matching calendar items.</p> : searchResults.map((event) => (
+        <div className="calendar-search-results" role="listbox" aria-label={t('calendar.page.searchResultsAria')}>
+          {!searchResults.length ? <p>{t('calendar.page.noMatches')}</p> : searchResults.map((event) => (
             <button type="button" key={event.id} onClick={() => selectSearchResult(event)}>
               <span className={`calendar-event-dot calendar-event-dot--${event.category}`} />
               <span><strong>{event.title}</strong><small>{format(event.start, 'EEE, MMM d · p')} · {event.source}</small></span>
@@ -523,14 +525,14 @@ export function CalendarPage({ config }) {
           })}
           onClose={() => setLeftSidebarOpen(false)}
         />
-        <main className="calendar-canvas" aria-label="Interactive calendar">
-          {message ? <div className="calendar-status-message" role="status">{message}<button type="button" onClick={() => setMessage('')} aria-label="Dismiss message">×</button></div> : null}
+        <main className="calendar-canvas" aria-label={t('calendar.page.interactiveAria')}>
+          {message ? <div className="calendar-status-message" role="status">{message}<button type="button" onClick={() => setMessage('')} aria-label={t('calendar.page.dismissMessage')}>×</button></div> : null}
           {error ? (
             <div className="calendar-error-state" role="alert">
-              <strong>Unable to load calendar.</strong><span>{error}</span><button type="button" onClick={() => { setError(''); void loadPersonalData(); void loadTasks({ refresh: true }); }}>Retry</button>
+              <strong>{t('calendar.page.unableToLoad')}</strong><span>{error}</span><button type="button" onClick={() => { setError(''); void loadPersonalData(); void loadTasks({ refresh: true }); }}>{t('calendar.page.retry')}</button>
             </div>
           ) : null}
-          {isInitialLoading ? <LoadingState label="Loading calendar" /> : (
+          {isInitialLoading ? <LoadingState label={t('calendar.page.loading')} /> : (
             <div className={`calendar-grid-shell ${calendarLoading ? 'is-refreshing' : ''}`}>
               <DragAndDropCalendar
                 localizer={calendarLocalizer}
@@ -569,7 +571,8 @@ export function CalendarPage({ config }) {
                   timeGutterFormat: (date, culture, localizer) => localizer.format(date, 'HH:mm', culture),
                   agendaHeaderFormat: () => '',
                 }}
-                messages={{ agenda: 'Schedule', noEventsInRange: 'No events scheduled.' }}
+                culture={i18n.language === 'ar' ? 'ar' : 'en-US'}
+                messages={{ agenda: t('calendar.page.agenda'), noEventsInRange: t('calendar.page.noEventsInRange') }}
                 eventPropGetter={(event) => ({
                   className: `calendar-rbc-event calendar-rbc-event--${event.category} ${event.completed ? 'is-complete' : ''}`,
                   style: { '--calendar-item-color': colorFor(event) },

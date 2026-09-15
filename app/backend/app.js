@@ -10,6 +10,7 @@ import mediaPublicRoutes from '../../shared/backend/routes/mediaPublic.routes.js
 import messageRoutes from '../../shared/backend/routes/message.routes.js';
 import portalRoutes from '../../shared/backend/routes/portal.routes.js';
 import preferencesRoutes from '../../shared/backend/routes/preferences.routes.js';
+import onboardingRoutes from '../../shared/backend/routes/onboarding.routes.js';
 import storageRoutes from '../../shared/backend/routes/storage.routes.js';
 import workflowRoutes from '../../shared/backend/routes/workflow.routes.js';
 import omiMeetingRoutes from '../../shared/backend/routes/omiMeeting.routes.js';
@@ -111,6 +112,7 @@ app.use('/api', requireAuth, systemQueueRoutes);
 app.use('/api', mediaPublicRoutes);
 app.use('/api', publicReviewRoutes);
 app.use('/api', preferencesRoutes);
+app.use('/api', requireAuth, onboardingRoutes);
 app.use('/api', workflowRoutes);
 app.use('/api', requireAuth, requestConversationRoutes);
 app.use('/api', requireAuth, announcementRoutes);

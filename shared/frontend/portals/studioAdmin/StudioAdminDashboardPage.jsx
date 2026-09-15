@@ -219,7 +219,20 @@ function TeamWorkloadSection({ t, teamWorkload, navigate }) {
       {teamWorkload.length ? (
         <div className="sd-workload-list">
           {teamWorkload.map((member) => (
-            <div className="sd-workload-row" key={member.id}>
+            <div
+              className="sd-workload-row sd-workload-row--clickable"
+              key={member.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => navigate(`/studio-admin/tasks?assignedTo=${member.id}`)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  navigate(`/studio-admin/tasks?assignedTo=${member.id}`);
+                }
+              }}
+              aria-label={t('studioDashboard.admin.teamWorkload.rowAria', { defaultValue: 'View tasks assigned to {{name}}', name: member.name })}
+            >
               <div className="sd-workload-row__person">
                 <Avatar name={member.name} />
                 <div>
@@ -227,10 +240,38 @@ function TeamWorkloadSection({ t, teamWorkload, navigate }) {
                   <span>{t(`roles.${member.role}`, { defaultValue: member.role })}</span>
                 </div>
               </div>
-              <div className="sd-workload-row__count"><strong>{member.active}</strong><span>{t('studioDashboard.workload.active', 'Active')}</span></div>
-              <div className="sd-workload-row__count"><strong>{member.dueToday}</strong><span>{t('studioDashboard.workload.dueToday', 'Due Today')}</span></div>
-              <div className="sd-workload-row__count"><strong>{member.overdue}</strong><span>{t('studioDashboard.workload.overdue', 'Overdue')}</span></div>
-              <div className="sd-workload-row__count"><strong>{member.completedThisWeek}</strong><span>{t('studioDashboard.workload.completed', 'Completed')}</span></div>
+              <button
+                type="button"
+                className="sd-workload-row__count sd-workload-row__count--button"
+                onClick={(event) => { event.stopPropagation(); navigate(`/studio-admin/tasks?assignedTo=${member.id}`); }}
+                aria-label={t('studioDashboard.admin.teamWorkload.activeAria', { defaultValue: '{{count}} active tasks for {{name}}', count: member.active, name: member.name })}
+              >
+                <strong>{member.active}</strong><span>{t('studioDashboard.workload.active', 'Active')}</span>
+              </button>
+              <button
+                type="button"
+                className="sd-workload-row__count sd-workload-row__count--button"
+                onClick={(event) => { event.stopPropagation(); navigate(`/studio-admin/tasks?assignedTo=${member.id}&filter=due_today`); }}
+                aria-label={t('studioDashboard.admin.teamWorkload.dueTodayAria', { defaultValue: '{{count}} tasks due today for {{name}}', count: member.dueToday, name: member.name })}
+              >
+                <strong>{member.dueToday}</strong><span>{t('studioDashboard.workload.dueToday', 'Due Today')}</span>
+              </button>
+              <button
+                type="button"
+                className="sd-workload-row__count sd-workload-row__count--button"
+                onClick={(event) => { event.stopPropagation(); navigate(`/studio-admin/tasks?assignedTo=${member.id}&filter=overdue`); }}
+                aria-label={t('studioDashboard.admin.teamWorkload.overdueAria', { defaultValue: '{{count}} overdue tasks for {{name}}', count: member.overdue, name: member.name })}
+              >
+                <strong>{member.overdue}</strong><span>{t('studioDashboard.workload.overdue', 'Overdue')}</span>
+              </button>
+              <button
+                type="button"
+                className="sd-workload-row__count sd-workload-row__count--button"
+                onClick={(event) => { event.stopPropagation(); navigate(`/studio-admin/tasks?assignedTo=${member.id}&filter=done`); }}
+                aria-label={t('studioDashboard.admin.teamWorkload.completedAria', { defaultValue: '{{count}} tasks completed this week by {{name}}', count: member.completedThisWeek, name: member.name })}
+              >
+                <strong>{member.completedThisWeek}</strong><span>{t('studioDashboard.workload.completed', 'Completed')}</span>
+              </button>
               <ProgressBar
                 value={member.workloadPercent}
                 tone={member.workloadPercent >= 100 ? 'danger' : member.workloadPercent >= 60 ? 'warning' : 'default'}

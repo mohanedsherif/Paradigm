@@ -1,3 +1,4 @@
+import i18next from 'i18next';
 import { addMinutes, format } from 'date-fns';
 import { addDefaultHour, toDate, toDateKey, toDateTimeInput } from './calendarUtils.js';
 
@@ -46,7 +47,7 @@ export function normalizeTask(task, fallbackName) {
   if (!start) return null;
   const suppliedEnd = toDate(task.endAt || task.end_at);
   const status = String(task.status || '').toLowerCase();
-  const assigneeName = task.assignedEmployee || task.assignedEmployeeName || task.assigneeName || task.assignedToName || task.ownerName || task.responsible?.name || fallbackName || 'Unassigned';
+  const assigneeName = task.assignedEmployee || task.assignedEmployeeName || task.assigneeName || task.assignedToName || task.ownerName || task.responsible?.name || fallbackName || i18next.t('calendar.tasks.unassigned', 'Unassigned');
   const assigneeId = task.assigneeUserId || task.assignedTo || task.assignedEmployeeId || task.ownerId || task.responsible?.id || assigneeName;
   const id = String(getTaskId(task));
   const completed = completedStatuses.has(status);
@@ -54,7 +55,7 @@ export function normalizeTask(task, fallbackName) {
     id: `task-${id}`,
     entityId: id,
     source: 'task',
-    title: task.title || task.name || task.eventName || 'Assigned task',
+    title: task.title || task.name || task.eventName || i18next.t('calendar.adapters.assignedTask', 'Assigned task'),
     description: task.description || task.instructions || task.brief || '',
     start,
     end: suppliedEnd && suppliedEnd > start ? suppliedEnd : addMinutes(start, 60),
@@ -77,7 +78,7 @@ export function normalizePersonal(event) {
     id: `personal-${event.occurrence_id || event.id}`,
     entityId: String(event.series_id || event.id),
     source: 'personal',
-    title: event.title || 'Untitled event',
+    title: event.title || i18next.t('calendar.adapters.untitledEvent', 'Untitled event'),
     description: event.description || '',
     start,
     end,
@@ -85,7 +86,7 @@ export function normalizePersonal(event) {
     dateKey: toDateKey(start),
     eventType: event.event_type || event.eventType || 'PERSONAL',
     reminderMinutes: event.reminder_minutes ?? event.reminderMinutes ?? null,
-    assignee: { id: 'personal', name: event.owner_name || 'My calendar' },
+    assignee: { id: 'personal', name: event.owner_name || i18next.t('calendar.form.myCalendar', 'My calendar') },
     status: completed ? 'done' : 'pending',
     completed,
     tone: completed ? 'done' : 'personal',
@@ -101,13 +102,13 @@ export function normalizeTodo(todo) {
     id: `todo-${todo.id}`,
     entityId: String(todo.id),
     source: 'todo',
-    title: todo.title || 'To-do',
+    title: todo.title || i18next.t('calendar.adapters.todo', 'To-do'),
     description: todo.description || '',
     start,
     end: addMinutes(start, 30),
     allDay: false,
     dateKey: toDateKey(start),
-    assignee: { id: 'personal', name: 'My tasks' },
+    assignee: { id: 'personal', name: i18next.t('calendar.adapters.myTasks', 'My tasks') },
     status: completed ? 'done' : 'pending',
     completed,
     tone: completed ? 'done' : 'task',

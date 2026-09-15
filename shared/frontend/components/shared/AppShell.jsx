@@ -18,6 +18,8 @@ import { NotificationBell } from '@app/components/NotificationBell.jsx';
 import { usePreferences } from '@app/providers/PreferencesProvider.jsx';
 import { isProductionFeatureActive } from '@shared/config/productionNavigation.js';
 import { PwaInstallAction } from '@app/providers/PwaProvider.jsx';
+import { HelpMenu } from '@shared/onboarding/components/HelpMenu.jsx';
+import { WelcomeModal } from '@shared/onboarding/components/WelcomeModal.jsx';
 
 const NAV_ICON_COMPONENTS = {
   grid: LayoutGrid,
@@ -226,7 +228,8 @@ function TopbarPreferenceButtons({ t, showNotifications = false }) {
       >
         <span className="portal-icon-button__emoji" aria-hidden="true">🌐</span>
       </button>
-      {showNotifications ? <NotificationBell /> : null}
+      {showNotifications ? <span data-tour="notifications-bell"><NotificationBell /></span> : null}
+      <HelpMenu />
     </div>
   );
 }
@@ -391,7 +394,7 @@ export function AppShell({ config }) {
         ? actions['studio-requests']
         : null;
     if (action?.[2] && !(permissions.has('*') || permissions.has(action[2]))) return null;
-    return action ? <button className="primary-button portal-header-action" type="button" onClick={() => navigate(action[1])}>{action[0]}</button> : null;
+    return action ? <button className="primary-button portal-header-action" data-tour="primary-action" type="button" onClick={() => navigate(action[1])}>{action[0]}</button> : null;
   }
 
   if (!hasPortalAccess) {
@@ -404,7 +407,8 @@ export function AppShell({ config }) {
       className={`portal-shell portal-shell--${config.key} ${collapsed ? 'portal-shell--collapsed' : ''} ${mobileMenuOpen ? 'portal-shell--mobile-menu-open' : ''}`}
       style={{ '--portal-accent': config.accent }}
     >
-      <aside className="portal-sidebar">
+      <WelcomeModal />
+      <aside className="portal-sidebar" data-tour="sidebar">
         <div className="portal-brand">
           <div>
             <ParadigmLogoLockup compact className="portal-brand__logo" />
@@ -440,7 +444,7 @@ export function AppShell({ config }) {
             {visibleGroups.map((section) => <div className="portal-nav-group" key={section.id} aria-labelledby={`portal-nav-section-${section.id}`}>
               <span className="portal-nav-group__label" id={`portal-nav-section-${section.id}`}>{section.labelKey ? t(section.labelKey, { defaultValue: section.label }) : section.label}</span>
               {section.items.map((item) => (
-                <NavLink key={item.route} to={item.route} className={() => (currentNav?.id === item.id ? 'active' : undefined)} aria-current={currentNav?.id === item.id ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)} title={collapsed ? navLabel(item) : undefined}>
+                <NavLink key={item.route} to={item.route} data-tour={`nav-${item.route}`} className={() => (currentNav?.id === item.id ? 'active' : undefined)} aria-current={currentNav?.id === item.id ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)} title={collapsed ? navLabel(item) : undefined}>
                   <span><NavIcon label={item.label} icon={item.icon} /></span>
                   <div className="portal-nav-copy"><b>{navLabel(item)}</b>{badgeFor(item)}</div>
                 </NavLink>

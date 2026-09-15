@@ -365,6 +365,17 @@ export function listNotifications(userId, options = {}) {
   };
 }
 
+export function getUnreadNotificationCount(userId) {
+  if (usingPostgres) return getPostgresUnreadNotificationCount(userId);
+  const id = profileId(userId);
+  const unreadCount = listRows('notifications').data.reduce((total, item) => (
+    String(item.userId) === String(id) && !item.dismissedAt && !item.readAt
+      ? total + 1
+      : total
+  ), 0);
+  return { unreadCount };
+}
+
 function owned(id, userId) {
   const item = listRows('notifications', { filters: [{ column: 'id', value: id }], single: true }).data;
   if (!item || String(item.userId) !== String(profileId(userId))) throw error('NOTIFICATION_NOT_FOUND', 'Notification not found.');
@@ -490,6 +501,11 @@ async function listPostgresNotifications(userId, options = {}) {
     pageSize: safeSize,
     total: count.rows[0]?.total || 0
   };
+}
+
+async function getPostgresUnreadNotificationCount(userId) {
+  const { rows } = await database().query('select count(*)::int as unread from public.notifications where user_id = $1 and read_at is null', [profileId(userId)]);
+  return { unreadCount: rows[0]?.unread || 0 };
 }
 
 async function ownPostgresNotification(id, userId) {
