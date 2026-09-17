@@ -13,12 +13,9 @@ import {
   listAccountManagerMedia,
 } from './accountManagerCore.service.js';
 import { getAccountManagerPackage, listAccountManagerPackages } from './accountManagerPackage.service.js';
-import { safeStudioRequestDto } from './accountManagerPolicy.service.js';
 import {
   getAccountManagerPhotoUpdate,
-  getAccountManagerStudioRequest,
   listAccountManagerPhotoUpdates,
-  listAccountManagerStudioRequests,
 } from './accountManagerRequests.service.js';
 import {
   createAccountManagerPhotographerTask,
@@ -380,7 +377,6 @@ export function getAccountManagerAdminTeamMember(actor, userId, query = {}) {
   const performance = getAccountManagerAdminTeamPerformance(actor, { ...query, employeeId: userId, pageSize: 1, page: 1 }).items[0] || null;
   const clients = listAccountManagerAdminClients(actor, { pageSize: 100 }).items.filter((item) => same(item.accountManagerUserId, userId));
   const events = listAccountManagerAdminEvents(actor, { accountManagerId: userId, pageSize: 100 }).items;
-  const studioRequests = listAccountManagerAdminStudioRequests(actor, { pageSize: 100 }).items.filter((item) => same(item.createdBy ?? item.accountManagerId, userId));
   const photographerTasks = listAccountManagerAdminPhotographerTasks(actor, { pageSize: 100 }).items.filter((item) => same(item.assignedBy ?? item.accountManagerId, userId));
   const proposals = listAccountManagerAdminProposals(actor, { pageSize: 100 }).items.filter((item) => same(item.ownerId ?? item.createdBy, userId));
   // Business activity only (audit_log, written by explicit audit() calls) —
@@ -395,10 +391,9 @@ export function getAccountManagerAdminTeamMember(actor, userId, query = {}) {
     tasks,
     clients,
     events,
-    // Named distinctly from the numeric studioRequests/photographerTasks/proposals
-    // counts above (calculateAccountManagerWorkload) — these are the full row
-    // lists for the Assignments tab, not counts, and must not clobber them.
-    studioRequestItems: studioRequests,
+    // Named distinctly from the numeric photographerTasks/proposals counts
+    // above (calculateAccountManagerWorkload) — these are the full row lists
+    // for the Assignments tab, not counts, and must not clobber them.
     photographerTaskItems: photographerTasks,
     proposalItems: proposals,
     activity: activity.slice(0, 30),
@@ -1343,7 +1338,6 @@ export function getAccountManagerAdminEventWorkspace(actor, eventId) {
   const summary = buildEventOperationalSummary(safeEvent, related);
   const history = listAccountManagerAdminAssignments(actor, { pageSize: 100 }).items.filter((item) => same(item.eventId, event.id));
   const media = listAccountManagerAdminMedia(actor, { eventId: safeEvent.id, pageSize: 100 }).items;
-  const studioRequests = related.studioRequests.map(safeStudioRequestDto);
   const photographerTasks = related.photographerTasks;
   const packages = related.packages.map((item) => ({ id: item.id, name: item.name, status: item.status, publishedAt: item.publishedAt, currentVersionId: item.currentVersionId }));
   const feedback = related.feedback;
@@ -1354,7 +1348,6 @@ export function getAccountManagerAdminEventWorkspace(actor, eventId) {
   const usersById = new Map(listRows('users').data.map((user) => [String(user.id), user]));
   const allowedActivityResources = new Set([
     `events/${event.id}`,
-    ...studioRequests.map((item) => `studio_requests/${item.id}`),
     ...packages.map((item) => `studio_pr_packages/${item.id}`),
     ...photographerTasks.map((item) => `photographer_tasks/${item.id}`),
     ...feedback.map((item) => `package_feedback/${item.id}`),
@@ -1366,7 +1359,7 @@ export function getAccountManagerAdminEventWorkspace(actor, eventId) {
     .sort((a, b) => String(b.occurredAt || b.created_at || '').localeCompare(String(a.occurredAt || a.created_at || '')))
     .map((entry) => safeAdminActivityEntry(entry, usersById))
     .slice(0, 50);
-  return { event: { ...safeEvent, summary }, studioRequests, photographerTasks, media, packages, feedback, proposals, activity, assignmentHistory: history };
+  return { event: { ...safeEvent, summary }, photographerTasks, media, packages, feedback, proposals, activity, assignmentHistory: history };
 }
 
 export function createAccountManagerAdminClient(actor, payload = {}) {
@@ -1714,6 +1707,39 @@ export async function createAccountManagerAdminMediaShareLink(actor, mediaId) {
   return { shareUrl };
 }
 
+export async function createAccountManagerAdminEventFolderShareLink(actor, eventId) {
+  assertAdmin(actor, 'account_manager_admin.media.view_department');
+  const event = assertAdminEvent(eventId);
+  let itemId = event.oneDriveFolderId || event.one_drive_folder_id || event.oneDriveItemId || event.one_drive_item_id || '';
+  let driveId = event.oneDriveDriveId || event.one_drive_drive_id || event.driveId || env.microsoft.driveId || '';
+
+  // Older events may not have their folder metadata backfilled even though
+  // approved photographer files already live in OneDrive. Use the containing
+  // folder stored with one of those files so copy/share still opens OneDrive.
+  if (!driveId || !itemId) {
+    const storedFile = listRows('media_files').data.find((file) => (
+      same(file.event_id || file.eventId, event.id)
+      && (file.drive_id || file.driveId)
+      && (file.parent_drive_item_id || file.parentDriveItemId || file.folder_id || file.folderId)
+    ));
+    if (storedFile) {
+      driveId = storedFile.drive_id || storedFile.driveId || driveId;
+      itemId = itemId || storedFile.parent_drive_item_id || storedFile.parentDriveItemId || storedFile.folder_id || storedFile.folderId || '';
+    }
+  }
+
+  if (driveId && itemId) {
+    const shareUrl = await createAnonymousViewLink(driveId, itemId);
+    if (shareUrl) return { shareUrl };
+  }
+
+  if (event.oneDriveFolderUrl || event.one_drive_folder_url || event.oneDriveWebUrl || event.one_drive_web_url) {
+    return { shareUrl: event.oneDriveFolderUrl || event.one_drive_folder_url || event.oneDriveWebUrl || event.one_drive_web_url };
+  }
+
+  throw adminError('EVENT_STORAGE_UNAVAILABLE', 'This event does not have a OneDrive folder yet.', 409);
+}
+
 // Natural-language search over the same raw OneDrive-ingested media library
 // Studio searches (public.media / public.media_embeddings), scoped to events
 // this admin's department administers. This is deliberately a different pool
@@ -1771,19 +1797,6 @@ export async function searchAccountManagerAdminMediaSemantically(actor, input = 
     items,
     total: items.length,
   };
-}
-
-export function listAccountManagerAdminStudioRequests(actor, query = {}) {
-  assertAdmin(actor, 'account_manager_admin.studio_requests.view_all');
-  const { userIds, eventIds } = departmentScope();
-  return scopePaged(listAccountManagerStudioRequests(actor, { ...query, pageSize: Math.max(100, Number(query.pageSize || 0)) }), (item) => userIds.has(String(item.createdBy ?? item.accountManagerId)) || eventIds.has(String(item.eventId)));
-}
-
-export function getAccountManagerAdminStudioRequest(actor, requestId) {
-  assertAdmin(actor, 'account_manager_admin.studio_requests.view_all');
-  const allowed = listAccountManagerAdminStudioRequests(actor, { pageSize: 100 }).items.some((item) => same(item.id, requestId));
-  if (!allowed) throw adminError('STUDIO_REQUEST_NOT_FOUND', 'Studio request not found.', 404);
-  return getAccountManagerStudioRequest(actor, requestId);
 }
 
 export function listAccountManagerAdminPackages(actor, query = {}) {
@@ -1923,17 +1936,6 @@ export function reassignAccountManagerAdminProposal(actor, proposalId, payload =
   notify(member.id, 'proposalAssigned', 'proposal', updated.id, 'NORMAL', { proposalName: updated.name });
   audit(actor, 'account_manager_admin.proposal.reassign', `proposals/${updated.id}`, `Reassigned proposal to ${member.name}.`, { previousOwnerId: current.ownerId, nextOwnerId: member.id, reason });
   return getAccountManagerAdminProposal(actor, proposalId);
-}
-
-export function escalateAccountManagerAdminStudioRequest(actor, requestId, payload = {}) {
-  assertAdmin(actor, 'account_manager_admin.studio_requests.escalate');
-  const request = listRows('studio_requests').data.find((item) => same(item.id, requestId));
-  if (!request) throw adminError('STUDIO_REQUEST_NOT_FOUND', 'Studio request not found.', 404);
-  const reason = text(payload.reason, 1000);
-  if (!reason) throw adminError('ESCALATION_REASON_REQUIRED', 'An escalation reason is required.');
-  const updated = updateRows('studio_requests', [{ column: 'id', value: request.id }], { escalatedAt: nowIso(), escalatedBy: actor.id, escalationReason: reason, priority: payload.priority || request.priority || 'urgent' }).data[0];
-  audit(actor, 'account_manager_admin.studio_request.escalate', `studio_requests/${request.id}`, `Escalated Studio request ${request.requestNumber || request.id}.`, { reason });
-  return updated;
 }
 
 export function listAccountManagerAdminAnnouncements(actor, query = {}) {

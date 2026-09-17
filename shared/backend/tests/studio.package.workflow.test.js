@@ -193,12 +193,6 @@ test('notification open revalidates Account Manager workflow resources and retur
       destination: '/account-manager/events/event-deep-link'
     },
     {
-      table: 'requests',
-      record: { id: 'request-deep-link', participantUserIds: [actor.id], type: 'studio_request' },
-      resourceType: 'studio_request',
-      destination: '/account-manager/studio-requests/request-deep-link?tab=conversation'
-    },
-    {
       table: 'photo_update_requests',
       record: { id: 'photo-update-deep-link', explicitParticipantUserIds: [{ userId: actor.id }] },
       resourceType: 'photo_update_request',
@@ -229,14 +223,6 @@ test('notification open revalidates Account Manager workflow resources and retur
     });
     assert.equal(authorizeNotificationOpen(notification.id, actor).destination, resource.destination);
   }
-
-  const request = row('requests', 'request-deep-link');
-  updateRows('requests', [{ column: 'id', value: request.id }], { participantUserIds: [999] });
-  const requestNotification = listRows('notifications').data.find((item) => item.resourceType === 'studio_request');
-  assert.throws(
-    () => authorizeNotificationOpen(requestNotification.id, actor),
-    /permission to access this notification resource/
-  );
 
   insertRows('events', { id: 'event-unassigned', accountManagerUserId: 999, name: 'Unassigned Event' });
   const unassignedEventNotification = createNotification({

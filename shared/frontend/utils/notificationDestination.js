@@ -8,7 +8,6 @@ export function resolveNotificationDestination(item) {
   if (item.actionUrl) return item.actionUrl;
   if (item.resourceType === 'announcement') return '/';
   if (item.resourceType === 'package') return `/account-manager/packages/${item.resourceId}`;
-  if (item.resourceType === 'studio_request') return `/account-manager/studio-requests/${item.resourceId}?tab=conversation`;
   if (item.resourceType === 'feedback') return `/account-manager/feedback/${item.resourceId}`;
   if (item.resourceType === 'photo_update') return `/account-manager/photo-updates/${item.resourceId}`;
   if (item.resourceType === 'photographer_task') return `/account-manager/photographer-tasks/${item.resourceId}`;

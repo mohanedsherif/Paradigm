@@ -51,13 +51,6 @@ import {
   updateStudioTaskWorkflow
 } from '../../../shared/backend/services/studioAdmin.service.js';
 import {
-  listStudioAdminRequests,
-  getStudioAdminRequestWorkspace,
-  createStudioRequestTask,
-  createStudioRequestVersion,
-  sendStudioRequestVersion
-} from '../../../shared/backend/services/studioRequestWorkspace.service.js';
-import {
   archiveStudioMedia,
   archiveOneDriveMedia,
   bulkUpdateStudioMetadata,
@@ -84,7 +77,6 @@ import {
   markStudioAnnouncementRead,
   markStudioNotificationRead,
   restoreStudioMedia,
-  retryPackagePublishDocuments,
   reviewStudioPackage,
   transitionStudioPackage,
   updateStudioMediaMetadata,
@@ -110,7 +102,6 @@ import {
 import { getStudioAdminDashboardData, getStudioEmployeeDashboardData } from '../../../shared/backend/services/studioDashboard.service.js';
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 import { bootstrapConnectedStudioFolders, getStudioStorageStatus, reconcileStudioStorage, testStudioStorageConnection } from '../../../shared/backend/services/studioStorageOperations.service.js';
-import { changeRequestStatus } from '../../../shared/backend/services/requestConversation.service.js';
 import { signStudioMediaLinks } from '../../../shared/backend/services/mediaAccess.service.js';
 
 const router = Router();
@@ -316,10 +307,6 @@ router.patch('/studio/tasks/:id/status', requireAnyRole(studioRoles), requirePer
     () => updateProductionTask(req.params.id, { status: req.body.status || 'in_progress' }, req.user, { requireAssigned: true }),
     () => updateStudioTaskWorkflow(req.params.id, { status: req.body.status || 'in_progress' }, req.user)
   );
-  const linkedRequestId = updated.sourceRequestId || updated.requestId || updated.accountManagerRequestId;
-  const taskStatus = String(updated.status || '').toLowerCase();
-  const requestStatus = ({ in_progress: 'in_progress', waiting_for_account_manager: 'waiting_for_information', waiting_for_information: 'waiting_for_information', ready_for_review: 'ready_for_account_manager_review' })[taskStatus];
-  if (linkedRequestId && requestStatus) changeRequestStatus(req.user, linkedRequestId, requestStatus, `Linked Studio task ${updated.taskNumber || updated.id} moved to ${taskStatus.replaceAll('_', ' ')}.`);
   data(res, updated);
 }));
 
@@ -640,30 +627,6 @@ router.get('/studio-admin/progress', requireAnyRole(['studio_admin']), requirePe
 
 router.get('/studio-admin/team', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((_req, res) => {
   data(res, getStudioTeamOverview());
-}));
-
-router.get('/studio-admin/requests', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler(async (req, res) => {
-  data(res, await listStudioAdminRequests(req.user, req.query));
-}));
-
-router.get('/studio-admin/requests/:id', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler(async (req, res) => {
-  data(res, await getStudioAdminRequestWorkspace(req.user, req.params.id));
-}));
-
-router.post('/studio-admin/requests/:id/tasks', requireAnyRole(['studio_admin']), requirePermission('tasks.assign_studio'), asyncHandler(async (req, res) => {
-  data(res, await createStudioRequestTask(req.user, req.params.id, req.body || {}), 201);
-}));
-
-router.post('/studio-admin/requests/:id/versions', requireAnyRole(['studio_admin']), requirePermission('studio.packages.create'), asyncHandler((req, res) => {
-  data(res, createStudioRequestVersion(req.user, req.params.id, req.body || {}), 201);
-}));
-
-router.post('/studio-admin/requests/:id/versions/:versionId/send', requireAnyRole(['studio_admin']), requirePermission('studio.package.publish'), asyncHandler((req, res) => {
-  data(res, sendStudioRequestVersion(req.user, req.params.id, req.params.versionId, req.body || {}));
-}));
-
-router.post('/studio-admin/requests/:id/versions/:versionId/publish/retry', requireAnyRole(['studio_admin']), requirePermission('studio.package.publish'), asyncHandler(async (req, res) => {
-  data(res, await retryPackagePublishDocuments(req.params.versionId, req.user));
 }));
 
 router.get('/studio-admin/tickets', requireAnyRole(['studio_admin']), requirePermission('tasks.view_studio_team'), asyncHandler((req, res) => {

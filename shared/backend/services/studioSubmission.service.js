@@ -7,7 +7,6 @@ import { buildFileStorageName, sanitizeOneDriveName } from '../utils/storageNami
 import { buildSubmissionFolderPath, ensureSubmissionFolderStructure } from './folderStructure.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 import { decryptSensitiveValue, encryptSensitiveValue } from './secureValue.service.js';
-import { changeRequestStatus } from './requestConversation.service.js';
 
 const SUBMISSION_TYPES = new Set([
   'media_selection', 'edited_images', 'edited_videos', 'metadata_completed', 'pr_package_draft',
@@ -257,8 +256,6 @@ export async function createWorkSubmission(taskId, payload, actor, { storageServ
     for (const row of listRows('work_submission_files').data.filter((item) => String(item.submissionId) === String(submission.id))) updateRows('work_submission_files', [{ column: 'id', value: row.id }], { mediaVersionId: taskVersion.currentVersionId });
     for (const [categoryId, fileCount] of counts) insertRows('work_submission_categories', { submissionId: submission.id, categoryId, fileCount, reviewStatus: 'waiting_for_review', createdAt: timestamp });
     updateRows('work_submissions', [{ column: 'id', value: submission.id }], { status: 'waiting_for_review', storageStatus: 'completed', updatedAt: nowIso() });
-    const linkedRequestId = task.sourceRequestId || task.requestId || task.accountManagerRequestId;
-    if (linkedRequestId) changeRequestStatus(actor, linkedRequestId, 'ready_for_account_manager_review', `Studio delivery ${submission.versionLabel || versionNumber} was uploaded and is ready for review.`);
     return await getWorkSubmission(submission.id, actor);
   } catch (error) {
     updateRows('work_submissions', [{ column: 'id', value: submission.id }], { status: 'upload_failed', storageStatus: 'failed', storageErrorCode: error.code || 'UPLOAD_FAILED', storageErrorMessage: 'OneDrive upload did not complete. The task was not submitted for review.', updatedAt: nowIso() });

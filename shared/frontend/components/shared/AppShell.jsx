@@ -78,7 +78,6 @@ function NavIcon({ label, icon: preferredIcon }) {
     clientsEvents: 'briefcase',
     clients: 'building',
     client: 'building',
-    studioRequests: 'inbox',
     requests: 'inbox',
     packages: 'cube',
     published: 'cube',
@@ -360,7 +359,6 @@ export function AppShell({ config }) {
     } : config.key === 'accountManager' ? {
       '/account-manager/tasks': { value: navigationSummary.activeTasks, urgent: navigationSummary.overdueTasks },
       '/account-manager/packages': { value: count(navigationSummary.newPublishedPackages, navigationSummary.packagesWaitingReview), urgent: navigationSummary.packagesWaitingReview },
-      '/account-manager/studio-requests': { value: count(navigationSummary.activeStudioRequests, navigationSummary.studioRequestsNeedInfo), urgent: navigationSummary.studioRequestsNeedInfo },
       '/account-manager/photo-updates': { value: count(navigationSummary.openPhotoUpdates, navigationSummary.photoUpdatesWaitingConfirmation), urgent: navigationSummary.photoUpdatesWaitingConfirmation },
       '/account-manager/feedback': { value: count(navigationSummary.unresolvedFeedback, navigationSummary.newFeedbackResponses), urgent: navigationSummary.unresolvedFeedback },
       '/account-manager/photographer-tasks': { value: navigationSummary.activePhotographerTasks, urgent: navigationSummary.overduePhotographerTasks },
@@ -386,13 +384,10 @@ export function AppShell({ config }) {
       upload: ['View Upload Activity', '/studio/uploads'],
       pr: ['Create Package', '/studio/pr'],
       tickets: ['Create Ticket', '/studio/tickets'],
-      'studio-requests': ['Create Studio Request', '/account-manager/studio-requests/new', 'account_manager.studio_requests.create']
     };
     const action = config.key === 'studio'
       ? actions[currentNav?.route?.split('/').pop()]
-      : config.key === 'accountManager' && currentNav?.route?.includes('/studio-requests')
-        ? actions['studio-requests']
-        : null;
+      : null;
     if (action?.[2] && !(permissions.has('*') || permissions.has(action[2]))) return null;
     return action ? <button className="primary-button portal-header-action" data-tour="primary-action" type="button" onClick={() => navigate(action[1])}>{action[0]}</button> : null;
   }

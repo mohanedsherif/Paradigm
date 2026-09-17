@@ -5,7 +5,6 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
-import { RequestConversation } from '../components/shared/RequestConversation.jsx';
 
 function formatRole(value) {
   return String(value || '').replaceAll('_', ' ') || 'member';
@@ -190,7 +189,7 @@ const ticketStatuses = ['Open', 'Assigned', 'In Progress', 'Waiting for Employee
 const ticketCategories = ['Pricing', 'Design', 'Proposal', 'Media Upload', 'Media Editing', 'Metadata', 'PR Preparation', 'Revision Request', 'OneDrive Issue', 'Technical Problem', 'Missing Files', 'Quality Issue', 'Approval Request', 'Internal Request', 'Other'];
 const ticketPriorities = ['Low', 'Normal', 'High', 'Urgent'];
 
-export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employees = [] }) {
+export function StudioTicketsPage({ scope = 'studio' }) {
   const { user } = useAuth();
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -198,9 +197,7 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
   const [error, setError] = useState('');
   const [selectedTicketId, setSelectedTicketId] = useState(null);
   const [body, setBody] = useState('');
-  const [shareReplyWithAccountManager, setShareReplyWithAccountManager] = useState(false);
   const [sending, setSending] = useState(false);
-  const [updating, setUpdating] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newTicket, setNewTicket] = useState({
     title: '',
@@ -219,13 +216,11 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
     getPortalResource(endpoint)
       .then((response) => {
         if (cancelled) return;
-        const visibleTickets = mode === 'requests'
-          ? (response.data || []).filter((ticket) => ticket.sharedWithAccountManager)
-          : (response.data || []);
+        const visibleTickets = response.data || [];
         setTickets(visibleTickets);
         const requestedTicketId = searchParams.get('request');
         setSelectedTicketId((current) => {
-          const requested = requestedTicketId ? visibleTickets.find((ticket) => String(ticket.id) === String(requestedTicketId) || String(ticket.accountManagerRequestId) === String(requestedTicketId)) : null;
+          const requested = requestedTicketId ? visibleTickets.find((ticket) => String(ticket.id) === String(requestedTicketId)) : null;
           if (requested) return requested.id;
           if (visibleTickets.some((ticket) => String(ticket.id) === String(current))) return current;
           return visibleTickets[0]?.id || null;
@@ -238,7 +233,7 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
     return () => {
       cancelled = true;
     };
-  }, [endpoint, mode, searchParams]);
+  }, [endpoint, searchParams]);
 
   const selectedTicket = useMemo(
     () => tickets?.find((ticket) => String(ticket.id) === String(selectedTicketId)) || null,
@@ -246,27 +241,18 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
   );
   const messages = selectedTicket?.messages || [];
 
-  async function sendMessage({ shareWithAccountManager = false, waitForAccountManager = false } = {}) {
+  async function sendMessage() {
     if (!selectedTicketId || !body.trim()) return;
 
     setSending(true);
     setError('');
 
     try {
-      let response = await postPortalResource(`${endpoint}/${selectedTicketId}/messages`, {
-        body,
-        ...(selectedTicket?.sharedWithAccountManager && (shareReplyWithAccountManager || shareWithAccountManager)
-          ? { visibility: 'shared_with_account_manager' }
-          : {})
-      });
-      if (waitForAccountManager) {
-        response = await patchPortalResource(`${endpoint}/${selectedTicketId}`, { status: 'Waiting for Account Manager' });
-      }
+      const response = await postPortalResource(`${endpoint}/${selectedTicketId}/messages`, { body });
       setTickets((current) => (current || []).map((ticket) => (
         String(ticket.id) === String(response.data.id) ? response.data : ticket
       )));
       setBody('');
-      setShareReplyWithAccountManager(false);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -319,22 +305,6 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
     }
   }
 
-  async function handleTicketUpdate(payload) {
-    if (!selectedTicketId) return;
-    setUpdating(true);
-    setError('');
-    try {
-      const response = await postPatchTicket(payload);
-      setTickets((current) => (current || []).map((ticket) => (
-        String(ticket.id) === String(response.data.id) ? response.data : ticket
-      )));
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setUpdating(false);
-    }
-  }
-
   function postPatchTicket(payload) {
     return patchPortalResource(`${endpoint}/${selectedTicketId}`, payload);
   }
@@ -347,11 +317,11 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
       <aside className="studio-ticket-sidebar portal-panel">
         <div className="studio-drawer__header">
           <div>
-            <p className="eyebrow">{mode === 'requests' ? t('studioAdmin.tickets.requestsEyebrow') : 'Internal tickets'}</p>
-            <h3>{mode === 'requests' ? t('studioAdmin.tickets.requestsTitle') : 'Ticket inbox'}</h3>
+            <p className="eyebrow">Internal tickets</p>
+            <h3>Ticket inbox</h3>
           </div>
         </div>
-        {mode !== 'requests' ? <form className="studio-ticket-create" onSubmit={handleCreateTicket}>
+        <form className="studio-ticket-create" onSubmit={handleCreateTicket}>
           <input
             value={newTicket.title}
             onChange={(event) => setNewTicket((current) => ({ ...current, title: event.target.value }))}
@@ -379,7 +349,7 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
           <button className="secondary-button" type="submit" disabled={creating || !newTicket.title.trim()}>
             {creating ? 'Creating...' : 'Create ticket'}
           </button>
-        </form> : <p className="studio-request-inbox-help">{t('studioAdmin.tickets.requestsHelp')}</p>}
+        </form>
         <div className="studio-ticket-list">
           {tickets.length ? tickets.map((ticket) => (
             <button
@@ -388,8 +358,7 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
               className={`studio-ticket-item ${String(ticket.id) === String(selectedTicketId) ? 'studio-ticket-item--active' : ''}`}
               onClick={() => {
                 setSelectedTicketId(ticket.id);
-                setSearchParams({ request: ticket.accountManagerRequestId || ticket.id });
-                setShareReplyWithAccountManager(false);
+                setSearchParams({ request: ticket.id });
               }}
             >
               <span>{ticket.ticketNumber} / {ticket.priority}</span>
@@ -407,7 +376,7 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
             <h3>{selectedTicket?.title || 'Select a ticket'}</h3>
             <span className="studio-muted">{selectedTicket?.relatedResourceType || 'General internal work request'} / {selectedTicket?.relatedResourceId || 'No linked resource'}</span>
           </div>
-          {selectedTicket && !(mode === 'requests' && selectedTicket.accountManagerRequestId) ? (
+          {selectedTicket ? (
             <label className="studio-ticket-status">
               <span className="sr-only">Ticket status</span>
               <select value={selectedTicket.status} onChange={(event) => handleStatusChange(event.target.value)}>
@@ -433,48 +402,12 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
           </div>
         ) : null}
 
-        {selectedTicket && mode === 'requests' && !selectedTicket.accountManagerRequestId ? (
-          <div className="studio-request-actions" aria-label="Request ownership">
-            <button
-              className="secondary-button"
-              type="button"
-              disabled={updating}
-              onClick={() => handleTicketUpdate({ assignedEmployeeId: user?.id, status: 'In Progress' })}
-            >
-              {t('studioAdmin.tickets.takeRequest')}
-            </button>
-            {scope === 'studio-admin' ? (
-              <label>
-                <span>{t('studioAdmin.tickets.assignTeamMember')}</span>
-                <select
-                  value={selectedTicket.assignedEmployeeId || ''}
-                  disabled={updating}
-                  onChange={(event) => handleTicketUpdate({
-                    assignedEmployeeId: event.target.value || null,
-                    status: event.target.value ? 'Assigned' : 'Open'
-                  })}
-                >
-                  <option value="">{t('studioAdmin.tickets.unassigned')}</option>
-                  {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name || employee.email}</option>)}
-                </select>
-              </label>
-            ) : null}
-          </div>
-        ) : null}
-
-        {mode === 'requests' && selectedTicket?.accountManagerRequestId ? (
-          <RequestConversation requestId={selectedTicket.accountManagerRequestId} employees={scope === 'studio-admin' ? employees : []} />
-        ) : <><div className="studio-ticket-thread">
+        <><div className="studio-ticket-thread">
           {messages.length ? messages.map((message) => (
             <article key={message.id} className={`studio-ticket-message ${message.isMine ? 'studio-ticket-message--mine' : ''} ${message.messageType === 'system' ? 'studio-ticket-message--system' : ''}`}>
               <div className="studio-ticket-message__meta">
                 <strong>{message.senderName}</strong>
-                <span>
-                  {selectedTicket?.sharedWithAccountManager && message.messageType !== 'system'
-                    ? `${message.visibility === 'shared_with_account_manager' ? 'Shared with Account Manager' : 'Studio internal'} / `
-                    : ''}
-                  {formatTime(message.createdAt)}
-                </span>
+                <span>{formatTime(message.createdAt)}</span>
               </div>
               <p>{message.body}</p>
             </article>
@@ -493,34 +426,13 @@ export function StudioTicketsPage({ scope = 'studio', mode = 'tickets', employee
               disabled={!selectedTicket}
             />
           </label>
-          {selectedTicket?.sharedWithAccountManager ? (
-            <label className="studio-ticket-share-control">
-              <input
-                type="checkbox"
-                checked={shareReplyWithAccountManager}
-                onChange={(event) => setShareReplyWithAccountManager(event.target.checked)}
-              />
-              <span>Share this reply with the Account Manager</span>
-              <small>Off by default. Unshared replies remain Studio internal.</small>
-            </label>
-          ) : null}
           <div className="studio-actions">
             {error ? <span>{error}</span> : null}
-            {selectedTicket?.sharedWithAccountManager ? (
-              <button
-                className="secondary-button"
-                type="button"
-                disabled={sending || !body.trim()}
-                onClick={() => sendMessage({ shareWithAccountManager: true, waitForAccountManager: true })}
-              >
-                {t('studioAdmin.tickets.sendToAccountManager')}
-              </button>
-            ) : null}
             <button className="primary-button" type="submit" disabled={sending || !selectedTicket || !body.trim()}>
               {sending ? 'Sending...' : 'Send reply'}
             </button>
           </div>
-        </form></>}
+        </form></>
       </section>
     </section>
   );

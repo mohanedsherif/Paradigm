@@ -29,7 +29,6 @@ import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 import { getOneDrivePreviewReference, getOneDriveThumbnailSets } from './oneDrive.service.js';
 import { writeStorageAuditLog } from './storageAudit.service.js';
 import { getPhotographerCategories } from '../config/storageTaxonomy.js';
-import { createAccountManagerStudioRequest } from './accountManagerRequests.service.js';
 import { createStudioEventUpload, uploadStudioEventFileChunk } from './studioEventUpload.service.js';
 import { listEventAreaCategories } from './studioSubmission.service.js';
 import {
@@ -820,30 +819,6 @@ export function startAccountManagerPhotographyReview(actor, taskId) {
   return photographerTaskDto(updated);
 }
 
-// Best-effort hand-off to Studio: approving a delivery is the primary action
-// and must succeed even if the Studio Request creation below fails (e.g. a
-// transient validation issue), so failures here are logged, not thrown.
-function createVideoProductionStudioRequestForTask(actor, task) {
-  if (task.videoStudioRequestId) return task;
-  try {
-    const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const videoRequest = createAccountManagerStudioRequest(actor, {
-      eventId: task.eventId,
-      title: `Event video — ${task.taskNumber}`,
-      requestType: 'video_production',
-      instructions: `Photography delivery ${task.taskNumber} was approved. Produce the event video from the approved photos (see the photographer task for source images and categories).`,
-      deadline,
-      priority: 'normal',
-      categories: [{ categoryId: 'photography_delivery', isRequired: true, notes: 'Auto-created from approved photographer task.' }],
-      status: 'submitted'
-    });
-    return updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { videoStudioRequestId: videoRequest.id, updatedAt: nowIso() }).data[0] || task;
-  } catch (error) {
-    console.error('Failed to auto-create the Studio video-production request for an approved photography delivery.', { taskId: task.id, message: error?.message });
-    return task;
-  }
-}
-
 export function approveAccountManagerPhotographyDelivery(actor, taskId, payload = {}) {
   const task = assertReviewableTask(actor, taskId);
   const approved = updateRows('photographer_tasks', [{ column: 'id', value: task.id }], {
@@ -859,10 +834,9 @@ export function approveAccountManagerPhotographyDelivery(actor, taskId, payload 
     completedAt: nowIso(),
     updatedAt: nowIso()
   }).data[0] || approved;
-  const withVideoRequest = createVideoProductionStudioRequestForTask(actor, completed);
   recordAccountManagerAction({ actor, action: 'DELIVERY_APPROVED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Approved photography delivery.' });
   recordAccountManagerAction({ actor, action: 'PHOTOGRAPHY_TASK_COMPLETED', resourceType: 'photographer_tasks', resourceId: task.id, detail: 'Completed photography task.' });
-  return photographerTaskDto(withVideoRequest);
+  return photographerTaskDto(completed);
 }
 
 export function requestAccountManagerPhotographyChanges(actor, taskId, payload = {}) {

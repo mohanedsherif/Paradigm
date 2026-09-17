@@ -68,6 +68,8 @@ export const accountManagerApi = {
   getMedia: (mediaId) => get(`media/${encodeURIComponent(mediaId)}`),
   listMedia: (params = {}) => get('media', params),
   listMediaEvents: (params = {}) => get('media/events', params),
+  createMediaShareLink: (mediaId) => post(`media/${encodeURIComponent(mediaId)}/share-link`, {}),
+  createEventFolderShareLink: (eventId) => post(`media/events/${encodeURIComponent(eventId)}/share-link`, {}),
   searchMediaSemantically: (payload) => post('media/semantic-search', payload),
 
   listPackages: (params = {}) => get('packages', params),
@@ -78,16 +80,6 @@ export const accountManagerApi = {
   approvePackageItem: (packageId, itemId) => post(`packages/${encodeURIComponent(packageId)}/items/${encodeURIComponent(itemId)}/approve`, {}),
   rejectPackageItem: (packageId, itemId, payload) => post(`packages/${encodeURIComponent(packageId)}/items/${encodeURIComponent(itemId)}/reject`, payload),
   addPackageItemFeedback: (packageId, itemId, payload) => post(`packages/${encodeURIComponent(packageId)}/items/${encodeURIComponent(itemId)}/feedback`, payload),
-
-  listStudioRequests: (params = {}) => get('studio-requests', params),
-  createStudioRequest: (payload) => post('studio-requests', payload),
-  getStudioRequest: (requestId) => get(`studio-requests/${encodeURIComponent(requestId)}`),
-  updateStudioRequest: (requestId, payload) => patch(`studio-requests/${encodeURIComponent(requestId)}`, payload),
-  submitStudioRequest: (requestId) => post(`studio-requests/${encodeURIComponent(requestId)}/submit`, {}),
-  approveStudioRequest: (requestId, payload = {}) => post(`studio-requests/${encodeURIComponent(requestId)}/approve`, payload),
-  requestStudioRequestChanges: (requestId, payload) => post(`studio-requests/${encodeURIComponent(requestId)}/request-changes`, payload),
-  listStudioRequestMessages: (requestId) => get(`studio-requests/${encodeURIComponent(requestId)}/messages`),
-  addStudioRequestMessage: (requestId, payload) => post(`studio-requests/${encodeURIComponent(requestId)}/messages`, payload),
 
   listFeedback: (params = {}) => get('feedback', params),
   getFeedback: (feedbackId) => get(`feedback/${encodeURIComponent(feedbackId)}`),

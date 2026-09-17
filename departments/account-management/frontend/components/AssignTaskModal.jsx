@@ -7,7 +7,7 @@ const TASK_TYPES = ['client_follow_up', 'create_event_brief', 'upload_photograph
 
 function blankForm(assigneeId) {
   return {
-    title: '', taskType: 'other', clientId: '', eventId: '', relatedStudioRequestId: '',
+    title: '', taskType: 'other', clientId: '', eventId: '',
     assigneeUserIds: assigneeId ? [String(assigneeId)] : [], priority: 'normal', dueDate: '',
     instructions: '', estimatedEffort: '', internalAdminNote: '',
   };
@@ -26,7 +26,6 @@ export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated 
   const action = useAdminAction();
   const clients = useAdminResource(() => accountManagerAdminApi.clients({ pageSize: 100 }), 'assign-task-modal-clients');
   const events = useAdminResource(() => accountManagerAdminApi.events({ pageSize: 100 }), 'assign-task-modal-events');
-  const studioRequests = useAdminResource(() => accountManagerAdminApi.studioRequests({ pageSize: 100 }), 'assign-task-modal-requests');
 
   useEffect(() => { setForm(blankForm(defaultAssigneeId)); }, [defaultAssigneeId]);
 
@@ -39,7 +38,6 @@ export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated 
     }));
   };
   const eventChoices = useMemo(() => (form.clientId ? adminItems(events.data).filter((item) => String(item.clientId) === String(form.clientId)) : adminItems(events.data)), [events.data, form.clientId]);
-  const requestChoices = useMemo(() => (form.eventId ? adminItems(studioRequests.data).filter((item) => String(item.eventId) === String(form.eventId)) : adminItems(studioRequests.data)), [studioRequests.data, form.eventId]);
 
   const selectedMembers = form.assigneeUserIds.map((id) => roster.find((member) => String(member.id) === id)).filter(Boolean);
   const addedHours = Number(form.estimatedEffort || 0);
@@ -85,9 +83,8 @@ export function AssignTaskModal({ roster, defaultAssigneeId, onClose, onCreated 
           </div>
           <div className="field-grid">
             <label className="field"><span>{t('accountManagerAdmin.labels.client')}</span><select required value={form.clientId} onChange={(event) => setForm((current) => ({ ...current, clientId: event.target.value, eventId: '' }))}><option value="">—</option>{adminItems(clients.data).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
-            <label className="field"><span>{t('accountManagerAdmin.labels.event')}</span><select value={form.eventId} onChange={(event) => setForm((current) => ({ ...current, eventId: event.target.value, relatedStudioRequestId: '' }))}><option value="">—</option>{eventChoices.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+            <label className="field"><span>{t('accountManagerAdmin.labels.event')}</span><select value={form.eventId} onChange={(event) => setForm((current) => ({ ...current, eventId: event.target.value }))}><option value="">—</option>{eventChoices.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
           </div>
-          <label className="field field--wide"><span>{t('accountManagerAdmin.assignTask.relatedRequestLabel')}</span><select value={form.relatedStudioRequestId} onChange={set('relatedStudioRequestId')}><option value="">—</option>{requestChoices.map((item) => <option value={item.id} key={item.id}>{item.title || item.requestNumber || item.id}</option>)}</select></label>
           <div className="field-grid">
             <label className="field"><span>{t('accountManagerAdmin.assignTask.dueDateLabel')}</span><input required type="date" value={form.dueDate} onChange={set('dueDate')} /></label>
             <label className="field"><span>{t('accountManagerAdmin.assignTask.estimatedEffortLabel')}</span><input min="0" type="number" value={form.estimatedEffort} onChange={set('estimatedEffort')} /></label>

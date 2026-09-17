@@ -36,12 +36,19 @@ function activeTask(task) {
   return !['completed', 'approved', 'delivered', 'cancelled', 'archived'].includes(String(task.status || '').toLowerCase());
 }
 
+// 'active'/'completed'/'cancelled'/'archived' are coarse view buckets already
+// scoped server-side (e.g. 'active' covers 'draft', 'assigned', 'in_progress',
+// etc.) — no task's status literally equals the bucket name, so matching it
+// again here would hide every row. Only re-match a literal, specific status
+// (e.g. 'ready_for_review' from the focus cards).
+const TASK_VIEW_BUCKETS = new Set(['all', 'active', 'completed', 'cancelled', 'archived']);
+
 function taskMatchesFilters(task, filters) {
   const search = filters.search.trim().toLowerCase();
   if (search && ![task.title, task.taskNumber, task.assigneeName, task.instructions, task.clientId, task.eventId].some((value) => String(value || '').toLowerCase().includes(search))) return false;
   if (filters.status === 'overdue') return activeTask(task) && isPastDue(task.dueDate);
   if (filters.status === 'high') return ['high', 'urgent'].includes(String(task.priority || '').toLowerCase());
-  if (filters.status && filters.status !== 'all' && String(task.status || '').toLowerCase() !== filters.status) return false;
+  if (filters.status && !TASK_VIEW_BUCKETS.has(filters.status) && String(task.status || '').toLowerCase() !== filters.status) return false;
   if (filters.assignee && !(task.assigneeUserIds || [task.assigneeUserId]).some((id) => String(id || '') === String(filters.assignee))) return false;
   if (filters.priority && String(task.priority || '').toLowerCase() !== filters.priority) return false;
   return true;
@@ -171,12 +178,13 @@ function AccountManagerAdminTaskStudioView({ tasks, team, initialView, onViewCha
 
 export function AccountManagerAdminTasksPage() {
   const { t } = useTranslation(); const navigate = useNavigate();
+  const initialStatus = new URLSearchParams(window.location.search).get('status') || 'active';
   const [view, setView] = useState('active');
   const resource = useAdminResource(() => accountManagerAdminApi.tasks({ view, pageSize: 100 }), view);
   const team = useAdminResource(() => accountManagerAdminApi.team({ pageSize: 100 }), 'tasks-team');
   const tasks = adminItems(resource.data);
   const members = adminItems(team.data);
-  return <section className="portal-page account-manager-admin-page"><AdminResourceState resource={resource} emptyMessage={t('accountManagerAdmin.states.taskEmpty')}><AccountManagerAdminTaskStudioView tasks={tasks} team={members} initialView={view} onViewChange={setView} onOpenTask={(row) => navigate(`/account-manager-admin/tasks/${row.id}`)} onCreateTask={() => navigate('/account-manager-admin/tasks/assign')} /></AdminResourceState></section>;
+  return <section className="portal-page account-manager-admin-page"><AdminResourceState resource={resource} emptyMessage={t('accountManagerAdmin.states.taskEmpty')}><AccountManagerAdminTaskStudioView tasks={tasks} team={members} initialView={initialStatus} onViewChange={setView} onOpenTask={(row) => navigate(`/account-manager-admin/tasks/${row.id}`)} onCreateTask={() => navigate('/account-manager-admin/tasks/assign')} /></AdminResourceState></section>;
 }
 
 export function AccountManagerAdminTaskDetailPage({ taskId }) {

@@ -127,7 +127,6 @@ export function accountManagerNotificationDestination(resourceType, resourceId) 
   const type = String(resourceType || '').toLowerCase();
   if (['event', 'events'].includes(type)) return `/account-manager/events/${id}`;
   if (['package', 'pr_package', 'published_package'].includes(type)) return `/account-manager/packages/${id}`;
-  if (['request', 'studio_request'].includes(type)) return `/account-manager/studio-requests/${id}?tab=conversation`;
   if (['feedback', 'package_feedback'].includes(type)) return `/account-manager/feedback/${id}`;
   if (['photo_update', 'photo_update_request'].includes(type)) return `/account-manager/photo-updates/${id}`;
   if (['photographer_task', 'photographer-task'].includes(type)) return `/account-manager/photographer-tasks/${id}?tab=uploads`;

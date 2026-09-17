@@ -47,22 +47,10 @@ export const accountManagerTour = {
       description: 'Access event photos and videos, review media and find approved assets.'
     },
     {
-      element: navSelector('/account-manager/studio-requests'),
-      titleKey: 'onboarding.tours.accountManager.steps.studioRequests.title', title: 'Work with Studio',
-      descriptionKey: 'onboarding.tours.accountManager.steps.studioRequests.description',
-      description: 'Submit design requests to the Studio team, follow progress, review versions and approve final work.'
-    },
-    {
       element: navSelector('/account-manager/photography/tasks'),
       titleKey: 'onboarding.tours.accountManager.steps.photography.title', title: 'Photography Workflow',
       descriptionKey: 'onboarding.tours.accountManager.steps.photography.description',
       description: 'Create photography assignments and follow uploaded event images through review.'
-    },
-    {
-      element: navSelector('/account-manager/requests'),
-      titleKey: 'onboarding.tours.accountManager.steps.tracking.title', title: 'Track Your Requests',
-      descriptionKey: 'onboarding.tours.accountManager.steps.tracking.description',
-      description: 'Follow requests across departments and quickly see what is pending, in progress or completed.'
     },
     {
       element: '[data-tour="notifications-bell"]',

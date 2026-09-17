@@ -116,7 +116,6 @@ test('drive item verification binds ID, drive, parent, name, size, and available
 test('notification destinations are resource-specific Account Manager deep links', () => {
   assert.equal(accountManagerNotificationDestination('event', 'EVT 1'), '/account-manager/events/EVT%201');
   assert.equal(accountManagerNotificationDestination('package', 42), '/account-manager/packages/42');
-  assert.equal(accountManagerNotificationDestination('studio_request', 'REQ 7'), '/account-manager/studio-requests/REQ%207?tab=conversation');
   assert.equal(accountManagerNotificationDestination('package_feedback', 7), '/account-manager/feedback/7');
   assert.equal(accountManagerNotificationDestination('photo_update_request', 8), '/account-manager/photo-updates/8');
   assert.equal(accountManagerNotificationDestination('photographer_task', 9), '/account-manager/photographer-tasks/9?tab=uploads');

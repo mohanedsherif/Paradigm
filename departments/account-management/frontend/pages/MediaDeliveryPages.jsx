@@ -365,6 +365,11 @@ export function AccountManagerMediaPage({ mediaId }) {
         eyebrow="Account Management / Approved Photos"
         title="Accepted Photographer Photos"
         subtitle="Search photos approved by Account Managers after photographer review."
+        onShare={(item) => accountManagerApi.createMediaShareLink(item.id)}
+        resolveFolderUrl={async (folder) => {
+          const result = await accountManagerApi.createEventFolderShareLink(folder.id);
+          return result?.shareUrl || '';
+        }}
       />
     </AccountManagerPermissionBoundary>
   );

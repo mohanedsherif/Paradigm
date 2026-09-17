@@ -17,13 +17,11 @@ test('Account Manager navigation is workflow-grouped and team access is permissi
     'Clients & Events',
     'Event Media',
     'Published Packages',
-    'Studio Requests',
     'Photo Update Requests',
     'Feedback',
     'Upload Images',
     'Photographer Tasks',
     'Studies & Proposals',
-    'My Requests',
     'Notifications',
     'Account Manager Team'
   ]);
@@ -47,8 +45,6 @@ test('Account Manager route matching selects one item for exact and nested route
   assert.equal(findActiveAccountManagerNavigation('/account-manager/dashboard')?.id, 'dashboard');
   assert.equal(findActiveAccountManagerNavigation('/account-manager/calendar')?.id, 'calendar');
   assert.equal(findActiveAccountManagerNavigation('/account-manager/packages/123/review')?.id, 'packages');
-  assert.equal(findActiveAccountManagerNavigation('/account-manager/studio-requests/new')?.id, 'studioRequests');
-  assert.equal(findActiveAccountManagerNavigation('/account-manager/studio-requests/456')?.id, 'studioRequests');
   assert.equal(findActiveAccountManagerNavigation('/account-manager/unknown'), null);
 });
 
@@ -130,18 +126,15 @@ test('dashboard quick actions and deep links stay contextual and permission-gate
   const table = read('departments/account-management/frontend/components/dashboard/ActiveWorkTable.jsx');
   const shell = read('shared/frontend/components/shared/AppShell.jsx');
   for (const permission of [
-    'account_manager.studio_requests.create',
     'account_manager.photographer_uploads.create',
     'account_manager.packages.view'
   ]) assert.match(cards, new RegExp(permission.replaceAll('.', '\\.')));
   assert.doesNotMatch(cards, /account_manager\.events\.create/);
   for (const route of [
-    '/account-manager/studio-requests/new',
     '/account-manager/photographer-uploads',
     '/account-manager/packages'
   ]) assert.match(cards, new RegExp(route.replaceAll('/', '\\/')));
   assert.match(table, /item\.action\?\.href/);
-  assert.match(shell, /account_manager\.studio_requests\.create/);
   assert.doesNotMatch(`${cards}\n${table}\n${shell}`, /direct[- ]message|public chat/i);
 });
 

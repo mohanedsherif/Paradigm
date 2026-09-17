@@ -39,12 +39,6 @@ export const accountManagerAdminTour = {
       description: 'Create clients and events, then assign or reassign ownership.'
     },
     {
-      element: navSelector('/account-manager-admin/studio-requests'),
-      titleKey: 'onboarding.tours.accountManagerAdmin.steps.studioRequests.title', title: 'Studio Requests Oversight',
-      descriptionKey: 'onboarding.tours.accountManagerAdmin.steps.studioRequests.description',
-      description: 'Monitor every Studio request across your team and escalate when needed.'
-    },
-    {
       element: navSelector('/account-manager-admin/photographer-tasks'),
       titleKey: 'onboarding.tours.accountManagerAdmin.steps.photography.title', title: 'Photography Oversight',
       descriptionKey: 'onboarding.tours.accountManagerAdmin.steps.photography.description',

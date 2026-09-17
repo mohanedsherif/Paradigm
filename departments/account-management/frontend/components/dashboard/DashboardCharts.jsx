@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 const rangeDays = { '7d': 7, '30d': 30, '3m': 90, '6m': 180, year: 365 };
 const series = [
   { key: 'events', activityType: 'events' },
-  { key: 'studioRequests', activityType: 'studioRequests' },
   { key: 'publishedPackages', activityType: 'publishedPackages' },
 ];
 
@@ -32,7 +31,6 @@ function buildBuckets(activity, range, language) {
       id: bucketStart.toISOString(),
       label: formatter.format(bucketStart),
       events: records.filter((item) => item.type === 'events').length,
-      studioRequests: records.filter((item) => item.type === 'studioRequests').length,
       publishedPackages: packageRecords.length,
       packageApprovalRate: packageRecords.length ? Math.round((packageRecords.filter((item) => item.approved).length / packageRecords.length) * 100) : 0,
     };

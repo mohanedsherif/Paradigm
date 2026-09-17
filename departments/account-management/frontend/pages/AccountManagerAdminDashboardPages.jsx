@@ -85,7 +85,6 @@ const fallbackLabels = {
   activeEventsTooltip: 'Events in the Account Management department that are not completed, cancelled, or archived.',
   activeClientsTooltip: 'Active clients in the Account Management department scope.',
   completedEventsTooltip: 'Events in the Account Management department marked completed, approved, or delivered.',
-  openStudioRequestsTooltip: 'Studio requests that are not yet completed, cancelled, or archived.',
   mediaAwaitingReviewTooltip: 'Uploaded media files not yet approved or marked searchable.',
   pendingApprovalsTooltip: 'Requests, packages, photo updates, feedback, and proposals waiting on an Account Manager decision.',
   noTaskEventOverview: 'No tasks or events to show yet.',
@@ -251,7 +250,6 @@ function DashboardHeader({ onRefresh, loading }) {
       <div className="admin-dash-header__actions">
         <RefreshButton onRefresh={onRefresh} loading={loading} label="Refresh dashboard" />
         <button type="button" className="secondary-button" onClick={() => navigate('/account-manager-admin/assignments')}><Plus size={16} strokeWidth={2.25} aria-hidden="true" /> {adminLabel(t, 'addEvent')}</button>
-        <button type="button" className="primary-button" onClick={() => navigate('/account-manager-admin/studio-requests')}><Plus size={16} strokeWidth={2.25} aria-hidden="true" /> {adminLabel(t, 'createRequest')}</button>
       </div>
     </header>
   );

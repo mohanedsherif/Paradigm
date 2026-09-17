@@ -27,6 +27,7 @@ import {
 } from './accountManagerPolicy.service.js';
 import { recordAccountManagerAction } from './accountManagerActivity.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
+import { createAnonymousViewLink } from './graphDrive.service.js';
 import { getRoleConfig } from '../config/permissions.js';
 import { env } from '../config/env.js';
 import { embedText } from './clipEmbedding.service.js';
@@ -859,6 +860,50 @@ export async function getAccountManagerDepartmentMediaThumbnail(actor, mediaId, 
 export async function getAccountManagerDepartmentMediaAccess(actor, mediaId, action, options = {}) {
   const { eventIds } = accountManagementDepartmentScope();
   return getAccountManagerMediaAccess(actor, mediaId, action, { ...options, rawEventIds: eventIds });
+}
+
+export async function createAccountManagerDepartmentMediaShareLink(actor, mediaId) {
+  const { eventIds } = accountManagementDepartmentScope();
+  const rawMatch = /^raw:(.+)$/.exec(String(mediaId));
+  const record = rawMatch
+    ? storageRecordForRawMedia(actor, rawMatch[1], { rawEventIds: eventIds })
+    : storageRecordForPublishedMedia(actor, String(mediaId).replace(/^published:/, ''));
+  const shareUrl = await createAnonymousViewLink(record.driveId, record.itemId);
+  if (!shareUrl) throw accountManagerError('ONEDRIVE_SHARE_LINK_NOT_FOUND', 'Unable to create a public share link.', 404);
+  return { shareUrl };
+}
+
+export async function createAccountManagerDepartmentEventFolderShareLink(actor, eventId) {
+  const { eventIds } = accountManagementDepartmentScope();
+  if (!eventIds.has(String(eventId))) throw accountManagerError('EVENT_NOT_FOUND', 'Event not found.', 404);
+  const event = listRows('events', { filters: [{ column: 'id', value: eventId }], single: true }).data;
+  if (!event) throw accountManagerError('EVENT_NOT_FOUND', 'Event not found.', 404);
+
+  let driveId = event.oneDriveDriveId || event.one_drive_drive_id || event.driveId || env.microsoft.driveId || '';
+  let itemId = event.oneDriveFolderId || event.one_drive_folder_id || event.oneDriveItemId || event.one_drive_item_id || '';
+
+  // Legacy events can predate folder provisioning metadata while their
+  // approved photographer files are already organized in OneDrive. In that
+  // case, share the real containing folder instead of rejecting the action.
+  if (!driveId || !itemId) {
+    const storedFile = listRows('media_files').data.find((file) => (
+      String(file.event_id || file.eventId || '') === String(eventId)
+      && (file.drive_id || file.driveId)
+      && (file.parent_drive_item_id || file.parentDriveItemId || file.folder_id || file.folderId)
+    ));
+    if (storedFile) {
+      driveId = storedFile.drive_id || storedFile.driveId || driveId;
+      itemId = itemId || storedFile.parent_drive_item_id || storedFile.parentDriveItemId || storedFile.folder_id || storedFile.folderId || '';
+    }
+  }
+
+  if (driveId && itemId) {
+    const shareUrl = await createAnonymousViewLink(driveId, itemId);
+    if (shareUrl) return { shareUrl };
+  }
+  const existingUrl = event.oneDriveFolderUrl || event.one_drive_folder_url || event.oneDriveWebUrl || event.one_drive_web_url || '';
+  if (existingUrl) return { shareUrl: existingUrl };
+  throw accountManagerError('EVENT_STORAGE_UNAVAILABLE', 'This event does not have a OneDrive folder yet.', 409);
 }
 
 const SEMANTIC_SEARCH_MAX_QUERY_LENGTH = 500;

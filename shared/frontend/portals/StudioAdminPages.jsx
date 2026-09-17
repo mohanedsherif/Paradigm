@@ -11,8 +11,6 @@ import { StudioTeamManagementPage } from './StudioCollaborationPages.jsx';
 import { StudioPortalPage } from './StudioPortalPages.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { StudioAdminDashboardPage } from './studioAdmin/StudioAdminDashboardPage.jsx';
-import { StudioAdminRequestsPage } from './studioAdmin/StudioAdminRequestsPage.jsx';
-import { StudioAdminRequestWorkspacePage } from './studioAdmin/StudioAdminRequestWorkspacePage.jsx';
 
 const priorities = ['low', 'normal', 'medium', 'high', 'urgent'];
 const statuses = ['pending', 'assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'approved', 'completed', 'cancelled'];
@@ -1646,6 +1644,7 @@ export function OneDriveMediaLibraryPage({
   // so the share request can be authorized and resolved to the right
   // drive/item id server-side.
   onShare,
+  resolveFolderUrl,
 } = {}) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -1669,7 +1668,8 @@ export function OneDriveMediaLibraryPage({
   const [currentFolder, setCurrentFolder] = useState(() => ({
     id: searchParams.get('folderId') || '',
     path: searchParams.get('folderPath') || '',
-    webUrl: searchParams.get('folderWebUrl') || ''
+    webUrl: searchParams.get('folderWebUrl') || '',
+    driveId: searchParams.get('folderDriveId') || ''
   }));
   const [items, setItems] = useState([]);
   const [nextCursor, setNextCursor] = useState('');
@@ -1682,6 +1682,7 @@ export function OneDriveMediaLibraryPage({
   const [archivingId, setArchivingId] = useState('');
   const [archivedIds, setArchivedIds] = useState(() => new Set());
   const [archiveMessage, setArchiveMessage] = useState('');
+  const [folderShareAction, setFolderShareAction] = useState('');
   const requestSequence = useRef(0);
   const autoSearchReady = useRef(false);
   const examples = ['Paradigm', 'Cairo ICT', 'podium', 'registration counter', '2026-07-20', 'Four Seasons', 'backdrop'];
@@ -1689,6 +1690,9 @@ export function OneDriveMediaLibraryPage({
   const folderTrail = parseFolderTrail(searchParams.get('folderTrail'), currentFolder);
   const insideFolder = Boolean(currentFolder.id || currentFolder.path);
   const currentOneDriveUrl = currentFolder.webUrl || folderTrail.at(-1)?.webUrl || '';
+  const currentFolderDriveId = currentFolder.driveId || folderTrail.at(-1)?.driveId || '';
+  const currentFolderId = currentFolder.id || folderTrail.at(-1)?.id || '';
+  const canResolveCurrentFolderUrl = Boolean(currentOneDriveUrl || resolveFolderUrl || (currentFolderDriveId && currentFolderId));
   const visibleItems = imagesOnly
     ? items.filter((item) => item.type === 'folder' || item.type === 'image' || String(item.mimeType || '').toLowerCase().startsWith('image/'))
     : items;
@@ -1728,7 +1732,8 @@ export function OneDriveMediaLibraryPage({
         id: isLast ? fallbackFolder.id : known?.id || '',
         name: known?.name || name,
         path: segments.slice(0, index + 1).join('/'),
-        webUrl: isLast ? fallbackFolder.webUrl || '' : known?.webUrl || ''
+        webUrl: isLast ? fallbackFolder.webUrl || '' : known?.webUrl || '',
+        driveId: isLast ? fallbackFolder.driveId || '' : known?.driveId || ''
       };
     });
   }
@@ -1739,6 +1744,7 @@ export function OneDriveMediaLibraryPage({
       if (folder.id) nextParams.set('folderId', folder.id);
       nextParams.set('folderPath', folder.path);
       if (folder.webUrl) nextParams.set('folderWebUrl', folder.webUrl);
+      if (folder.driveId) nextParams.set('folderDriveId', folder.driveId);
       nextParams.set('folderTrail', JSON.stringify(trail));
     }
     if (q.trim()) nextParams.set('q', q.trim());
@@ -1814,9 +1820,10 @@ export function OneDriveMediaLibraryPage({
     const folderId = searchParams.get('folderId') || '';
     const folderPath = searchParams.get('folderPath') || '';
     const folderWebUrl = searchParams.get('folderWebUrl') || '';
+    const folderDriveId = searchParams.get('folderDriveId') || '';
     const initialQuery = searchParams.get('q') || '';
     if (folderId || folderPath) {
-      setCurrentFolder({ id: folderId, path: folderPath, webUrl: folderWebUrl });
+      setCurrentFolder({ id: folderId, path: folderPath, webUrl: folderWebUrl, driveId: folderDriveId });
       setQuery(initialQuery);
       runSearch({ folderId, folderPath, q: initialQuery, nextFilters: initialFilters, syncUrl: false });
       return;
@@ -1859,7 +1866,7 @@ export function OneDriveMediaLibraryPage({
     const emptyFilters = { category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' };
     setQuery('');
     setFilters(emptyFilters);
-    setCurrentFolder({ id: '', path: '', webUrl: '' });
+    setCurrentFolder({ id: '', path: '', webUrl: '', driveId: '' });
     setSelectedIds(new Set());
     setSearchParams({});
     runSearch({ q: '', nextFilters: emptyFilters, syncUrl: false });
@@ -1869,8 +1876,8 @@ export function OneDriveMediaLibraryPage({
     const emptyFilters = { category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' };
     setQuery('');
     setFilters(emptyFilters);
-    const nextFolder = { id: item.id, path: folderFullPath(item), webUrl: item.webUrl || '' };
-    const nextTrail = [...folderTrail, { id: item.id, name: item.name, path: nextFolder.path, webUrl: nextFolder.webUrl }];
+    const nextFolder = { id: item.id, path: folderFullPath(item), webUrl: item.webUrl || '', driveId: item.driveId || '' };
+    const nextTrail = [...folderTrail, { id: item.id, name: item.name, path: nextFolder.path, webUrl: nextFolder.webUrl, driveId: nextFolder.driveId }];
     setCurrentFolder(nextFolder);
     updateUrl({ folder: nextFolder, trail: nextTrail, q: '', nextFilters: emptyFilters });
     runSearch({ folderId: item.id, q: '', nextFilters: emptyFilters, syncUrl: false });
@@ -1880,7 +1887,7 @@ export function OneDriveMediaLibraryPage({
     const emptyFilters = { category: '', phase: '', mediaGroup: '', mediaType: '', approvalStatus: '', dateFrom: '', dateTo: '', month: '' };
     setQuery('');
     setFilters(emptyFilters);
-    const nextFolder = { id: trailItem.id, path: trailItem.path, webUrl: trailItem.webUrl || '' };
+    const nextFolder = { id: trailItem.id, path: trailItem.path, webUrl: trailItem.webUrl || '', driveId: trailItem.driveId || '' };
     const nextTrail = folderTrail.slice(0, index + 1);
     setCurrentFolder(nextFolder);
     updateUrl({ folder: nextFolder, trail: nextTrail, q: '', nextFilters: emptyFilters });
@@ -1924,14 +1931,114 @@ export function OneDriveMediaLibraryPage({
     }
   }
 
-  function copyCurrentFolderUrl() {
-    navigator.clipboard?.writeText(currentOneDriveUrl || window.location.href);
+  async function resolveCurrentFolderShareUrl() {
+    const asOneDriveUrl = (value) => {
+      try {
+        const url = new URL(String(value || ''));
+        const host = url.hostname.toLowerCase();
+        const isMicrosoftHost = host === '1drv.ms'
+          || host === 'onedrive.live.com'
+          || host.endsWith('.sharepoint.com')
+          || host.endsWith('.sharepoint-df.com');
+        return url.protocol === 'https:' && isMicrosoftHost ? url.href : '';
+      } catch {
+        return '';
+      }
+    };
+
+    // Prefer an explicit sharing link when the current portal can create one.
+    // A drive item's normal webUrl opens the right folder, but can still be
+    // restricted to signed-in organization members. The sharing endpoints
+    // below create a persistent view link that also works when pasted into
+    // another browser or sent through WhatsApp.
+    const directUrl = asOneDriveUrl(currentOneDriveUrl);
+    if (resolveFolderUrl) {
+      try {
+        const resolved = await resolveFolderUrl({
+          id: currentFolderId,
+          path: currentFolder.path || folderTrail.at(-1)?.path || '',
+          driveId: currentFolderDriveId,
+        });
+        const resolvedUrl = typeof resolved === 'string'
+          ? resolved
+          : resolved?.webUrl || resolved?.oneDriveFolderUrl || '';
+        const oneDriveUrl = asOneDriveUrl(resolvedUrl);
+        if (oneDriveUrl) return oneDriveUrl;
+      } catch (requestError) {
+        if (!directUrl) throw requestError;
+      }
+    }
+    if (currentFolderDriveId && currentFolderId) {
+      try {
+        const { shareUrl } = await createOneDriveShareLink(currentFolderDriveId, currentFolderId);
+        const oneDriveUrl = asOneDriveUrl(shareUrl);
+        if (oneDriveUrl) return oneDriveUrl;
+      } catch (requestError) {
+        if (!directUrl) throw requestError;
+      }
+    }
+    return directUrl;
   }
 
-  function shareCurrentFolderOnWhatsApp() {
-    const url = currentOneDriveUrl || window.location.href;
-    const text = insideFolder && folderTrail.at(-1)?.name ? `${folderTrail.at(-1).name}: ${url}` : url;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  async function copyCurrentFolderUrl() {
+    if (folderShareAction) return;
+    setFolderShareAction('copying');
+    setArchiveMessage('');
+    let url = '';
+    try {
+      url = await resolveCurrentFolderShareUrl();
+    } catch (requestError) {
+      setArchiveMessage(requestError.message || t('studioAdmin.media.shareLinkError'));
+      setFolderShareAction('');
+      return;
+    }
+    if (!url) {
+      setArchiveMessage(t('studioAdmin.media.shareLinkError'));
+      setFolderShareAction('');
+      return;
+    }
+    try {
+      await copyTextToClipboard(url);
+      setArchiveMessage(t('studioAdmin.media.shareLinkCopied'));
+    } catch {
+      window.prompt(t('studioAdmin.media.shareLinkManualCopy'), url);
+    } finally {
+      setFolderShareAction('');
+    }
+  }
+
+  async function shareCurrentFolderOnWhatsApp() {
+    if (folderShareAction) return;
+    setFolderShareAction('sharing');
+    setArchiveMessage('');
+    const makeTarget = (url) => {
+      const text = insideFolder && folderTrail.at(-1)?.name ? `${folderTrail.at(-1).name}: ${url}` : url;
+      return `https://wa.me/?text=${encodeURIComponent(text)}`;
+    };
+
+    // Retain a blank tab from the click while the verified OneDrive link is
+    // resolved, so popup blockers do not discard the eventual navigation.
+    const pendingTab = window.open('about:blank', '_blank');
+    if (pendingTab) pendingTab.opener = null;
+    let url = '';
+    try {
+      url = await resolveCurrentFolderShareUrl();
+    } catch (requestError) {
+      pendingTab?.close();
+      setArchiveMessage(requestError.message || t('studioAdmin.media.shareLinkError'));
+      setFolderShareAction('');
+      return;
+    }
+    if (!url) {
+      pendingTab?.close();
+      setArchiveMessage(t('studioAdmin.media.shareLinkError'));
+      setFolderShareAction('');
+      return;
+    }
+    const target = makeTarget(url);
+    if (pendingTab) pendingTab.location.href = target;
+    else window.open(target, '_blank', 'noopener,noreferrer');
+    setFolderShareAction('');
   }
 
   async function saveToArchive(item) {
@@ -2037,8 +2144,26 @@ export function OneDriveMediaLibraryPage({
             ))}
           </div>
           <div className="studio-folder-url__actions">
-            <button type="button" className="studio-folder-url__copy" onClick={copyCurrentFolderUrl}>{currentOneDriveUrl ? 'Copy OneDrive URL' : 'Copy page URL'}</button>
-            <button type="button" className="studio-folder-url__share" onClick={shareCurrentFolderOnWhatsApp}>Share via WhatsApp</button>
+            <button
+              type="button"
+              className="studio-folder-url__copy"
+              onClick={copyCurrentFolderUrl}
+              disabled={Boolean(folderShareAction) || !canResolveCurrentFolderUrl}
+              title={!canResolveCurrentFolderUrl ? 'OneDrive link unavailable for this folder' : undefined}
+            >
+              {folderShareAction === 'copying'
+                ? 'Copying...'
+                : 'Copy OneDrive URL'}
+            </button>
+            <button
+              type="button"
+              className="studio-folder-url__share"
+              onClick={shareCurrentFolderOnWhatsApp}
+              disabled={Boolean(folderShareAction) || !canResolveCurrentFolderUrl}
+              title={!canResolveCurrentFolderUrl ? 'OneDrive link unavailable for this folder' : undefined}
+            >
+              {folderShareAction === 'sharing' ? 'Opening WhatsApp...' : 'Share via WhatsApp'}
+            </button>
           </div>
         </nav>
       ) : null}
@@ -3074,7 +3199,6 @@ function StudioAdminDataPage({ slug, title, config }) {
     'tasks/assign': <AssignTaskPage employees={employees} refresh={refresh} />,
     tasks: <TeamTasksPage tasks={tasks} employees={employees} refresh={refresh} />,
     team: <StudioTeamManagementPage members={teamDashboard.members} stats={teamDashboard.stats} />,
-    requests: <StudioAdminRequestsPage />,
     events: <StudioEventsPage tasks={tasks} />,
     media: <OneDriveMediaLibraryPage />,
     progress: <StudioProgressPage employees={employees} />,
@@ -3100,10 +3224,6 @@ function StudioAdminDataPage({ slug, title, config }) {
 export function StudioAdminPage({ slug, title, config }) {
   if (slug === 'dashboard') {
     return <StudioAdminDashboardPage />;
-  }
-
-  if (slug.startsWith('requests/')) {
-    return <StudioAdminRequestWorkspacePage requestId={slug.slice('requests/'.length)} />;
   }
 
   if (['announcements', 'uploads'].includes(slug)) {

@@ -3,12 +3,6 @@ import { getDatabasePool } from '../db/client.js';
 import { findProductionTaskById, updateProductionTask } from './productionTaskWorkflow.service.js';
 import { createNotification } from './notification.service.js';
 import { dispatchTaskAssignmentNotification, dispatchTaskUnassignedNotification } from './notificationDispatch.service.js';
-import {
-  isAccountManagerSharedTicket,
-  mirrorStudioTicketMessageToAccountManager,
-  studioTicketMessageVisibility,
-  syncStudioRequestStatusFromTicket
-} from './studioRequestTicketBridge.service.js';
 
 const TASK_STATUSES = new Set([
   'pending',
@@ -282,7 +276,7 @@ function createTicketSystemMessage(ticketId, actor, body) {
     senderUserId: actor.id,
     body,
     messageType: 'system',
-    visibility: studioTicketMessageVisibility.internal,
+    visibility: 'studio_internal',
     attachments: [],
     replyToMessageId: null,
     editedAt: null,
@@ -433,11 +427,9 @@ export function listStudioTickets(actor) {
     .sort((a, b) => String(b.latestMessageAt).localeCompare(String(a.latestMessageAt)));
 }
 
-// Incoming Account Manager requests reach Studio as a `studio_requests` row
-// bridged to a `studio_tickets` row (see studioRequestTicketBridge.service.js),
-// which stamps the ticket with the originating eventId directly. Some legacy
-// tickets predate that stamp, so fall back to joining through the linked
-// studio_requests row's eventId for those.
+// Some legacy tickets were bridged from a now-removed `studio_requests` row
+// without an eventId stamped directly on the ticket, so fall back to joining
+// through the linked studio_requests row's eventId for those.
 export function listStudioTicketsForEvent(eventId, actor) {
   const bridgedRequestIds = new Set(
     listRows('studio_requests', { filters: [{ column: 'eventId', value: eventId }] }).data
@@ -499,14 +491,7 @@ export function createStudioTicketMessage(ticketId, payload, actor) {
   const body = String(payload.body || '').trim();
   if (!body) throw createError('Message body is required.');
 
-  const visibility = payload.visibility === studioTicketMessageVisibility.sharedWithAccountManager
-    ? studioTicketMessageVisibility.sharedWithAccountManager
-    : studioTicketMessageVisibility.internal;
-  if (visibility === studioTicketMessageVisibility.sharedWithAccountManager && !isAccountManagerSharedTicket(ticket)) {
-    const error = createError('This ticket is not linked to an Account Manager Studio request.', 409);
-    error.code = 'TICKET_NOT_SHARED_WITH_ACCOUNT_MANAGER';
-    throw error;
-  }
+  const visibility = 'studio_internal';
   if (payload.replyToMessageId) {
     const reply = listRows('studio_ticket_messages', { filters: [{ column: 'id', value: payload.replyToMessageId }], single: true }).data;
     if (!reply || String(reply.ticketId) !== String(ticket.id)) throw createError('Reply message not found.', 404);
@@ -525,10 +510,6 @@ export function createStudioTicketMessage(ticketId, payload, actor) {
     createdAt: nowIso()
   }).data[0];
 
-  if (visibility === studioTicketMessageVisibility.sharedWithAccountManager) {
-    mirrorStudioTicketMessageToAccountManager(ticket, message, payload, actor);
-  }
-
   [...new Set([ticket.createdByUserId, ticket.assignedEmployeeId, ...(ticket.participants || [])].filter(Boolean))]
     .filter((userId) => Number(userId) !== Number(actor.id))
     .filter((userId) => {
@@ -543,15 +524,6 @@ export function createStudioTicketMessage(ticketId, payload, actor) {
 export function updateStudioTicket(ticketId, payload, actor) {
   const current = getTicketById(ticketId);
   assertTicketAccess(current, actor);
-
-  if (current.accountManagerRequestId && (
-    (payload.status && payload.status !== current.status)
-    || (payload.assignedEmployeeId !== undefined && Number(payload.assignedEmployeeId || 0) !== Number(current.assignedEmployeeId || 0))
-  )) {
-    const error = createError('Use the linked Studio Request controls to change assignment or lifecycle status.', 409);
-    error.code = 'LINKED_REQUEST_CONTROL_REQUIRED';
-    throw error;
-  }
 
   const patch = {};
   const systemMessages = [];
@@ -606,7 +578,6 @@ export function updateStudioTicket(ticketId, payload, actor) {
       eventKey: `ticket-assigned:${current.id}:${patch.assignedEmployeeId}`
     });
   }
-  if (patch.status) syncStudioRequestStatusFromTicket(updated, actor);
   return enrichTicket(updated, actor);
 }
 

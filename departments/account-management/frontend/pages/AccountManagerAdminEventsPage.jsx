@@ -202,8 +202,6 @@ function eventMatchesFilters(event, filters) {
   if (filters.assigned === 'unassigned' && event.accountManagerUserId) return false;
   if (filters.archived === 'active' && isClosed(event)) return false;
   if (filters.archived === 'archived' && code(event.status) !== 'archived') return false;
-  if (filters.studio === 'requested' && !(event.summary?.counts?.studioRequests > 0)) return false;
-  if (filters.studio === 'not_requested' && event.summary?.counts?.studioRequests > 0) return false;
   if (filters.photography === 'assigned' && !(event.summary?.counts?.photographerTasks > 0)) return false;
   if (filters.photography === 'not_assigned' && event.summary?.counts?.photographerTasks > 0) return false;
   const approvalDone = (event.summary?.progress?.steps || []).find((step) => step.key === 'approval')?.done;
@@ -323,7 +321,6 @@ function FilterToolbar({ filters, setFilter, clients, team, onReset }) {
     filters.storage ? { key: 'storage', label: tk('chipStorage').replace('{{value}}', storageLabels[filters.storage] || filters.storage), clear: () => setFilter('storage', '') } : null,
     filters.assigned ? { key: 'assigned', label: filters.assigned === 'assigned' ? tk('assignedOption') : t('accountManagerAdmin.eventForm.unassigned'), clear: () => setFilter('assigned', '') } : null,
     filters.archived ? { key: 'archived', label: filters.archived === 'archived' ? tk('archivedOnly') : tk('activeOnly'), clear: () => setFilter('archived', '') } : null,
-    filters.studio ? { key: 'studio', label: tk('chipStudio').replace('{{value}}', filters.studio === 'requested' ? tk('requested') : tk('notRequested')), clear: () => setFilter('studio', '') } : null,
     filters.photography ? { key: 'photography', label: tk('chipPhotography').replace('{{value}}', filters.photography === 'assigned' ? tk('assignedOption') : tk('notAssigned')), clear: () => setFilter('photography', '') } : null,
     filters.approval ? { key: 'approval', label: tk('chipApproval').replace('{{value}}', filters.approval === 'approved' ? tk('approved') : tk('pending')), clear: () => setFilter('approval', '') } : null,
     (filters.deliveryFrom || filters.deliveryTo) ? { key: 'delivery', label: tk('chipDelivery').replace('{{from}}', filters.deliveryFrom || '…').replace('{{to}}', filters.deliveryTo || '…'), clear: () => { setFilter('deliveryFrom', ''); setFilter('deliveryTo', ''); } } : null,
@@ -379,11 +376,6 @@ function FilterToolbar({ filters, setFilter, clients, team, onReset }) {
                   <select value={filters.storage} onChange={(event) => setFilter('storage', event.target.value)}>
                     <option value="">{tk('any')}</option>
                     {Object.entries(storageLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
-                  </select>
-                </label>
-                <label className="field"><span>{tk('studioStatus')}</span>
-                  <select value={filters.studio} onChange={(event) => setFilter('studio', event.target.value)}>
-                    <option value="">{tk('any')}</option><option value="requested">{tk('requested')}</option><option value="not_requested">{tk('notRequested')}</option>
                   </select>
                 </label>
                 <label className="field"><span>{tk('photographyStatus')}</span>
@@ -780,7 +772,6 @@ function EventDetailPanel({ eventId, listEvent, team = [], onOpenWorkspace, onEd
 
         {tab === 'deliverables' ? (
           <div className="ecc-counter-grid">
-            <div className="ecc-counter-card"><strong>{workspace.data?.studioRequests?.length ?? event.summary?.counts?.studioRequests ?? 0}</strong><span>{dk('studioRequests')}</span></div>
             <div className="ecc-counter-card"><strong>{workspace.data?.photographerTasks?.length ?? event.summary?.counts?.photographerTasks ?? 0}</strong><span>{dk('photographerTasks')}</span></div>
             <div className="ecc-counter-card"><strong>{workspace.data?.media?.length ?? event.summary?.counts?.media ?? 0}</strong><span>{dk('submittedMedia')}</span></div>
             <div className="ecc-counter-card"><strong>{(workspace.data?.packages || []).filter((item) => String(item.status).includes('review')).length}</strong><span>{dk('pendingReviews')}</span></div>

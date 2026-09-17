@@ -30,7 +30,7 @@ test('Account Manager Admin permissions are explicit and normal Account Managers
 });
 
 test('Admin sidebar has the exact grouped workflow and permission metadata', () => {
-  assert.deepEqual(accountManagerAdminNavigation.flatMap((section) => section.items.map((item) => item.label)), ['Dashboard', 'Calendar', 'Account Manager Team', 'Assign Task', 'Client & Event Assignments', 'All Clients', 'All Events', 'Event Media', 'Studio Requests', 'Published Packages', 'Photo Update Requests', 'Feedback', 'Photographer Tasks', 'Upload Activity', 'Activity Logs', 'Notifications']);
+  assert.deepEqual(accountManagerAdminNavigation.flatMap((section) => section.items.map((item) => item.label)), ['Dashboard', 'Calendar', 'Account Manager Team', 'Assign Task', 'Client & Event Assignments', 'All Clients', 'All Events', 'Event Media', 'Published Packages', 'Photo Update Requests', 'Feedback', 'Photographer Tasks', 'Upload Activity', 'Activity Logs', 'Notifications']);
   assert.deepEqual(accountManagerAdminNavigation.map((section) => section.label), ['Overview', 'Team', 'Clients & Events', 'Studio Delivery', 'Photography', 'Management']);
   assert.ok(accountManagerAdminNavigation.flatMap((section) => section.items).every((item) => item.permission?.startsWith('account_manager_admin.')));
 });
@@ -74,8 +74,6 @@ test('Admin photography monitoring keeps light-mode titles and table labels read
   const pages = source('departments/account-management/frontend/pages/AccountManagerAdminMonitoringPages.jsx');
   assert.match(css, /\.account-manager-admin-page \.portal-page__intro h2,[\s\S]*?color:\s*var\(--text\);/);
   assert.match(pages, /humanize\(key\.replace\(\/\(\[a-z\\d\]\)\(\[A-Z\]\)\/g, '\$1 \$2'\)\)/);
-  assert.match(pages, /export function AccountManagerAdminMonitoringPage[\s\S]*?if \(type === 'studioRequests'\)[\s\S]*?return <AccountManagerAdminStandardMonitoringPage/);
-  assert.doesNotMatch(pages, /function AccountManagerAdminStandardMonitoringPage[\s\S]*?if \(type === 'studioRequests'\)/);
 });
 
 test('navigation summary is a single scoped aggregate with no raw records', () => {
@@ -204,13 +202,6 @@ test('normal Account Manager cannot create clients - Account Manager Admin only'
     () => coreService.createAccountManagerClient(normal, { name: 'Blocked Client' }),
     (error) => error.status === 403 && error.code === 'PERMISSION_DENIED'
   );
-});
-
-test('Studio request monitoring never returns Studio-internal messages', () => {
-  const request = insertRows('studio_requests', { requestNumber: 'SR-ADMIN-1', clientId: 'client-001', eventId: 'event-001', createdBy: normal.id, title: 'Admin monitored request', status: 'submitted' }).data[0];
-  insertRows('shared_request_messages', { requestId: request.id, senderId: 3, content: 'PRIVATE STUDIO NOTE', visibility: 'studio_internal' });
-  const payload = service.listAccountManagerAdminStudioRequests(admin, { pageSize: 100 });
-  assert.doesNotMatch(JSON.stringify(payload), /PRIVATE STUDIO NOTE/);
 });
 
 test('package monitoring exposes safe DTOs and no published-file mutation operation', () => {

@@ -19,9 +19,6 @@ const {
   updateAccountManagerEvent
 } = await import('../services/accountManagerCore.service.js');
 const {
-  listAccountManagerStudioRequestMessages
-} = await import('../services/accountManagerRequests.service.js');
-const {
   addAccountManagerProposalMedia,
   createAccountManagerProposal,
   listAccountManagerTeam
@@ -56,23 +53,6 @@ const roleAssignedOtherTask = insertRows('tasks', {
   assigneeUserId: otherManager.id,
   status: 'not_started'
 }).data[0];
-
-const request = insertRows('studio_requests', {
-  requestNumber: 'SR-TEST-1',
-  clientId: 'client-001',
-  eventId: 'event-001',
-  createdBy: actor.id,
-  participantUserIds: [actor.id],
-  title: 'Scoped request',
-  requestType: 'image_editing',
-  status: 'submitted',
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString()
-}).data[0];
-insertRows('shared_request_messages', [
-  { requestId: request.id, senderId: 3, content: 'Shared response', visibility: 'shared_with_account_manager', readBy: [], createdAt: '2026-07-14T10:00:00.000Z' },
-  { requestId: request.id, senderId: 3, content: 'PRIVATE STUDIO NOTE', visibility: 'studio_internal', readBy: [], createdAt: '2026-07-14T10:01:00.000Z' }
-]);
 
 const mediaAsset = insertRows('studio_media_assets', { eventId: 'event-001', clientId: 'client-001', originalFileName: 'approved.jpg', mediaType: 'image', approvalStatus: 'approved' }).data[0];
 const authorizedMediaVersion = insertRows('studio_media_versions', { mediaAssetId: mediaAsset.id, versionNumber: 1, fileName: 'approved.jpg', approvalStatus: 'approved', isFinal: true }).data[0];
@@ -135,7 +115,7 @@ test('dashboard route requires authentication and returns the authenticated Acco
   assert.ok(Array.isArray(dashboard.responsiblePeople));
   assert.ok(dashboard.activeWork.every((item) => item.eventId !== otherEvent.id && item.clientId !== otherClient.id));
   const serialized = JSON.stringify(dashboard);
-  assert.doesNotMatch(serialized, /PRIVATE STUDIO NOTE|internalNotes|driveId|itemId/);
+  assert.doesNotMatch(serialized, /internalNotes|driveId|itemId/);
   assert.doesNotMatch(serialized, /Apples|Oranges|Bananas|browser market/i);
 });
 
@@ -170,16 +150,6 @@ test('normal Account Manager cannot create events - Account Manager Admin only',
 test('role-assigned task owned by another Account Manager is excluded', () => {
   const result = listAccountManagerTasks(actor, { pageSize: 100 });
   assert.ok(!result.items.some((task) => String(task.id) === String(roleAssignedOtherTask.id)));
-});
-
-test('Studio internal messages are completely excluded from Account Manager DTOs', () => {
-  const result = listAccountManagerStudioRequestMessages(actor, request.id, { pageSize: 100 });
-  assert.deepEqual(result.items.map((message) => message.content), ['Shared response']);
-  assert.ok(!JSON.stringify(result).includes('PRIVATE STUDIO NOTE'));
-  const shared = listRows('shared_request_messages').data.find((message) => message.content === 'Shared response');
-  const internal = listRows('shared_request_messages').data.find((message) => message.content === 'PRIVATE STUDIO NOTE');
-  assert.ok(shared.readBy.map(String).includes(String(actor.id)));
-  assert.ok(!internal.readBy.map(String).includes(String(actor.id)));
 });
 
 test('event business fields lock after Studio processing starts', () => {

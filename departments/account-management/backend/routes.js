@@ -7,6 +7,8 @@ import {
 import { asyncHandler, data } from '../../../shared/backend/portals/shared.js';
 import {
   completeAccountManagerTask,
+  createAccountManagerDepartmentEventFolderShareLink,
+  createAccountManagerDepartmentMediaShareLink,
   createAccountManagerClient,
   createAccountManagerEvent,
   deleteAccountManagerTaskAttachment,
@@ -40,23 +42,14 @@ import {
 import {
   createAccountManagerFeedback,
   createAccountManagerPhotoUpdate,
-  createAccountManagerStudioRequest,
-  createAccountManagerStudioRequestMessage,
   getAccountManagerFeedback,
   getAccountManagerPhotoUpdate,
-  getAccountManagerStudioRequest,
   listAccountManagerFeedback,
   listAccountManagerPhotoUpdates,
   listAccountManagerRequests,
-  listAccountManagerStudioRequestMessages,
-  listAccountManagerStudioRequests,
   reopenAccountManagerFeedback,
-  submitAccountManagerStudioRequest,
-  approveAccountManagerStudioRequest,
-  requestAccountManagerStudioRequestChanges,
   updateAccountManagerFeedback,
-  updateAccountManagerPhotoUpdate,
-  updateAccountManagerStudioRequest
+  updateAccountManagerPhotoUpdate
 } from '../../../shared/backend/services/accountManagerRequests.service.js';
 import {
   addAccountManagerProposalMedia,
@@ -121,11 +114,11 @@ import {
   assignAccountManagerAdminEvent,
   createAccountManagerAdminClient,
   createAccountManagerAdminEvent,
+  createAccountManagerAdminEventFolderShareLink,
   completeAccountManagerAdminTask,
   createAccountManagerAdminAnnouncement,
   createAccountManagerAdminPhotographerTask,
   createAccountManagerAdminTask,
-  escalateAccountManagerAdminStudioRequest,
   getAccountManagerAdminActivity,
   getAccountManagerAdminClient,
   getAccountManagerAdminDashboard,
@@ -147,7 +140,6 @@ import {
   getAccountManagerAdminTeamPerformance,
   exportAccountManagerAdminTeamPerformance,
   getAccountManagerAdminTeamMember,
-  getAccountManagerAdminStudioRequest,
   listAccountManagerAdminAnnouncements,
   listAccountManagerAdminAssignments,
   listAccountManagerAdminClients,
@@ -158,7 +150,6 @@ import {
   listAccountManagerAdminPhotoUpdates,
   listAccountManagerAdminPhotographerTasks,
   listAccountManagerAdminProposals,
-  listAccountManagerAdminStudioRequests,
   listAccountManagerAdminTasks,
   listAccountManagerAdminUploads,
   publishAccountManagerAdminAnnouncement,
@@ -271,8 +262,14 @@ router.get('/account-manager/media', accountManagerMedia, requirePermission('acc
 router.get('/account-manager/media/events', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler((req, res) => {
   data(res, listAccountManagerDepartmentEvents(req.user, req.query));
 }));
+router.post('/account-manager/media/events/:eventId/share-link', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => {
+  data(res, await createAccountManagerDepartmentEventFolderShareLink(req.user, req.params.eventId));
+}));
 router.post('/account-manager/media/semantic-search', accountManagerMedia, requirePermission('account_manager.media.view_published'), accountManagerMediaSearchLimiter, asyncHandler(async (req, res) => {
   data(res, await searchAccountManagerMediaSemantically(req.user, req.body || {}));
+}));
+router.post('/account-manager/media/:mediaId/share-link', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => {
+  data(res, await createAccountManagerDepartmentMediaShareLink(req.user, req.params.mediaId));
 }));
 router.get('/account-manager/media/:mediaId/preview', accountManagerMedia, requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => {
   const reference = await getAccountManagerDepartmentMediaAccess(req.user, req.params.mediaId, 'preview');
@@ -317,34 +314,6 @@ router.post('/account-manager/packages/:packageId/items/:itemId/reject', account
 }));
 router.post('/account-manager/packages/:packageId/items/:itemId/feedback', accountManager, requirePermission('account_manager.feedback.create'), asyncHandler((req, res) => {
   data(res, createAccountManagerPackageItemFeedback(req.user, req.params.packageId, req.params.itemId, req.body || {}), 201);
-}));
-
-router.get('/account-manager/studio-requests', accountManager, requirePermission('account_manager.studio_requests.view_own'), asyncHandler((req, res) => {
-  data(res, listAccountManagerStudioRequests(req.user, req.query));
-}));
-router.post('/account-manager/studio-requests', accountManager, requirePermission('account_manager.studio_requests.create'), asyncHandler((req, res) => {
-  data(res, createAccountManagerStudioRequest(req.user, req.body || {}), 201);
-}));
-router.get('/account-manager/studio-requests/:requestId', accountManager, requirePermission('account_manager.studio_requests.view_own'), asyncHandler((req, res) => {
-  data(res, getAccountManagerStudioRequest(req.user, req.params.requestId));
-}));
-router.patch('/account-manager/studio-requests/:requestId', accountManager, requirePermission('account_manager.studio_requests.create'), asyncHandler((req, res) => {
-  data(res, updateAccountManagerStudioRequest(req.user, req.params.requestId, req.body || {}));
-}));
-router.post('/account-manager/studio-requests/:requestId/submit', accountManager, requirePermission('account_manager.studio_requests.create'), asyncHandler((req, res) => {
-  data(res, submitAccountManagerStudioRequest(req.user, req.params.requestId));
-}));
-router.post('/account-manager/studio-requests/:requestId/approve', accountManager, requirePermission('account_manager.studio_requests.review'), asyncHandler(async (req, res) => {
-  data(res, await approveAccountManagerStudioRequest(req.user, req.params.requestId, req.body || {}));
-}));
-router.post('/account-manager/studio-requests/:requestId/request-changes', accountManager, requirePermission('account_manager.studio_requests.review'), asyncHandler((req, res) => {
-  data(res, requestAccountManagerStudioRequestChanges(req.user, req.params.requestId, req.body || {}));
-}));
-router.get('/account-manager/studio-requests/:requestId/messages', accountManager, requirePermission('account_manager.studio_requests.message'), asyncHandler((req, res) => {
-  data(res, listAccountManagerStudioRequestMessages(req.user, req.params.requestId, req.query));
-}));
-router.post('/account-manager/studio-requests/:requestId/messages', accountManager, requirePermission('account_manager.studio_requests.message'), asyncHandler((req, res) => {
-  data(res, createAccountManagerStudioRequestMessage(req.user, req.params.requestId, req.body || {}), 201);
 }));
 
 router.get('/account-manager/feedback', accountManager, requirePermission('account_manager.packages.view'), asyncHandler((req, res) => {
@@ -509,7 +478,6 @@ router.patch('/account-manager/team/:userId/availability', accountManager, requi
 // portal migrates to the canonical resource APIs above.
 router.get('/account-manager/studies', accountManager, requirePermission('studies.view'), asyncHandler((req, res) => data(res, listAssignedStudies(req.user))));
 router.post('/account-manager/studies/:id/comments', accountManager, requirePermission('studies.comment'), asyncHandler((req, res) => data(res, addStudyComment(req.params.id, req.body, req.user), 201)));
-router.post('/account-manager/request-from-studio', accountManager, requirePermission('requests.create_studio'), asyncHandler((req, res) => data(res, createAccountManagerStudioRequest(req.user, req.body || {}), 201)));
 router.post('/account-manager/photographer-upload', accountManager, requirePermission('media.upload_photographer'), asyncHandler(async (req, res) => data(res, await createAccountManagerPhotographerUpload(req.user, req.body || {}), 201)));
 router.post('/account-manager/photo-update-requests', accountManager, requirePermission('photo_updates.request'), asyncHandler((req, res) => data(res, createAccountManagerPhotoUpdate(req.user, req.body || {}), 201)));
 
@@ -559,6 +527,7 @@ adminGet('/account-manager-admin/events/:eventId/workspace', 'account_manager_ad
 router.patch('/account-manager-admin/events/:eventId', accountManagerAdmin, requirePermission('account_manager_admin.events.update'), asyncHandler(async (req, res) => data(res, updateAccountManagerAdminEvent(req.user, req.params.eventId, req.body || {}))));
 router.post('/account-manager-admin/events/:eventId/archive', accountManagerAdmin, requirePermission('account_manager_admin.events.archive'), asyncHandler(async (req, res) => data(res, archiveAccountManagerAdminEvent(req.user, req.params.eventId, req.body || {}))));
 router.post('/account-manager-admin/events/:eventId/onedrive/retry', accountManagerAdmin, requirePermission('account_manager_admin.events.update'), asyncHandler(async (req, res) => data(res, await retryAccountManagerAdminEventOneDrive(req.user, req.params.eventId))));
+router.post('/account-manager-admin/events/:eventId/onedrive/share-link', accountManagerAdmin, requirePermission('account_manager_admin.media.view_department'), asyncHandler(async (req, res) => data(res, await createAccountManagerAdminEventFolderShareLink(req.user, req.params.eventId))));
 adminGet('/account-manager-admin/media', 'account_manager_admin.media.view_department', (req) => listAccountManagerAdminMedia(req.user, req.query));
 adminGet('/account-manager-admin/media/search', 'account_manager_admin.media.view_department', (req) => searchOneDriveMedia({
   q: req.query.q,
@@ -607,9 +576,6 @@ router.get('/account-manager-admin/media/:mediaId/thumbnail', accountManagerAdmi
   return res.redirect(302, url);
 }));
 router.post('/account-manager-admin/media/:mediaId/share-link', accountManagerAdmin, requirePermission('account_manager_admin.media.view_department'), asyncHandler(async (req, res) => data(res, await createAccountManagerAdminMediaShareLink(req.user, req.params.mediaId))));
-adminGet('/account-manager-admin/studio-requests', 'account_manager_admin.studio_requests.view_all', (req) => listAccountManagerAdminStudioRequests(req.user, req.query));
-adminGet('/account-manager-admin/studio-requests/:requestId', 'account_manager_admin.studio_requests.view_all', (req) => getAccountManagerAdminStudioRequest(req.user, req.params.requestId));
-router.post('/account-manager-admin/studio-requests/:requestId/escalate', accountManagerAdmin, requirePermission('account_manager_admin.studio_requests.escalate'), asyncHandler((req, res) => data(res, escalateAccountManagerAdminStudioRequest(req.user, req.params.requestId, req.body || {}))));
 adminGet('/account-manager-admin/packages', 'account_manager_admin.packages.view_all', (req) => listAccountManagerAdminPackages(req.user, req.query));
 adminGet('/account-manager-admin/packages/:packageId', 'account_manager_admin.packages.view_all', (req) => getAccountManagerAdminPackage(req.user, req.params.packageId));
 router.post('/account-manager-admin/packages/:packageId/remind-reviewer', accountManagerAdmin, requirePermission('account_manager_admin.packages.monitor'), asyncHandler((req, res) => data(res, remindAccountManagerPackageReviewer(req.user, req.params.packageId))));

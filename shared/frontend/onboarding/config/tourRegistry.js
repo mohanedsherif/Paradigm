@@ -4,7 +4,6 @@ import { studioTour } from '../tours/studioTour.js';
 import { studioAdminTour } from '../tours/studioAdminTour.js';
 import { managerTour } from '../tours/managerTour.js';
 import { superAdminTour } from '../tours/superAdminTour.js';
-import { studioRequestGuide } from '../workflows/studioRequestGuide.js';
 import { createEventGuide } from '../workflows/createEventGuide.js';
 
 // A single source of truth for every guide Paradigm knows how to run. Add a
@@ -18,7 +17,6 @@ const guides = [
   studioAdminTour,
   managerTour,
   superAdminTour,
-  studioRequestGuide,
   createEventGuide
 ];
 

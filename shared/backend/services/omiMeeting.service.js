@@ -5,7 +5,6 @@ import { writeAuditLog } from './audit.service.js';
 import { createNotification } from './notification.service.js';
 import { createTask } from './portalData.service.js';
 import { createCalendarEvent } from './phase2Persistence.service.js';
-import { createAccountManagerStudioRequest } from './accountManagerRequests.service.js';
 import { searchMediaSemantically } from './mediaSemanticSearch.service.js';
 import { assignedEventIdSet, assertAssignedClient, assertAssignedEvent, isAccountManagerSupervisor } from './accountManagerPolicy.service.js';
 import { fetchNormalizedOmiConversations, getOmiProvider } from './omiApi.service.js';
@@ -294,19 +293,6 @@ export async function bulkCalendarProposalDecision(actor, input = {}, decision) 
   const results = [];
   for (const id of ids) results.push(decision === 'accept' ? await acceptCalendarProposal(actor, id, input) : await rejectCalendarProposal(actor, id, input));
   return { updatedCount: results.length, results };
-}
-
-export async function createStudioBrief(actor, meetingId, input = {}) {
-  const bundle = assertMeetingAccess(actor, await getMeetingBundle(meetingId));
-  if (bundle.meeting.reviewStatus !== 'reviewed') throw failure('MEETING_REVIEW_REQUIRED', 'Review the meeting before sending a Studio brief.', 409);
-  if (!bundle.meeting.clientId || !bundle.meeting.eventId) throw failure('MEETING_LINK_REQUIRED', 'Link a client and event before creating the Studio brief.', 409);
-  if (input.confirm !== true) throw failure('STUDIO_BRIEF_CONFIRMATION_REQUIRED', 'Confirm the approved brief before sending it to Studio.', 409);
-  const approved = bundle.requirements.filter((item) => item.status === 'approved');
-  const missing = bundle.requirements.filter((item) => item.category === 'missing_information' || item.status === 'needs_information');
-  const instructions = [`Meeting summary: ${bundle.summary?.summary || 'Not mentioned'}`, '', 'Approved requirements:', ...approved.map((item) => `- ${item.category}: ${item.reviewedValue || item.value}`), '', 'Missing information:', ...(missing.length ? missing.map((item) => `- ${item.reviewedValue || item.value}`) : ['- Not mentioned'])].join('\n');
-  const request = createAccountManagerStudioRequest(actor, { clientId: bundle.meeting.clientId, eventId: bundle.meeting.eventId, title: `Studio brief: ${bundle.meeting.title}`, requestType: 'design', instructions, priority: 'normal', status: 'draft', categories: [...new Set(approved.map((item) => item.category))] });
-  await audit(actor, 'studio_brief_created', meetingId, { studioRequestId: request.id });
-  return request;
 }
 
 export async function searchMeetingMedia(actor, meetingId, input = {}) {

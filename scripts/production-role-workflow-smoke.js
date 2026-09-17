@@ -39,7 +39,7 @@ const workflows = {
   account_manager: [
     '/account-manager/dashboard', '/account-manager/navigation-summary', '/account-manager/tasks',
     '/account-manager/clients', '/account-manager/events', '/account-manager/media',
-    '/account-manager/packages', '/account-manager/studio-requests', '/account-manager/feedback',
+    '/account-manager/packages', '/account-manager/feedback',
     '/account-manager/photo-updates', '/account-manager/photographer-tasks',
     '/account-manager/photography/upload-activity', '/account-manager/photography/tasks',
     '/account-manager/proposals', '/account-manager/requests', '/account-manager/studies'
@@ -51,7 +51,7 @@ const workflows = {
     '/account-manager-admin/progress', '/account-manager-admin/tasks', '/account-manager-admin/team',
     '/account-manager-admin/assignments', '/account-manager-admin/clients',
     '/account-manager-admin/events', '/account-manager-admin/media',
-    '/account-manager-admin/studio-requests', '/account-manager-admin/packages',
+    '/account-manager-admin/packages',
     '/account-manager-admin/photo-updates', '/account-manager-admin/photographer-tasks',
     '/account-manager-admin/uploads', '/account-manager-admin/proposals',
     '/account-manager-admin/announcements', '/account-manager-admin/reports',

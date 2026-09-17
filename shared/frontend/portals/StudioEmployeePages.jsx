@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { getPortalResource, patchPortalResource, postPortalResource } from '../services/api.js';
 import { EmptyState } from '../components/shared/EmptyState.jsx';
 import { LoadingState } from '../components/shared/LoadingState.jsx';
-import { RequestConversation } from '../components/shared/RequestConversation.jsx';
 
 const statusColumnKeys = ['assigned', 'in_progress', 'ready_for_review', 'changes_requested', 'completed'];
 
@@ -672,7 +671,7 @@ function TaskWorkspace({ task, initialTab = 'overview', onBack, onAction, onSubm
           </dl>
         </aside>
       </div>
-        {currentTask.sourceRequestId || currentTask.requestId || currentTask.accountManagerRequestId ? <RequestConversation requestId={currentTask.sourceRequestId || currentTask.requestId || currentTask.accountManagerRequestId} /> : <TaskConversation task={currentTask} />}
+        <TaskConversation task={currentTask} />
       </div>
     </section>
   );

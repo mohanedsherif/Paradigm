@@ -23,7 +23,6 @@ export function AccountManagerProfileCard({ profile, metrics }) {
     ['activeClients', metrics.activeClients],
     ['activeEvents', metrics.activeEvents],
     ['packagesWaitingReview', metrics.packagesWaitingReview],
-    ['openStudioRequests', metrics.openStudioRequests],
     ['openPhotoUpdates', metrics.openPhotoUpdates],
     ['proposalsInProgress', metrics.proposalsInProgress],
   ];
@@ -45,7 +44,6 @@ export function DashboardMetricRow({ metrics }) {
   const items = [
     { key: 'activeEvents', icon: 'events', path: '/account-manager/clients' },
     { key: 'packagesWaitingReview', icon: 'packages', path: '/account-manager/packages' },
-    { key: 'openStudioRequests', icon: 'requests', path: '/account-manager/studio-requests' },
     { key: 'deliveriesThisWeek', icon: 'deliveries', path: '/account-manager/clients' },
   ];
   return <section className="am-metric-row" aria-label={t('accountManager.dashboard.summaryMetrics')}>{items.map((item) => <article className="am-metric-card" key={item.key}><span className="am-metric-card__icon"><DashboardIcon name={item.icon} /></span><div><span>{t(`accountManager.dashboard.metrics.${item.key}`)}</span><strong>{metrics[item.key] ?? 0}</strong></div><AccountManagerLink to={item.path} className="am-card-link"><span className="sr-only">{t(`accountManager.dashboard.metrics.${item.key}`)}</span>→</AccountManagerLink></article>)}</section>;
@@ -54,7 +52,6 @@ export function DashboardMetricRow({ metrics }) {
 export function DashboardQuickActions({ user }) {
   const { t } = useTranslation();
   const actions = [
-    { permission: 'account_manager.studio_requests.create', label: 'createStudioRequest', icon: 'studio', path: '/account-manager/studio-requests/new' },
     { permission: 'account_manager.photographer_uploads.create', label: 'uploadPhotographerImages', icon: 'upload', path: '/account-manager/photographer-uploads' },
     { permission: 'account_manager.packages.view', label: 'reviewPublishedPackage', icon: 'packages', path: '/account-manager/packages' },
   ].filter((item) => userHasAccountManagerPermission(user, item.permission)).slice(0, 4);

@@ -166,7 +166,7 @@ export function AccountManagerEventWorkspacePage({ eventId }) {
     setForm({ ...emptyEvent, ...eventRecord, name: eventRecord.name || eventRecord.eventName || '' });
   }, [eventRecord.id]);
   const query = `eventId=${encodeURIComponent(eventId)}${eventRecord.clientId ? `&clientId=${encodeURIComponent(eventRecord.clientId)}` : ''}`;
-  const tabs = ['overview', 'brief', 'media', 'studioRequests', 'packages', 'photographerTasks', 'feedback', 'proposals', 'activity'];
+  const tabs = ['overview', 'brief', 'media', 'packages', 'photographerTasks', 'feedback', 'proposals', 'activity'];
 
   async function saveEvent(submitEvent) {
     submitEvent.preventDefault();
@@ -176,7 +176,6 @@ export function AccountManagerEventWorkspacePage({ eventId }) {
 
   const collections = {
     media: [asAccountManagerList(workspace.media), t('accountManager.eventWorkspace.media'), (item) => `/account-manager/media/${encodeURIComponent(item.id)}`],
-    studioRequests: [asAccountManagerList(workspace.studioRequests), t('accountManager.eventWorkspace.studioRequests'), (item) => `/account-manager/studio-requests/${encodeURIComponent(item.id)}`],
     packages: [asAccountManagerList(workspace.packages), t('accountManager.eventWorkspace.packages'), (item) => `/account-manager/packages/${encodeURIComponent(item.id)}`],
     photographerTasks: [asAccountManagerList(workspace.photographerTasks), t('accountManager.eventWorkspace.photographerTasks'), (item) => `/account-manager/photographer-tasks/${encodeURIComponent(item.id)}`],
     feedback: [asAccountManagerList(workspace.feedback), t('accountManager.eventWorkspace.feedback'), (item) => `/account-manager/feedback/${encodeURIComponent(item.id)}`],
@@ -191,13 +190,11 @@ export function AccountManagerEventWorkspacePage({ eventId }) {
         <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry}>
           <AccountManagerSummary items={[
             { label: t('accountManager.eventWorkspace.mediaCount'), value: summary.mediaCount ?? asAccountManagerList(workspace.media).length },
-            { label: t('accountManager.eventWorkspace.openRequests'), value: summary.openRequests ?? asAccountManagerList(workspace.studioRequests).length },
             { label: t('accountManager.eventWorkspace.packageStatus'), value: summary.packageStatus || eventRecord.packageStatus || '—' },
             { label: t('accountManager.eventWorkspace.uploadStatus'), value: summary.photographerUploadStatus || '—' },
           ]} />
           <div className="studio-actions">
             <AccountManagerLink className="secondary-button" to={`/account-manager/photographer-uploads?${query}`}>{t('accountManager.actions.uploadPhotographerImages')}</AccountManagerLink>
-            <AccountManagerLink className="secondary-button" to={`/account-manager/studio-requests/new?${query}`}>{t('accountManager.actions.createStudioRequest')}</AccountManagerLink>
             <AccountManagerLink className="secondary-button" to={`/account-manager/photographer-tasks?${query}`}>{t('accountManager.actions.createPhotographerTask')}</AccountManagerLink>
             <AccountManagerLink className="secondary-button" to={`/account-manager/proposals?${query}`}>{t('accountManager.actions.createProposal')}</AccountManagerLink>
           </div>

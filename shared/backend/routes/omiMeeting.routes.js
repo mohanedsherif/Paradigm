@@ -5,7 +5,7 @@ import { asyncHandler, data } from '../portals/shared.js';
 import {
   acceptCalendarProposal, addClientKnowledge, approveMeetingReview, bulkCalendarProposalDecision,
   assertOmiEnabled,
-  connectOmiDevelopment, createApprovedMeetingTasks, createStudioBrief, disconnectOmi,
+  connectOmiDevelopment, createApprovedMeetingTasks, disconnectOmi,
   editCalendarProposal, getClientKnowledge, getMeeting, getMeetingAudioReference, getMeetingReport,
   getOmiStatus, listMeetings, rejectCalendarProposal, renderMeetingReportHtml, saveMeetingDraft,
   searchMeetingMedia, syncOmiConversations
@@ -30,7 +30,6 @@ router.get('/meetings/:meetingId', requirePermission('account_manager.meetings.v
 router.patch('/meetings/:meetingId/review', requirePermission('account_manager.meetings.review'), asyncHandler(async (req, res) => data(res, await saveMeetingDraft(req.user, req.params.meetingId, req.body || {}))));
 router.post('/meetings/:meetingId/approve', requirePermission('account_manager.meetings.review'), asyncHandler(async (req, res) => data(res, await approveMeetingReview(req.user, req.params.meetingId, req.body || {}))));
 router.post('/meetings/:meetingId/create-tasks', requirePermission('account_manager.meetings.create_tasks'), asyncHandler(async (req, res) => data(res, await createApprovedMeetingTasks(req.user, req.params.meetingId, req.body || {}), 201)));
-router.post('/meetings/:meetingId/create-studio-brief', requirePermission('account_manager.meetings.review'), asyncHandler(async (req, res) => data(res, await createStudioBrief(req.user, req.params.meetingId, req.body || {}), 201)));
 router.post('/meetings/:meetingId/search-media', requirePermission('account_manager.media.view_published'), asyncHandler(async (req, res) => data(res, await searchMeetingMedia(req.user, req.params.meetingId, req.body || {}))));
 router.get('/meetings/:meetingId/report', requirePermission('account_manager.meetings.view'), asyncHandler(async (req, res) => {
   if (req.query.download === '1') {

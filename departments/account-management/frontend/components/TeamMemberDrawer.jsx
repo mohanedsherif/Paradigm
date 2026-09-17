@@ -47,7 +47,6 @@ function OverviewTab({ member, navigate, t }) {
     [t('accountManagerAdmin.labels.overdueTasks'), member.overdueTasks ?? 0],
     [t('accountManagerAdmin.teamMemberDrawer.clients'), member.activeClients ?? 0],
     [t('accountManagerAdmin.teamMemberDrawer.events'), member.activeEvents ?? 0],
-    [t('accountManagerAdmin.navigation.studioRequests'), member.studioRequests ?? 0],
     [t('accountManagerAdmin.teamMemberDrawer.pendingReviews'), member.packageReviews ?? 0],
     [t('accountManagerAdmin.teamMemberDrawer.upcomingDeadlines'), member.performance?.dueThisWeekCount ?? 0],
     [t('accountManagerAdmin.teamMemberDrawer.latestActivity'), member.activity?.[0] ? t('accountManagerAdmin.teamMemberDrawer.latestActivityValue', { name: member.activity[0].actorName, action: humanize(member.activity[0].action), time: formatDateTime(member.activity[0].createdAt) }) : t('accountManagerAdmin.teamMemberDrawer.noRecentActivity')],
@@ -85,16 +84,6 @@ function AssignmentsTab({ member, navigate, t }) {
             <span className={`admin-priority-pill admin-priority-pill--${task.priority}`}>{humanize(task.priority)}</span>
             <span>{task.progress ?? 0}%</span>
             <span>{formatDate(task.dueDate)}</span>
-          </li>
-        )}
-      />
-      <AssignmentSection
-        title={t('accountManagerAdmin.navigation.studioRequests')} items={member.studioRequestItems || []} empty={t('accountManagerAdmin.teamMemberDrawer.noStudioRequests')} navigate={navigate}
-        renderRow={(item) => (
-          <li key={item.id} className="team-drawer-list__row">
-            <button type="button" className="text-button" onClick={() => navigate(`/account-manager-admin/studio-requests/${item.id}`)}>{item.title || item.requestNumber || t('accountManagerAdmin.teamMemberDrawer.requestFallback', { id: item.id })}</button>
-            <span>{humanize(item.status)}</span>
-            <span>{formatDate(item.deadline)}</span>
           </li>
         )}
       />

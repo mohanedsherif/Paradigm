@@ -167,13 +167,6 @@ function resourceAuthorization(resourceType, resourceId, actor) {
     return { allowed, resource: prPackage };
   }
 
-  if (['request', 'studio_request'].includes(type)) {
-    const request = findResource(['studio_requests', 'requests'], resourceId);
-    const conversation = request ? listRows('request_conversations').data.find((item) => sameId(item.requestId, request.id)) : null;
-    const activeMember = conversation && listRows('request_conversation_members').data.some((member) => sameId(member.conversationId, conversation.id) && sameId(member.userId, actor?.id) && !member.leftAt);
-    return { allowed: request && (isSupervisor(actor) || actorIsParticipant(actor, request) || activeMember), resource: request };
-  }
-
   if (['feedback', 'package_feedback'].includes(type)) {
     const feedback = findResource(['package_feedback'], resourceId);
     const prPackage = feedback
@@ -295,15 +288,6 @@ function authorizedDestination(item, actor) {
     return prefix ? `${prefix}/announcements/${id}` : null;
   }
   if (['task', 'photographer_task', 'photographer-task'].includes(type)) return `/studio/tasks/${id}`;
-  if (['request', 'studio_request'].includes(type)) {
-    const messageId = item.metadata?.messageId ? `&message=${encodeURIComponent(String(item.metadata.messageId))}` : '';
-    if (isAccountManagerActor(actor)) return `/account-manager/studio-requests/${id}?tab=conversation${messageId}`;
-    if (actor?.role === 'studio') {
-      const task = listRows('tasks').data.find((candidate) => sameId(candidate.sourceRequestId || candidate.requestId, item.resourceId) && sameId(candidate.assignedTo || candidate.assigneeUserId, actor.id));
-      return task ? `/studio/tasks?taskId=${encodeURIComponent(String(task.id))}${messageId}` : `/studio/requests?request=${id}${messageId}`;
-    }
-    return `/studio-admin/requests/${id}?tab=conversation${messageId}`;
-  }
   if (['proposal', 'study'].includes(type)) return `/studio/tasks/${id}`;
   return null;
 }

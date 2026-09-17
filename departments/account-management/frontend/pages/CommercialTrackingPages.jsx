@@ -66,7 +66,7 @@ export function AccountManagerRequestsPage() {
     { key: 'lastActivityAt', label: t('accountManager.labels.lastActivity'), render: (item) => formatAccountManagerDate(item.lastActivityAt || item.updatedAt) },
     { key: 'actions', label: t('accountManager.labels.actions'), render: (item) => <AccountManagerLink to={accountManagerResourcePath(item)}>{t('accountManager.actions.open')}</AccountManagerLink> },
   ];
-  return <AccountManagerPermissionBoundary permission="account_manager.studio_requests.view_own"><AccountManagerPage title={t('accountManager.pages.requests')} description={t('accountManager.requests.description')}><AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!items.length} emptyTitle={t('accountManager.states.noRequests')} emptyMessage={t('accountManager.states.noRequestsMessage')}><section className="portal-panel"><AccountManagerTable columns={columns} rows={items} /></section></AccountManagerResourceState></AccountManagerPage></AccountManagerPermissionBoundary>;
+  return <AccountManagerPermissionBoundary permission="account_manager.requests.view_own"><AccountManagerPage title={t('accountManager.pages.requests')} description={t('accountManager.requests.description')}><AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry} empty={!items.length} emptyTitle={t('accountManager.states.noRequests')} emptyMessage={t('accountManager.states.noRequestsMessage')}><section className="portal-panel"><AccountManagerTable columns={columns} rows={items} /></section></AccountManagerResourceState></AccountManagerPage></AccountManagerPermissionBoundary>;
 }
 
 export function AccountManagerNotificationsPage() {

@@ -27,7 +27,6 @@ const PermissionManagementPage = lazyNamed(() => import('@departments/admin/fron
 const StudioAdminPage = lazyNamed(() => import('./StudioAdminPages.jsx'), 'StudioAdminPage');
 const OneDriveMediaLibraryPage = lazyNamed(() => import('./StudioAdminPages.jsx'), 'OneDriveMediaLibraryPage');
 const StudioEmployeeTasksPage = lazyNamed(() => import('./StudioEmployeePages.jsx'), 'StudioEmployeeTasksPage');
-const StudioTicketsPage = lazyNamed(() => import('./StudioCollaborationPages.jsx'), 'StudioTicketsPage');
 const StudioPortalPage = lazyNamed(() => import('./StudioPortalPages.jsx'), 'StudioPortalPage');
 const NotificationsPage = lazyNamed(() => import('../components/shared/NotificationsPage.jsx'), 'NotificationsPage');
 const AnnouncementsPage = lazyNamed(() => import('../components/shared/AnnouncementsPage.jsx'), 'AnnouncementsPage');
@@ -327,10 +326,6 @@ export function PortalPage({ config }) {
 
   if (config.key === 'studio' && ['metadata', 'upload', 'pr', 'reviews', 'tickets', 'notes', 'chat'].includes(slug)) {
     return <Navigate to={slug === 'metadata' ? '/studio/media' : '/studio/tasks'} replace />;
-  }
-
-  if (config.key === 'studio' && slug === 'requests') {
-    return <StudioTicketsPage scope="studio" mode="requests" />;
   }
 
   if (config.key === 'studio' && (slug === 'tasks' || slug.startsWith('tasks/'))) {

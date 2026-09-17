@@ -23,7 +23,6 @@ const AccountManagerPackagesPage = lazyNamed(mediaDeliveryPages, 'AccountManager
 const AccountManagerPhotoUpdatesPage = lazyNamed(mediaDeliveryPages, 'AccountManagerPhotoUpdatesPage');
 const AccountManagerPhotographerTasksPage = lazyNamed(photographyPages, 'AccountManagerPhotographerTasksPage');
 const AccountManagerPhotographerUploadsPage = lazyNamed(photographyPages, 'AccountManagerPhotographerUploadsPage');
-const AccountManagerStudioRequestsPage = lazyNamed(photographyPages, 'AccountManagerStudioRequestsPage');
 const AccountManagerNotificationsPage = lazyNamed(commercialPages, 'AccountManagerNotificationsPage');
 const AccountManagerProposalsPage = lazyNamed(commercialPages, 'AccountManagerProposalsPage');
 const AccountManagerRequestsPage = lazyNamed(commercialPages, 'AccountManagerRequestsPage');
@@ -70,7 +69,6 @@ export function AccountManagerPortalPage() {
     case 'events': return resourceId ? <AccountManagerEventWorkspacePage eventId={resourceId} /> : <Navigate to="/account-manager/clients" replace />;
     case 'media': return <AccountManagerMediaPage mediaId={resourceId} />;
     case 'packages': return resourceId ? <AccountManagerPackageDetailPage packageId={resourceId} /> : <AccountManagerPackagesPage />;
-    case 'studio-requests': return <AccountManagerStudioRequestsPage requestId={resourceId !== 'new' ? resourceId : undefined} create={resourceId === 'new'} />;
     case 'feedback': return <AccountManagerFeedbackPage feedbackId={resourceId} />;
     case 'photo-updates': return <AccountManagerPhotoUpdatesPage requestId={resourceId !== 'new' ? resourceId : undefined} create={resourceId === 'new'} />;
     case 'photographer-uploads': return <AccountManagerPhotographerUploadsPage batchId={resourceId} />;

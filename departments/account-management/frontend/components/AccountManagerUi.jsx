@@ -20,9 +20,6 @@ const legacyPermissionAliases = {
   'account_manager.packages.request_changes': 'requests.create_studio',
   'account_manager.feedback.create': 'studies.comment',
   'account_manager.feedback.update': 'studies.comment',
-  'account_manager.studio_requests.create': 'requests.create_studio',
-  'account_manager.studio_requests.view_own': 'requests.create_studio',
-  'account_manager.studio_requests.message': 'requests.create_studio',
   'account_manager.photo_updates.create': 'photo_updates.request',
   'account_manager.photo_updates.view_own': 'photo_updates.request',
   'account_manager.photographer_tasks.create': 'tasks.assign_photographer',
@@ -191,7 +188,6 @@ export function accountManagerResourcePath(item) {
   if (type.includes('package')) return `/account-manager/packages/${encodeURIComponent(id)}`;
   if (type.includes('photo_update')) return `/account-manager/photo-updates/${encodeURIComponent(id)}`;
   if (type.includes('feedback')) return `/account-manager/feedback/${encodeURIComponent(id)}`;
-  if (type.includes('studio_request') || type === 'request') return `/account-manager/studio-requests/${encodeURIComponent(id)}`;
   if (type.includes('photographer_task')) return `/account-manager/photographer-tasks/${encodeURIComponent(id)}`;
   if (type.includes('proposal')) return `/account-manager/proposals/${encodeURIComponent(id)}`;
   if (type.includes('event')) return `/account-manager/events/${encodeURIComponent(id)}`;

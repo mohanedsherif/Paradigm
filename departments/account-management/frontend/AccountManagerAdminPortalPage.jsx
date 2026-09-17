@@ -14,6 +14,7 @@ const AccountManagerAdminEventDetailPage = lazyNamed(eventPages, 'AccountManager
 const AccountManagerAdminEventsPage = lazyNamed(eventPages, 'AccountManagerAdminEventsPage');
 const AccountManagerAdminAssignTaskPage = lazyNamed(teamPages, 'AccountManagerAdminAssignTaskPage');
 const AccountManagerAdminTaskDetailPage = lazyNamed(teamPages, 'AccountManagerAdminTaskDetailPage');
+const AccountManagerAdminTasksPage = lazyNamed(teamPages, 'AccountManagerAdminTasksPage');
 const AccountManagerAdminTeamPerformancePage = lazyNamed(() => import('./pages/AccountManagerAdminTeamPerformancePage.jsx'), 'AccountManagerAdminTeamPerformancePage');
 const AccountManagerAdminAssignmentsPage = lazyNamed(() => import('./pages/AccountManagerAdminAssignmentsPage.jsx'), 'AccountManagerAdminAssignmentsPage');
 const AccountManagerAdminAnnouncementsPage = lazyNamed(monitoringPages, 'AccountManagerAdminAnnouncementsPage');
@@ -31,14 +32,13 @@ export function AccountManagerAdminPortalPage() {
   switch (section) {
     case 'dashboard': return <AccountManagerAdminDashboardPage />;
     case 'calendar': return <CalendarPage config={{ ...departmentPortalConfigs.accountManagerAdmin, key: 'accountManagerAdmin' }} title={departmentPortalConfigs.accountManagerAdmin.pages.calendar} />;
-    case 'tasks': return resourceId === 'assign' ? <AccountManagerAdminAssignTaskPage /> : resourceId ? <AccountManagerAdminTaskDetailPage taskId={resourceId} /> : <EmptyState title={t('accountManagerAdmin.states.notFound')} message={t('accountManagerAdmin.states.notFound')} />;
+    case 'tasks': return resourceId === 'assign' ? <AccountManagerAdminAssignTaskPage /> : resourceId ? <AccountManagerAdminTaskDetailPage taskId={resourceId} /> : <AccountManagerAdminTasksPage />;
     case 'team': return <AccountManagerAdminTeamPerformancePage userId={resourceId} />;
     case 'team-performance': return <AccountManagerAdminTeamPerformancePage />;
     case 'assignments': return <AccountManagerAdminAssignmentsPage />;
     case 'clients': return <AccountManagerAdminMonitoringPage type="clients" resourceId={resourceId} />;
     case 'events': return resourceId ? <AccountManagerAdminEventDetailPage eventId={resourceId} /> : <AccountManagerAdminEventsPage />;
     case 'media': return <AccountManagerAdminMonitoringPage type="media" resourceId={resourceId} />;
-    case 'studio-requests': return <AccountManagerAdminMonitoringPage type="studioRequests" resourceId={resourceId} />;
     case 'packages': return <AccountManagerAdminMonitoringPage type="packages" resourceId={resourceId} />;
     case 'photo-updates': return <AccountManagerAdminMonitoringPage type="photoUpdates" resourceId={resourceId} />;
     case 'photographer-tasks': return resourceId === 'new' ? <AccountManagerAdminCreatePhotographerTaskPage /> : <AccountManagerAdminMonitoringPage type="photographerTasks" resourceId={resourceId} />;
