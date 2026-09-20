@@ -47,24 +47,3 @@ The CLIP image downloads and validates its pinned model weights during the
 image build, so production starts without a runtime model download. Its unauthenticated
 `/health` endpoint exposes only model readiness metadata; embedding endpoints
 remain API-key protected.
-
-## YOLO model artifacts
-
-The media worker uses `infrastructure/railway/media-worker.Dockerfile`. It pins
-and installs the Python inference dependencies and downloads model artifacts at
-image-build time. `AI_models/yolo/model-artifacts.json` is the reviewed manifest:
-the YOLO release asset is accepted only when its SHA-256 matches, and the
-Grounding DINO fallback is pinned to an immutable Hugging Face commit. Runtime
-network access is disabled for both Hugging Face and Transformers, so a worker
-cannot silently replace either model.
-
-The default build installs PyTorch's CPU wheels and leaves `YOLO_DEVICE=auto`.
-For a GPU worker, rebuild with an approved CUDA wheel index in the
-`PYTORCH_INDEX_URL` build variable and set `YOLO_DEVICE` to the allocated CUDA
-device (for example, `0`).
-
-Large weights stay excluded from Git and the Docker build context. To use an
-approved private registry mirror, set the Docker build variable
-`YOLO_MODEL_ARTIFACT_URL`; the mirrored file must have the manifest's checksum.
-The build URL must be anonymously readable (or a short-lived signed URL). Do
-not store registry credentials in Railway JSON, the manifest, or `.env` files.

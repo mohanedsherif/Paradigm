@@ -19,7 +19,7 @@ import {
 } from './accountManagerRequests.service.js';
 import {
   createAccountManagerPhotographerTask,
-  getAccountManagerPhotographerTaskWithAi,
+  getAccountManagerPhotographerTask,
   getAccountManagerProposal,
   listAccountManagerPhotographerTasks,
   listAccountManagerProposals,
@@ -1864,9 +1864,9 @@ export function assertAccountManagerAdminPhotographerTaskAccess(actor, taskId) {
   if (!listAccountManagerAdminPhotographerTasks(actor, { pageSize: 100 }).items.some((item) => same(item.id, taskId))) throw adminError('PHOTOGRAPHER_TASK_NOT_FOUND', 'Photographer task not found.', 404);
 }
 
-export async function getAccountManagerAdminPhotographerTask(actor, taskId) {
+export function getAccountManagerAdminPhotographerTask(actor, taskId) {
   assertAccountManagerAdminPhotographerTaskAccess(actor, taskId);
-  return getAccountManagerPhotographerTaskWithAi(actor, taskId);
+  return getAccountManagerPhotographerTask(actor, taskId);
 }
 
 export async function createAccountManagerAdminPhotographerTask(actor, payload = {}) {

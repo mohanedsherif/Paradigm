@@ -436,25 +436,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
     setGallerySuccess(`Organized ${result.organized} image${result.organized === 1 ? '' : 's'}${result.failed ? `; ${result.failed} failed and can be retried.` : ''}`);
   }
   async function updateCategoryAndDetect() {
-    const mediaIds = selectedMedia;
-    setGallerySuccess('');
-    setGalleryWarning('');
-    if (targetCategory) {
-      const moved = await galleryAction.run(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey: targetCategory }));
-      if (!moved) return;
-    }
-    const redetected = await galleryAction.run(() => accountManagerApi.redetectPhotographyMedia(taskId, { mediaIds }));
-    if (!redetected) { resource.retry(); return; }
-    setSelectedMedia([]);
-    if (redetected.taskNumber && taskId) resource.setData(redetected);
-    else resource.retry();
-    const skippedCount = Number(redetected.redetect?.skipped?.length || 0);
-    const scannedCount = Number(redetected.redetect?.scanned || 0);
-    if (skippedCount) {
-      setGalleryWarning(`Category updated. AI detection scanned ${scannedCount} image${scannedCount === 1 ? '' : 's'}; ${skippedCount} still await media processing.`);
-    } else {
-      setGallerySuccess(`Category and AI detection updated for ${mediaIds.length} image${mediaIds.length === 1 ? '' : 's'}.`);
-    }
+    await moveSelectedMedia();
   }
   async function removeSelectedMedia() {
     const mediaIds = selectedMedia;

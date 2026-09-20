@@ -6,7 +6,6 @@
     "watchPatterns": [
       "/package.json",
       "/package-lock.json",
-      "/AI_models/yolo/**",
       "/shared/backend/**",
       "/supabase/migrations/**",
       "/infrastructure/railway/media-worker.*"

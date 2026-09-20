@@ -22,19 +22,14 @@ import {
   safeMediaVersionDto
 } from './accountManagerPolicy.service.js';
 import { notifyAccountManagerResource, recordAccountManagerAction } from './accountManagerActivity.service.js';
-import { findActiveMediaByOneDriveLocation, listMediaWithDetectionsByPhotographerTask } from '../db/repositories/mediaDetections.repository.js';
 import { markOneDriveMediaWorkflowDeleted, updateOneDriveMediaReview, updateOneDriveMediaWorkflowLocation } from '../db/repositories/media.repository.js';
-import { runYoloForMedia } from './yoloProcessing.service.js';
 import { OneDriveStorageService } from './storage/OneDriveStorageService.js';
 import { getOneDrivePreviewReference, getOneDriveThumbnailSets } from './oneDrive.service.js';
 import { writeStorageAuditLog } from './storageAudit.service.js';
 import { getPhotographerCategories } from '../config/storageTaxonomy.js';
 import { createStudioEventUpload, uploadStudioEventFileChunk } from './studioEventUpload.service.js';
 import { listEventAreaCategories } from './studioSubmission.service.js';
-import {
-  cancelPendingPhotographerMediaIngestion,
-  ingestCompletedPhotographerUploads,
-} from './photographerMediaIngestion.service.js';
+import { cancelPendingPhotographerMediaIngestion } from './photographerMediaIngestion.service.js';
 
 function nowIso() { return new Date().toISOString(); }
 function text(value, max = 4000) { return String(value ?? '').trim().slice(0, max); }
@@ -447,6 +442,9 @@ export async function createAccountManagerPhotographerTask(actor, payload = {}) 
 // the AI pipeline hasn't processed a photo yet (or the query fails), the
 // photo still renders with its existing fields untouched.
 async function enrichMediaWithDetections(taskId, media) {
+  // AI enrichment is intentionally disabled on the main branch.
+  return media;
+  /* c8 ignore start */
   if (!media.length) return media;
   let detectionRows;
   try {
@@ -486,6 +484,7 @@ async function enrichMediaWithDetections(taskId, media) {
         : []
     };
   });
+  /* c8 ignore stop */
 }
 
 export function getAccountManagerPhotographerTask(actor, taskId) {
@@ -497,8 +496,7 @@ export function getAccountManagerPhotographerTask(actor, taskId) {
 // path only touches the two Account Manager-facing review routes that
 // actually need it, rather than making every existing caller async.
 export async function getAccountManagerPhotographerTaskWithAi(actor, taskId) {
-  const dto = getAccountManagerPhotographerTask(actor, taskId);
-  return { ...dto, media: await enrichMediaWithDetections(taskId, dto.media) };
+  return getAccountManagerPhotographerTask(actor, taskId);
 }
 
 export function updateAccountManagerPhotographerTask(actor, taskId, payload = {}) {
@@ -1264,62 +1262,7 @@ export async function approveAndOrganizeAccountManagerPhotographyMedia(actor, ta
   const finalStatus = result.failed ? 'completed_with_errors' : 'completed';
   updateRows('photographer_tasks', [{ column: 'id', value: task.id }], { status: finalStatus, completedAt: result.failed ? null : nowIso(), updatedAt: nowIso() });
   recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_ORGANIZED', resourceType: 'photographer_tasks', resourceId: task.id, next: result, detail: `Organized ${result.organized} of ${result.total} approved photography image(s).` });
-  return { ...result, task: await getAccountManagerPhotographerTaskWithAi(actor, task.id) };
-}
-
-// Re-runs YOLO detection for selected media_files rows. Pending storage events
-// are ingested first so this explicit action does not depend on a separately
-// running media worker; incomplete ingestion or detection is reported as an
-// error instead of a false-success response.
-export async function redetectAccountManagerPhotographyMedia(actor, taskId, payload = {}, options = {}) {
-  const task = assertPhotographyGalleryEditable(actor, taskId);
-  const mediaIds = list(payload.mediaIds || (payload.mediaId ? [payload.mediaId] : []));
-  if (!mediaIds.length) throw accountManagerError('VALIDATION_FAILED', 'Select at least one image.', 400);
-  const requestedIds = new Set(mediaIds.map(String));
-  const files = mediaForTask(task.id).filter((candidate) => requestedIds.has(String(candidate.id)));
-  if (files.length !== requestedIds.size) throw accountManagerError('MEDIA_NOT_FOUND', 'One or more selected media items are unavailable.', 404);
-  if (files.some((file) => String(file.upload_status || '').toLowerCase() !== 'completed' || !file.drive_id || !file.drive_item_id)) {
-    throw accountManagerError('MEDIA_NOT_READY', 'One or more selected images have not finished uploading to media storage.', 409);
-  }
-
-  const ingestUploads = options.ingestCompletedPhotographerUploads || ingestCompletedPhotographerUploads;
-  const findMedia = options.findActiveMediaByOneDriveLocation || findActiveMediaByOneDriveLocation;
-  const runDetection = options.runYoloForMedia || runYoloForMedia;
-  const loadTaskWithAi = options.getAccountManagerPhotographerTaskWithAi || getAccountManagerPhotographerTaskWithAi;
-  const ingestion = await ingestUploads({
-    taskId: task.id,
-    mediaIds,
-    limit: mediaIds.length,
-  });
-  if (ingestion.failed) {
-    throw accountManagerError('MEDIA_INGESTION_FAILED', 'Selected images could not be prepared for AI detection. Try again after media storage is available.', 502);
-  }
-
-  const mediaRows = [];
-  const skipped = [];
-  for (const file of files) {
-    const row = await findMedia(file.drive_id, file.drive_item_id);
-    if (row) {
-      if (!mediaRows.some((candidate) => String(candidate.id) === String(row.id))) mediaRows.push(row);
-    } else {
-      skipped.push(file.id);
-    }
-  }
-
-  if (skipped.length) {
-    throw accountManagerError('MEDIA_PROCESSING_PENDING', 'Selected images are still awaiting media ingestion. Try again shortly.', 409);
-  }
-
-  const result = await runDetection(mediaRows);
-  if (Number(result.failed || 0) > 0 || Number(result.completed || 0) + Number(result.review || 0) < mediaRows.length) {
-    const detail = Array.isArray(result.errors) && result.errors.length ? ` ${String(result.errors[0]).slice(0, 300)}` : '';
-    throw accountManagerError('AI_DETECTION_FAILED', `AI detection could not finish for every selected image.${detail}`, 502);
-  }
-
-  recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_REDETECTED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds, ...result, skipped, ingestion }, detail: `Re-ran AI detection on ${mediaRows.length} photography image(s).` });
-
-  const dto = await loadTaskWithAi(actor, taskId);
-  return { ...dto, redetect: { ...result, skipped, ingestion } };
+  return { ...result, task: getAccountManagerPhotographerTask(actor, task.id) };
 }
 
 export async function removeAccountManagerPhotographyMedia(actor, taskId, payload = {}) {

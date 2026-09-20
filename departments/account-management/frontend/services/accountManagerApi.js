@@ -113,7 +113,6 @@ export const accountManagerApi = {
   approvePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/approve`, payload),
   approveAndOrganizePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/approve-and-organize`, payload),
   removePhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/remove`, payload),
-  redetectPhotographyMedia: (taskId, payload) => post(`photographer-tasks/${encodeURIComponent(taskId)}/media/redetect`, payload),
   photographerTaskThumbnailUrl: (taskId, mediaId, size = 'small') => `/api/${prefix}/photographer-tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}/thumbnail?size=${encodeURIComponent(size)}`,
   photographerTaskPreviewUrl: (taskId, mediaId) => `/api/${prefix}/photographer-tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}/preview`,
   updatePhotographyMediaMetadata: (taskId, mediaId, payload) => patch(`photographer-tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}`, payload),

@@ -17,7 +17,6 @@ const {
 const { normalizePhotographerWorkflowIds } = await import('../services/oneDriveMediaIngestion.service.js');
 const {
   getAccountManagerPhotographerTask,
-  redetectAccountManagerPhotographyMedia,
   removeAccountManagerPhotographyMedia,
 } = await import('../services/accountManagerCommercial.service.js');
 const { actorCanAccessMedia } = await import('../services/mediaAccess.service.js');
@@ -170,36 +169,6 @@ function editableTaskFixture(suffix, status = 'am_editing') {
   return { actor: { id: 1, role: 'super_admin' }, event, task, file };
 }
 
-test('gallery redetection ingests selected media and rejects partial AI failures', async () => {
-  const { actor, task, file } = editableTaskFixture('redetect');
-  const options = {
-    ingestCompletedPhotographerUploads: async ({ taskId, mediaIds }) => {
-      assert.equal(taskId, task.id);
-      assert.deepEqual(mediaIds, [file.id]);
-      return { queued: 1, completed: 1, failed: 0, cancelled: 0 };
-    },
-    findActiveMediaByOneDriveLocation: async (driveId, itemId) => {
-      assert.equal(driveId, file.drive_id);
-      assert.equal(itemId, file.drive_item_id);
-      return { id: 'media-redetect' };
-    },
-    runYoloForMedia: async () => ({ scanned: 1, completed: 1, review: 0, failed: 0, detectionsStored: 1, yoloMs: 1 }),
-    getAccountManagerPhotographerTaskWithAi: async () => ({ taskNumber: task.taskNumber, media: [] }),
-  };
-
-  const result = await redetectAccountManagerPhotographyMedia(actor, task.id, { mediaIds: [file.id] }, options);
-  assert.equal(result.redetect.scanned, 1);
-  assert.equal(result.redetect.ingestion.completed, 1);
-
-  await assert.rejects(
-    redetectAccountManagerPhotographyMedia(actor, task.id, { mediaIds: [file.id] }, {
-      ...options,
-      runYoloForMedia: async () => ({ scanned: 1, completed: 0, review: 0, failed: 1 }),
-    }),
-    (error) => error.code === 'AI_DETECTION_FAILED' && error.status === 502,
-  );
-});
-
 test('photography gallery preview URLs resolve through the raw media access route', async () => {
   const { actor, task, file } = editableTaskFixture('preview');
   const dto = getAccountManagerPhotographerTask(actor, task.id);
@@ -228,13 +197,7 @@ test('photography gallery preview URLs are not generated for media that has not 
   assert.equal(media.previewUrl, null);
 });
 
-test('gallery mutations reject locked or already-removed media', async () => {
-  const locked = editableTaskFixture('locked', 'ready');
-  await assert.rejects(
-    redetectAccountManagerPhotographyMedia(locked.actor, locked.task.id, { mediaIds: [locked.file.id] }, {}),
-    (error) => error.code === 'PHOTOGRAPHY_GALLERY_LOCKED' && error.status === 409,
-  );
-
+test('gallery mutations reject already-removed media', async () => {
   const editable = editableTaskFixture('remove-once');
   const removed = await removeAccountManagerPhotographyMedia(editable.actor, editable.task.id, { mediaIds: [editable.file.id] });
   assert.equal(removed.media.length, 1);

@@ -44,8 +44,6 @@
     "db:restore": "bash scripts/restore-db.sh",
     "embeddings:backfill": "node shared/backend/scripts/media-embeddings-cli.js",
     "embeddings:retry": "node shared/backend/scripts/media-embeddings-cli.js --failed-only",
-    "yolo:backfill": "node shared/backend/scripts/media-yolo-cli.js",
-    "yolo:retry": "node shared/backend/scripts/media-yolo-cli.js --failed-only",
     "worker:automation": "node shared/backend/workers/automation.worker.js",
     "worker:media-embeddings": "node shared/backend/workers/mediaEmbeddingScheduler.worker.js"
   },
