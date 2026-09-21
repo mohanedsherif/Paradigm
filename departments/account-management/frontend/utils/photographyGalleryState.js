@@ -29,9 +29,6 @@ export function getPhotographyGalleryActionState({ editable, pending, selectedCo
 
   return {
     moveDisabled: unavailable || !hasSelection || !targetCategory,
-    // AI detection can run on the selected media without changing category.
-    // A category is only required for the separate move action.
-    redetectDisabled: unavailable || !hasSelection,
     removeDisabled: unavailable || !hasSelection,
   };
 }

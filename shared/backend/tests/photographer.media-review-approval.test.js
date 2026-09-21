@@ -18,7 +18,7 @@ const {
 
 after(() => fs.rmSync(databaseFile, { force: true }));
 
-test('human review preserves the AI result and only moves approved media during final organization', async () => {
+test('human review preserves hidden legacy metadata and only moves approved media during final organization', async () => {
   const actor = { id: 'review-admin', role: 'super_admin', permissions: ['*'] };
   insertRows('clients', { id: 'review-client', name: 'Vodafone' });
   insertRows('events', { id: 'review-event', clientId: 'review-client', name: 'Technology Summit', eventDate: '2026-08-20', location: 'New Cairo Hotel' });
@@ -33,11 +33,14 @@ test('human review preserves the AI result and only moves approved media during 
   insertRows('media_files', {
     id: 'review-media', submission_id: 'review-submission', drive_id: inspection.drive.id, drive_item_id: uploaded.id,
     parent_drive_item_id: staging.id, original_filename: 'A13A4938.JPG', stored_filename: 'A13A4938.JPG', upload_status: 'completed', category_key: 'setup',
+    ai_category: 'stage_setup', ai_confidence: 0.63,
   });
 
-  await changeAccountManagerPhotographyMediaCategory(actor, 'review-task', { mediaIds: ['review-media'], categoryKey: 'backdrop', aiCategory: 'stage_setup', aiConfidence: 0.63 });
+  const reviewed = await changeAccountManagerPhotographyMediaCategory(actor, 'review-task', { mediaIds: ['review-media'], categoryKey: 'backdrop' });
   let file = listRows('media_files', { filters: [{ column: 'id', value: 'review-media' }], single: true }).data;
   assert.equal(file.ai_category, 'stage_setup');
+  assert.equal(Object.hasOwn(reviewed.media[0], 'aiCategory'), false, 'legacy metadata must not be exposed to the non-AI UI');
+  assert.equal(Object.hasOwn(reviewed.media[0], 'aiConfidence'), false, 'legacy metadata must not be exposed to the non-AI UI');
   assert.equal(file.reviewed_category, 'backdrop');
   assert.equal(file.parent_drive_item_id, staging.id, 'category correction must not move the staged file');
 

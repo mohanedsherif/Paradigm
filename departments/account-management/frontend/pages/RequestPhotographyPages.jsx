@@ -266,7 +266,6 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
   const [targetCategory, setTargetCategory] = useState('');
   const [galleryCategory, setGalleryCategory] = useState('all');
   const [reviewFilter, setReviewFilter] = useState('all');
-  const [confidenceFilter, setConfidenceFilter] = useState('all');
   const [showOrganizationDialog, setShowOrganizationDialog] = useState(false);
   const [changeMessage, setChangeMessage] = useState('');
   const [reviewNote, setReviewNote] = useState('');
@@ -288,17 +287,13 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
   const categories = record.categories || [];
   const reviewCategories = record.reviewCategories || categories;
   const visibleMedia = media.filter((item) => {
-    const category = item.reviewedCategory || item.finalCategory || item.aiSuggestedCategory || item.aiCategory || item.categoryKey;
+    const category = item.reviewedCategory || item.finalCategory || item.categoryKey;
     const status = String(item.reviewStatus || item.processingStatus || item.status || '').toUpperCase();
-    const confidence = Number(item.aiConfidence);
     const categoryMatch = galleryCategory === 'all' || String(category || '').toLowerCase() === String(galleryCategory).toLowerCase();
     const statusMatch = reviewFilter === 'all'
       || (reviewFilter === 'needs_review' && ['NEEDS_REVIEW', 'FAILED'].includes(status))
-      || status === reviewFilter.toUpperCase()
-      || (reviewFilter === 'high_confidence' && confidence >= 85)
-      || (reviewFilter === 'low_confidence' && (!Number.isFinite(confidence) || confidence < 60));
-    const confidenceMatch = confidenceFilter === 'all' || (confidenceFilter === 'high' && confidence >= 85) || (confidenceFilter === 'low' && confidence < 60);
-    return categoryMatch && statusMatch && confidenceMatch;
+      || status === reviewFilter.toUpperCase();
+    return categoryMatch && statusMatch;
   });
   const galleryAccess = getPhotographyGalleryAccess(record.status);
   const status = galleryAccess.status;
@@ -332,7 +327,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
   function setField(key, value) { setForm((current) => ({ ...current, [key]: value })); }
   function openReviewMedia(item) {
     setReviewMedia(item);
-    setModalCategory(item.reviewedCategory || item.finalCategory || item.categoryKey || item.aiSuggestedCategory || '');
+    setModalCategory(item.reviewedCategory || item.finalCategory || item.categoryKey || '');
   }
   function closeReviewMedia() {
     setReviewMedia(null);
@@ -351,7 +346,6 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
     const result = await galleryAction.run(() => accountManagerApi.changePhotographyMediaCategory(taskId, {
       mediaIds: [mediaId],
       categoryKey: modalCategory,
-      aiCategoryByMediaId: { [mediaId]: reviewMedia.aiSuggestedCategory || reviewMedia.aiCategory || null },
     }));
     if (!result) return;
     if (result.task?.taskNumber) resource.setData(result.task);
@@ -394,11 +388,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
     const mediaIds = selectedMedia;
     setGallerySuccess('');
     setGalleryWarning('');
-    const aiCategoryByMediaId = Object.fromEntries(mediaIds.map((id) => {
-      const item = media.find((candidate) => String(candidate.id) === String(id));
-      return [id, item?.aiSuggestedCategory || item?.aiCategory || null];
-    }));
-    const result = await galleryAction.run(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey: targetCategory, aiCategoryByMediaId }));
+    const result = await galleryAction.run(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey: targetCategory }));
     if (!result) return;
     setSelectedMedia([]);
     if (result.task?.taskNumber) resource.setData(result.task);
@@ -435,9 +425,6 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
     resource.setData(result.task || record);
     setGallerySuccess(`Organized ${result.organized} image${result.organized === 1 ? '' : 's'}${result.failed ? `; ${result.failed} failed and can be retried.` : ''}`);
   }
-  async function updateCategoryAndDetect() {
-    await moveSelectedMedia();
-  }
   async function removeSelectedMedia() {
     const mediaIds = selectedMedia;
     setGallerySuccess('');
@@ -473,7 +460,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
         <AccountManagerResourceState loading={resource.loading} error={resource.error} retry={resource.retry}>
           <AccountManagerSummary items={[
             { label: 'Images', value: record.progress?.imageCount || 0 },
-            { label: 'AI Processed', value: media.filter((item) => ['SEARCHABLE', 'NEEDS_REVIEW', 'REVIEWED', 'APPROVED'].includes(String(item.reviewStatus || '').toUpperCase())).length },
+            { label: 'Ready for Review', value: media.filter((item) => ['SEARCHABLE', 'NEEDS_REVIEW', 'REVIEWED', 'APPROVED'].includes(String(item.reviewStatus || '').toUpperCase())).length },
             { label: 'Reviewed', value: media.filter((item) => ['REVIEWED', 'APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length },
             { label: 'Needs Review', value: media.filter((item) => String(item.reviewStatus || '').toUpperCase() === 'NEEDS_REVIEW').length },
             { label: 'Approved', value: media.filter((item) => ['APPROVED', 'SEARCHABLE'].includes(String(item.reviewStatus || '').toUpperCase())).length },
@@ -512,12 +499,12 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
               <button className="secondary-button" type="button" disabled={!extendedExpiry} onClick={() => runAndRefresh(() => accountManagerApi.extendPhotographerTaskLink(taskId, extendedExpiry), 'Expiration extended')}>Extend Link</button>
             </div>
           </AccountManagerSection>
-          <AccountManagerSection title="Photographer Upload Buckets" description="The photographer only chooses Setup or General. Detailed categories are assigned by the media pipeline.">
+          <AccountManagerSection title="Photographer Upload Buckets" description="The photographer chooses an upload bucket, and reviewers assign the final category.">
             <div className="photography-category-grid">{categories.map((category) => <article className="portal-card" key={category.key || category.id}><strong>{category.name}</strong><span>{category.imageCount || 0} images</span><small>{category.required ? (category.completed ? 'Complete' : 'Missing') : 'Optional'}</small></article>)}</div>
           </AccountManagerSection>
           <AccountManagerSection title="Processing">
             <div className="photography-processing-grid">
-              {['UPLOADED', 'QUEUED', 'CATEGORIZING', 'GENERATING_EMBEDDING', 'ORGANIZING', 'SEARCHABLE', 'NEEDS_REVIEW', 'FAILED'].map((stage) => {
+              {['UPLOADED', 'QUEUED', 'ORGANIZING', 'SEARCHABLE', 'NEEDS_REVIEW', 'FAILED'].map((stage) => {
                 const count = media.filter((item) => String(item.processingStatus || item.status || '').toUpperCase() === stage).length;
                 return <article className="portal-card" key={stage}><span>{stage.replaceAll('_', ' ')}</span><strong>{count}</strong></article>;
               })}
@@ -535,7 +522,7 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
               <AccountManagerField label="Change request message"><textarea value={changeMessage} onChange={(event) => setChangeMessage(event.target.value)} /></AccountManagerField>
             </div>
           </AccountManagerSection>
-          <AccountManagerSection title="Media Review" description="AI classifications stay in staging until a reviewer explicitly approves and organizes them.">
+          <AccountManagerSection title="Media Review" description="Assign final categories, approve the selected images, and publish them when ready.">
             <div className="photography-gallery-toolbar">
               <div className="photography-gallery-toolbar__selection" id="photography-gallery-selection-help">
                 <div>
@@ -558,29 +545,15 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
                 <button type="button" className={galleryCategory === 'all' ? 'is-active' : ''} onClick={() => setGalleryCategory('all')}>All <span>{media.length}</span></button>
                 <button type="button" className={reviewFilter === 'needs_review' ? 'is-active' : ''} onClick={() => setReviewFilter((value) => value === 'needs_review' ? 'all' : 'needs_review')}>Needs Review <span>{media.filter((item) => String(item.reviewStatus || '').toUpperCase() === 'NEEDS_REVIEW').length}</span></button>
                 <button type="button" className={reviewFilter === 'approved' ? 'is-active' : ''} onClick={() => setReviewFilter((value) => value === 'approved' ? 'all' : 'approved')}>Approved <span>{media.filter((item) => String(item.reviewStatus || '').toUpperCase() === 'APPROVED').length}</span></button>
-                <button type="button" className={reviewFilter === 'low_confidence' ? 'is-active' : ''} onClick={() => setReviewFilter((value) => value === 'low_confidence' ? 'all' : 'low_confidence')}>Low Confidence</button>
-                {reviewCategories.map((category) => <button type="button" key={category.key || category.id} className={galleryCategory === (category.key || category.id) ? 'is-active' : ''} onClick={() => setGalleryCategory(category.key || category.id)}>{category.name} <span>{media.filter((item) => String(item.reviewedCategory || item.finalCategory || item.aiSuggestedCategory || '').toLowerCase() === String(category.key || category.id).toLowerCase()).length}</span></button>)}
+                {reviewCategories.map((category) => <button type="button" key={category.key || category.id} className={galleryCategory === (category.key || category.id) ? 'is-active' : ''} onClick={() => setGalleryCategory(category.key || category.id)}>{category.name} <span>{media.filter((item) => String(item.reviewedCategory || item.finalCategory || item.categoryKey || '').toLowerCase() === String(category.key || category.id).toLowerCase()).length}</span></button>)}
               </div>
               <AccountManagerActionMessage error={galleryAction.error || galleryWarning} success={gallerySuccess} />
             </div>
             {resource.loading ? <div className="photography-gallery-loading" role="status">Loading gallery images…</div> : null}
             <div className="photography-gallery">{visibleMedia.map((item) => {
-              // AI labels resolve against the centralized final taxonomy. A
-              // correction is persisted as review metadata; it never moves a
-              // OneDrive item before the explicit organization gate.
-              const aiCategory = item.aiSuggestedCategory
-                ? reviewCategories.find((category) => {
-                  const suggestion = String(item.aiSuggestedCategory).trim().toLowerCase();
-                  return [category.key, category.id, category.name]
-                    .filter(Boolean)
-                    .some((value) => String(value).trim().toLowerCase() === suggestion);
-                })
-                : null;
-              const aiCategoryKey = aiCategory?.key || aiCategory?.id || null;
-              const aiCategoryDiffers = aiCategoryKey && String(aiCategoryKey).toLowerCase() !== String(item.categoryKey || '').toLowerCase();
               const selected = selectedMedia.includes(item.id);
               const fileName = item.originalFileName || item.fileName;
-              const categoryLabel = formatCategoryLabel(item.aiSuggestedCategory || item.categoryKey);
+              const categoryLabel = formatCategoryLabel(item.reviewedCategory || item.finalCategory || item.categoryKey);
               return (
                 <article className={`photography-thumb ${selected ? 'photography-thumb--selected' : ''}`} key={item.id}>
                   <button className="photography-thumb__selector" type="button" aria-describedby="photography-gallery-selection-help" aria-label={`${selected ? 'Deselect' : 'Select'} ${fileName}`} aria-pressed={selected} onClick={() => toggleMedia(item.id)}>
@@ -601,22 +574,6 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
                   <button className="secondary-button photography-thumb__review" type="button" onClick={() => openReviewMedia(item)}>
                     Open image
                   </button>
-                  {item.aiSuggestedCategory ? (
-                    <div className="photography-thumb__ai" title={item.detections?.length ? item.detections.map((detection) => `${detection.label} (${detection.confidence}%)`).join(', ') : ''}>
-                      <small>AI: {item.aiSuggestedCategory}{item.aiConfidence !== null ? ` · ${item.aiConfidence}%` : ''}</small>
-                      {item.detections?.length ? <small className="photography-thumb__detections">{item.detections.map((detection) => detection.label).join(', ')}</small> : null}
-                      {aiCategoryDiffers && editableByAm ? (
-                        <button
-                          type="button"
-                          className="secondary-button"
-                          disabled={action.pending}
-                          onClick={() => runAndRefresh(() => accountManagerApi.changePhotographyMediaCategory(taskId, { mediaIds: [item.id], categoryKey: aiCategoryKey, aiCategory: item.aiSuggestedCategory, aiConfidence: item.aiConfidence }), 'Category reviewed from AI suggestion')}
-                        >
-                          Use AI suggestion
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
                 </article>
               );
             })}</div>
@@ -654,9 +611,6 @@ export function AccountManagerPhotographerTasksPage({ taskId }) {
                   </div>
                   <div className="photography-review-modal__details">
                     <span>Uploaded category: {reviewMedia.categoryKey || '—'}</span>
-                    <span>AI category: {reviewMedia.aiSuggestedCategory || 'Not detected'}</span>
-                    {reviewMedia.aiConfidence !== null && reviewMedia.aiConfidence !== undefined ? <span>AI confidence: {reviewMedia.aiConfidence}%</span> : null}
-                    {reviewMedia.detections?.length ? <span>Detected objects: {reviewMedia.detections.map((detection) => `${detection.label} (${detection.confidence ?? '—'}%)`).join(', ')}</span> : null}
                   </div>
                   <div className="photography-review-modal__footer">
                     <AccountManagerField label="Final category">

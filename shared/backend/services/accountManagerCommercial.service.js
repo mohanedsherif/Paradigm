@@ -138,16 +138,8 @@ function mediaDto(file) {
     thumbnailUrl: file.upload_status === 'completed' && file.photographer_task_id
       ? `/api/account-manager/photographer-tasks/${encodeURIComponent(String(file.photographer_task_id))}/media/${encodeURIComponent(String(file.id))}/thumbnail?size=small`
       : null,
-    // Populated by enrichMediaWithDetections() on the task-detail read path
-    // once the AI pipeline has processed this photo; null/empty otherwise.
-    aiSuggestedCategory: null,
-    aiConfidence: null,
-    detections: [],
-    // Review metadata is intentionally stored separately from the original
-    // photographer upload bucket and from the AI prediction.  A reviewer can
-    // therefore correct an image without either moving it out of staging or
-    // destroying useful model-evaluation data.
-    aiCategory: file.ai_category || null,
+    // Human review metadata is kept separate from the photographer's
+    // original upload bucket so categorization remains explicit and auditable.
     reviewedCategory: file.reviewed_category || null,
     finalCategory: file.final_category || null,
     mediaGroup: file.media_group || null,
@@ -435,68 +427,8 @@ export async function createAccountManagerPhotographerTask(actor, payload = {}) 
   } : dto;
 }
 
-// AI detection data lives in public.media/public.media_detections, joined to
-// media_files (the generic-collection table photographerTaskDto reads) by
-// submissionId+originalFileName — the same fields ingestOneDriveMediaItem()
-// stamps into public.media.metadata. This is an enhancement layer only: if
-// the AI pipeline hasn't processed a photo yet (or the query fails), the
-// photo still renders with its existing fields untouched.
-async function enrichMediaWithDetections(taskId, media) {
-  // AI enrichment is intentionally disabled on the main branch.
-  return media;
-  /* c8 ignore start */
-  if (!media.length) return media;
-  let detectionRows;
-  try {
-    detectionRows = await listMediaWithDetectionsByPhotographerTask(taskId);
-  } catch (error) {
-    console.error('Failed to load AI detections for photographer task review.', { taskId, message: error?.message });
-    return media;
-  }
-  if (!detectionRows.length) return media;
-  const byKey = new Map();
-  for (const row of detectionRows) {
-    const submissionId = row.metadata?.submissionId;
-    const originalFileName = row.metadata?.originalFileName;
-    if (submissionId === undefined || submissionId === null || !originalFileName) continue;
-    byKey.set(`${submissionId}::${originalFileName}`, row);
-  }
-  return media.map((file) => {
-    const match = byKey.get(`${file.submissionId}::${file.originalFileName}`);
-    if (!match) return file;
-    const confidence = Number(match.classification_confidence);
-    return {
-      ...file,
-      // previewUrl already points at the raw-media route keyed by
-      // media_files.id (set in mediaDto()) — do not overwrite it with
-      // match.id, which is the unrelated public.media detection row id.
-      processingStatus: match.processing_status || file.processingStatus,
-      classificationStatus: match.classification_status || file.classificationStatus,
-      embeddingStatus: match.embedding_status || file.embeddingStatus,
-      aiSuggestedCategory: match.primary_category || file.aiCategory || null,
-      aiCategory: match.primary_category || file.aiCategory || null,
-      aiConfidence: Number.isFinite(confidence) ? Math.round(confidence * 100) : file.aiConfidence,
-      detections: Array.isArray(match.detections)
-        ? match.detections.slice(0, 5).map((item) => ({
-          label: item.label,
-          confidence: Number.isFinite(Number(item.confidence)) ? Math.round(Number(item.confidence) * 100) : null
-        }))
-        : []
-    };
-  });
-  /* c8 ignore stop */
-}
-
 export function getAccountManagerPhotographerTask(actor, taskId) {
   return photographerTaskDto(assertOwnedPhotographerTask(actor, taskId));
-}
-
-// Kept separate from getAccountManagerPhotographerTask (reused synchronously
-// by 5+ call sites in accountManagerAdmin.service.js) so this AI-enrichment
-// path only touches the two Account Manager-facing review routes that
-// actually need it, rather than making every existing caller async.
-export async function getAccountManagerPhotographerTaskWithAi(actor, taskId) {
-  return getAccountManagerPhotographerTask(actor, taskId);
 }
 
 export function updateAccountManagerPhotographerTask(actor, taskId, payload = {}) {
@@ -906,14 +838,6 @@ function resolveReviewCategory(value) {
   ].filter(Boolean).some((name) => String(name).trim().toLowerCase() === candidate)) || null;
 }
 
-function reviewStatusFor({ reviewedCategory, finalCategory, processingStatus, aiConfidence }) {
-  if (finalCategory) return 'SEARCHABLE';
-  if (reviewedCategory) return 'REVIEWED';
-  if (String(processingStatus || '').toUpperCase() === 'FAILED') return 'FAILED';
-  const confidence = Number(aiConfidence);
-  return Number.isFinite(confidence) && confidence >= 85 ? 'NEEDS_REVIEW' : 'NEEDS_REVIEW';
-}
-
 function canonicalPart(value, fallback) {
   const compact = String(value || fallback || '')
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -1002,22 +926,12 @@ export async function getAccountManagerPhotographyMediaPreview(actor, taskId, me
 const DEFAULT_MEDIA_PAGE_SIZE = 50;
 const MAX_MEDIA_PAGE_SIZE = 100;
 
-function confidenceBucket(value) {
-  const confidence = Number(value);
-  if (!Number.isFinite(confidence)) return 'low';
-  if (confidence >= 85) return 'high';
-  if (confidence >= 60) return 'medium';
-  return 'low';
-}
-
 function mediaMatchesFilters(item, filters) {
   if (filters.status && String(item.reviewStatus || '').toUpperCase() !== filters.status) return false;
   if (filters.category) {
     const category = String(item.finalCategory || item.reviewedCategory || '').toLowerCase();
     if (category !== filters.category) return false;
   }
-  if (filters.aiCategory && String(item.aiCategory || item.aiSuggestedCategory || '').toLowerCase() !== filters.aiCategory) return false;
-  if (filters.confidence && confidenceBucket(item.aiConfidence) !== filters.confidence) return false;
   if (filters.search) {
     const haystack = `${item.originalFileName || ''} ${item.fileName || ''}`.toLowerCase();
     if (!haystack.includes(filters.search)) return false;
@@ -1025,9 +939,8 @@ function mediaMatchesFilters(item, filters) {
   return true;
 }
 
-// Slices/filters the in-memory task media list server-side so the client
-// never has to download (and then JS-filter) thousands of rows for a large
-// event. AI enrichment only runs against the returned page, not the whole task.
+// Slices and filters the in-memory task media list server-side so the client
+// never has to download thousands of rows for a large event.
 export async function listAccountManagerPhotographyTaskMedia(actor, taskId, query = {}) {
   const task = assertOwnedPhotographerTask(actor, taskId);
   const page = Math.max(1, Number(query.page) || 1);
@@ -1035,16 +948,13 @@ export async function listAccountManagerPhotographyTaskMedia(actor, taskId, quer
   const filters = {
     status: text(query.status, 40).toUpperCase() || '',
     category: text(query.category, 120).toLowerCase() || '',
-    aiCategory: text(query.aiCategory, 120).toLowerCase() || '',
-    confidence: ['high', 'medium', 'low'].includes(String(query.confidence).toLowerCase()) ? String(query.confidence).toLowerCase() : '',
     search: text(query.search, 180).toLowerCase() || ''
   };
   const allMedia = mediaForTask(task.id).map(mediaDto).filter((item) => mediaMatchesFilters(item, filters));
   const total = allMedia.length;
   const totalPages = Math.max(1, Math.ceil(total / limit));
-  const pageItems = allMedia.slice((page - 1) * limit, page * limit);
-  const enriched = await enrichMediaWithDetections(task.id, pageItems);
-  return { items: enriched, pagination: { page, limit, total, totalPages } };
+  const items = allMedia.slice((page - 1) * limit, page * limit);
+  return { items, pagination: { page, limit, total, totalPages } };
 }
 
 // Cheap aggregate counts over the already-in-memory task media list, so the
@@ -1068,7 +978,7 @@ export async function changeAccountManagerPhotographyMediaCategory(actor, taskId
   const task = assertPhotographyGalleryEditable(actor, taskId);
   const categoryKey = text(payload.categoryKey || payload.toCategory || payload.categoryId, 120);
   const category = resolveReviewCategory(categoryKey);
-  if (!category) throw accountManagerError('CATEGORY_NOT_FOUND', 'Select a valid final media category (not Review or No Detections).', 404);
+  if (!category) throw accountManagerError('CATEGORY_NOT_FOUND', 'Select a valid final media category.', 404);
   const mediaIds = list(payload.mediaIds || (payload.mediaId ? [payload.mediaId] : []));
   if (!mediaIds.length) throw accountManagerError('VALIDATION_FAILED', 'Select at least one image.', 400);
   const availableMedia = mediaForTask(task.id);
@@ -1076,11 +986,7 @@ export async function changeAccountManagerPhotographyMediaCategory(actor, taskId
   if (selectedFiles.some((file) => !file)) throw accountManagerError('MEDIA_NOT_FOUND', 'One or more selected media items are unavailable.', 404);
   const updatedMedia = [];
   for (const file of selectedFiles) {
-    const aiCategory = text(payload.aiCategoryByMediaId?.[file.id] || payload.aiCategory || file.ai_category, 120) || null;
-    const aiConfidence = payload.aiConfidenceByMediaId?.[file.id] ?? payload.aiConfidence ?? file.ai_confidence ?? null;
     const patch = {
-      ai_category: aiCategory,
-      ai_confidence: aiConfidence === null || aiConfidence === '' ? null : Number(aiConfidence),
       reviewed_category: category.canonicalKey || category.key,
       media_group: category.mediaGroup || 'setup',
       review_status: 'REVIEWED',
@@ -1090,7 +996,7 @@ export async function changeAccountManagerPhotographyMediaCategory(actor, taskId
       updated_at: nowIso()
     };
     const updated = updateRows('media_files', [{ column: 'id', value: file.id }], patch).data[0];
-    await updateOneDriveMediaReview({ driveId: file.drive_id, itemId: file.drive_item_id, aiCategory, aiConfidence, reviewedCategory: category.canonicalKey || category.key, reviewStatus: 'REVIEWED', reviewedBy: actor.id });
+    await updateOneDriveMediaReview({ driveId: file.drive_id, itemId: file.drive_item_id, reviewedCategory: category.canonicalKey || category.key, reviewStatus: 'REVIEWED', reviewedBy: actor.id });
     updatedMedia.push(mediaDto(updated));
   }
   recordAccountManagerAction({ actor, action: 'ACCOUNT_MANAGER_MEDIA_REVIEWED', resourceType: 'photographer_tasks', resourceId: task.id, next: { mediaIds, categoryKey: category.canonicalKey || category.key }, detail: `Reviewed ${mediaIds.length} photography image(s); files remain in staging until approval.` });
@@ -1106,7 +1012,7 @@ export function approveAccountManagerPhotographyMedia(actor, taskId, payload = {
   if (selected.some((file) => !file)) throw accountManagerError('MEDIA_NOT_FOUND', 'One or more selected media items are unavailable.', 404);
   const updated = selected.map((file) => {
     const category = resolveReviewCategory(file.reviewed_category || payload.categoryByMediaId?.[file.id]);
-    if (!category) throw accountManagerError('CATEGORY_REVIEW_REQUIRED', 'Assign a valid category before approval. “No Detections” is not a category.', 409);
+    if (!category) throw accountManagerError('CATEGORY_REVIEW_REQUIRED', 'Assign a valid category before approval.', 409);
     const approved = updateRows('media_files', [{ column: 'id', value: file.id }], {
       reviewed_category: category.canonicalKey || category.key,
       media_group: category.mediaGroup || 'setup',

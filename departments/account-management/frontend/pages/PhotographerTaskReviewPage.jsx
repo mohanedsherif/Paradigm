@@ -9,21 +9,8 @@ const ORGANIZE_POLL_MS = 3000;
 const ACTIVE_ORGANIZATION_STATUSES = new Set(['QUEUED', 'ORGANIZING']);
 const RESOLVED_STATUSES = new Set(['APPROVED', 'SEARCHABLE']);
 
-function confidenceLabelFor(value) {
-  const confidence = Number(value);
-  if (!Number.isFinite(confidence)) return 'low';
-  return confidence >= 85 ? 'high' : confidence >= 60 ? 'medium' : 'low';
-}
-
 function categoryLabel(category) {
   return category?.name || humanize(category?.key || category?.id || '');
-}
-
-function findCategory(categories, value) {
-  const candidate = String(value || '').trim().toLowerCase();
-  if (!candidate) return null;
-  return categories.find((category) => [category.key, category.id, category.name, category.folderName]
-    .filter(Boolean).some((entry) => String(entry).trim().toLowerCase() === candidate)) || null;
 }
 
 export function PhotographerTaskReviewPage({ taskId }) {
@@ -35,13 +22,11 @@ export function PhotographerTaskReviewPage({ taskId }) {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [aiCategoryFilter, setAiCategoryFilter] = useState('');
-  const [confidenceFilter, setConfidenceFilter] = useState('');
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const media = useAdminResource(
-    () => accountManagerAdminApi.photographerTaskMedia(taskId, { page, limit: PAGE_SIZE, status: statusFilter, category: categoryFilter, aiCategory: aiCategoryFilter, confidence: confidenceFilter, search }),
-    `photographer-task-media:${taskId}:${page}:${statusFilter}:${categoryFilter}:${aiCategoryFilter}:${confidenceFilter}:${search}`
+    () => accountManagerAdminApi.photographerTaskMedia(taskId, { page, limit: PAGE_SIZE, status: statusFilter, category: categoryFilter, search }),
+    `photographer-task-media:${taskId}:${page}:${statusFilter}:${categoryFilter}:${search}`
   );
 
   const [selectedMedia, setSelectedMedia] = useState([]);
@@ -127,8 +112,8 @@ export function PhotographerTaskReviewPage({ taskId }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewMedia, previewIndex, items]);
 
-  async function changeCategory(mediaIds, categoryKey, aiCategoryByMediaId = {}) {
-    const result = await action.run(() => accountManagerAdminApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey, aiCategoryByMediaId }), t('accountManagerAdmin.photographerReview.finalCategoryUpdated'));
+  async function changeCategory(mediaIds, categoryKey) {
+    const result = await action.run(() => accountManagerAdminApi.changePhotographyMediaCategory(taskId, { mediaIds, categoryKey }), t('accountManagerAdmin.photographerReview.finalCategoryUpdated'));
     if (result) { clearSelection(); refreshAfterChange(); }
     return result;
   }
@@ -137,14 +122,6 @@ export function PhotographerTaskReviewPage({ taskId }) {
     const result = await action.run(() => accountManagerAdminApi.approvePhotographyMedia(taskId, { mediaIds, categoryByMediaId }), t('accountManagerAdmin.photographerReview.mediaApproved'));
     if (result) { clearSelection(); refreshAfterChange(); }
     return result;
-  }
-
-  function acceptAi(itemsToAccept) {
-    const categoryByMediaId = Object.fromEntries(itemsToAccept.map((item) => {
-      const category = findCategory(reviewCategories, item.aiSuggestedCategory || item.aiCategory);
-      return [item.id, category?.key || category?.id || item.aiSuggestedCategory || item.aiCategory];
-    }));
-    return approveMedia(itemsToAccept.map((item) => item.id), categoryByMediaId);
   }
 
   async function refreshAfterTaskAction(operation) {
@@ -242,16 +219,6 @@ export function PhotographerTaskReviewPage({ taskId }) {
               <option value="">{rk('allCategories')}</option>
               {reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{categoryLabel(category)}</option>)}
             </select></label>
-            <label className="field"><span>{rk('aiCategoryLabel')}</span><select value={aiCategoryFilter} onChange={(event) => { setAiCategoryFilter(event.target.value); setPage(1); }}>
-              <option value="">{rk('allAiCategories')}</option>
-              {reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{categoryLabel(category)}</option>)}
-            </select></label>
-            <label className="field"><span>{rk('confidenceLabel')}</span><select value={confidenceFilter} onChange={(event) => { setConfidenceFilter(event.target.value); setPage(1); }}>
-              <option value="">{rk('allConfidence')}</option>
-              <option value="high">{rk('high')}</option>
-              <option value="medium">{rk('medium')}</option>
-              <option value="low">{rk('low')}</option>
-            </select></label>
             <form onSubmit={(event) => { event.preventDefault(); setSearch(searchInput); setPage(1); }}>
               <label className="field"><span>{rk('filenameLabel')}</span><input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} type="search" /></label>
               <button className="secondary-button" type="submit">{rk('apply')}</button>
@@ -265,12 +232,9 @@ export function PhotographerTaskReviewPage({ taskId }) {
 
           <AdminResourceState resource={media} emptyMessage={rk('noPhotosMatch')}>
             <div className="photography-gallery">{items.map((item) => {
-              const confidence = Number(item.aiConfidence);
-              const confidenceLabel = confidenceLabelFor(confidence);
               const selected = selectedSet.has(String(item.id));
               const fileName = item.originalFileName || item.fileName || rk('unnamedFile');
               const resolved = RESOLVED_STATUSES.has(String(item.reviewStatus || '').toUpperCase());
-              const aiCategory = findCategory(reviewCategories, item.aiSuggestedCategory || item.aiCategory);
               const thumbnailBroken = brokenThumbnails.has(item.id);
               return (
                 <article className={`photography-thumb ${selected ? 'photography-thumb--selected' : ''}`} key={item.id}>
@@ -286,18 +250,14 @@ export function PhotographerTaskReviewPage({ taskId }) {
                       ) : <span className="photography-thumb__placeholder">{rk('previewUnavailable')}</span>}
                     </button>
                     <button className="photography-thumb__check" type="button" aria-pressed={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${fileName}`} onClick={() => toggleMedia(item.id)}>✓</button>
-                    <span className={`media-review-tray__confidence media-review-tray__confidence--${confidenceLabel}`}>{Number.isFinite(confidence) ? `${confidence}%` : rk('needsReviewBadge')}</span>
                   </div>
                   <button className="text-button" type="button" onClick={() => previewItem(item)}>{fileName}</button>
-                  <small>{t('accountManagerAdmin.photographerReview.aiPrefix', { value: item.aiSuggestedCategory || item.aiCategory || rk('noDetection') })}</small>
-                  {item.detections?.length ? <small className="photography-thumb__detections">{item.detections.slice(0, 2).map((detection) => detection.label).join(', ')}{item.detections.length > 2 ? ` +${item.detections.length - 2}` : ''}</small> : null}
                   <AdminStatus value={item.reviewStatus || item.processingStatus || item.status} />
                   <label className="media-review-tray__move"><span>{rk('finalCategoryLabel')}</span><select value="" disabled={action.pending} onChange={(event) => { if (event.target.value) changeCategory([item.id], event.target.value); }}>
                     <option value="">{rk('chooseCategory')}</option>
                     {reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{categoryLabel(category)}</option>)}
                   </select></label>
                   <div className="studio-actions">
-                    {!resolved && aiCategory ? <button className="secondary-button" type="button" disabled={action.pending} onClick={() => acceptAi([item])}>{rk('acceptAi')}</button> : null}
                     {!resolved ? <button className="secondary-button" type="button" disabled={action.pending} onClick={() => approveMedia([item.id])}>{rk('approve')}</button> : null}
                   </div>
                 </article>
@@ -314,7 +274,6 @@ export function PhotographerTaskReviewPage({ taskId }) {
         {selectedMedia.length ? (
           <div className="bulk-toolbar" role="toolbar" aria-label={rk('bulkToolbarLabel')}>
             <strong>{t('accountManagerAdmin.photographerReview.selectedCount', { count: selectedMedia.length })}</strong>
-            <button className="secondary-button" type="button" disabled={action.pending} onClick={() => acceptAi(items.filter((item) => selectedSet.has(String(item.id))))}>{rk('acceptAi')}</button>
             <label className="field field--inline"><span>{rk('setCategory')}</span><select value={bulkCategory} onChange={(event) => setBulkCategory(event.target.value)}>
               <option value="">{rk('chooseEllipsis')}</option>
               {reviewCategories.map((category) => <option key={category.key || category.id} value={category.key || category.id}>{categoryLabel(category)}</option>)}
@@ -330,7 +289,7 @@ export function PhotographerTaskReviewPage({ taskId }) {
             <div className="studio-media-preview-modal__backdrop" onClick={() => setPreviewMedia(null)} />
             <section className="studio-media-preview-modal__panel">
               <header>
-                <div><h3>{previewMedia.originalFileName || previewMedia.fileName}</h3><p>{t('accountManagerAdmin.photographerReview.aiPrefix', { value: previewMedia.aiSuggestedCategory || previewMedia.aiCategory || rk('noDetection') })} · {previewMedia.aiConfidence ?? '—'}%</p></div>
+                <div><h3>{previewMedia.originalFileName || previewMedia.fileName}</h3></div>
                 <div className="studio-media-preview-modal__header-actions">
                   <span className="studio-media-preview-modal__counter">{previewIndex + 1} / {items.length}</span>
                   <a className="text-button" href={resolveApiAssetUrl(accountManagerAdminApi.photographerTaskPreviewUrl(taskId, previewMedia.id))} target="_blank" rel="noreferrer">{rk('viewOriginal')}</a>

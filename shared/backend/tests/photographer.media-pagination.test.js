@@ -47,6 +47,8 @@ before(() => {
       stored_filename: `A13A${1000 + index}.JPG`,
       upload_status: 'completed',
       category_key: 'setup',
+      ai_category: 'legacy-yolo-category',
+      ai_confidence: 0.99,
       review_status: state.reviewStatus,
       reviewed_category: state.reviewedCategory,
       final_category: state.finalCategory,
@@ -62,6 +64,7 @@ test('the default request never returns the whole event', async () => {
   assert.equal(result.pagination.total, TOTAL_MEDIA);
   assert.equal(result.pagination.totalPages, Math.ceil(TOTAL_MEDIA / 50));
   assert.equal(result.items.length, 50, 'the initial response must be bounded by the page size, not the full event');
+  assert.ok(result.items.every((item) => !Object.hasOwn(item, 'aiCategory') && !Object.hasOwn(item, 'aiConfidence') && !Object.hasOwn(item, 'detections')));
 });
 
 test('page 2 returns a different slice than page 1', async () => {

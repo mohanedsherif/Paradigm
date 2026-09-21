@@ -31,7 +31,6 @@ test('photography gallery actions require selection, category, edit access, and 
     targetCategory: 'general',
   }), {
     moveDisabled: false,
-    redetectDisabled: false,
     removeDisabled: false,
   });
 
@@ -55,6 +54,14 @@ test('photography gallery thumbnails fall back gracefully when a preview fails t
   assert.match(source, /onError=\{\(\) => setBrokenPreviews/);
   assert.match(source, /brokenPreviews\.has\(item\.id\)/);
   assert.match(source, /Preview unavailable/);
+});
+
+test('photography review pages do not expose legacy AI detection controls or labels', () => {
+  const requestPage = fs.readFileSync(new URL('../../../departments/account-management/frontend/pages/RequestPhotographyPages.jsx', import.meta.url), 'utf8');
+  const reviewPage = fs.readFileSync(new URL('../../../departments/account-management/frontend/pages/PhotographerTaskReviewPage.jsx', import.meta.url), 'utf8');
+  for (const source of [requestPage, reviewPage]) {
+    assert.doesNotMatch(source, /aiSuggestedCategory|aiConfidence|detections|Use AI suggestion|Low Confidence/i);
+  }
 });
 
 test('the shared API client defaults to the same origin used by the Vite proxy', () => {
