@@ -44,6 +44,7 @@ export const productionNavigation = Object.freeze({
     active('studio-admin-uploads', 'Upload Activity', '/studio-admin/uploads', ['studio_admin']),
     active('studio-admin-activity', 'Activity Logs', '/studio-admin/activity', ['studio_admin']),
     active('studio-admin-notifications', 'Notifications', '/studio-admin/notifications', ['studio_admin']),
+    active('studio-admin-announcements', 'Announcements', '/studio-admin/announcements', ['studio_admin']),
   ],
   manager: [
     active('manager-dashboard', 'Dashboard', '/manager/dashboard', ['manager']),

@@ -11,11 +11,13 @@ const pageSource = fs.readFileSync(
   'utf8',
 );
 const stylesSource = fs.readFileSync(new URL('../../../app/frontend/styles.css', import.meta.url), 'utf8');
+const englishSource = fs.readFileSync(new URL('../../../app/frontend/i18n/locales/accountManager.en.js', import.meta.url), 'utf8');
 
 test('the lightbox is a labeled, modal dialog', () => {
   assert.match(componentSource, /role="dialog"/);
   assert.match(componentSource, /aria-modal="true"/);
-  assert.match(componentSource, /aria-label="Event photo preview"/);
+  assert.match(componentSource, /aria-label=\{t\('accountManager\.lightbox\.previewLabel'\)\}/);
+  assert.match(englishSource, /previewLabel: 'Event photo preview'/);
 });
 
 test('Escape, ArrowLeft, and ArrowRight are wired through the shared key-action resolver', () => {
@@ -34,24 +36,30 @@ test('focus is trapped, background scroll is locked, and focus returns to the tr
 });
 
 test('every icon-only control has an accessible label', () => {
-  for (const label of ['Zoom out', 'Reset zoom', 'Zoom in', 'Previous photo', 'Next photo', 'Close']) {
-    assert.match(componentSource, new RegExp(`aria-label="${label}"`), `missing aria-label="${label}"`);
+  for (const key of ['zoomOut', 'resetZoom', 'zoomIn', 'previousPhoto', 'nextPhoto', 'close']) {
+    assert.match(componentSource, new RegExp(`aria-label=\\{t\\('accountManager\\.lightbox\\.${key}'\\)\\}`), `missing translated aria-label for ${key}`);
   }
-  assert.match(componentSource, /aria-label=\{isFullscreen \? 'Exit fullscreen' : 'View fullscreen'\}/);
+  assert.match(componentSource, /aria-label=\{isFullscreen \? t\('accountManager\.lightbox\.exitFullscreen'\) : t\('accountManager\.lightbox\.viewFullscreen'\)\}/);
+  for (const label of ['Zoom out', 'Reset zoom', 'Zoom in', 'Previous photo', 'Next photo', 'Close', 'Exit fullscreen', 'View fullscreen']) {
+    assert.match(englishSource, new RegExp(`'${label}'`));
+  }
 });
 
 test('the position counter follows the "N of total" shape', () => {
-  assert.match(componentSource, /\{index \+ 1\} of \{total \|\| items\.length\}/);
+  assert.match(componentSource, /countOfTotal', \{ index: index \+ 1, total: total \|\| items\.length \}/);
+  assert.match(englishSource, /countOfTotal: '\{\{index\}\} of \{\{total\}\}'/);
 });
 
 test('loading, error, and retry states are present with the required friendly copy', () => {
-  assert.match(componentSource, /This photo could not be loaded\. Please try again\./);
+  assert.match(componentSource, /accountManager\.lightbox\.loadError/);
+  assert.match(englishSource, /This photo could not be loaded\. Please try again\./);
   assert.match(componentSource, /onClick=\{retryLoad\}/);
   assert.match(componentSource, /event-lightbox__skeleton/);
 });
 
 test('the lightbox title never uses internal/administrative language, and no raw filename, storage path, or AI metadata is ever interpolated into it', () => {
-  assert.match(componentSource, />Event Photo</);
+  assert.match(componentSource, /accountManager\.lightbox\.eventPhoto/);
+  assert.match(englishSource, /eventPhoto: 'Event Photo'/);
   assert.doesNotMatch(componentSource, /SECURE PREVIEW/);
   for (const forbidden of ['item.fileName', 'item.finalPath', 'item.similarity', 'item.aiConfidence', 'item.aiCategory', 'oneDriveItemId', 'oneDriveDriveId']) {
     assert.ok(!componentSource.includes(forbidden), `lightbox must never render ${forbidden}`);
@@ -59,10 +67,11 @@ test('the lightbox title never uses internal/administrative language, and no raw
 });
 
 test('the info panel exposes only client, event, date, and category, plus an optional caption', () => {
-  assert.match(componentSource, />Client</);
-  assert.match(componentSource, />Event</);
-  assert.match(componentSource, />Date</);
-  assert.match(componentSource, />Category</);
+  assert.match(componentSource, /accountManager\.labels\.client/);
+  assert.match(componentSource, /accountManager\.labels\.event/);
+  assert.match(componentSource, /accountManager\.lightbox\.date/);
+  assert.match(componentSource, /accountManager\.labels\.category/);
+  for (const label of ['Client', 'Event', 'Date', 'Category']) assert.match(englishSource, new RegExp(`'${label}'`));
   assert.match(componentSource, /item\.caption/);
 });
 

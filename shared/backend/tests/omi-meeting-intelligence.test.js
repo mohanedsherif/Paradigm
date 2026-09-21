@@ -185,12 +185,14 @@ test('meeting API requires authentication and exposes connection status without 
 
 test('frontend contract includes connection, list, transcript, review, task approval, calendar approval, and error states', () => {
   const source = fs.readFileSync(path.resolve('departments/account-management/frontend/pages/AiAssistantPages.jsx'), 'utf8');
+  const english = fs.readFileSync(path.resolve('app/frontend/i18n/locales/accountManager.en.js'), 'utf8');
+  const localizedSource = `${source}\n${english}`;
   for (const contract of ['Omi Connection', 'Sync conversations', 'Full transcript', 'Meeting Review Queue', 'Create approved tasks', 'Proposed Calendar Items', 'Accept as task + calendar', 'Low confidence — review required', 'Unable to load this resource']) {
-    assert.match(source, new RegExp(contract.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(localizedSource, new RegExp(contract.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
-  assert.match(source, /Create client draft/);
-  assert.match(source, /Create event draft/);
-  assert.match(source, /Accept all valid items/);
+  assert.match(localizedSource, /Create client draft/);
+  assert.match(localizedSource, /Create event draft/);
+  assert.match(localizedSource, /Accept all valid items/);
   assert.match(source, /window\.confirm/);
   assert.doesNotMatch(source, /accessToken|refreshToken|OMI_DEV_API_KEY/);
 });

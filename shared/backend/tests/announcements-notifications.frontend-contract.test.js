@@ -8,12 +8,13 @@ test('shared announcement experience is wired into every employee portal', () =>
   const portal = read('../../frontend/portals/PortalPage.jsx');
   const navigation = read('../../frontend/config/productionNavigation.js');
   const page = read('../../frontend/components/shared/AnnouncementsPage.jsx');
+  const english = read('../../../app/frontend/i18n/locales/en/site.js');
   assert.match(portal, /AnnouncementsPage/);
   for (const route of ['/studio/announcements', '/studio-admin/announcements', '/manager/announcements', '/account-manager/announcements', '/account-manager-admin/announcements', '/admin/announcements']) {
     assert.ok(navigation.includes(route), `${route} is missing from production navigation`);
   }
   for (const capability of ['View recipients', 'Preview announcement', 'Schedule', 'Require acknowledgment', 'Search name, email, or department']) {
-    assert.match(page, new RegExp(capability));
+    assert.match(`${page}\n${english}`, new RegExp(capability));
   }
 });
 
